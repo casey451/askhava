@@ -11,6 +11,7 @@ import signal
 import subprocess
 import time
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "test_timeout.sh"
@@ -90,9 +91,15 @@ def _alive(pid: int) -> bool:
     """True while `pid` runs; a zombie waiting to be reaped counts as gone."""
     try:
         stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8")
-    except FileNotFoundError:
+    except (FileNotFoundError, ProcessLookupError):
+        # The process can exit before open (ENOENT) or during the read (ESRCH).
         return False
     return stat.rsplit(")", 1)[1].split()[0] != "Z"
+
+
+def test_process_reaped_while_reading_stat_is_gone() -> None:
+    with patch.object(Path, "read_text", side_effect=ProcessLookupError):
+        assert not _alive(123)
 
 
 def test_killing_the_wrapper_process_group_ends_the_binary(tmp_path: Path) -> None:

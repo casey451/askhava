@@ -2,7 +2,7 @@
 //! text, through the production worker registry (T491; PICK-019, PICK-044, PICK-046, PICK-047,
 //! CON-029, QH-001; D-3750, D-3805, D-3882).
 //!
-//! The registry is `askhava_server::worker_registry` from dev stand-in settings with the job-text
+//! The registry is `laftly_server::worker_registry` from dev stand-in settings with the job-text
 //! keys on a manual clock, the composition root compiled in place as `pick_moved_text.rs` does
 //! (D-2853's exception, D-3569). A homeowner's plumbing job has three quotes from named businesses;
 //! quote 1 is picked on the page with quote 2 as her bound backup (or none), the pick notice's send
@@ -13,23 +13,23 @@ use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use askhava_core::api::{
-    Claimed, Clock, IdSecret, Lease, ManualClock, Registry, Settings, WorkerId, brand, claim,
-};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{JobStart, JobTextKeys, Opened, TextIn, begin_job, receive_text};
-use askhava_jobs::api::{JobStatus, TEXT_KIND, current, move_to, record_job_facts};
-use askhava_messaging::api::{RevokeChannel, suppress};
-use askhava_ops::api::Actor;
-use askhava_picks::api::{
-    Browser, CONFIRM_ENDS_KIND, ConfirmSettings, PagePick, PicksError, bind_backup, choose_backup,
-    notice_sent, page_pick, run_confirm_ends_at,
-};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::{
+    Claimed, Clock, IdSecret, Lease, ManualClock, Registry, Settings, WorkerId, brand, claim,
+};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{JobStart, JobTextKeys, Opened, TextIn, begin_job, receive_text};
+use laftly_jobs::api::{JobStatus, TEXT_KIND, current, move_to, record_job_facts};
+use laftly_messaging::api::{RevokeChannel, suppress};
+use laftly_ops::api::Actor;
+use laftly_picks::api::{
+    Browser, CONFIRM_ENDS_KIND, ConfirmSettings, PagePick, PicksError, bind_backup, choose_backup,
+    notice_sent, page_pick, run_confirm_ends_at,
+};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::types::Uuid;
@@ -58,7 +58,7 @@ fn business(n: usize) -> Uuid {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x59), &key(0x69), &url).expect("vault")
 }
 
@@ -74,16 +74,16 @@ fn registry(clock: Arc<dyn Clock>) -> Registry {
         Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("t491-{}-{n}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("storage dir");
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev".to_owned()),
+        ("LAFTLY_APP_ENV", "dev".to_owned()),
         (
-            "ASKHAVA_DATABASE_URL",
+            "LAFTLY_DATABASE_URL",
             "postgres://fake@localhost/fake".into(),
         ),
         (
-            "ASKHAVA_STORAGE_BASE_URL",
+            "LAFTLY_STORAGE_BASE_URL",
             format!("file://{}", dir.display()),
         ),
-        ("ASKHAVA_ID_SECRET", ID_SECRET.into()),
+        ("LAFTLY_ID_SECRET", ID_SECRET.into()),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v))
@@ -114,9 +114,9 @@ async fn run_due(pool: &PgPool, registry: &Registry, clock: &ManualClock) {
     }
 }
 
-/// Three named businesses, each with a confirmed $190 quote on `job`, in arrival order.
-async fn quoted(db: &mut PgConnection, job: Uuid, at: Timestamp) {
-    for (i, name) in NAMES.iter().enumerate() {
+/// Up to three named businesses, each with a confirmed $190 quote on `job`, in arrival order.
+async fn quoted(db: &mut PgConnection, job: Uuid, at: Timestamp, count: usize) {
+    for (i, name) in NAMES.iter().take(count).enumerate() {
         let id = business(i + 1);
         sqlx::query(
             "INSERT INTO businesses.business (id, status, created_at, status_changed_at) \
@@ -152,7 +152,7 @@ async fn quoted(db: &mut PgConnection, job: Uuid, at: Timestamp) {
 
 /// A homeowner texts in and her job (an emergency when `emergency`) opens; returns the job.
 async fn her_job(db: &mut PgConnection, emergency: bool, at: Timestamp) -> Uuid {
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let new = NewContact {
@@ -192,13 +192,8 @@ async fn her_job(db: &mut PgConnection, emergency: bool, at: Timestamp) -> Uuid 
     job
 }
 
-/// Her job walks to Quotes ready with three quotes, and quote 1 is picked on the page at `at` with
-/// quote 2 as her bound backup when `backup`; the queue is then emptied. Returns the job and pick.
-async fn picked(
-    db: &mut PgConnection,
-    (emergency, backup): (bool, bool),
-    at: Timestamp,
-) -> (Uuid, Uuid) {
+/// Her job walks to Quotes ready with `count` quotes.
+async fn ready_job(db: &mut PgConnection, emergency: bool, at: Timestamp, count: usize) -> Uuid {
     let job = her_job(db, emergency, at).await;
     let types = ["leak repair".to_owned()];
     record_job_facts(db, job, "plumbing_repair", &types)
@@ -211,7 +206,18 @@ async fn picked(
         let moved = move_to(db, job, step, at, Actor::System).await;
         assert!(moved.expect("move").applied().is_some(), "{step:?}");
     }
-    quoted(db, job, at).await;
+    quoted(db, job, at, count).await;
+    job
+}
+
+/// Quote 1 is picked on the page at `at` with quote 2 as her bound backup when `backup`.
+/// The queue is then emptied. Returns the job and pick.
+async fn picked(
+    db: &mut PgConnection,
+    (emergency, backup): (bool, bool),
+    at: Timestamp,
+) -> (Uuid, Uuid) {
+    let job = ready_job(db, emergency, at, NAMES.len()).await;
     let Ok(PagePick::Picked(pick)) = page_pick(db, (job, false), 1, Actor::System, at).await else {
         panic!("a page pick");
     };
@@ -316,7 +322,7 @@ fn moved_text() -> String {
 /// PICK-019, PICK-047: at the window's end the pick moves once to her backup, one `pick_moved`
 /// event is queued at the job's version after the move and rendered as PICK-047's text; a rerun
 /// (a pick no longer waiting) queues nothing more.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_047_the_window_end_moves_to_the_backup_once(pool: PgPool) {
     let (job, pick, task, due) = normal_window(&pool, true).await;
     let mut db = pool.acquire().await.expect("db");
@@ -343,7 +349,7 @@ async fn pick_047_the_window_end_moves_to_the_backup_once(pool: PgPool) {
 
 /// PICK-019, PICK-046: with no backup the window's end queues one `pick_lapsed` event and the job
 /// returns to Quotes ready; a rerun queues nothing more.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_046_the_window_end_with_no_backup_queues_pick_lapsed_once(pool: PgPool) {
     let (job, pick, task, due) = normal_window(&pool, false).await;
     let mut db = pool.acquire().await.expect("db");
@@ -362,6 +368,111 @@ async fn pick_046_the_window_end_with_no_backup_queues_pick_lapsed_once(pool: Pg
     );
 }
 
+/// JOB-025: run the last card's timer. It can fire while the job still awaits Confirm.
+async fn card_window_end(pool: &PgPool, job: Uuid, end: Timestamp) {
+    let task = claimed(serde_json::json!({"job": job, "at": end.to_string()}));
+    laftly_quotes::api::run_windows_end(pool.clone(), task)
+        .await
+        .expect("card window end");
+}
+
+/// JOB-025: pick the first quote at 10 a.m. and let its real Confirm timer lapse.
+/// Cards sent 22 hours earlier run out at noon, before the 2 p.m. Confirm deadline.
+async fn lapse_after_cards(pool: &PgPool, count: usize, sent: Timestamp) -> (Uuid, Timestamp) {
+    let mut db = pool.acquire().await.expect("db");
+    let job = ready_job(&mut db, false, sent, count).await;
+    sqlx::query(
+        "INSERT INTO quotes.job_card (job_id, business_id, handyman, sent_at) \
+         SELECT job_id, business_id, false, $2 FROM quotes.quote WHERE job_id = $1",
+    )
+    .bind(job)
+    .bind(sent.to_sqlx())
+    .execute(&mut *db)
+    .await
+    .expect("sent cards");
+    let at = ts(DAY);
+    let Ok(PagePick::Picked(pick)) = page_pick(&mut db, (job, false), 1, Actor::System, at).await
+    else {
+        panic!("first pick");
+    };
+    let deadline = notice_sent(&mut db, pick, at, ConfirmSettings::default()).await;
+    let (task, due) = window_ends(&mut db).await.pop().expect("confirm timer");
+    assert_eq!(deadline, Ok(Some(due)));
+    let end = sent + SignedDuration::from_hours(24);
+    if end < due {
+        card_window_end(pool, job, end).await;
+        assert_eq!(pick_status(&mut db, pick).await, "awaiting_confirm");
+    }
+    run_confirm_ends_at(pool.clone(), claimed(task), due)
+        .await
+        .expect("lapse");
+    assert_eq!(pick_status(&mut db, pick).await, "expired");
+    (job, due)
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn job_025_only_the_other_quote_can_be_picked_after_expiry(pool: PgPool) {
+    let sent = ts(DAY) - SignedDuration::from_hours(22);
+    let (job, due) = lapse_after_cards(&pool, 2, sent).await;
+    let mut db = pool.acquire().await.expect("db");
+    let row = current(&mut db, job).await.expect("job");
+    assert_eq!(row.status.code(), "quotes_ready");
+    let retry = page_pick(&mut db, (job, false), 1, Actor::System, due).await;
+    assert_eq!(retry, Ok(PagePick::Taken));
+    assert!(waiting(&mut db, job).await.is_empty());
+    let other = page_pick(&mut db, (job, false), 2, Actor::System, due).await;
+    assert!(matches!(other, Ok(PagePick::Picked(_))));
+    assert_eq!(waiting(&mut db, job).await, vec![(business(2), due)]);
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn job_025_last_quote_lapsing_after_windows_end_closes_at_lapse(pool: PgPool) {
+    let sent = ts(DAY) - SignedDuration::from_hours(22);
+    let (job, due) = lapse_after_cards(&pool, 1, sent).await;
+    let mut db = pool.acquire().await.expect("db");
+    let row = current(&mut db, job).await.expect("job");
+    assert_eq!(row.status.code(), "closed");
+    assert_eq!(row.status_at, due);
+    let notes: Vec<Value> = sqlx::query_scalar(
+        "SELECT payload->'values' FROM core.task WHERE kind = $1 AND payload->>'job' = $2 \
+         AND payload->>'template' = 'closed_no_quote_left'",
+    )
+    .bind(TEXT_KIND)
+    .bind(job.to_string())
+    .fetch_all(&mut *db)
+    .await
+    .expect("closing notes");
+    let pick: Uuid = sqlx::query_scalar("SELECT id FROM picks.pick WHERE job_id = $1")
+        .bind(job)
+        .fetch_one(&mut *db)
+        .await
+        .expect("expired pick");
+    let number = laftly_jobs::api::job_number(&mut db, job)
+        .await
+        .expect("job number");
+    assert_eq!(
+        notes,
+        [serde_json::json!({"job": number, "pick": pick, "business": business(1)})]
+    );
+    assert!(events(&mut db, pick, "pick_lapsed").await.is_empty());
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn job_025_last_quote_lapsing_during_a_window_waits_for_its_end(pool: PgPool) {
+    let sent = ts(DAY) - SignedDuration::from_hours(1);
+    let (job, due) = lapse_after_cards(&pool, 1, sent).await;
+    let mut db = pool.acquire().await.expect("db");
+    let row = current(&mut db, job).await.expect("job");
+    assert_eq!(row.status.code(), "quotes_ready");
+    let retry = page_pick(&mut db, (job, false), 1, Actor::System, due).await;
+    assert_eq!(retry, Ok(PagePick::Taken));
+    let end = sent + SignedDuration::from_hours(24);
+    card_window_end(&pool, job, end).await;
+    let row = current(&mut db, job).await.expect("job");
+    assert_eq!(row.status.code(), "closed");
+    assert_eq!(row.status_at, end);
+}
+
 /// PICK-044, PICK-046, PICK-047: an emergency pick's 60 minutes lapse it whichever of `jobs`' timer
 /// (`jobs_first`) and the window task runs first, on a worker `late` minutes past the due time: a
 /// backup move whose pick starts at the worker's now, or one PICK-046 event (D-4187).
@@ -376,8 +487,8 @@ async fn emergency_lapses(pool: PgPool, (backup, jobs_first): (bool, bool), late
     let due = ends[0].1;
     assert_eq!(
         due,
-        ts(DAY) + SignedDuration::from_mins(60),
-        "jobs' 60 minutes"
+        sent_at + SignedDuration::from_mins(60),
+        "60 minutes from the send (D-7580)"
     );
     if jobs_first {
         let back = (JobStatus::AwaitingConfirm, JobStatus::QuotesReady);
@@ -402,22 +513,22 @@ async fn emergency_lapses(pool: PgPool, (backup, jobs_first): (bool, bool), late
     assert_eq!(waiting(&mut db, job).await, want);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_044_an_emergency_lapses_to_the_backup_after_jobs_timer(pool: PgPool) {
     emergency_lapses(pool, (true, true), 0).await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_044_an_emergency_lapses_to_the_backup_by_its_window_task(pool: PgPool) {
     emergency_lapses(pool, (true, false), 0).await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_046_an_emergency_with_no_backup_lapses_after_jobs_timer(pool: PgPool) {
     emergency_lapses(pool, (false, true), 0).await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_046_an_emergency_with_no_backup_lapses_by_its_window_task(pool: PgPool) {
     emergency_lapses(pool, (false, false), 0).await;
 }
@@ -425,7 +536,7 @@ async fn pick_046_an_emergency_with_no_backup_lapses_by_its_window_task(pool: Pg
 /// PICK-044, PICK-047, D-4187: on an emergency job whose window task runs before `jobs`' timer on a
 /// worker 20 minutes late, the backup's pick and 60 minutes start at the worker's now, never at
 /// the past due time.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_044_a_late_window_task_starts_the_emergency_backup_now(pool: PgPool) {
     emergency_lapses(pool, (true, false), 20).await;
 }
@@ -433,7 +544,7 @@ async fn pick_044_a_late_window_task_starts_the_emergency_backup_now(pool: PgPoo
 /// PICK-019, PICK-047: a notice sent after `jobs`' backstop returned the job answers `MovedOn` and
 /// lapses the pick: it expires, the backup's pick starts at the send, and one `pick_moved` event
 /// (no `pick_lapsed`) is queued at the job's version after the move.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_047_a_notice_after_the_backstop_moves_to_the_backup(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (job, pick) = picked(&mut db, (false, true), ts(DAY)).await;
@@ -455,7 +566,7 @@ async fn pick_047_a_notice_after_the_backstop_moves_to_the_backup(pool: PgPool) 
 
 /// PICK-019, PICK-047: a normal pick lapses the same when `jobs`' backstop returned the job first,
 /// and a late worker starts the backup's window at its own now, never in the past.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_047_a_late_worker_after_the_backstop_starts_the_backup_now(pool: PgPool) {
     let (job, pick, _, due) = normal_window(&pool, true).await;
     let mut db = pool.acquire().await.expect("db");
@@ -477,7 +588,7 @@ async fn pick_047_a_late_worker_after_the_backstop_starts_the_backup_now(pool: P
 }
 
 /// PICK-047, CON-028: an opted-out homeowner gets no text, while the pick still moves.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_047_an_opted_out_homeowner_gets_nothing_at_the_window_end(pool: PgPool) {
     let (job, _, _, due) = normal_window(&pool, true).await;
     let mut db = pool.acquire().await.expect("db");
@@ -496,7 +607,7 @@ async fn pick_047_an_opted_out_homeowner_gets_nothing_at_the_window_end(pool: Pg
 }
 
 /// PICK-019: the end of a window that restarted later does nothing; the pick keeps waiting.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_019_a_restarted_window_end_does_nothing(pool: PgPool) {
     let (job, pick, first, due) = normal_window(&pool, true).await;
     let mut db = pool.acquire().await.expect("db");
@@ -512,4 +623,30 @@ async fn pick_019_a_restarted_window_end_does_nothing(pool: PgPool) {
     assert_eq!(pick_status(&mut db, pick).await, "awaiting_confirm");
     assert_eq!(waiting(&mut db, job).await, vec![(business(1), ts(DAY))]);
     assert!(events(&mut db, pick, "pick_moved").await.is_empty());
+}
+
+/// L-3350 (PICK-044, PICK-047, QH-005, D-7580): an emergency pick's window ends at 8:31 p.m. and
+/// moves to the backup, whose notice is held to 8 a.m.: its wait counts from 8 a.m., so it still
+/// waits all night and the next morning.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3350_a_backup_picked_at_night_waits_from_8_am(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (job, pick) = picked(&mut db, (true, true), ts("2026-11-03T02:30:00Z")).await;
+    let sent = ts("2026-11-03T02:31:00Z");
+    let none = notice_sent(&mut db, pick, sent, ConfirmSettings::default()).await;
+    assert_eq!(none, Ok(None));
+    let moved_at = sent + SignedDuration::from_mins(60);
+    let clock = Arc::new(ManualClock::new(moved_at));
+    let registry = registry(clock.clone());
+    run_due(&pool, &registry, &clock).await;
+    let backup = vec![(business(2), moved_at)];
+    assert_eq!(waiting(&mut db, job).await, backup);
+    let opens = ts("2026-11-03T15:00:00Z");
+    let row = current(&mut db, job).await.expect("job");
+    assert_eq!(row.timer_from, opens, "from 8 a.m.");
+    clock.set(opens);
+    run_due(&pool, &registry, &clock).await;
+    assert_eq!(waiting(&mut db, job).await, backup, "not lapsed at night");
+    let row = current(&mut db, job).await.expect("job");
+    assert_eq!(row.status.code(), "awaiting_confirm");
 }

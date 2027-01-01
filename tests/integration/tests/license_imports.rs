@@ -13,14 +13,14 @@
 //! a business's own names and drops every contact column; and that imported rows cannot be
 //! rewritten. All names and numbers are fake.
 
-use askhava_integration::set_app_role;
-use askhava_licensing::api::{
+use jiff::civil::{Date, date};
+use jiff::{SignedDuration, Timestamp};
+use laftly_integration::set_app_role;
+use laftly_licensing::api::{
     CityListStanding, CityRecord, DailyCheck, Freshness, ImportError, ImportSummary, check_license,
     city_standing, import_city_list, import_roc_list, parse_roc_list, read_back,
     roc_check_allows_card,
 };
-use jiff::civil::{Date, date};
-use jiff::{SignedDuration, Timestamp};
 use sqlx::PgPool;
 use sqlx::pool::PoolConnection;
 use sqlx::types::Uuid;
@@ -62,12 +62,12 @@ fn any_age() -> Freshness {
 
 async fn app(pool: &PgPool) -> PoolConnection<sqlx::Postgres> {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
 /// The import records good rows with source and date, and skips and counts every malformed row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn daily_roc_import_records_rows_and_counts_malformed_ones(pool: PgPool) {
     let mut conn = app(&pool).await;
     let day = date(2026, 10, 30);
@@ -110,7 +110,7 @@ async fn daily_roc_import_records_rows_and_counts_malformed_ones(pool: PgPool) {
 }
 
 /// The class and issue year come from the state record, never typed (LIC-006, LIC-027).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn read_back_gives_classes_and_since_year_from_the_record(pool: PgPool) {
     let mut conn = app(&pool).await;
     assert_eq!(
@@ -136,7 +136,7 @@ async fn read_back_gives_classes_and_since_year_from_the_record(pool: PgPool) {
 
 /// An ROC-licensed card goes only after an Active, fresh latest check of its covering license
 /// (CARD-015, LIC-007).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn card_needs_latest_daily_check_active(pool: PgPool) {
     let mut conn = app(&pool).await;
     let check = check_license(&mut conn, BUSINESS, "ROC900001").await;
@@ -197,13 +197,13 @@ async fn card_needs_latest_daily_check_active(pool: PgPool) {
 
 /// An empty or mostly malformed list is refused and the previous list stays the latest (LIC-008);
 /// a repeated number and class with conflicting statuses keeps the stricter one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn truncated_lists_are_refused_and_conflicts_keep_the_stricter_status(pool: PgPool) {
     let mut conn = app(&pool).await;
     import_roc_list(&mut conn, date(2026, 10, 29), ROC_DAY_1)
         .await
         .expect("day 1");
-    let header_only = format!("{}\n", askhava_licensing::api::ROC_HEADER);
+    let header_only = format!("{}\n", laftly_licensing::api::ROC_HEADER);
     for (day, text) in [
         (30, header_only.as_str()),
         (
@@ -244,7 +244,7 @@ async fn truncated_lists_are_refused_and_conflicts_keep_the_stricter_status(pool
 
 /// A clean list under half the previous list's rows is refused, so a truncated download never
 /// turns every missing business `not_listed`; exactly half is kept (LIC-008, D-905).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_list_under_half_the_previous_one_is_refused(pool: PgPool) {
     let mut conn = app(&pool).await;
     import_roc_list(&mut conn, date(2026, 10, 29), ROC_DAY_1)
@@ -282,7 +282,7 @@ async fn a_list_under_half_the_previous_one_is_refused(pool: PgPool) {
 }
 
 /// The city list keeps names for matching, skips a row without a business name (LIC-010, LIC-011).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn city_list_matches_own_names_for_verification(pool: PgPool) {
     let mut conn = app(&pool).await;
     let us = CityRecord {
@@ -322,7 +322,7 @@ async fn city_list_matches_own_names_for_verification(pool: PgPool) {
 }
 
 /// Imported rows and checks are append-only for the app role.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn imported_rows_cannot_be_rewritten(pool: PgPool) {
     let mut conn = app(&pool).await;
     import_roc_list(&mut conn, date(2026, 10, 30), ROC_DAY_1)
@@ -344,4 +344,141 @@ async fn imported_rows_cannot_be_rewritten(pool: PgPool) {
     ] {
         assert!(sqlx::query(sql).execute(&mut *conn).await.is_err(), "{sql}");
     }
+}
+
+/// LIC-007, L-0928: a padded Suspended row beside an Active one keeps the stricter status.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_padded_suspended_row_is_recorded_inactive(pool: PgPool) {
+    let mut conn = app(&pool).await;
+    let list = "license_number,class,status,issued_on\n\
+        ROC900020,R-37,Active,\nROC900020,R-37, Suspended ,\n";
+    let done = import_roc_list(&mut conn, date(2026, 10, 30), list).await;
+    assert_eq!(done.map(|d| (d.recorded, d.skipped)), Ok((1, 1)));
+    let check = check_license(&mut conn, BUSINESS, "ROC900020").await;
+    assert_eq!(check, Ok(DailyCheck::Inactive));
+}
+
+/// LIC-010, L-0927: a NUL byte in any name or number of a city row skips and counts that row alone.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_city_row_with_a_nul_byte_never_stops_the_import(pool: PgPool) {
+    let mut conn = app(&pool).await;
+    let bad = "CL-1,Fake\0Pools,,,\nCL-2,Fake Vents,\0,,\nCL-3,Fake Doors,,Pat\0Example,\n\
+               CL\0-4,Fake Fences,,,\n";
+    let good = "CL-5,Fake One,,,\nCL-6,Fake Two,,,\nCL-7,Fake Three,,,\nCL-8,Fake Four,,,\n";
+    let list = format!("{}\n{bad}{good}", laftly_licensing::api::CITY_HEADER);
+    let done = import_city_list(&mut conn, date(2026, 10, 30), &list).await;
+    assert_eq!(done.map(|d| (d.recorded, d.skipped)), Ok((4, 4)));
+}
+
+/// L-2026: how often this connection ran an insert into `table`.
+async fn inserts(conn: &mut sqlx::PgConnection, table: &str) -> i64 {
+    sqlx::query_scalar(
+        "SELECT COALESCE(sum(generic_plans + custom_plans), 0)::bigint \
+         FROM pg_prepared_statements WHERE statement LIKE 'INSERT INTO licensing.' || $1 || '%'",
+    )
+    .bind(table)
+    .fetch_one(conn)
+    .await
+    .expect("statements")
+}
+
+/// LIC-006, LIC-007, L-2026: a long ROC list goes in a thousand rows a statement and is stored row
+/// for row as written: number, class, stricter status, date or none; repeats and bad rows counted.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_long_roc_list_is_stored_exactly_in_few_statements(pool: PgPool) {
+    let mut conn = app(&pool).await;
+    let mut text = format!("{}\nROC1,R-37\n", laftly_licensing::api::ROC_HEADER);
+    let mut want = Vec::new();
+    for n in 0..2_001 {
+        let number = format!("ROC{:06}", 910_000 + n);
+        let (said, status) = [("Active", "active"), ("Expired", "inactive")][n % 2];
+        let issued = (n % 3 == 0).then(|| format!("2015-06-{:02}", 1 + n % 30));
+        let date = issued.clone().unwrap_or_default();
+        text.push_str(&format!("{number},\"R-39R Fake, {n}\",{said},{date}\n"));
+        if n == 1_000 {
+            text.push_str(&format!(
+                "{number},\"R-39R Fake, {n}\",Revoked,2001-01-01\n"
+            ));
+            want.push((
+                number,
+                format!("R-39R FAKE, {n}"),
+                "inactive".to_owned(),
+                Some("2001-01-01".to_owned()),
+            ));
+        } else {
+            want.push((
+                number,
+                format!("R-39R FAKE, {n}"),
+                status.to_owned(),
+                issued,
+            ));
+        }
+    }
+    let day = date(2026, 10, 30);
+    let done = import_roc_list(&mut conn, day, &text)
+        .await
+        .expect("import");
+    assert_eq!((done.recorded, done.skipped), (2_001, 2));
+    let got: Vec<(String, String, String, Option<String>)> = sqlx::query_as(
+        "SELECT license_number, class_code, status, issued_on::text FROM licensing.agency_record \
+         WHERE source = 'roc' AND list_date = '2026-10-30' ORDER BY license_number",
+    )
+    .fetch_all(&mut *conn)
+    .await
+    .expect("rows");
+    assert!(got == want, "every row as written");
+    assert_eq!(inserts(&mut conn, "agency_record").await, 3);
+}
+
+/// LIC-010, LIC-011, L-2026: the same for the city list, whose repeated rows are all kept and whose
+/// missing fields stay missing.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_long_city_list_is_stored_exactly_in_few_statements(pool: PgPool) {
+    type Row = (
+        Option<String>,
+        String,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+    );
+    let mut conn = app(&pool).await;
+    let mut text = format!("{}\nCL-1,,,,\n", laftly_licensing::api::CITY_HEADER);
+    let mut want: Vec<Row> = Vec::new();
+    for n in 0..1_001 {
+        let given = |every: usize, text: String| (n % every == 0).then_some(text);
+        let row = (
+            given(2, format!("CL-{n}")),
+            format!("Fake Co {:04}", n / 2),
+            given(3, format!("Sample {n}")),
+            given(5, "Pat Example".to_owned()),
+            given(7, "2019-06-01".to_owned()),
+        );
+        let cell = |cell: &Option<String>| cell.clone().unwrap_or_default();
+        let (number, name, trade, owner, issued) = &row;
+        let cells = [
+            &cell(number),
+            name,
+            &cell(trade),
+            &cell(owner),
+            &cell(issued),
+        ];
+        text.push_str(&format!("{}\n", cells.map(String::as_str).join(",")));
+        want.push(row);
+    }
+    let day = date(2026, 10, 30);
+    let done = import_city_list(&mut conn, day, &text)
+        .await
+        .expect("import");
+    assert_eq!((done.recorded, done.skipped), (1_001, 1));
+    let mut got: Vec<Row> = sqlx::query_as(
+        "SELECT license_number, business_name, trade_name, owner_name, issued_on::text \
+         FROM licensing.city_license_entry WHERE source = 'city' AND list_date = '2026-10-30'",
+    )
+    .fetch_all(&mut *conn)
+    .await
+    .expect("rows");
+    got.sort();
+    want.sort();
+    assert!(got == want, "every row as written");
+    assert_eq!(inserts(&mut conn, "city_license_entry").await, 2);
 }

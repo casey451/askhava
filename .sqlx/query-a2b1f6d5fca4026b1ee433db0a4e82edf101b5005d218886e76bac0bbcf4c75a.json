@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT pg_stat_force_next_flush()::text AS done",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "done",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "a2b1f6d5fca4026b1ee433db0a4e82edf101b5005d218886e76bac0bbcf4c75a"
+}

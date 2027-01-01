@@ -10,28 +10,28 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use askhava_businesses::api::AccountStatus;
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{Environment, Guarded, MIGRATOR, ManualClock};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
-use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_messaging::api::OPTOUT_FOLLOWUP_KIND;
-use askhava_ops::api::Actor;
-use askhava_picks::api::record_terms_line;
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
-    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, parse_quote,
-    send_cards, submit_quote,
-};
-use askhava_server::inbound_text::{INBOUND_PATH, Webhooks, routes};
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::AccountStatus;
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{Environment, Guarded, MIGRATOR, ManualClock};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
+use laftly_jobs::api::{JobStatus, move_to, record_job_facts};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_messaging::api::OPTOUT_FOLLOWUP_KIND;
+use laftly_ops::api::Actor;
+use laftly_picks::api::record_terms_line;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
+    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, parse_quote,
+    send_cards, submit_quote,
+};
+use laftly_server::inbound_text::{INBOUND_PATH, Webhooks, routes};
 use secrecy::SecretString;
 use sha1::Sha1;
 use sqlx::PgPool;
@@ -51,7 +51,7 @@ fn now() -> Timestamp {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x43), &key(0x53), &url).expect("vault")
 }
 
@@ -147,30 +147,41 @@ async fn ready(pool: &PgPool, trades: &[&str], terms: bool) -> (Uuid, Vec<Uuid>)
     load_embedded(&mut db).await.expect("catalog");
     let mut jobs = Vec::new();
     for trade in trades {
-        let at = first.received_at;
-        let start = JobStart {
-            conversation: id,
-            words: FIRST,
-            emergency: false,
-            trade,
-            at,
-        };
-        let Ok(Opened::Created(job)) = begin_job(&mut db, &start).await else {
-            panic!("a new job");
-        };
-        let types = ["AC not cooling".to_owned()];
-        record_job_facts(&mut db, job, "hvac_repair", &types)
-            .await
-            .expect("job facts");
-        let open = (JobStatus::Intake, JobStatus::Open);
-        assert!(matches!(
-            move_to(&mut db, job, open, at, Actor::System).await,
-            Ok(Guarded::Applied(()))
-        ));
-        quoted(&mut db, job, (at, terms)).await;
+        let job = ready_job(&mut db, id, trade, first.received_at, terms).await;
         jobs.push(job);
     }
     (her, jobs)
+}
+
+/// Associate a quoted job in the caller's transaction.
+async fn ready_job(
+    db: &mut sqlx::PgConnection,
+    id: Uuid,
+    trade: &str,
+    at: Timestamp,
+    terms: bool,
+) -> Uuid {
+    let start = JobStart {
+        conversation: id,
+        words: FIRST,
+        emergency: false,
+        trade,
+        at,
+    };
+    let Ok(Opened::Created(job)) = begin_job(db, &start).await else {
+        panic!("a new job");
+    };
+    let types = ["AC not cooling".to_owned()];
+    record_job_facts(db, job, "hvac_repair", &types)
+        .await
+        .expect("job facts");
+    let open = (JobStatus::Intake, JobStatus::Open);
+    assert!(matches!(
+        move_to(db, job, open, at, Actor::System).await,
+        Ok(Guarded::Applied(()))
+    ));
+    quoted(db, job, (at, terms)).await;
+    job
 }
 
 /// A fake business able to take an AC repair job in Lake Havasu City.
@@ -255,11 +266,17 @@ async fn quoted(db: &mut sqlx::PgConnection, job: Uuid, (at, terms): (Timestamp,
 
 /// The one text value `v` of `sql` (one row), run through `query_to_xml`.
 async fn value(pool: &PgPool, sql: String) -> String {
+    let mut db = pool.acquire().await.expect("connection");
+    value_on(&mut db, sql).await
+}
+
+/// Observe the backend and lock state on a specific fixture connection.
+async fn value_on(db: &mut sqlx::PgConnection, sql: String) -> String {
     let v = sqlx::query_scalar!(
         r#"SELECT coalesce((xpath('/row/v/text()', query_to_xml($1::text, false, true, '')))[1]::text, '') AS "v!""#,
         sql
     )
-    .fetch_one(pool)
+    .fetch_one(db)
     .await
     .expect("value");
     v.replace("&lt;", "<")
@@ -364,4 +381,55 @@ async fn td_pick_75_a_911_word_picks_nothing(pool: PgPool) {
     let sid = text(&pool, 2, "1 YES i smell gas").await;
     assert!(picks(&pool, jobs[0]).await.is_empty());
     assert!(wrote_again(&pool, &sid).await);
+}
+
+/// D-1614, L-1926: an opted-out answer must see the second eligible job
+/// committed by the homeowner lock holder before choosing any quote.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn opted_out_pick_waits_for_the_second_job(pool: PgPool) {
+    use laftly_intake::api::{answer_opted_out_pick, conversations_of_contact};
+
+    let (her, jobs) = ready(&pool, &["plumbing"], true).await;
+    text(&pool, 1, "STOP").await;
+    let mut writer = pool.begin().await.expect("writer");
+    let requests = conversations_of_contact(&mut writer, her)
+        .await
+        .expect("request");
+    let second = ready_job(
+        &mut writer,
+        requests[0],
+        "electrical",
+        first_text(her).received_at,
+        true,
+    )
+    .await;
+    let mut reader = pool.begin().await.expect("reader");
+    let pid: i32 = value_on(&mut reader, "SELECT pg_backend_pid() AS v".to_owned())
+        .await
+        .parse()
+        .expect("reader pid");
+    let blocked =
+        format!("SELECT count(*) AS v WHERE pg_backend_pid() = ANY(pg_blocking_pids({pid}))");
+    let picked = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        let answer = answer_opted_out_pick(&mut reader, her, "1 YES", now());
+        tokio::pin!(answer);
+        let wait = async {
+            while value_on(&mut writer, blocked.clone()).await != "1" {
+                tokio::task::yield_now().await;
+            }
+        };
+        tokio::select! {
+            early = &mut answer => panic!("answer did not wait for the homeowner: {early:?}"),
+            () = wait => {}
+        }
+        writer.commit().await.expect("publish second job");
+        answer.await.expect("answer")
+    })
+    .await
+    .expect("answer waited for the second job");
+    reader.commit().await.expect("complete answer");
+    assert_eq!(picked, Some(laftly_picks::api::OptedOutYes::Nothing));
+    for job in [jobs[0], second] {
+        assert!(picks(&pool, job).await.is_empty());
+    }
 }

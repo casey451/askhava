@@ -9,7 +9,7 @@ The principles every task in this build must follow. Written in kit step K1 (`BU
 ## 1. Order of authority
 
 - Items 1 to 6 (rule zero, the changes file, the v9.3 blueprint, the twin, everything else, and the conflict rule): `docs/sources.md` "Order of authority" (owner); short copy in root `CLAUDE.md` "Order of authority"; how the order changes: `docs/governance.md` section 4.
-- **Open questions** are decided by the order of authority (changes file, then v9.3, then other sources). Where all are silent, pick the option that is legally safest, then simplest to change later, then smallest in scope, and never one that breaks §2 of the brief. (`BUILD_BRIEF.md:537`)
+- **Open questions** are decided by the order of authority (Casey's newest dated words, then the changes file, then v9.3, then other sources). Where all are silent, do what a normal customer or business would expect, unless a named law, a written vendor rule (card processor, text carrier), physical safety, or protecting someone's money or private details forbids it; cite the law or rule, and with no citation make no restriction; between equal options pick the simplest to change later, then the smallest in scope, and never one that breaks §2 of the brief. (`BUILD_BRIEF.md:537`)
 
 ## 2. Superseded rules (never build the old value)
 
@@ -49,7 +49,7 @@ Gate items and other pre-launch requirements:
 
 **License rules (per category).**
 - Each category stores its license rule (none, ROC class or other state agency); adding or switching off a category is a settings change. (LIC-001, LIC-002)
-- ROC classes are checked from the ROC's daily lists plus a live lookup at each pick, and the lists are for verification only, never recruiting. (LIC-007, LIC-010)
+- ROC classes are checked from the ROC's daily lists plus a live lookup at each pick (**the live lookup is not connected yet**: a pick uses the daily lists today, T943), and the lists are for verification only, never recruiting. (LIC-007, LIC-010)
 - License class comes from the state record at sign-up, never typed by the business, except an attested pest-management license. (LIC-006, LIC-047)
 - Eligibility is re-checked at the pick and again at Confirm. (PICK-020)
 - A misread license page never changes a verified status; a category not confirmed stays off, and the AI never guesses a license class. (LIC-008, AI-017)
@@ -58,13 +58,13 @@ Gate items and other pre-launch requirements:
 **Routing fixed by law.**
 - Pest control and pre-emergent or advertised weed control only to Arizona Department of Agriculture licensees; pest control is **never advertised**. (LIC-012, LIC-047, WEB-010; `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:203`)
 - Alarms only to Board-certified alarm businesses with an ROC low-voltage class; home inspections only to Board-certified inspectors; septic pumping only to ADEQ-licensed septage haulers. (LIC-013, LIC-015, LIC-016)
-- Moves leaving Arizona refused; home watch and turnover cleaning never include rent collection, tenant-finding or leasing; garage doors and junk removal off at launch. (LIC-017, LIC-018, LIC-005)
+- Moves leaving Arizona refused; home watch and turnover cleaning never include rent collection, tenant-finding or leasing; junk removal on for bulky items and cleanouts, never weekly trash or dumpsters; garage doors on, to R-60, R-7 and general-class licensees only (D-7629), a handyman only for a plug-in opener swap (D-7732). (LIC-017, LIC-018, LIC-005)
 
 **Handyman** (A.R.S. 32-1121): construction-type quotes under $1,000 total with no permit; no split-job check (D-2407); gas, hardwired smoke alarms, fire sprinklers and permit-type jobs never go to handymen; every card shows "Not a licensed contractor. Only for jobs under $1,000 total with no permit."; each quote certified as the full-job price. (LIC-019 to LIC-025)
 
-**Fees.** A fixed, published **introduction fee by job size**: never a percentage, never called a commission, charged at confirmation, never adjusted to the final bill; fallback is a flat-fee-per-job-type switch. (FEE-001, FEE-002, FEE-006, FEE-007, WORD-004)
+**Fees.** A published **introduction fee**: 7% of the chosen quote, $25 minimum, $299 maximum, never called a commission, charged at confirmation, never adjusted to the final bill. (FEE-001, FEE-002, FEE-006, WORD-004)
 
-**Terms.** Homeowners 18 or older, no arbitration clause, no class waiver; accepted only at the pick and logged with time, version and request ID; texting in is the opt-in, and no reply is asked for (D-419, D-420). Business terms state refund triggers exactly as coded (a test checks them), non-discrimination and the card authorization. (TERMS-002, TERMS-001, TERMS-033, CON-004, CON-005, TERMS-005, TERMS-006, TERMS-007)
+**Terms.** Homeowners 18 or older, no arbitration clause, no class waiver; accepted only at the pick and logged with time, version and request ID; texting in is the opt-in, and no reply is asked for (D-419, D-420). Business terms state refund triggers exactly as coded (a test checks the reasons and numbers; **one trigger is not connected yet**: the refund when a homeowner cancels before talking to the business is written but nothing calls it, T680), non-discrimination and the card authorization. (TERMS-002, TERMS-001, TERMS-033, CON-004, CON-005, TERMS-005, TERMS-006, TERMS-007)
 
 **Copy and claims** (owners: docs/spec/wording.md and the IDs named):
 - "Laftly is not a contractor and does not perform, bid on or supervise work." (WORD-002)
@@ -73,10 +73,10 @@ Gate items and other pre-launch requirements:
 - Laftly is not a person: service voice, and a truthful answer when asked. (WORD-008, WORD-009)
 - Business-side claims carry a source cited on the page or are dropped. (WORD-012; `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:193`)
 - The safety text stays generic and says Laftly is not an emergency service. (INT-004, TERMS-003)
-- "Your number is never shared" plus "Your first name and address go only to the business you pick." (WORD-007, PRIV-020)
+- "Only the business you pick gets your contact info, after it accepts." (WORD-007, PRIV-020)
 - License line: "ROC #___ showed Active on the ROC website when we checked on [date]. Check it yourself." (LIC-026)
 - Fee, STOP/HELP and privacy lines also in Spanish wherever Spanish copy markets the service. (WORD-013)
-- Stripe account description, "Quote-request service for homeowners. The business the homeowner chooses pays a set introduction fee." (WORD-015)
+- Stripe account description, "Quote-request service for homeowners. The business the homeowner chooses pays an introduction fee." (WORD-015)
 - Homeowner terms: the independent-business statement, a warranty disclaimer and liability limited to $100. (TERMS-004)
 - A receipt is emailed for every charge, and the charge description names the job number. (FEE-031)
 
@@ -87,8 +87,8 @@ Gate items and other pre-launch requirements:
 - **Until zero retention is signed:** photos reach cards only after metadata stripping and the on-server check, and never any AI (D-432); without the D-412 switch, plain-code scrubbing, keyword rules and the question bank only. (CARD-013, AI-016, PRIV-014, AI-008)
 - The build's Claude plan and the app's zero-retention Console organization are separate accounts. (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:307`)
 - The `ai` module never sees unscrubbed text; the weekly AI summary takes counts only. (AI-004, AI-014)
-- **Contact vault:** no homeowner contact detail leaves it except on a confirmed, paid pick or a recorded $0 fee decision, and the homeowner's phone is never given to the business. (PRIV-005, PICK-022, PICK-023)
-- **Privacy policy:** the no-sharing statement, the CalOPPA and CTIA contents and the AI disclosure; never says numbers or opt-ins are shared, sold or transferred. (TERMS-008, TERMS-009, TERMS-010, AI-018)
+- **Contact vault:** no homeowner contact detail leaves it except on a confirmed, paid pick or a recorded $0 fee decision, and the homeowner's phone goes only to the business she picks, only when she chose phone. (PRIV-005, PICK-018, PICK-022, PICK-023)
+- **Privacy policy:** the no-sharing statement, the CalOPPA and CTIA contents and the AI disclosure; never says texting permission is shared, sold or transferred, and says a phone number goes only to the one business the customer picks, when they chose phone. (TERMS-008, TERMS-009, TERMS-010, AI-018)
 - **Photos:** optional, location data stripped, none on a card until the homeowner confirms it shows no person (CARD-014, INT-044), not sent to the AI unless needed. (PRIV-013, PRIV-014, CARD-014, AI-016)
 - Never collect SSNs, driver's licenses or tax ID images. (PRIV-012)
 - Retention and logging: §10 and §9.
@@ -161,10 +161,10 @@ From the AI legal-research memos (Memo 1 Part V.B and R-14, Memo 4 Part F), adop
 3. No choosing for the homeowner: no auto-assign, ranking, "recommended" label, or sorting by price or score.
 4. No price advice: no estimates, re-bid or "beat this price" requests, and no showing one business another's amount (PICK-026 stays coarse, or goes).
 5. No scheduling of work, multi-trade bundling or materials selection.
-6. No percentage fees and no fee tied to the final bill.
+6. No fee tied to the final bill: the 7% is of the quote.
 7. No requests from outside sources without disclosure; no buying or selling of request data.
 8. No introduction fee on any inspection tied to a home sale, purchase or refinance: it is a fee-free job type (LIC-015, FEE-045, RESPA section 8, D-376, D-403, D-477).
 9. Pest control only for businesses that attest to a Department of Agriculture license, with every pest card saying it isn't independently verified (LIC-012, LIC-047, LIC-048; Casey's D-417, `docs/decisions.md:559`, replaces the written-answer hold).
 10. No recruiting texts or calls to businesses (BIZ-048, A.R.S. 44-1282 and 44-1272, D-374, `docs/decisions.md:504`).
 11. No town outside Arizona (INT-022, D-382, `docs/decisions.md:512`).
-12. AI-written words only inside AI-019: reworded intake questions and the job card and project file the homeowner sees and approves before they go; never a diagnosis, price, safety call or business recommendation; AI quote summaries stay off unless Casey turns them on with the label and the policy line (AI-019, PICK-003, D-373, D-430, `docs/decisions.md:584`, which rests on legal Memo 4's points: no diagnosing or pricing in Ask Hava's words, homeowner approval of the card).
+12. AI-written words only inside AI-019: reworded intake questions and the job card and project file the homeowner sees and approves before they go; never a diagnosis, price, safety call or business recommendation; AI quote summaries stay off unless Casey turns them on with the label and the policy line (AI-019, PICK-003, D-373, D-430, `docs/decisions.md:584`, which rests on legal Memo 4's points: no diagnosing or pricing in Laftly's words, homeowner approval of the card).

@@ -1,37 +1,37 @@
-//! The quote cards on the served quote page (T393, IC-71; PICK-041, PICK-040, PICK-010, LIC-024,
-//! LIC-026, LIC-034, LIC-038, LIC-047, BIZ-052; D-2206, D-3080, D-3134, D-3642 to D-3645).
+//! Builds the card shown with each quote: name, price, license lines, review links and facts.
 //!
-//! [`quote_cards`] builds the card of each shown quote (not withdrawn, not unavailable): one read
-//! of the public names (`businesses::api::public_names`), the license facts of the job's category
-//! (`licensing::api::card_facts`) turned into lines in the page's language, with a no-license
-//! card's handyman tick and insurance answer read here from `businesses::api` (licensing never
-//! calls `businesses`), the quote's PICK-040 facts (`quotes::api::stored_facts`) and
-//! `quotes::api::shown_card`, which adds the Google and Yelp links, the after-hours line and the
-//! "Updated <time>" line. A business `public_names` leaves out shows [`CARD_FALLBACK_NAME`] (D-3642),
-//! never a name from anywhere else. A quote with no stored facts, or a job with no stored
-//! category, gets no card and keeps the page's number and Pick button (D-3134, D-3643). A pest
-//! card leads with the LIC-047 attested line (D-3644). A no-license card the latest city list
-//! does not match drops the city-license line (D-3646). No homeowner detail and no business phone
-//! or address is read here (PICK-010).
+//! Each read covers every quote on the page at once, so more quotes cost no more statements.
+//! Never break: a business with no public name shows [`CARD_FALLBACK_NAME`], never a name from
+//! elsewhere. No business phone or address is read. A quote without stored facts keeps its number,
+//! price and Pick button and shows no card. A city license the latest city list doesn't match is not
+//! shown.
+//! Requirements: PICK-002, PICK-010, PICK-040, PICK-041, LIC-024, LIC-026, LIC-034, LIC-038, LIC-047,
+//! BIZ-052.
 
-use askhava_businesses::api::{Insurance, Known, business_names, holding, public_names};
-use askhava_jobs::api::job_facts;
-use askhava_licensing::api::{
-    Agency, CardFacts, CardLanguage, CardLine, CityRecord, HANDYMAN_CARD_LINE, Issuer,
-    LicenseFacts, card_facts, licensed_lines, no_license_lines,
+use std::collections::HashMap;
+
+use laftly_businesses::api::{
+    Insurance, business_names_of, businesses as businesses_of, handymen, public_names,
 };
-use askhava_quotes::api::{CardSource, shown_card, stored_facts};
+use laftly_jobs::api::job_facts;
+use laftly_licensing::api::{
+    Agency, CardFacts, CardLanguage, CardLine, CityRecord, HANDYMAN_CARD_LINE, Issuer,
+    LicenseFacts, NoLicenseFacts, card_facts_of, licensed_lines, no_license_lines,
+};
+use laftly_quotes::api::{
+    CardSource, Price, ShownCard, quoted_prices, shown_cards, stored_facts_of,
+};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
 use crate::quote_page::Numbered;
 
-/// PICK-041, D-3642: the name a card shows, English then Spanish, for a business with no usable
+/// PICK-041: the name a card shows, English then Spanish, for a business with no usable
 /// public name.
 pub const CARD_FALLBACK_NAME: [&str; 2] =
     ["No business name given", "Este negocio no dio su nombre"];
 
-/// LIC-047, D-3644: the Arizona Department of Agriculture's license search.
+/// LIC-047: the Arizona Department of Agriculture's license search.
 const PEST_SEARCH_LINK: &str = "https://searchagriculture.az.gov/mastercontent/licsearch.aspx";
 
 /// LIC-047's words, `{number}` and `{brand}` filled; English in both languages, as LIC-024's.
@@ -47,16 +47,36 @@ pub(crate) struct CardsError;
 /// Each carded quote's number with its card lines, in page order.
 pub(crate) type Cards = Vec<(usize, Vec<CardLine>)>;
 
+/// The number, type and amount of each shown quote that has no card, in page order.
+pub(crate) type Prices = Vec<(usize, [String; 2])>;
+
 fn read<E>(_: E) -> CardsError {
     CardsError
 }
 
-/// PICK-041, PICK-040, BIZ-052, D-3134: the cards of `quotes` of `job` in `language`.
+/// PICK-002, PICK-041: the cards of `quotes` of `job` in `language`, each with its price, and the
+/// price in English of each shown quote that has no card.
 ///
 /// # Errors
 ///
 /// [`CardsError`] when a read fails.
-pub(crate) async fn quote_cards(
+pub(crate) async fn priced_cards(
+    db: &mut PgConnection,
+    job: Uuid,
+    quotes: &[Numbered],
+    language: CardLanguage,
+) -> Result<(Cards, Prices), CardsError> {
+    let cards = quote_cards(db, job, quotes, language).await?;
+    let prices = bare_prices(db, job, quotes, &cards).await?;
+    Ok((cards, prices))
+}
+
+/// PICK-041, PICK-040, BIZ-052: the cards of `quotes` of `job` in `language`.
+///
+/// # Errors
+///
+/// [`CardsError`] when a read fails.
+async fn quote_cards(
     db: &mut PgConnection,
     job: Uuid,
     quotes: &[Numbered],
@@ -74,88 +94,161 @@ pub(crate) async fn quote_cards(
     };
     let ids: Vec<Uuid> = shown.iter().map(|q| q.quote.business).collect();
     let names = public_names(db, &ids).await.map_err(read)?;
-    let mut cards = Vec::new();
-    for q in shown {
-        let business = q.quote.business;
-        let Some(facts) = stored_facts(db, job, business).await.map_err(read)? else {
-            continue;
-        };
+    let mut facts = stored_facts_of(db, job, &ids).await.map_err(read)?;
+    let carded: Vec<Uuid> = ids
+        .into_iter()
+        .filter(|id| facts.contains_key(id))
+        .collect();
+    let mut lines = license_lines(db, &carded, &category, language).await?;
+    let sources = carded.into_iter().filter_map(|business| {
         let business_name = names.iter().find(|(id, _)| *id == business).map_or_else(
             || CARD_FALLBACK_NAME[usize::from(language == CardLanguage::Spanish)].to_owned(),
             |(_, name)| name.clone(),
         );
-        let license_lines = license_lines(db, business, &category, language).await?;
         let source = CardSource {
             business_name,
-            license_lines,
-            facts,
+            license_lines: lines.remove(&business).unwrap_or_default(),
+            facts: facts.remove(&business)?,
         };
-        if let Some(card) = shown_card(db, (job, business), source)
-            .await
-            .map_err(read)?
-        {
-            cards.push((q.number, card.lines(language)));
-        }
-    }
-    Ok(cards)
+        Some((business, source))
+    });
+    let cards = shown_cards(db, job, sources.collect()).await;
+    let cards: HashMap<Uuid, ShownCard> = cards.map_err(read)?.into_iter().collect();
+    let numbered = shown.into_iter().filter_map(|q| {
+        let card = cards.get(&q.quote.business)?;
+        Some((q.number, card.priced_lines(language)))
+    });
+    Ok(numbered.collect())
 }
 
-/// LIC-024, LIC-026, LIC-034, LIC-038, LIC-047: `business`'s license lines for a job of
-/// `category`; none for a category the catalog does not hold.
+/// PICK-002: the type and amount lines, in English, of each shown quote of `job` that `cards`
+/// left without a card. No read when every shown quote has a card.
+async fn bare_prices(
+    db: &mut PgConnection,
+    job: Uuid,
+    quotes: &[Numbered],
+    cards: &Cards,
+) -> Result<Prices, CardsError> {
+    let mut bare = Vec::new();
+    for q in quotes.iter().filter(|q| !q.quote.unavailable) {
+        if !cards.iter().any(|(n, _)| *n == q.number) {
+            bare.push((q.number, q.quote.business));
+        }
+    }
+    if bare.is_empty() {
+        return Ok(Vec::new());
+    }
+    let prices = quoted_prices(db, job).await.map_err(read)?;
+    let priced = bare.into_iter().filter_map(|(number, business)| {
+        let price = prices.iter().find(|p| p.business == business)?;
+        Some((number, price.lines(false)?))
+    });
+    Ok(priced.collect())
+}
+
+/// PICK-002, PICK-017: the type and amount lines the pick review shows for `business`'s quote on
+/// `job`, in Spanish when `es`. When the quote still has the chosen `package`, the amount is that
+/// package's alone (PICK-053). None when the read fails or the quote is withdrawn.
+pub(crate) async fn review_price(
+    db: &mut PgConnection,
+    (job, business): (Uuid, Uuid),
+    package: Option<(String, u64)>,
+    es: bool,
+) -> Option<[String; 2]> {
+    let prices = quoted_prices(db, job).await.ok()?;
+    let mut quoted = prices.into_iter().find(|p| p.business == business)?;
+    if let (Some(Price::Tiers(tiers)), Some(package)) = (&mut quoted.price, package)
+        && tiers.contains(&package)
+    {
+        *tiers = vec![package];
+    }
+    quoted.lines(es)
+}
+
+/// LIC-024, LIC-026, LIC-034, LIC-038, LIC-047: the license lines of each of `businesses` for a job
+/// of `category`, by business; none for a category the catalog does not hold.
 async fn license_lines(
     db: &mut PgConnection,
-    business: Uuid,
+    businesses: &[Uuid],
     category: &str,
     language: CardLanguage,
-) -> Result<Vec<CardLine>, CardsError> {
-    let own = business_names(db, business).await.map_err(read)?;
-    let city = own.map(|n| CityRecord {
-        business_name: n.business_name,
-        trade_name: n.trade_name,
-        owner_name: None,
-        license_number: n.city_license_number,
+) -> Result<HashMap<Uuid, Vec<CardLine>>, CardsError> {
+    let mut own = business_names_of(db, businesses).await.map_err(read)?;
+    let asked = businesses.iter().map(|id| {
+        let city = own.remove(id).map(|n| CityRecord {
+            business_name: n.business_name,
+            trade_name: n.trade_name,
+            owner_name: None,
+            license_number: n.city_license_number,
+        });
+        (*id, city)
     });
-    match card_facts(db, business, category, city.as_ref())
-        .await
-        .map_err(read)?
-    {
-        None => Ok(Vec::new()),
-        Some(CardFacts::Licensed(list)) => licensed(&list, language),
-        Some(CardFacts::NoLicense {
-            mut facts,
-            city_listed,
-        }) => {
-            let parts = holding(db, business, Known::default())
-                .await
-                .map_err(read)?;
-            let record = askhava_businesses::api::business(db, business)
-                .await
-                .map_err(read)?;
-            facts.handyman = parts.holder.handyman;
-            facts.insurance = record.insurance.map(|i| i == Insurance::Yes);
-            let mut lines = no_license_lines(&facts, language).map_err(read)?;
-            if !city_listed {
-                lines.remove(usize::from(facts.handyman));
+    let asked: Vec<_> = asked.collect();
+    let Some(found) = card_facts_of(db, category, &asked).await.map_err(read)? else {
+        return Ok(HashMap::new());
+    };
+    let unlicensed: Vec<Uuid> = (found.iter())
+        .filter(|(_, facts)| matches!(facts, CardFacts::NoLicense { .. }))
+        .map(|(id, _)| *id)
+        .collect();
+    let handymen = handymen(db, &unlicensed).await.map_err(read)?;
+    let records = businesses_of(db, &unlicensed).await.map_err(read)?;
+    let mut lines = HashMap::with_capacity(found.len());
+    for (id, facts) in found {
+        let own = match facts {
+            CardFacts::Licensed(list) => licensed(list, language)?,
+            CardFacts::NoLicense {
+                mut facts,
+                city_listed,
+            } => {
+                facts.handyman = handymen.contains(&id);
+                let insurance = records.get(&id).ok_or(CardsError)?.insurance;
+                facts.insurance = insurance.map(|i| i == Insurance::Yes);
+                unlicensed_lines(&facts, city_listed, language)?
             }
-            Ok(lines)
-        }
-    }
-}
-
-/// LIC-026, LIC-034, LIC-037, LIC-047: each license's lines, a pest license led by its attested
-/// line with the Department's search link.
-fn licensed(list: &[LicenseFacts], language: CardLanguage) -> Result<Vec<CardLine>, CardsError> {
-    let mut lines = Vec::new();
-    for facts in list {
-        if facts.issuer == Issuer::Agency(Agency::PestManagement) {
-            lines.push(pest_line(&facts.number));
-        }
-        lines.extend(licensed_lines(facts, language).map_err(read)?);
+        };
+        lines.insert(id, own);
     }
     Ok(lines)
 }
 
-/// A11Y-004, D-3644, D-3646: whether `line` keeps its English words on a Spanish card (the
+/// LIC-024, LIC-038: a no-license card's lines, without the city-license line for a
+/// business the latest city list does not match.
+fn unlicensed_lines(
+    facts: &NoLicenseFacts,
+    city_listed: bool,
+    language: CardLanguage,
+) -> Result<Vec<CardLine>, CardsError> {
+    let mut lines = no_license_lines(facts, language).map_err(read)?;
+    if !city_listed {
+        lines.remove(usize::from(facts.handyman));
+    }
+    Ok(lines)
+}
+
+/// LIC-026, LIC-034, LIC-037, LIC-047: each license's lines, a pest license led by its attested
+/// line with the Department's search link.
+fn licensed(list: Vec<LicenseFacts>, language: CardLanguage) -> Result<Vec<CardLine>, CardsError> {
+    let mut lines = Vec::new();
+    for mut facts in list {
+        // LIC-026. The template already supplies the issuer. Keep the state's
+        // full identifier for every lookup and strip ROC only before digits here.
+        if facts.issuer == Issuer::Roc
+            && let Some(digits) = facts.number.strip_prefix("ROC")
+            && !digits.is_empty()
+            && digits.bytes().all(|b| b.is_ascii_digit())
+        {
+            facts.number = digits.to_owned();
+        }
+        if facts.issuer == Issuer::Agency(Agency::PestManagement) {
+            lines.push(pest_line(&facts.number));
+        }
+        lines.extend(licensed_lines(&facts, language).map_err(read)?);
+    }
+    Ok(lines)
+}
+
+/// A11Y-004: whether `line` keeps its English words on a Spanish card (the
 /// LIC-024 and LIC-047 lines), so the page marks it `lang="en"`.
 pub(crate) fn english_line(line: &CardLine) -> bool {
     line.text == HANDYMAN_CARD_LINE || line.link.as_deref() == Some(PEST_SEARCH_LINK)
@@ -165,9 +258,28 @@ pub(crate) fn english_line(line: &CardLine) -> bool {
 fn pest_line(number: &str) -> CardLine {
     let text = PEST_LINE
         .replace("{number}", number)
-        .replace("{brand}", askhava_core::api::brand().display_name());
+        .replace("{brand}", laftly_core::api::brand().display_name());
     CardLine {
         text,
         link: Some(PEST_SEARCH_LINK.to_owned()),
     }
+}
+
+/// LIC-026. ROC supplies the prefix on some records. Preserve leading zeroes
+/// and leave identifiers from other issuers alone.
+#[test]
+fn roc_label_appears_once_on_both_cards() {
+    let mut license = LicenseFacts {
+        issuer: Issuer::Roc,
+        number: "ROC012345".to_owned(),
+        checked_on: jiff::civil::date(2026, 10, 28),
+        since_year: None,
+    };
+    for language in [CardLanguage::English, CardLanguage::Spanish] {
+        let lines = licensed(vec![license.clone()], language).expect("ROC line");
+        assert!(lines[0].text.starts_with("ROC #012345 "));
+    }
+    license.issuer = Issuer::Agency(Agency::SeptageHauler);
+    let lines = licensed(vec![license], CardLanguage::English).expect("agency line");
+    assert!(lines[0].text.contains("#ROC012345 "));
 }

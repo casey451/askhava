@@ -112,11 +112,23 @@ def test_ops042_before_any_live_key() -> None:
     assert missing("Break-glass", glass) == []
 
 
+def test_the_roc_list_is_imported_before_sign_up_opens() -> None:
+    """D-7682, LIC-007: Gate C and the resume steps both ask for the first ROC list."""
+    phrases = ["- [ ] ROC list imported", "`licensing.list_import`", "source `roc`",
+               "before the business sign-up opens"]
+    assert missing("State license list", phrases) == []
+    resume = (ROOT / "docs" / "CONTINUE-HERE.md").read_text(encoding="utf-8")
+    steps = resume.split("## 7. Resuming the build", 1)[1].split("\n## ", 1)[0]
+    assert "ROC list imported" in steps
+    ready = (ROOT / "docs" / "build-readiness.md").read_text(encoding="utf-8")
+    assert "the ROC list imported on the live service" in ready
+
+
 def test_ops043_release_record() -> None:
     """TD-OPS-20, OPS-043, D-5585: the signed release record after an Opus review."""
     phrases = [
-        "release record that Casey signs off after an independent Opus security review of the release diff",
-        "protected `release` branch that only Casey moves to that SHA",
+        "release record that the owner signs off after an independent Opus security review of the release diff",
+        "protected `release` branch that only the owner moves to that SHA",
         "automatic source connection stays off",
         "`protect-main` ruleset has no bypass actors, including administrators",
         "linked from the handover pack",
@@ -143,7 +155,7 @@ CAMPAIGN = [
     "public screenshot or evidence link of the call-to-action page",
     "no placeholder is left unfilled",
     "The homeowner campaign is registered even if the business answer is no, except after a 30951 refusal",
-    "A 30951 answer or refusal means no registration and web-and-email mode, back to Casey",
+    "A 30951 answer or refusal means no registration and web-and-email mode, back to the owner",
     "Business texting stays off unless the filed answer is yes",
 ]
 
@@ -201,7 +213,7 @@ def test_key_inventory() -> None:
     for name in ["`VAULT_KEY`", "`VAULT_INDEX_KEY`", "`ID_SECRET`", "the photo-link key", "the export key",
                  "vendor keys"]:
         assert re.search(rf"\| {re.escape(name)}[^|]* \| [^|]+ \| paper \| [^|]+ \|", body), name
-    assert "Owner Casey" in body and "apart from the password manager" in body
+    assert "The owner holds every row" in body and "apart from the password manager" in body
 
 
 def test_brand_from_brand_file() -> None:

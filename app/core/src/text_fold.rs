@@ -1,12 +1,11 @@
 //! One normalization for every text screen, so a screen reads what a reader sees.
-//! Requirements: AI-020, AI-021, BIZ-022, CARD-008, OPS-005, PICK-007, PRIV-031. Decisions: D-7425.
 //!
-//! Each screen used to keep its own short list of look-alikes (three digit blocks here, two dashes
-//! there), so a spelling one list missed slipped past that screen. Every screen now reads text
-//! through these three steps instead: [`visible`] (NFKC with every invisible code point dropped),
-//! [`unify`] (every decimal digit, dash, curly apostrophe and full stop written in ASCII) and
-//! [`fold`] (accents dropped and lower-cased, the form whole-word lists are kept in).
-//! [`disguises`] gives the hostile spellings each screen's class-guard test feeds it.
+//! A screen with its own list of look-alikes misses the ones it does not list, so every screen
+//! reads text through these three steps: [`visible`] (NFKC with every invisible code point
+//! dropped), [`unify`] (every decimal digit, dash, curly apostrophe and full stop written in ASCII)
+//! and [`fold`] (accents dropped and lower-cased, the form whole-word lists are kept in).
+//! [`disguises`] gives the hostile spellings each screen's own test feeds it.
+//! Requirements: AI-020, AI-021, BIZ-022, CARD-008, OPS-005, PICK-007, PRIV-031.
 
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
@@ -57,7 +56,7 @@ const DASHES: &[char] = &[
 /// Whether `c` draws nothing: a format character (general category Cf, the tag block too) or
 /// another default-ignorable code point (the combining grapheme joiner, variation selectors,
 /// Hangul fillers, Mongolian free variation selectors). A screen drops them before it reads, so a
-/// word with one inside still reads as the word (AI-020, AI-021, D-814, D-1362, D-7425).
+/// word with one inside still reads as the word (AI-020, AI-021).
 #[must_use]
 pub fn is_invisible(c: char) -> bool {
     matches!(u32::from(c),
@@ -69,7 +68,7 @@ pub fn is_invisible(c: char) -> bool {
 }
 
 /// Whether `c` changes the order text is drawn in (the bidi embeddings, overrides, isolates and
-/// marks), so the words a reader sees are not in the order a screen reads them (BIZ-022, D-7425).
+/// marks), so the words a reader sees are not in the order a screen reads them (BIZ-022).
 #[must_use]
 pub fn is_bidi_control(c: char) -> bool {
     matches!(u32::from(c), 0x061C | 0x200E..=0x200F | 0x202A..=0x202E | 0x2066..=0x2069)
@@ -92,7 +91,7 @@ pub fn is_dash(c: char) -> bool {
 }
 
 /// Whether `label` can end a domain name: 2 to 24 letters of any script ("com", "рф", "موقع") or
-/// a punycode label ("xn--p1ai"), so a link screen is not ASCII-only (AI-021, PRIV-031, D-7425).
+/// a punycode label ("xn--p1ai"), so a link screen is not ASCII-only (AI-021, PRIV-031).
 #[must_use]
 pub fn is_top_label(label: &str) -> bool {
     let puny = label
@@ -106,7 +105,7 @@ pub fn is_top_label(label: &str) -> bool {
 
 /// `text` in NFKC (fullwidth and other compatibility forms as their plain letters, digits and
 /// signs) with every [`is_invisible`] code point dropped, before and after, so an invisible mark
-/// never splits a word and none is left over (AI-021, D-814, D-7425).
+/// never splits a word and none is left over (AI-021).
 #[must_use]
 pub fn visible(text: &str) -> String {
     text.chars()
@@ -117,8 +116,8 @@ pub fn visible(text: &str) -> String {
 }
 
 /// [`visible`], then every decimal digit as its ASCII digit, every dash and the minus sign as
-/// `-`, curly apostrophes as `'` and the ideographic full stop as `.` (AI-020, CARD-008, PRIV-031,
-/// D-6166, D-7425): "٩٢٨–５５５" reads "928-555".
+/// `-`, curly apostrophes as `'` and the ideographic full stop as `.` (AI-020, CARD-008, PRIV-031):
+/// "٩٢٨–５５５" reads "928-555".
 #[must_use]
 pub fn unify(text: &str) -> String {
     visible(text).chars().map(unify_char).collect()
@@ -136,7 +135,7 @@ fn unify_char(c: char) -> char {
 
 /// [`unify`], lower-cased, then accents (every combining mark left by a canonical decomposition)
 /// dropped: the form a whole-word list is kept in, so "LLÁMAME", "lla\u{301}mame" and "llamame"
-/// all read "llamame" (AI-019, BIZ-022, OPS-005, D-7425).
+/// all read "llamame" (AI-019, BIZ-022, OPS-005).
 #[must_use]
 pub fn fold(text: &str) -> String {
     unify(text)
@@ -150,7 +149,7 @@ pub fn fold(text: &str) -> String {
 /// the digits of other scripts, an invisible mark between every character, decomposed accents,
 /// and every dash, apostrophe and full stop swapped for a look-alike. Each one gives back `plain`'s
 /// [`fold`], so a screen that reads through [`fold`] or [`unify`] refuses all of them alike
-/// (`src/tests/text_fold.rs`, D-7425).
+/// (`src/tests/text_fold.rs`).
 #[must_use]
 pub fn disguises(plain: &str) -> Vec<String> {
     let mut out = vec![plain.chars().map(fullwidth).collect::<String>()];

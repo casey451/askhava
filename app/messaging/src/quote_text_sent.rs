@@ -1,23 +1,15 @@
-//! The last quote update a recipient was told about a job, when it reached her and the count it
-//! told (TXT-017, TXT-018, D-1190, D-4052, D-4064, D-5617, D-5639, D-5640).
+//! Finds the last quote update a homeowner really got, and the count it told them.
 //!
-//! [`last_quote_text`] reads the newest `first_quote` or `quote_update` outbox row to a recipient
-//! whose `subject_ids` hold the job, and the newest `update.first_quote` or `update.quote_update`
-//! email row (T730's update emails) to her about it, for the quote-count update sender (T583) to
-//! measure TXT-017's 3 hours from. Newer is by queue time (a text's `created_at`, an email's
-//! `queued_at`); on a tie (`Both`: one transaction queued the pair) the text wins. A text's time
-//! is its first Twilio `delivered` event, else its `sent_at`, else `created_at`; an email's its
-//! first `email.delivered` event (`messaging.email_event` by `provider_id`), else `sent_at`, else
-//! `queued_at`, so an update still queued or sending is never invisible. A `blocked`, `failed` or
-//! `expired` text, and a `dropped` email or one with an `email.bounced`, `email.failed` or
-//! `email.suppressed` event, never reached her: it is skipped and the row before it counts; an
-//! `unknown` text (the carrier may have taken it, never resent) counts as sent. The count told is
-//! read from the row's `subject_ids` (`[job, count]`, an email's with her address row appended).
-//! [`untold_first_quote_email`] says whether such a skipped `update.first_quote` email exists, so
-//! the first-quote text goes after the reset to text. Nothing here reads or returns a body, an
-//! address or a phone (PRIV-002).
+//! `intake` spaces its updates 3 hours apart from the time [`last_quote_text`] returns. The newest
+//! text or email about the job counts, by its delivery time if known, else its send or queue time,
+//! so one still on its way is never missed. One that failed, bounced or expired is skipped; one
+//! whose outcome is unknown counts as sent.
+//! [`untold_first_quote_email`] says whether the first quote's email never arrived, so the text can
+//! go instead. No body, address or phone is read.
+//! Requirements: PRIV-002, TXT-017, TXT-018.
 
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -28,7 +20,7 @@ use crate::update_emails::UPDATE_EMAIL_PREFIX;
 /// quote-count update (TXT-017).
 pub const QUOTE_TEXT_TEMPLATES: [&str; 2] = ["first_quote", "quote_update"];
 
-/// The email events that mean an update email never reached her (D-5639, D-5640).
+/// The email events that mean an update email never reached her.
 const UNTOLD_EVENTS: [&str; 3] = ["email.bounced", "email.failed", "email.suppressed"];
 
 /// The last quote update to a recipient about a job, by text or by email (TXT-017, TXT-018).
@@ -40,12 +32,12 @@ pub struct QuoteTextSent {
     pub template_id: String,
     /// Its delivery time, else its send time, else its queue time.
     pub at: Timestamp,
-    /// The count it told: 1 for `first_quote`, else the count in its `subject_ids`; `None` for a
+    /// The quotes in when it went (`intake`'s key): 1 for `first_quote`, else the count in its `subject_ids`; `None` for a
     /// row that carries none (the caller falls back to its own record).
     pub quoted: Option<u32>,
 }
 
-/// TXT-017, TXT-018, D-1190, D-4064, D-5639: the newest `first_quote` or `quote_update` update to
+/// TXT-017, TXT-018: the newest `first_quote` or `quote_update` update to
 /// `recipient` about `job`, text or email, that was not blocked, failed, expired, dropped,
 /// bounced or suppressed, with the time TXT-017 measures from and the count it told; none when
 /// there is no such update.
@@ -90,7 +82,7 @@ pub async fn last_quote_text(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     Ok(row.map(|r| QuoteTextSent {
         quoted: told(&r.template_id, &r.subject_ids, job, r.email),
         id: r.id,
@@ -99,9 +91,9 @@ pub async fn last_quote_text(
     }))
 }
 
-/// D-5640: the count a row told: 1 for `first_quote`, else its subject entry other than `job`
-/// (and, on an email row, other than her address row T730 appends last) that is a count
-/// (`Uuid::from_u128`, 1 to `u32::MAX`); `None` when it carries none.
+/// The count a row told: 1 for `first_quote`, else its subject entry other than `job` (and, on an
+/// email row, other than the address row that is always last) that is a count (`Uuid::from_u128`, 1
+/// to `u32::MAX`); `None` when it carries none.
 fn told(template: &str, subject: &[Uuid], job: Uuid, email: bool) -> Option<u32> {
     if template == QUOTE_TEXT_TEMPLATES[0] {
         return Some(1);
@@ -115,7 +107,7 @@ fn told(template: &str, subject: &[Uuid], job: Uuid, email: bool) -> Option<u32>
         .find_map(|id| u32::try_from(id.as_u128()).ok().filter(|n| *n > 0))
 }
 
-/// TXT-016, TXT-018, D-5639: whether an `update.first_quote` email to `recipient` about `job` was
+/// TXT-016, TXT-018: whether an `update.first_quote` email to `recipient` about `job` was
 /// dropped or bounced, failed or was suppressed, so the first quote was never told and the
 /// first-quote text is due once texting is possible.
 ///
@@ -141,7 +133,33 @@ pub async fn untold_first_quote_email(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
+}
+
+/// TXT-016, TXT-042, SEC-037: is another of these job texts still waiting for
+/// dispatch or carrier settlement? Pass `except` after enqueueing to exclude
+/// that new row. Only IDs and state are inspected.
+///
+/// # Errors
+///
+/// [`OutboxError::Database`] if the outbox cannot be read.
+pub async fn pending_job_text(
+    db: &mut PgConnection,
+    job: Uuid,
+    except: Option<Uuid>,
+    templates: &[&str],
+) -> Result<bool, OutboxError> {
+    sqlx::query_scalar!(
+        "SELECT EXISTS (SELECT 1 FROM messaging.outbox WHERE recipient_kind = 'homeowner' \
+         AND status IN ('queued', 'sending') AND id IS DISTINCT FROM $1 AND template_id = ANY($2::text[]) \
+         AND $3 = ANY(subject_ids)) AS \"pending!\"",
+        except,
+        templates as &[&str],
+        job
+    )
+    .fetch_one(db)
+    .await
+    .map_err(database_failure(OutboxError::Database))
 }
 
 #[cfg(test)]

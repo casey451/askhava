@@ -1,30 +1,25 @@
-//! The quote card a homeowner reads, and the business sees exactly as she does (PICK-003, PICK-004,
-//! PICK-005, PICK-040, PICK-041, PICK-044; D-1111 to D-1113).
+//! Builds the quote card: the same lines for the homeowner and for the business that wrote it.
 //!
-//! [`QuoteCard::lines`] is pure and takes no viewer, so the business preview and the homeowner's
-//! card can't differ (PICK-005). Line order: the business's public name, its license record lines
-//! (LIC-026, LIC-034, LIC-047, built by `licensing`), the Google and Yelp links the business saved
-//! at sign-up ([`review_lines`], appended to the license lines when a stored card is read; T165,
-//! BIZ-052), the "check it yourself" line, WORD-014's "Independent business" line, "Gets emergency requests
-//! at night" for a business that ticked after-hours emergencies (BIZ-007), the six quote facts in
-//! their fixed order, the format's plain definition (and "Free estimate" for no trip fee, never on
-//! a visit-fee quote), then the business's own words and, only when the "AI quote summaries"
-//! setting is on and the summary passed [`check_summary`], the summary with its label. Nothing
-//! here holds a phone, an address or the "minutes this quote took" field.
+//! [`QuoteCard::lines`] never asks who is looking, so the two can't differ. The order is fixed:
+//! name, license lines, review links, "check it yourself", the facts of the quote, what the price
+//! form means, and the business's own words. An AI summary shows only when its setting is on and it
+//! passed [`check_summary`]. [`ShownCard`] adds the price after the name and, for an edited quote,
+//! "Updated" with the time. No line holds a phone, an address or the minutes the quote took.
 //!
-//! T384 (PICK-051): [`ShownCard`] (read by [`shown_card`]) adds "Updated <time>" in Arizona time
-//! after the business's own words for an edited quote, on the homeowner's card and the preview.
+//! Requirements: BIZ-007, BIZ-052, LIC-026, LIC-034, LIC-047, PICK-002, PICK-003, PICK-004,
+//! PICK-005, PICK-040, PICK-041, PICK-044, PICK-051, PICK-053, WORD-014.
 
-use askhava_core::api::brand;
-use askhava_licensing::api::{CardLanguage, CardLine};
 use jiff::Timestamp;
 use jiff::civil::Date;
+use laftly_core::api::{brand, is_invisible};
+use laftly_licensing::api::{CardLanguage, CardLine};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
-use crate::intake::{DayPart, Format};
+use crate::intake::{DayPart, Format, Price};
 use crate::models::{self, QuotesError};
 use crate::notify::updated_line;
+use crate::price_words::price_lines;
 
 /// "Trip fee counts toward the repair" (PICK-040).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,7 +28,7 @@ pub enum TripFee {
     Counts,
     /// It does not.
     DoesNotCount,
-    /// There is no trip fee: the card adds the "Free estimate" definition (D-283).
+    /// The business charges no trip fee.
     None,
 }
 
@@ -72,7 +67,7 @@ pub enum Spanish {
     No,
 }
 
-/// The business's own statements on one quote, never set or checked by Ask Hava (PICK-040).
+/// The business's own statements on one quote, never set or checked by Laftly (PICK-040).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct QuoteFacts {
     /// Trip fee counts toward the repair.
@@ -89,7 +84,7 @@ pub struct QuoteFacts {
     pub spanish: Spanish,
 }
 
-/// The "AI quote summaries" owner-portal setting: off by default and at launch (PICK-003, D-373).
+/// The "AI quote summaries" owner-portal setting: off by default and at launch (PICK-003).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum SummarySetting {
     /// No summary is made, stored or shown.
@@ -106,13 +101,13 @@ pub const POLICY_SUMMARY_SENTENCE: &str =
 /// Why the setting stays off (PICK-003).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SwitchRefused {
-    /// No recorded decision of Casey's (a `D-<n>` id) was given.
+    /// No recorded decision of the owner's (a `D-<n>` id) was given.
     NoDecision,
     /// The policy version in force today lacks the summary sentence, or is not yet published.
     PolicyLacksSentence,
 }
 
-/// PICK-003, D-373: switches summaries on only with Casey's recorded `decision` (`D-<n>`) and on a
+/// PICK-003: switches summaries on only with the owner's recorded `decision` (`D-<n>`) and on a
 /// `today` when the published policy version (`policy_text`, published on `published_on`) holds
 /// [`POLICY_SUMMARY_SENTENCE`].
 ///
@@ -140,81 +135,157 @@ pub fn switch_on(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Summary(String);
 
-/// Words a summary may use that the business did not write: they carry no price, scope or claim.
+/// Words a summary may use that the business did not write: they carry no price, scope or claim, so
+/// "or" and "will" are not among them.
 const LINKING_WORDS: &[&str] = &[
-    "a", "an", "and", "the", "of", "to", "for", "in", "on", "at", "with", "is", "it", "this",
-    "will", "be", "by", "or", "y", "el", "la", "los", "las", "de", "del", "en", "un", "una", "con",
-    "por", "para", "o", "es",
+    "a", "an", "and", "the", "of", "to", "for", "in", "on", "at", "with", "is", "it", "this", "be",
+    "by", "y", "el", "la", "los", "las", "de", "del", "en", "un", "una", "con", "por", "para",
+    "es",
 ];
 
-/// Words that carry a "no": a summary may not drop one from a clause it uses (PICK-004).
+/// Words that carry a "no" or a limit: a summary may
+/// not drop one from a clause it uses (PICK-004).
 const NEGATIONS: &[&str] = &[
-    "no", "not", "t", "without", "none", "never", "nor", "except", "excluded", "sin", "nunca",
-    "ni", "nada", "excepto",
+    "no",
+    "not",
+    "t",
+    "without",
+    "none",
+    "never",
+    "nor",
+    "except",
+    "excluded",
+    "sin",
+    "nunca",
+    "ni",
+    "nada",
+    "excepto",
+    "cannot",
+    "nothing",
+    "neither",
+    "nobody",
+    "unless",
+    "only",
+    "exclude",
+    "excludes",
+    "excluding",
+    "excluido",
+    "excluida",
+    "excluye",
+    "excluyendo",
+    "tampoco",
+    "nadie",
+    "salvo",
+    "solo",
+    "sólo",
+    "solamente",
 ];
 
-fn words(text: &str) -> impl Iterator<Item = String> + '_ {
-    text.split(|c: char| !c.is_alphanumeric())
-        .filter(|w| !w.is_empty())
-        .map(str::to_lowercase)
+/// One word or lone symbol of a text, lower-cased, with its clause number and the unbroken piece
+/// it stands in ("285" in "$285").
+struct Word {
+    clause: usize,
+    text: String,
+    piece: String,
 }
 
-/// The words of `text`, each with its clause number; a clause ends at `,` `.` `;` `:` `!` `?` or a
-/// line break, except inside a number such as "1,200".
-fn clause_words(text: &str) -> Vec<(usize, String)> {
+impl Word {
+    /// A linking word standing alone, which a summary may add ([`LINKING_WORDS`]).
+    fn links(&self) -> bool {
+        self.text == self.piece && LINKING_WORDS.contains(&self.text.as_str())
+    }
+
+    /// A number, a negation or a lone symbol: a summary keeps it in every clause it draws on.
+    fn binding(&self) -> bool {
+        self.text.bytes().any(|b| b.is_ascii_digit())
+            || !self.text.contains(char::is_alphanumeric)
+            || NEGATIONS.contains(&self.text.as_str())
+    }
+}
+
+/// The words of `text` in order; a clause ends at `,` `.` `;` `:` `!` `?` or a line break, except
+/// inside a number such as "1,200".
+fn clause_words(text: &str) -> Vec<Word> {
     let chars: Vec<char> = text.chars().collect();
     let digit = |j: Option<usize>| {
         j.and_then(|j| chars.get(j))
             .is_some_and(char::is_ascii_digit)
     };
-    let (mut out, mut clause, mut word) = (Vec::new(), 0, String::new());
+    let (mut out, mut clause, mut piece) = (Vec::new(), 0, String::new());
     for (i, &c) in chars.iter().enumerate() {
-        if c.is_alphanumeric() {
-            word.extend(c.to_lowercase());
-            continue;
-        }
-        if !word.is_empty() {
-            out.push((clause, std::mem::take(&mut word)));
-        }
-        if ",.;:!?\n".contains(c) && !(digit(i.checked_sub(1)) && digit(Some(i + 1))) {
-            clause += 1;
+        let ends = ",.;:!?\n".contains(c) && !(digit(i.checked_sub(1)) && digit(Some(i + 1)));
+        if ends || c.is_whitespace() {
+            push_piece(&mut out, clause, &std::mem::take(&mut piece));
+            clause += usize::from(ends);
+        } else {
+            piece.extend(c.to_lowercase());
         }
     }
-    if !word.is_empty() {
-        out.push((clause, word));
-    }
+    push_piece(&mut out, clause, &piece);
     out
 }
 
-/// PICK-004, D-1112: the summary's words, linking words aside, appear in the original in the same
+/// Adds `piece`'s words to `out`, or the piece itself when it holds no letter or digit ("-");
+/// quote marks and brackets around it are left off.
+fn push_piece(out: &mut Vec<Word>, clause: usize, piece: &str) {
+    let piece = piece.trim_matches(|c| "()\"\u{201c}\u{201d}".contains(c));
+    let word = |text: &str| Word {
+        clause,
+        text: text.to_owned(),
+        piece: piece.to_owned(),
+    };
+    if piece.contains(char::is_alphanumeric) {
+        let parts = piece.split(|c: char| !c.is_alphanumeric());
+        out.extend(parts.filter(|w| !w.is_empty()).map(word));
+    } else if !piece.is_empty() {
+        out.push(word(piece));
+    }
+}
+
+/// PICK-004: the summary's words, linking words aside, appear in the original in the same
 /// order, and in every clause it draws on it keeps the clause's last word and every number and
 /// negation, so it can't move a price to another item or turn "not included" into "included".
+/// Each word stands in the same unbroken piece ("$1,200", "10%"), and two words share a
+/// clause in the summary exactly when they do in the original.
 fn adds_nothing(original: &str, summary: &str) -> bool {
     let own = clause_words(original);
     let mut used = vec![false; own.len()];
-    let mut next = 0;
-    for w in words(summary).filter(|w| !LINKING_WORDS.contains(&w.as_str())) {
-        let Some(at) = own[next..].iter().position(|(_, o)| *o == w) else {
+    let mut last_at: Option<(usize, usize)> = None;
+    for w in clause_words(summary).iter().filter(|w| !w.links()) {
+        let next = last_at.map_or(0, |(_, at)| at + 1);
+        let same = |o: &Word| o.text == w.text && o.piece == w.piece;
+        let Some(at) = own[next..].iter().position(same).map(|n| next + n) else {
             return false;
         };
-        used[next + at] = true;
-        next += at + 1;
+        if last_at.is_some_and(|(c, i)| (c == w.clause) != (own[i].clause == own[at].clause)) {
+            return false;
+        }
+        used[at] = true;
+        last_at = Some((w.clause, at));
     }
-    own.iter().enumerate().all(|(i, (clause, word))| {
-        let drawn_on = own.iter().zip(&used).any(|((c, _), &u)| u && c == clause);
-        let last = own.get(i + 1).is_none_or(|(c, _)| c != clause);
-        let kept = word.bytes().any(|b| b.is_ascii_digit()) || NEGATIONS.contains(&word.as_str());
-        used[i] || !drawn_on || !(last || kept)
-    })
+    let kept = own.iter().enumerate().all(|(i, word)| {
+        let drawn_on = own
+            .iter()
+            .zip(&used)
+            .any(|(o, &u)| u && o.clause == word.clause);
+        let last = own.get(i + 1).is_none_or(|o| o.clause != word.clause);
+        used[i] || !drawn_on || !(last || word.binding())
+    });
+    last_at.is_some() && kept
 }
 
 /// PICK-003, PICK-004: the summary to show, or none: none while the setting is off, and none when
 /// it adds a word or number the business did not write beyond [`LINKING_WORDS`], reorders the
-/// business's words, or drops a number, a negation or a clause's last word from a clause it uses
-/// (D-1112).
+/// business's words, or drops a number, a negation or a clause's last word from a clause it uses,
+/// or that changes a number's sign or punctuation or a clause break. A summary
+/// holding an invisible or text-direction mark is refused too, since what she
+/// reads would not be the words checked.
 #[must_use]
 pub fn check_summary(setting: SummarySetting, original: &str, summary: &str) -> Option<Summary> {
     if setting == SummarySetting::Off || summary.trim().is_empty() {
+        return None;
+    }
+    if summary.contains(is_invisible) {
         return None;
     }
     adds_nothing(original, summary).then(|| Summary(summary.trim().to_owned()))
@@ -231,6 +302,8 @@ pub struct QuoteCard {
     pub after_hours: bool,
     /// The quote's format (PICK-053).
     pub format: Format,
+    /// The business selected “Range to be confirmed on site”.
+    pub confirm_on_site: bool,
     /// The quote facts (PICK-040).
     pub facts: QuoteFacts,
     /// The business's original wording, always shown (PICK-003).
@@ -258,7 +331,10 @@ impl QuoteCard {
         }
         out.extend(fact_lines(w, &self.facts).into_iter().map(plain));
         out.push(plain(w.definition(self.format).to_owned()));
-        if self.facts.trip_fee == TripFee::None && self.format != Format::DiagnosticVisit {
+        if self.facts.trip_fee == TripFee::None
+            && self.format == Format::Range
+            && self.confirm_on_site
+        {
             out.push(plain(w.free_estimate.to_owned()));
         }
         out.push(plain(format!("{} {}", w.own_words, self.original)));
@@ -274,7 +350,7 @@ impl QuoteCard {
 }
 
 /// What the caller brings to a stored quote's card: the business's public name and license lines
-/// (`businesses`, `licensing`, T165) and its quote facts (T148's form, D-1049). A stored earliest
+/// (`businesses`, `licensing`) and its quote facts (the form). A stored earliest
 /// visit replaces `facts.earliest_visit`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CardSource {
@@ -288,7 +364,7 @@ pub struct CardSource {
 
 /// PICK-003, PICK-005, PICK-044: the card of `business`'s shown quote on `job`, or none when it has
 /// no confirmed, unwithdrawn quote. The original wording is read from the stored quote; no summary
-/// is stored, so none is shown while summaries are off (D-373); the after-hours tick is read from
+/// is stored, so none is shown while summaries are off; the after-hours tick is read from
 /// `businesses::api` (BIZ-007).
 ///
 /// # Errors
@@ -299,17 +375,15 @@ pub async fn quote_card(
     (job, business): (Uuid, Uuid),
     source: CardSource,
 ) -> Result<Option<QuoteCard>, QuotesError> {
-    let Some(stored) = models::stored_card(db, job, business).await? else {
-        return Ok(None);
-    };
-    card_of(db, business, stored, source).await.map(Some)
+    let shown = shown_card(db, (job, business), source).await?;
+    Ok(shown.map(|shown| shown.card))
 }
 
 /// BIZ-052, PICK-041: the business's Google and Yelp links as plain link lines ("Google",
 /// "Yelp"; the same names in Spanish), in that order, none when not given; never stars, counts or
 /// excerpts. They follow the license lines, before the "check it yourself" line.
 #[must_use]
-pub fn review_lines(links: &askhava_businesses::api::ReviewLinks) -> Vec<CardLine> {
+pub fn review_lines(links: &laftly_businesses::api::ReviewLinks) -> Vec<CardLine> {
     [("Google", links.google()), ("Yelp", links.yelp())]
         .into_iter()
         .filter_map(|(text, link)| {
@@ -321,34 +395,27 @@ pub fn review_lines(links: &askhava_businesses::api::ReviewLinks) -> Vec<CardLin
         .collect()
 }
 
-/// The card of `business`'s `stored` quote, with its after-hours tick read from `businesses::api`
-/// (BIZ-007, PICK-044) and its saved Google and Yelp links after the license lines
-/// ([`review_lines`], BIZ-052).
-async fn card_of(
-    db: &mut PgConnection,
-    business: Uuid,
+/// The card of a business's `stored` quote, with its `after_hours` tick (BIZ-007, PICK-044) and
+/// its saved Google and Yelp `links` after the license lines ([`review_lines`], BIZ-052).
+fn card_of(
     stored: models::StoredCard,
     source: CardSource,
-) -> Result<QuoteCard, QuotesError> {
-    let record = askhava_businesses::api::business(db, business)
-        .await
-        .map_err(|_| QuotesError::Business)?;
-    let links = askhava_businesses::api::review_links(db, business)
-        .await
-        .map_err(|_| QuotesError::Business)?;
+    (after_hours, links): (bool, &laftly_businesses::api::ReviewLinks),
+) -> QuoteCard {
     let mut facts = source.facts;
     facts.earliest_visit = stored.earliest_visit.unwrap_or(facts.earliest_visit);
     let mut license_lines = source.license_lines;
-    license_lines.extend(review_lines(&links));
-    Ok(QuoteCard {
+    license_lines.extend(review_lines(links));
+    QuoteCard {
         business_name: source.business_name,
         license_lines,
-        after_hours: record.after_hours,
+        after_hours,
         format: stored.format,
+        confirm_on_site: matches!(stored.price, Some(Price::Range { on_site: true, .. })),
         facts,
         original: stored.original,
         summary: None,
-    })
+    }
 }
 
 /// A shown quote's card with its last edit time (PICK-051): what the homeowner sees and the
@@ -357,6 +424,8 @@ async fn card_of(
 pub struct ShownCard {
     /// The card itself.
     pub card: QuoteCard,
+    /// The price as the business gave it (PICK-002); none when the stored one does not read back.
+    pub price: Option<Price>,
     /// When the business last edited the quote; none if never edited.
     pub updated_at: Option<Timestamp>,
 }
@@ -378,6 +447,18 @@ impl ShownCard {
         }
         out
     }
+
+    /// PICK-002, PICK-053: the card as the quote page shows it: [`Self::lines`] with the type and
+    /// the amount right after the business's name.
+    #[must_use]
+    pub fn priced_lines(&self, language: CardLanguage) -> Vec<CardLine> {
+        let mut out = self.lines(language);
+        if let Some(price) = &self.price {
+            let price = price_lines(price, language == CardLanguage::Spanish);
+            out.splice(1..1, price.map(|text| CardLine { text, link: None }));
+        }
+        out
+    }
 }
 
 /// PICK-003, PICK-005, PICK-051: [`quote_card`] with the quote's last edit time, the card both the
@@ -392,16 +473,51 @@ pub async fn shown_card(
     (job, business): (Uuid, Uuid),
     source: CardSource,
 ) -> Result<Option<ShownCard>, QuotesError> {
-    let Some(stored) = models::stored_card(db, job, business).await? else {
-        return Ok(None);
-    };
-    let updated_at = stored.edited_at;
-    let card = card_of(db, business, stored, source).await?;
-    Ok(Some(ShownCard { card, updated_at }))
+    let mut shown = shown_cards(db, job, vec![(business, source)]).await?;
+    Ok(shown.pop().map(|(_, card)| card))
+}
+
+/// PICK-003, PICK-051: [`shown_card`] of each business of `sources` on `job`, in that order,
+/// the quotes, businesses and links each read once for all of them; a business with no confirmed,
+/// unwithdrawn quote is left out.
+///
+/// # Errors
+///
+/// As [`shown_card`].
+pub async fn shown_cards(
+    db: &mut PgConnection,
+    job: Uuid,
+    sources: Vec<(Uuid, CardSource)>,
+) -> Result<Vec<(Uuid, ShownCard)>, QuotesError> {
+    let asked: Vec<Uuid> = sources.iter().map(|(id, _)| *id).collect();
+    let mut stored = models::stored_cards(db, job, &asked).await?;
+    let quoted: Vec<Uuid> = stored.keys().copied().collect();
+    let records = laftly_businesses::api::businesses(db, &quoted)
+        .await
+        .map_err(|_| QuotesError::Business)?;
+    let mut links = laftly_businesses::api::review_links_of(db, &quoted)
+        .await
+        .map_err(|_| QuotesError::Business)?;
+    let mut cards = Vec::with_capacity(quoted.len());
+    for (business, source) in sources {
+        let (Some(quote), Some(record)) = (stored.remove(&business), records.get(&business)) else {
+            continue;
+        };
+        let (updated_at, price) = (quote.edited_at, quote.price.clone());
+        let links = links.remove(&business).unwrap_or_default();
+        let card = card_of(quote, source, (record.after_hours, &links));
+        let shown = ShownCard {
+            card,
+            price,
+            updated_at,
+        };
+        cards.push((business, shown));
+    }
+    Ok(cards)
 }
 
 /// `text` with its `{brand}` token filled from the brand file, Spanish names when `spanish`
-/// (WORD-001, WORD-014, D-1932). The card words hold only `{brand}`, so `fill` never refuses
+/// (WORD-001, WORD-014). The card words hold only `{brand}`, so `fill` never refuses
 /// them (`src/tests/quote_card.rs`); a refusal would leave the words as written.
 fn branded(text: &str, spanish: bool) -> String {
     brand()
@@ -436,7 +552,7 @@ fn fact_lines(w: &Words, f: &QuoteFacts) -> [String; 6] {
     ]
 }
 
-/// One language's card words (D-1113).
+/// One language's card words.
 struct Words {
     check_yourself: &'static str,
     independent: &'static str,
@@ -470,7 +586,7 @@ impl Words {
     }
 }
 
-/// PICK-053 (T164): the English plain definition of `format`, the same line the quote card shows,
+/// PICK-053: the English plain definition of `format`, the same line the quote card shows,
 /// set beside the quote form's price fields so every business reads what the homeowner reads.
 #[must_use]
 pub fn format_definition(format: Format) -> &'static str {

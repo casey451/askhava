@@ -1,27 +1,26 @@
-//! The weekly digest and the owner-portal flags (OPS-027, OPS-030, OPS-031, OPS-033, OPS-034,
-//! OPS-041, BIZ-054, CON-016; D-219, D-3880, D-3882, T524).
+//! The owner's weekly digest, and the flags that ask for a second look.
 //!
-//! [`weekly_digest`] lists every OPS-030 item for a half-open window as counts and job numbers,
-//! read only through other modules' readers; it computes no input itself, and an item with no
-//! reader yet (unreadable business texts) is reported as such, never queried (D-3880).
-//! [`owner_flags`] applies the [`OwnerFlagLimits`] settings to the monthly inputs; a flag changes
-//! nothing. [`owner_digest_view`] is what the owner page shows (T815 serves it at
-//! [`OWNER_DIGEST_ROUTE`]): the digest, the flags, the help requests due in the next 4 days, and
-//! PROBLEM reply words only under an [`OwnerSessionProof`] (PRIV-006). No result holds a
-//! homeowner contact detail or vault ID (PRIV-028). The test-restore action names are passed in,
-//! since `portals` may not call `recovery` (D-4932).
+//! Everything is a count or a job number read through another crate. A flag changes nothing. An
+//! item nobody can count yet says so instead of showing zero.
+//! Never break: no contact detail or vault ID is in a result, and the words of a problem report
+//! appear only with the owner's own session proof.
+//! Requirements: OPS-027, OPS-030, OPS-031, OPS-033, OPS-034, OPS-041, BIZ-054, CON-016, PRIV-006,
+//! PRIV-028.
 
-use askhava_businesses::api::{AskedBy, LeaveReason, leaving_answers, license_paused};
-use askhava_core::api::{OwnerFlagLimits, arizona, arizona_time};
-use askhava_jobs::api::{CHECK_IN_ANSWER, PROBLEM_ALERT, PROBLEM_SAFETY_ALERT, job_number};
-use askhava_ops::api::{DigestAlert, audit_subjects, digest_alerts, latest_audit};
-use askhava_ops::api::{open_help_requests, system_status_changes, trade_active_counts};
-use askhava_privacy::api::{OwnerSessionProof, problem_words};
 use jiff::{SignedDuration, Span, Timestamp};
+use laftly_businesses::api::{AskedBy, LeaveReason, leaving_answers, license_paused};
+use laftly_core::api::{OwnerFlagLimits, arizona, arizona_time};
+use laftly_jobs::api::{
+    CHECK_IN_ANSWER, PROBLEM_ALERT, PROBLEM_SAFETY_ALERT, connected_by_window, job_numbers,
+};
+use laftly_ops::api::{DigestAlert, audit_subjects, digest_alerts, latest_audit};
+use laftly_ops::api::{open_help_requests, system_status_changes, trade_active_counts};
+use laftly_privacy::api::{OwnerSessionProof, problem_words};
+use laftly_quotes::api::TradeJobs;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
-/// The owner-portal path of the digest view, the weekly email's one portal link (D-5319).
+/// The owner-portal path of the digest view, the weekly email's one portal link.
 pub const OWNER_DIGEST_ROUTE: &str = "/owner/digest";
 /// OPS-030: one digest covers the week before it.
 pub const DIGEST_WEEK: SignedDuration = SignedDuration::from_hours(7 * 24);
@@ -40,7 +39,7 @@ pub enum DigestError {
     Database,
 }
 
-/// One OPS-030 item: its label, its count (`None` when no reader exists yet, D-3880) and its job
+/// One OPS-030 item: its label, its count (`None` when no reader exists yet) and its job
 /// numbers or code-name details (trades, answers, due times); never a contact detail.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DigestLine {
@@ -76,9 +75,11 @@ pub struct CrowdedTrade {
     pub quotes_per_win_tenths: Option<i64>,
 }
 
-/// The owner flags for Casey's monthly review; none acts on anything (OPS-027, OPS-031, OPS-034).
+/// The owner flags for the owner's monthly review; none acts on anything (OPS-027, OPS-031, OPS-034).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct OwnerFlags {
+    /// FEE-033: businesses with repeated quotes just below fee steps.
+    pub edges: Vec<laftly_picks::api::EdgeReview>,
     /// OPS-027: crowded trades.
     pub crowded: Vec<CrowdedTrade>,
     /// OPS-031: trades over the NO-or-OTHER share in each of the last months.
@@ -97,7 +98,7 @@ pub struct ProblemReply {
     pub words: String,
 }
 
-/// What the owner digest page shows (OPS-030, OPS-033, D-5318).
+/// What the owner digest page shows (OPS-030, OPS-033).
 pub struct OwnerDigestView {
     /// The last week's digest.
     pub digest: Digest,
@@ -109,8 +110,8 @@ pub struct OwnerDigestView {
     pub problem_words: Vec<ProblemReply>,
 }
 
-/// The settings the digest and the flags read: the flag numbers and T648's restore audit
-/// actions, passed or failed (D-4932).
+/// The settings the digest and the flags read: the flag numbers, and the audit actions of a passed
+/// and a failed test restore, handed in because `portals` may not call `recovery`.
 #[derive(Debug, Clone, Copy)]
 pub struct DigestInputs<'a> {
     /// The flag numbers.
@@ -141,14 +142,12 @@ async fn alerts(
 
 /// OPS-030: the job numbers of `jobs`.
 async fn numbers(conn: &mut PgConnection, jobs: &[Uuid]) -> Result<Vec<String>, DigestError> {
-    let mut out = Vec::with_capacity(jobs.len());
-    for job in jobs {
-        out.push(format!("#{}", read(job_number(conn, *job).await)?));
-    }
-    Ok(out)
+    let numbers = read(job_numbers(conn, jobs).await)?;
+    let numbers = jobs.iter().filter_map(|job| numbers.get(job));
+    Ok(numbers.map(|number| format!("#{number}")).collect())
 }
 
-/// OPS-030, D-3883: automatic activations and pauses (the system actor's status rows), no-shows,
+/// OPS-030: automatic activations and pauses (the system actor's status rows), no-shows,
 /// license-unknown counts and BIZ-054's leaving answers.
 async fn business_lines(
     conn: &mut PgConnection,
@@ -165,11 +164,11 @@ async fn business_lines(
         .iter()
         .filter(|r| r.field.as_deref() == Some("pause_reason"));
     let (activations, pauses) = (to("active"), to("paused") + field.count());
-    let shows = read(askhava_picks::api::no_shows(conn, window).await)?;
+    let shows = read(laftly_picks::api::no_shows(conn, window).await)?;
     let shown: Vec<String> = shows.iter().map(|s| format!("#{}", s.job_number)).collect();
     let list = [
-        askhava_licensing::api::LIST_FAILING_ALERT,
-        askhava_licensing::api::LIST_STILL_FAILING_ALERT,
+        laftly_licensing::api::LIST_FAILING_ALERT,
+        laftly_licensing::api::LIST_STILL_FAILING_ALERT,
     ];
     let failing = alerts(conn, &list, window, |_| true).await?.len();
     let paused = read(license_paused(conn, window).await)?.len();
@@ -206,27 +205,35 @@ fn answer(by: AskedBy, choice: Option<LeaveReason>) -> String {
     format!("{by}: {choice}")
 }
 
-/// OPS-030, D-219, D-5706: each complaint alert's job number and whether its business replied
-/// (`replied` or `no reply`), read through `businesses::api::for_casey`; never the reply's words.
+/// OPS-030: each complaint alert's job number and whether its business replied
+/// (`replied` or `no reply`), read through `businesses::api::owner_views`; never the reply's words.
 async fn complaint_refs(
     conn: &mut PgConnection,
     raised: &[DigestAlert],
 ) -> Result<Vec<String>, DigestError> {
-    let mut out = Vec::with_capacity(raised.len());
-    for a in raised {
-        let Some((COMPLAINT, id)) = a.subject.as_ref().map(|(k, id)| (k.as_str(), *id)) else {
-            continue;
-        };
-        let view = read(askhava_businesses::api::for_casey(conn, id).await)?;
+    let ids = subjects(raised, COMPLAINT);
+    let views = read(laftly_businesses::api::owner_views(conn, &ids).await)?;
+    let jobs: Vec<Uuid> = views.values().map(|view| view.job).collect();
+    let numbers = read(job_numbers(conn, &jobs).await)?;
+    let refs = ids.iter().filter_map(|id| {
+        let view = views.get(id)?;
         let replied = if view.reply.is_some() {
             "replied"
         } else {
             "no reply"
         };
-        let number = read(job_number(conn, view.job).await)?;
-        out.push(format!("#{number} {replied}"));
-    }
-    Ok(out)
+        Some(format!("#{} {replied}", numbers.get(&view.job)?))
+    });
+    Ok(refs.collect())
+}
+
+/// The subject IDs of the `raised` alerts whose subject is a `kind`, in their order.
+fn subjects(raised: &[DigestAlert], kind: &str) -> Vec<Uuid> {
+    let subjects = raised.iter().filter_map(|a| a.subject.as_ref());
+    subjects
+        .filter(|(k, _)| k == kind)
+        .map(|(_, id)| *id)
+        .collect()
 }
 
 /// OPS-030: self-acknowledged alerts (health, vendor, ledger and text-delivery alerts the system
@@ -236,14 +243,14 @@ async fn alert_lines(
     conn: &mut PgConnection,
     window: (Timestamp, Timestamp),
 ) -> Result<Vec<DigestLine>, DigestError> {
-    use askhava_ops::api::{DELIVERY_ALERT, HEALTH_ALERT, LEDGER_ALERT, VENDOR_ALERT};
+    use laftly_ops::api::{DELIVERY_ALERT, HEALTH_ALERT, LEDGER_ALERT, VENDOR_ALERT};
     let cleared = [HEALTH_ALERT, VENDOR_ALERT, LEDGER_ALERT, DELIVERY_ALERT];
     let acked = alerts(conn, &cleared, window, |a| a.self_acknowledged).await?;
     let from = window.0;
     let raised = |a: &DigestAlert| a.raised_at >= from;
     let complaints = [
-        askhava_businesses::api::DIGEST_ALERT,
-        askhava_businesses::api::SAFETY_ALERT,
+        laftly_businesses::api::DIGEST_ALERT,
+        laftly_businesses::api::SAFETY_ALERT,
     ];
     let complaints = alerts(conn, &complaints, window, raised).await?;
     let replies = complaint_refs(conn, &complaints).await?;
@@ -257,11 +264,11 @@ async fn alert_lines(
         .map(|r| r.subject_id)
         .collect();
     let jobs = numbers(conn, &jobs).await?;
-    let dispute = [askhava_payments::api::DISPUTE_ACTION];
+    let dispute = [laftly_payments::api::DISPUTE_ACTION];
     let disputes = alerts(conn, &dispute, window, raised).await?.len();
-    let unknown = [askhava_payments::api::UNKNOWN_CHARGE_ALERT];
+    let unknown = [laftly_payments::api::UNKNOWN_CHARGE_ALERT];
     let unknown = alerts(conn, &unknown, window, raised).await?.len();
-    use askhava_ops::api::{VOLUME_HIGH_ALERT, VOLUME_LOW_ALERT};
+    use laftly_ops::api::{VOLUME_HIGH_ALERT, VOLUME_LOW_ALERT};
     let volume = alerts(conn, &[VOLUME_LOW_ALERT, VOLUME_HIGH_ALERT], window, raised).await?;
     Ok(vec![
         line("Self-acknowledged alerts", acked.len(), Vec::new()),
@@ -285,18 +292,18 @@ async fn contact_lines(
     conn: &mut PgConnection,
     window: (Timestamp, Timestamp),
 ) -> Result<Vec<DigestLine>, DigestError> {
-    use askhava_messaging::api::{AUTO_ANSWERED_ACTION, WROTE_AGAIN_ACTION, Week};
+    use laftly_messaging::api::{AUTO_ANSWERED_ACTION, WROTE_AGAIN_ACTION, Week};
     let week = Week::containing(window.1).previous();
-    let rates = read(askhava_messaging::api::weekly_optout_rates(conn, week).await)?;
-    let rate = |r: askhava_messaging::api::WeekRate| format!("{} of {}", r.opted_out, r.texted);
+    let rates = read(laftly_messaging::api::weekly_optout_rates(conn, week).await)?;
+    let rate = |r: laftly_messaging::api::WeekRate| format!("{} of {}", r.opted_out, r.texted);
     let rates = vec![
         format!("homeowners {}", rate(rates.homeowners)),
         format!("businesses {}", rate(rates.businesses)),
     ];
     let kinds = [
-        askhava_intake::api::CALL_BACK_ALERT,
-        askhava_intake::api::CALL_BACK_URGENT_ALERT,
-        askhava_messaging::api::CALL_BACK_ALERT,
+        laftly_intake::api::CALL_BACK_ALERT,
+        laftly_intake::api::CALL_BACK_URGENT_ALERT,
+        laftly_messaging::api::CALL_BACK_ALERT,
     ];
     let open = alerts(conn, &kinds, (Timestamp::UNIX_EPOCH, window.1), |a| {
         a.resolved_at.is_none()
@@ -309,13 +316,13 @@ async fn contact_lines(
     let (from, to) = window;
     let auto = read(audit_subjects(conn, AUTO_ANSWERED_ACTION, from, to).await)?.len();
     let again = read(audit_subjects(conn, WROTE_AGAIN_ACTION, from, to).await)?.len();
-    let trades = read(askhava_intake::api::not_covered_by_trade(conn, window).await)?;
+    let trades = read(laftly_intake::api::not_covered_by_trade(conn, window).await)?;
     let total: i64 = trades.iter().map(|t| t.requests).sum();
     let trades = trades
         .iter()
         .map(|t| format!("{}: {}", t.trade, t.requests));
     Ok(vec![
-        line("Opt-outs (of those texted)", 2, rates),
+        line("Audience groups with opt-out rates", rates.len(), rates),
         line("Call-backs due", call_backs, Vec::new()),
         line("Help requests open (reply by)", help.len(), help),
         line("HELP messages answered automatically", auto, Vec::new()),
@@ -335,7 +342,7 @@ fn due_time(at: Timestamp) -> String {
         .to_string()
 }
 
-/// OPS-013, D-4932: the newest test-restore audit row of the two actions, passed or failed.
+/// OPS-013: the newest test-restore audit row of the two actions, passed or failed.
 async fn restore_line(
     conn: &mut PgConnection,
     [passed, failed]: [&str; 2],
@@ -349,7 +356,7 @@ async fn restore_line(
     Ok(line("Test restore", refs.len(), refs))
 }
 
-/// OPS-030, D-219, D-3880: the digest of `window`, counts and job numbers only.
+/// OPS-030: the digest of `window`, counts and job numbers only.
 ///
 /// # Errors
 ///
@@ -376,7 +383,7 @@ fn month(now: Timestamp, back: u32) -> Result<(Timestamp, Timestamp), DigestErro
     Ok((at(from)?, at(to)?))
 }
 
-/// OPS-027, D-464: whether a trade with `active` businesses and a median of `median_tenths`
+/// OPS-027: whether a trade with `active` businesses and a median of `median_tenths`
 /// quotes per job in a calendar month is crowded.
 #[must_use]
 pub fn is_crowded(active: u32, median_tenths: u32, limits: &OwnerFlagLimits) -> bool {
@@ -384,7 +391,7 @@ pub fn is_crowded(active: u32, median_tenths: u32, limits: &OwnerFlagLimits) -> 
         && median_tenths >= limits.crowded_median_quotes.saturating_mul(10)
 }
 
-/// OPS-031, D-251: whether each of the months (connected jobs, of them NO or OTHER at day 3),
+/// OPS-031: whether each of the months (connected jobs, of them NO or OTHER at day 3),
 /// at least the setting's number of them, is over the share.
 #[must_use]
 pub fn is_no_or_other(months: &[(usize, usize)], limits: &OwnerFlagLimits) -> bool {
@@ -403,19 +410,27 @@ async fn crowded(
     limits: &OwnerFlagLimits,
 ) -> Result<Vec<CrowdedTrade>, DigestError> {
     let last = month(now, 1)?;
-    let trades = read(askhava_quotes::api::jobs_by_trade(conn, last.1).await)?;
+    let trades = read(laftly_quotes::api::jobs_by_trade(conn, last.1).await)?;
+    let carded = read(laftly_quotes::api::jobs_carded_in(conn, last).await)?;
     let mut out = Vec::new();
     for active in read(trade_active_counts(conn).await)? {
-        let Some(t) = trades.iter().find(|t| t.trade == active.trade) else {
+        // The month's quotes need only its own jobs; a win may be on an earlier one.
+        let of_trade = |t: &&TradeJobs| t.trade == active.trade;
+        let month_and_all = carded
+            .iter()
+            .find(of_trade)
+            .zip(trades.iter().find(of_trade));
+        let Some((month_jobs, t)) = month_and_all else {
             continue;
         };
-        let Some(q) = read(askhava_quotes::api::month_quotes(conn, &t.jobs, last).await)? else {
+        let month_quotes = laftly_quotes::api::month_quotes(conn, &month_jobs.jobs, last).await;
+        let Some(q) = read(month_quotes)? else {
             continue;
         };
         if !is_crowded(active.active, q.median_tenths, limits) {
             continue;
         }
-        let wins = read(askhava_picks::api::wins(conn, &t.jobs, last).await)?;
+        let wins = read(laftly_picks::api::wins(conn, &t.jobs, last).await)?;
         let per_win = (wins > 0).then(|| q.confirmed_quotes * 10 / wins);
         out.push(CrowdedTrade {
             trade: active.trade,
@@ -434,40 +449,48 @@ async fn no_or_other(
     limits: &OwnerFlagLimits,
 ) -> Result<Vec<String>, DigestError> {
     let this_month = month(now, 0)?;
-    let trades = read(askhava_quotes::api::jobs_by_trade(conn, this_month.0).await)?;
-    let mut out = Vec::new();
-    for t in trades {
-        let mut months = Vec::new();
-        for back in 1..=limits.no_or_other_months {
-            let window = month(now, back)?;
-            let a = askhava_jobs::api::connected_answers(conn, &t.jobs, window).await;
-            let a = read(a)?;
-            months.push((a.connected.len(), a.no_or_other.len()));
-        }
-        if is_no_or_other(&months, limits) {
-            out.push(t.trade);
-        }
+    let trades = read(laftly_quotes::api::jobs_by_trade(conn, this_month.0).await)?;
+    if trades.is_empty() {
+        return Ok(Vec::new());
     }
-    Ok(out)
+    let back = 1..=limits.no_or_other_months;
+    let windows = back.map(|b| month(now, b)).collect::<Result<Vec<_>, _>>()?;
+    let jobs: Vec<&[Uuid]> = trades.iter().map(|t| t.jobs.as_slice()).collect();
+    let answers = read(connected_by_window(conn, &jobs, &windows).await)?;
+    let flagged = trades.into_iter().zip(answers).filter(|(_, months)| {
+        let counts: Vec<_> = (months.iter())
+            .map(|a| (a.connected.len(), a.no_or_other.len()))
+            .collect();
+        is_no_or_other(&counts, limits)
+    });
+    Ok(flagged.map(|(t, _)| t.trade).collect())
 }
 
-/// OPS-027, OPS-031, OPS-034, D-284: the owner flags at `now`; reads only.
+/// OPS-027, OPS-031, OPS-034: the owner flags at `now`; reads only.
 ///
 /// # Errors
 ///
-/// [`DigestError::Database`] when a reader fails.
+/// [`DigestError::Database`] when a reader fails, or when the window setting reaches back past
+/// the first time a clock can hold.
 pub async fn owner_flags(
     conn: &mut PgConnection,
     now: Timestamp,
     limits: &OwnerFlagLimits,
 ) -> Result<OwnerFlags, DigestError> {
     let days = i64::from(limits.window_days);
-    let window = (now - SignedDuration::from_hours(days * 24), now);
-    let lapsed = askhava_picks::api::lapsed_businesses(conn, window, limits.lapsed_picks.into());
+    let since = read(now.checked_sub(SignedDuration::from_hours(days * 24)))?;
+    let window = (since, now);
+    let lapsed = laftly_picks::api::lapsed_businesses(conn, window, limits.lapsed_picks.into());
     let lapsed = read(lapsed.await)?;
     let min = i64::from(limits.repeat_requests);
-    let repeat = read(askhava_intake::api::repeat_requesters(conn, window, min).await)?;
+    let repeat = read(laftly_intake::api::repeat_requesters(conn, window, min).await)?;
+    let rule = read(laftly_payments::api::TierEdgeRule::new(
+        limits.edge_percent,
+        limits.edge_count,
+    ))?;
+    let edges = read(laftly_picks::api::edge_reviews(conn, rule).await)?;
     Ok(OwnerFlags {
+        edges,
         crowded: crowded(conn, now, limits).await?,
         no_or_other: no_or_other(conn, now, limits).await?,
         lapsed,
@@ -482,24 +505,22 @@ async fn problem_replies(
     window: (Timestamp, Timestamp),
 ) -> Result<Vec<ProblemReply>, DigestError> {
     let kinds = [PROBLEM_ALERT, PROBLEM_SAFETY_ALERT];
-    let mut out = Vec::new();
-    for a in alerts(conn, &kinds, window, |a| a.raised_at >= window.0).await? {
-        let Some((INBOX, inbox)) = a.subject.as_ref().map(|(k, id)| (k.as_str(), *id)) else {
-            continue;
-        };
-        let Some(kept) = read(problem_words(conn, proof, inbox).await)? else {
-            continue;
-        };
-        let number = read(job_number(conn, kept.job).await)?;
-        out.push(ProblemReply {
-            number,
-            words: kept.words,
-        });
-    }
-    Ok(out)
+    let raised = alerts(conn, &kinds, window, |a| a.raised_at >= window.0).await?;
+    let inboxes = subjects(&raised, INBOX);
+    let kept = read(problem_words(conn, proof, &inboxes).await)?;
+    let jobs: Vec<Uuid> = kept.values().map(|kept| kept.job).collect();
+    let numbers = read(job_numbers(conn, &jobs).await)?;
+    let replies = inboxes.iter().filter_map(|inbox| {
+        let kept = kept.get(inbox)?;
+        Some(ProblemReply {
+            number: *numbers.get(&kept.job)?,
+            words: kept.words.clone(),
+        })
+    });
+    Ok(replies.collect())
 }
 
-/// OPS-030, OPS-033, D-5318: the owner digest page's view at `now`: the last week's digest, the
+/// OPS-030, OPS-033: the owner digest page's view at `now`: the last week's digest, the
 /// flags, the help requests due in the next 4 days and, only with `proof`, the PROBLEM words.
 ///
 /// # Errors

@@ -1,27 +1,26 @@
-//! Adapter mode and Twilio settings, parsed once at startup (SEC-002, SEC-032, CALL-017; D-160).
+//! Reads the Twilio settings and the adapter mode once, when a program starts.
 //!
-//! `ASKHAVA_ADAPTER_MODE_TWILIO` picks `stand_in`, `sandbox` or `live`; `live`
-//! is accepted only with `APP_ENV=live`, and neither `stand_in` nor `sandbox`
-//! (test credentials) is accepted there (SEC-002).
-//! The mode only picks the default base URLs; a base URL setting overrides
-//! them and passes `check_base_url`, so a stand-in URL stops a live startup
-//! (TD-SEC-13). The masked-number pool is a fixed list from settings whose
-//! length must equal the pool size, 10 unless set (CALL-017, D-160): the app
-//! never buys a number. Errors name the key, never the value (SEC-001).
+//! `LAFTLY_ADAPTER_MODE_TWILIO` is `stand_in`, `sandbox` or `live`. `live` is accepted only with
+//! `APP_ENV=live`, and nothing else is accepted there. A stand-in address stops a live start. The
+//! masked phone numbers are a fixed list whose length must equal the pool size (10 unless set): the
+//! app never buys a number. An error names the setting, never its value.
+//!
+//! Test design: TD-SEC-13.
+//! Requirements: CALL-017, SEC-001, SEC-002, SEC-032.
 
 use std::collections::HashMap;
 
-use askhava_core::api::{Environment, Settings, SettingsError, Vendor, check_base_url};
+use laftly_core::api::{Environment, Settings, SettingsError, Vendor, check_base_url};
 use secrecy::SecretString;
 
-const MODE: &str = "ASKHAVA_ADAPTER_MODE_TWILIO";
-const API_BASE: &str = "ASKHAVA_TWILIO_BASE_URL";
-const VERIFY_BASE: &str = "ASKHAVA_TWILIO_VERIFY_BASE_URL";
-const AUTH_TOKEN: &str = "ASKHAVA_TWILIO_AUTH_TOKEN";
-const VERIFY_SERVICE: &str = "ASKHAVA_TWILIO_VERIFY_SERVICE_SID";
-const POOL_SIZE: &str = "ASKHAVA_MASKED_POOL_SIZE";
-const POOL_NUMBERS: &str = "ASKHAVA_MASKED_NUMBERS";
-const ACCOUNT_SID: &str = "ASKHAVA_TWILIO_ACCOUNT_SID";
+const MODE: &str = "LAFTLY_ADAPTER_MODE_TWILIO";
+const API_BASE: &str = "LAFTLY_TWILIO_BASE_URL";
+const VERIFY_BASE: &str = "LAFTLY_TWILIO_VERIFY_BASE_URL";
+const AUTH_TOKEN: &str = "LAFTLY_TWILIO_AUTH_TOKEN";
+const VERIFY_SERVICE: &str = "LAFTLY_TWILIO_VERIFY_SERVICE_SID";
+const POOL_SIZE: &str = "LAFTLY_MASKED_POOL_SIZE";
+const POOL_NUMBERS: &str = "LAFTLY_MASKED_NUMBERS";
+const ACCOUNT_SID: &str = "LAFTLY_TWILIO_ACCOUNT_SID";
 const KEYS: [&str; 7] = [
     MODE,
     API_BASE,
@@ -32,7 +31,7 @@ const KEYS: [&str; 7] = [
     POOL_NUMBERS,
 ];
 
-/// The masked-number pool size when `ASKHAVA_MASKED_POOL_SIZE` is unset (CALL-017, D-160).
+/// The masked-number pool size when `LAFTLY_MASKED_POOL_SIZE` is unset (CALL-017).
 pub const DEFAULT_POOL_SIZE: usize = 10;
 /// Where `python3 -m stand_ins.server` serves the fake Twilio (SEC-032).
 const STAND_IN_TWILIO: &str = "http://127.0.0.1:4010/twilio";
@@ -61,7 +60,7 @@ impl PoolNumber {
     }
 }
 
-/// The masked numbers Casey bought, fixed by settings (CALL-017, D-160).
+/// The masked numbers the owner bought, fixed by settings (CALL-017).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MaskedPool(Vec<PoolNumber>);
 
@@ -140,7 +139,7 @@ impl TwilioConfig {
         })
     }
 
-    /// The validated environment the mode was checked against (SEC-002; T915 stand-in media gate).
+    /// The validated environment the mode was checked against (SEC-002).
     #[must_use]
     pub fn environment(&self) -> Environment {
         self.environment
@@ -227,7 +226,8 @@ fn verify_service(raw: Option<String>) -> Result<String, SettingsError> {
     Ok(sid)
 }
 
-/// CALL-017, D-160: exactly `size` distinct E.164 numbers, size 10 unless set.
+/// CALL-017: exactly `size` distinct E.164 numbers, size 10 unless set. `size` is only
+/// compared, never reserved, so a huge one is an error and not a panic.
 fn parse_pool(size: Option<String>, numbers: Option<String>) -> Result<MaskedPool, SettingsError> {
     let size = size.map_or(Ok(DEFAULT_POOL_SIZE), |raw| {
         raw.parse::<usize>()
@@ -236,10 +236,13 @@ fn parse_pool(size: Option<String>, numbers: Option<String>) -> Result<MaskedPoo
             .ok_or(SettingsError::Invalid(POOL_SIZE))
     })?;
     let numbers = numbers.ok_or(SettingsError::Missing(POOL_NUMBERS))?;
-    let mut pool: Vec<PoolNumber> = Vec::with_capacity(size);
+    let mut pool: Vec<PoolNumber> = Vec::new();
     for number in numbers.split(',').map(str::trim) {
         let digits = number.strip_prefix('+').unwrap_or_default();
-        let valid = (8..=15).contains(&digits.len()) && digits.bytes().all(|b| b.is_ascii_digit());
+        // No country code starts with 0.
+        let valid = (8..=15).contains(&digits.len())
+            && !digits.starts_with('0')
+            && digits.bytes().all(|b| b.is_ascii_digit());
         if !valid || pool.iter().any(|known| known.0 == number) {
             return Err(SettingsError::Invalid(POOL_NUMBERS));
         }

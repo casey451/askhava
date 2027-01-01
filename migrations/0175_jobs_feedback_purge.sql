@@ -15,7 +15,7 @@ ALTER TABLE jobs.feedback ADD CONSTRAINT feedback_body_check CHECK (
 ) NOT VALID;
 ALTER TABLE jobs.feedback VALIDATE CONSTRAINT feedback_body_check;
 
-GRANT UPDATE (body, body_purged_at) ON jobs.feedback TO askhava_app;
+GRANT UPDATE (body, body_purged_at) ON jobs.feedback TO laftly_app;
 
 -- The words change only by being blanked, once: an unpurged row may become '' with a purge
 -- time; a purged row's body and time never change again (PRIV-009, PRIV-011, D-2205).

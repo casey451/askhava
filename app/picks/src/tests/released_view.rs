@@ -1,14 +1,14 @@
-//! TD-PICK-48 pure cases (PICK-022, PICK-024, PRIV-005, BIZ-037, BIZ-043; D-1739): the released
-//! view's refusal rule over every pick status, every seat in the business and both business
-//! pairings, released or not; and the same rule on the database, through `released_view`'s
-//! crate-private `viewable` (the vault is opened only after it, and `read_released` is tested in
-//! `privacy`'s `realm_tests`). Fake IDs only.
+//! Checks who may see a released homeowner's details again.
+//!
+//! It covers every pick status, every role and both a right and a wrong business, first as a pure
+//! rule and then on the database. Fake IDs only.
+//! Requirements: BIZ-037, BIZ-043, PICK-022, PICK-024, PRIV-005, TD-PICK-48.
 
-use askhava_businesses::api::{
+use jiff::Timestamp;
+use laftly_businesses::api::{
     Acting, Roles, add_member, add_owner, create, remove_member, set_roles,
 };
-use askhava_ops::api::Actor;
-use jiff::Timestamp;
+use laftly_ops::api::Actor;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -118,7 +118,7 @@ async fn pick(
     (business, status): (Uuid, PickStatus),
     bound: Option<(Uuid, bool)>,
 ) -> Uuid {
-    let job = askhava_jobs::api::create(db, Timestamp::now(), false, Actor::System)
+    let job = laftly_jobs::api::create(db, Timestamp::now(), false, Actor::System)
         .await
         .expect("job");
     let id = sqlx::query_scalar!(
@@ -152,7 +152,7 @@ async fn pick(
 /// released paid or free pick (the contact the release row names and its email choice); a
 /// "Cards and quotes"-only member, another business's person, a pick with no release row, a pick
 /// whose status left paid or free and an unknown pick get nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_48_only_the_owner_or_billing_member_gets_the_bound_contact(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (business, [owner, billing, cards]) = team(&mut db).await;
@@ -200,7 +200,7 @@ async fn td_pick_48_only_the_owner_or_billing_member_gets_the_bound_contact(pool
 
 /// TD-PICK-48 (BIZ-037, BIZ-043): a member removed or demoted after the release is refused at the
 /// next view; the role is read at each view, never kept.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_48_a_member_removed_or_demoted_after_the_release_is_refused(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (business, [owner, billing, _]) = team(&mut db).await;

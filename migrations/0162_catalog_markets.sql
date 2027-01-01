@@ -34,10 +34,10 @@ CREATE TABLE catalog.zcta_centroid (
 
 -- The schema's default privileges (0110) give table-wide INSERT; take it back so only the
 -- column-level grant below applies.
-REVOKE INSERT ON catalog.market FROM askhava_app;
-GRANT SELECT ON catalog.market TO askhava_app;
-GRANT INSERT (id, name, state, time_zone, identity_sources) ON catalog.market TO askhava_app;
-GRANT SELECT, INSERT ON catalog.market_town, catalog.zcta_centroid TO askhava_app;
-GRANT UPDATE (name, state, time_zone, identity_sources) ON catalog.market TO askhava_app;
-GRANT UPDATE ON catalog.market_town, catalog.zcta_centroid TO askhava_app;
-REVOKE DELETE, TRUNCATE ON catalog.market, catalog.market_town, catalog.zcta_centroid FROM askhava_app;
+REVOKE INSERT ON catalog.market FROM laftly_app;
+GRANT SELECT ON catalog.market TO laftly_app;
+GRANT INSERT (id, name, state, time_zone, identity_sources) ON catalog.market TO laftly_app;
+GRANT SELECT, INSERT ON catalog.market_town, catalog.zcta_centroid TO laftly_app;
+GRANT UPDATE (name, state, time_zone, identity_sources) ON catalog.market TO laftly_app;
+GRANT UPDATE ON catalog.market_town, catalog.zcta_centroid TO laftly_app;
+REVOKE DELETE, TRUNCATE ON catalog.market, catalog.market_town, catalog.zcta_centroid FROM laftly_app;

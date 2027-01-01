@@ -10,8 +10,8 @@
 -- UPDATE, DELETE and TRUNCATE are revoked here as well. The schema and table are new.
 
 CREATE SCHEMA IF NOT EXISTS recovery;
-GRANT USAGE ON SCHEMA recovery TO askhava_app;
-ALTER DEFAULT PRIVILEGES IN SCHEMA recovery GRANT SELECT, INSERT ON TABLES TO askhava_app;
+GRANT USAGE ON SCHEMA recovery TO laftly_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA recovery GRANT SELECT, INSERT ON TABLES TO laftly_app;
 
 CREATE TABLE recovery.backup_check (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -28,5 +28,5 @@ CREATE TABLE recovery.backup_check (
   CHECK ((object_name IS NULL) = (object_sha256 IS NULL)),
   CHECK (finished_at >= started_at)
 );
-REVOKE UPDATE, DELETE, TRUNCATE ON recovery.backup_check FROM askhava_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON recovery.backup_check FROM laftly_app;
 CREATE INDEX backup_check_kind_idx ON recovery.backup_check (kind, finished_at DESC);

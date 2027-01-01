@@ -1,12 +1,12 @@
-# Ask Hava trade knowledge file: solar
+# Laftly trade knowledge file: solar
 # Schema: foundation/schema.yaml (v2). Items marked [judgment] are not from a cited source;
-# [unverified] = could not confirm in an official source. Ask Hava never diagnoses, prices, recommends or supervises work.
+# [unverified] = could not confirm in an official source. Laftly never diagnoses, prices, recommends or supervises work.
 trade: solar
 display_name: Solar (PV panels, inverters, batteries, solar water heating)
 summary: Rooftop and ground-mount solar electric (PV) systems, inverters, monitoring, home batteries, panel removal
   and reinstall for roof work, critter guards, and solar water or pool heating. Arizona law makes it unlawful for
   a contractor to install, alter or repair a solar device without qualifying as a solar contractor, which means
-  passing a solar exam tied to the license class [ARS-1170][ARS-1762]. Ask Hava learns whether it is a problem,
+  passing a solar exam tied to the license class [ARS-1170][ARS-1762]. Laftly learns whether it is a problem,
   an add-on, a removal or a new system, owned vs leased, system size and brand from photos, then writes a card.
   It never estimates savings, payback or production, and never says a system is underperforming. PV installs need
   an LHC permit [S17]. Panel washing routes to gutter_solar_cleaning.
@@ -384,12 +384,12 @@ local_notes:
   or a written output warranty; 1 year for other parts) [ARS-1762].
 - Arizona solar sale or lease agreements must be signed and dated, list major components and warranties, and give
   at least 3 business days to cancel before install; lease payments may not start before utility permission to operate
-  [ARS-1763]. Ask Hava only states these as facts if asked and never gives legal advice [judgment].
+  [ARS-1763]. Laftly only states these as facts if asked and never gives legal advice [judgment].
 - UniSource Energy Services is the electric utility in Lake Havasu City [S22].
 - Pigeons nesting under panels and dust buildup are common requests in Havasu [judgment].
 - Many homes have flat roofs with older swamp cooler or AC equipment; solar quotes may involve working around it
   [judgment].
-- 'Summer roof heat: crews often start very early; this is a business choice, not something Ask Hava promises [judgment].'
+- 'Summer roof heat: crews often start very early; this is a business choice, not something Laftly promises [judgment].'
 - 'LHC: PV systems need a permit [S17].'
 sample_card: 'REQ-0207 | Solar | Lake Havasu City, west
 

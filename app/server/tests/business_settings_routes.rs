@@ -8,19 +8,6 @@
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_businesses::api::{
-    Acting, ConsentChannel, Roles, add_member, add_owner, create, link_phone, record_consent,
-    record_session_step_up, service_area,
-};
-use askhava_core::api::{MIGRATOR, Settings, SystemClock};
-use askhava_portals::api::{
-    CookieJar, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail,
-    confirm_code_needed, contact_card_name, csrf_token, current_session, ensure_pre_session,
-    inbox_shared, signin_post, signin_request,
-};
-use askhava_privacy::api::{Vault, mailbox_for};
-use askhava_server::business_contacts::ContactDirectory;
-use askhava_server::{RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -29,12 +16,25 @@ use axum::routing::post;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::{
+    Acting, ConsentChannel, Roles, add_member, add_owner, create, link_phone, record_consent,
+    record_session_step_up, service_area,
+};
+use laftly_core::api::{MIGRATOR, Settings, SystemClock};
+use laftly_portals::api::{
+    CookieJar, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail,
+    confirm_code_needed, contact_card_name, csrf_token, current_session, ensure_pre_session,
+    inbox_shared, signin_post, signin_request,
+};
+use laftly_privacy::api::{Vault, mailbox_for};
+use laftly_server::business_contacts::ContactDirectory;
+use laftly_server::{RouterParts, build_router};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const AREA: &str = "/b/settings/service-area";
 const INBOX: &str = "/b/shared-inbox";
 const CARD: &str = "/b/contact-card.vcf";
@@ -48,7 +48,7 @@ fn vault_key(byte: u8) -> String {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(vault_key(b));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x53), &key(0x63), &url).expect("vault")
 }
 
@@ -56,26 +56,26 @@ fn vault() -> Vault {
 /// unreachable.
 fn pairs() -> Vec<(String, String)> {
     let fixed = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
-        ("ASKHAVA_PUBLIC_BASE_URL", "https://askhava.example"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("LAFTLY_PUBLIC_BASE_URL", "https://laftly.example"),
         (
-            "ASKHAVA_ID_SECRET",
+            "LAFTLY_ID_SECRET",
             "test-only-id-secret-not-a-real-key-0002",
         ),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", POOL_NUMBER),
-        ("ASKHAVA_TWILIO_BASE_URL", "http://127.0.0.1:9"),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:9"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", POOL_NUMBER),
+        ("LAFTLY_TWILIO_BASE_URL", "http://127.0.0.1:9"),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:9"),
     ];
     let keys = [("VAULT_KEY", 0x53), ("VAULT_INDEX_KEY", 0x63)];
     let fixed = fixed
@@ -89,9 +89,9 @@ fn pairs() -> Vec<(String, String)> {
 fn app(pool: &PgPool) -> Router {
     let pairs = pairs();
     let settings = Settings::from_pairs(pairs.clone()).expect("fake settings");
-    let webhooks = askhava_server::webhooks(&settings, pool.clone(), pairs.clone());
+    let webhooks = laftly_server::webhooks(&settings, pool.clone(), pairs.clone());
     let webhooks = webhooks.expect("webhooks");
-    let voice = askhava_server::voice_hooks(&settings, webhooks.as_ref(), pairs);
+    let voice = laftly_server::voice_hooks(&settings, webhooks.as_ref(), pairs);
     let voice = voice.expect("voice hooks");
     assert!(voice.is_some(), "the masked pool is configured");
     let parts = RouterParts::from((webhooks, voice, None, None));
@@ -174,7 +174,8 @@ async fn signed_in(pool: &PgPool, to: SignInAddress) -> CookieJar {
         .route(SIGNIN_ROUTE, post(signin_request::<OneMail>))
         .route(SIGNIN_LINK_ROUTE, post(signin_post::<OneMail>));
     let signin =
-        SignIn::new(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail)).into_router(routes);
+        SignIn::new_link_only_for_tests(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail))
+            .into_router(routes);
     let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
     let ask = request(
         Method::POST,
@@ -378,4 +379,57 @@ async fn td_biz_61_contact_card_holds_the_pool_numbers_only(pool: PgPool) {
     let out = answer(&app, request(Method::GET, CARD, &CookieJar::new(), "")).await;
     assert_eq!(out.0, 401);
     assert!(!out.2.contains(POOL_NUMBER));
+}
+
+/// TD-BIZ-57: the owner can stop and resume the monthly email independently of daily reminders.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn monthly_email_is_an_owner_setting(pool: PgPool) {
+    use laftly_businesses::api::{leave, missed_cards_email_on};
+    let (app, t) = (app(&pool), team(&pool).await);
+    let ((by, owner), member) = (&t.owner, &t.member.1);
+    let path = "/b/missed-cards-email";
+    let guest = ensure_pre_session(CookieJar::new()).expect("pre-session");
+    assert_eq!(send(&app, (Method::POST, path), &guest, "").await.0, 401);
+    assert_eq!(send(&app, (Method::POST, path), member, "").await.0, 404);
+    let home = send(&app, (Method::GET, "/b"), owner, "").await;
+    assert_eq!(home.0, 200);
+    assert!(home.2.contains(&format!("action=\"{path}\"")));
+    assert!(home.2.contains("Turn off monthly emails"));
+    let other = send(&app, (Method::GET, "/b"), member, "").await;
+    assert_eq!(other.0, 200);
+    assert!(!other.2.contains(path));
+    let refused = send(&app, (Method::POST, path), member, "&enabled=false").await;
+    assert_eq!(refused.0, 404);
+    for invalid in [
+        "",
+        "&enabled=maybe",
+        "&enabled=false&business=other",
+        "&enabled=false&enabled=true",
+    ] {
+        assert_eq!(
+            send(&app, (Method::POST, path), owner, invalid).await.0,
+            422
+        );
+    }
+    let mut db = pool.acquire().await.expect("connection");
+    assert_eq!(missed_cards_email_on(&mut db, by.business).await, Ok(true));
+    for on in [false, false, true] {
+        let body = format!("&enabled={on}");
+        let saved = send(&app, (Method::POST, path), owner, &body).await;
+        assert_eq!((saved.0, saved.1.as_str()), (303, "/b"));
+        assert_eq!(missed_cards_email_on(&mut db, by.business).await, Ok(on));
+        let home = send(&app, (Method::GET, "/b"), owner, "").await;
+        let action = if on {
+            "Turn off monthly emails"
+        } else {
+            "Turn on monthly emails"
+        };
+        assert!(home.2.contains(action));
+    }
+    leave(&mut db, by.business, Timestamp::now())
+        .await
+        .expect("left");
+    let home = send(&app, (Method::GET, "/b"), owner, "").await;
+    assert!(!home.2.contains(path));
+    assert_eq!(missed_cards_email_on(&mut db, by.business).await, Ok(false));
 }

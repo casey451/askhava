@@ -1,10 +1,10 @@
-//! The injectable clock, Arizona time and the business clock (JOB-007, D-003, D-004).
+//! The clock, Arizona time, the business day and the texting hours.
 //!
-//! Instants are stored as UTC `timestamptz`; all zone logic lives here
-//! (postgres-operations P7). Arizona keeps no daylight saving, so Arizona time
-//! is a fixed UTC-7 offset, which the clock tests compare with the
-//! `America/Phoenix` zone. Code that reads "now" takes a `&dyn Clock`, so
-//! tests and the test-control router move time with [`ManualClock`].
+//! Times are stored in UTC, and all time zone logic lives here. Arizona keeps no daylight saving
+//! time, so it is a fixed UTC-7. Code that needs "now" takes a `&dyn Clock`, never the system time,
+//! so tests can move time with [`ManualClock`].
+//!
+//! Requirements: JOB-007, QH-001.
 
 use std::sync::{Mutex, PoisonError};
 
@@ -12,10 +12,25 @@ use jiff::tz::{Offset, TimeZone};
 use jiff::{SignedDuration, Timestamp, Zoned};
 use thiserror::Error;
 
-/// Hour (Arizona time) the business clock opens, every day of the week (JOB-007, D-004).
+/// Hour (Arizona time) the business clock opens, every day of the week (JOB-007).
 pub const BUSINESS_OPEN_HOUR: i8 = 8;
-/// Hour (Arizona time) the business clock closes, every day of the week (JOB-007, D-004).
+/// Hour (Arizona time) the business clock closes, every day of the week (JOB-007).
 pub const BUSINESS_CLOSE_HOUR: i8 = 20;
+
+/// First local hour a text or email that isn't urgent may go (QH-001).
+///
+/// This pair is separate from the business day above, though both are 8 to 20 today. The business
+/// day decides which minutes count toward a deadline (JOB-007). These hours decide when a message
+/// may reach someone's phone, in Arizona and where their number is from. One can change without
+/// the other.
+///
+/// `messaging`, `intake` and `businesses` all read this pair. The database checks it too: a
+/// business's own quiet times must fall inside these hours
+/// (`migrations/0057_businesses_own_hours.sql`). A change here therefore needs a new migration, and
+/// `td_qh_03_the_database_check_matches_the_texting_hours` fails until it is there.
+pub const TEXTING_OPEN_HOUR: i8 = 8;
+/// First local hour such a message may no longer go (QH-001): 19:59:59 is in, 20:00:00 is out.
+pub const TEXTING_CLOSE_HOUR: i8 = 20;
 
 const ARIZONA_OFFSET_HOURS: i8 = -7;
 const HOUR: i64 = 3_600;
@@ -36,7 +51,7 @@ pub trait Clock: Send + Sync {
     /// The current instant.
     fn now(&self) -> Timestamp;
 
-    /// The current real instant, which no test-control advance moves (D-5836). Signature
+    /// The current real instant, which no test-control advance moves. Signature
     /// freshness, rate limits, security events and sessions read this; business time (timers,
     /// deadlines, stored dates) reads [`Clock::now`]. Equal to `now()` for every clock except the
     /// test-control offset clock, so production is unchanged (SEC-035).
@@ -100,7 +115,7 @@ pub fn arizona_time(at: Timestamp) -> Zoned {
     at.to_zoned(arizona())
 }
 
-/// An IANA zone by name, for a recipient's local time (D-003, D-025).
+/// An IANA zone by name, for a recipient's local time.
 ///
 /// # Errors
 ///
@@ -109,13 +124,13 @@ pub fn zone(name: &str) -> Result<TimeZone, ClockError> {
     TimeZone::get(name).map_err(|_| ClockError::UnknownZone)
 }
 
-/// The instant as wall-clock time in `zone`, which `messaging` uses for quiet hours (D-003).
+/// The instant as wall-clock time in `zone`, which `messaging` uses for quiet hours.
 #[must_use]
 pub fn local_time(at: Timestamp, zone: &TimeZone) -> Zoned {
     at.to_zoned(zone.clone())
 }
 
-/// Whether `at` falls in 8:00 a.m. to 8:00 p.m. Arizona time (JOB-007, D-004);
+/// Whether `at` falls in 8:00 a.m. to 8:00 p.m. Arizona time (JOB-007);
 /// 8:00 p.m. itself is closed.
 #[must_use]
 pub fn is_business_hours(at: Timestamp) -> bool {
@@ -123,7 +138,7 @@ pub fn is_business_hours(at: Timestamp) -> bool {
     (OPEN..CLOSE).contains(&second_of_day)
 }
 
-/// The instant `minutes` business minutes after `start` (JOB-007, D-004): only
+/// The instant `minutes` business minutes after `start` (JOB-007): only
 /// time between 8:00 a.m. and 8:00 p.m. Arizona time counts, and a start
 /// outside those hours counts from the next opening. A timer can end at
 /// exactly 8:00 p.m.

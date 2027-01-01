@@ -10,21 +10,6 @@ use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{
-    AdapterError, CodeChannel, Email, EmailAdapter, IdempotencyKey, VerifyAdapter,
-};
-use askhava_businesses::api::{
-    Acting, ConsentChannel, Roles, add_member, add_owner, create, link_phone, record_consent,
-    remove_member,
-};
-use askhava_core::api::{IdSecret, MIGRATOR, ManualClock, Settings};
-use askhava_intake::api::Admission;
-use askhava_messaging::api::{DailyLimit, MailboxKind, SignInLinkSender};
-use askhava_portals::api::{DeviceCodes, admit_code_try, admit_sign_in_link};
-use askhava_privacy::api::{Vault, mailbox_for};
-use askhava_server::business_contacts::ContactDirectory;
-use askhava_server::business_signin::{MemberCodeAddress, ServedSignIn, SignInMailer};
-use askhava_server::{RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -32,11 +17,26 @@ use axum::http::{Request, header};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use laftly_adapters::api::{
+    AdapterError, CodeChannel, Email, EmailAdapter, IdempotencyKey, VerifyAdapter,
+};
+use laftly_businesses::api::{
+    Acting, ConsentChannel, Roles, add_member, add_owner, create, link_phone, record_consent,
+    remove_member,
+};
+use laftly_core::api::{IdSecret, MIGRATOR, ManualClock, Settings};
+use laftly_intake::api::Admission;
+use laftly_messaging::api::{DailyLimit, MailboxKind, SignInLinkSender};
+use laftly_portals::api::{DeviceCodes, admit_code_try, admit_sign_in_link};
+use laftly_privacy::api::{Vault, mailbox_for};
+use laftly_server::business_contacts::ContactDirectory;
+use laftly_server::business_signin::{MemberCodeAddress, ServedSignIn, SignInMailer};
+use laftly_server::{RouterParts, build_router};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const SECRET: &str = "test-only-id-secret-not-a-real-key-0001";
 const RIGHT: &str = "123456";
 /// The test project's fake vendor allow list.
@@ -47,7 +47,7 @@ fn key(b: u8) -> String {
 }
 
 fn vault() -> Vault {
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     let (seal, index) = (key(0x53).into(), key(0x63).into());
     Vault::new(&seal, &index, &url).expect("vault")
 }
@@ -95,7 +95,16 @@ impl VerifyAdapter for FakeVerify {
 
 /// The email provider: keeps each email's recipient and plain text.
 #[derive(Clone, Default)]
-struct FakeMail(Arc<Mutex<Vec<(String, String)>>>);
+struct FakeMail(
+    Arc<Mutex<Vec<(String, String)>>>,
+    Option<Arc<DeliveryPause>>,
+);
+
+#[derive(Default)]
+struct DeliveryPause {
+    started: tokio::sync::Notify,
+    resume: tokio::sync::Notify,
+}
 
 impl FakeMail {
     fn sent(&self) -> Vec<(String, String)> {
@@ -108,6 +117,10 @@ impl FakeMail {
 
 impl EmailAdapter for FakeMail {
     async fn send_email(&self, _: &IdempotencyKey, e: &Email<'_>) -> Result<String, AdapterError> {
+        if let Some(pause) = &self.1 {
+            pause.started.notify_one();
+            pause.resume.notified().await;
+        }
         let mut sent = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         sent.push((e.to.to_owned(), e.text.to_owned()));
         Ok(format!("re_fake_{}", sent.len()))
@@ -129,7 +142,7 @@ struct World {
 
 fn served(pool: &PgPool, verify: &FakeVerify, mail: &FakeMail, now: Timestamp) -> Router {
     let secret = || SecretString::from(SECRET.to_owned());
-    let clock: Arc<dyn askhava_core::api::Clock> = Arc::new(ManualClock::new(now));
+    let clock: Arc<dyn laftly_core::api::Clock> = Arc::new(ManualClock::new(now));
     let vault = Some(Arc::new(vault()));
     let postal = ("PO Box 1234, Faketown, AZ 00000", MailboxKind::PoBox);
     let limit = DailyLimit::new(100, 90).expect("limit");
@@ -144,6 +157,10 @@ fn served(pool: &PgPool, verify: &FakeVerify, mail: &FakeMail, now: Timestamp) -
 }
 
 async fn world(pool: &PgPool) -> World {
+    world_with_mail(pool, FakeMail::default()).await
+}
+
+async fn world_with_mail(pool: &PgPool, mail: FakeMail) -> World {
     let now = Timestamp::now();
     let mut db = pool.acquire().await.expect("db");
     let mailbox = mailbox_for(&mut db, &vault(), "owner@x.example").await;
@@ -153,7 +170,7 @@ async fn world(pool: &PgPool) -> World {
         business,
         member: owner.expect("owner"),
     };
-    let (verify, mail) = (FakeVerify::default(), FakeMail::default());
+    let verify = FakeVerify::default();
     let app = served(pool, &verify, &mail, now);
     World {
         app,
@@ -242,7 +259,7 @@ impl Browser {
     }
 
     fn signed_in(&self) -> bool {
-        self.0.contains_key("__Host-askhava-session")
+        self.0.contains_key("__Host-laftly-session")
     }
 }
 
@@ -252,7 +269,7 @@ async fn ask(w: &World, address: &str, n: u8) -> Option<String> {
     let form = format!("&email={address}");
     let (_, page) = Browser::at(n).press(&w.app, "/b/sign-in", &form).await;
     assert!(page.contains("Check your email"), "the same reply always");
-    let sent = w.mail.sent();
+    let sent = settled(|| w.mail.sent(), |s| s.len() > before).await;
     let (to, text) = sent.get(before)?;
     assert_eq!(to, address, "the link goes to the address asked for");
     let token = text.split("/b/sign-in/").nth(1).expect("a link");
@@ -275,7 +292,7 @@ async fn code_step(w: &World, link: &str, n: u8) -> Browser {
 async fn td_sec_40_no_code_configuration_refuses_to_start() {
     let base = [
         (
-            "ASKHAVA_DATABASE_URL",
+            "LAFTLY_DATABASE_URL",
             "postgres://fake@127.0.0.1:1/none".to_owned(),
         ),
         ("VAULT_KEY", key(1)),
@@ -286,11 +303,11 @@ async fn td_sec_40_no_code_configuration_refuses_to_start() {
         .expect("lazy pool");
     let cases = [
         vec![
-            ("ASKHAVA_APP_ENV", "test".to_owned()),
-            ("ASKHAVA_ID_SECRET", SECRET.to_owned()),
-            ("ASKHAVA_ALLOW_LIST_TEST", ALLOWED.to_owned()),
+            ("LAFTLY_APP_ENV", "test".to_owned()),
+            ("LAFTLY_ID_SECRET", SECRET.to_owned()),
+            ("LAFTLY_ALLOW_LIST_TEST", ALLOWED.to_owned()),
         ],
-        vec![("ASKHAVA_APP_ENV", "dev".to_owned())],
+        vec![("LAFTLY_APP_ENV", "dev".to_owned())],
     ];
     for extra in cases {
         let pairs: Vec<(String, String)> = base
@@ -355,9 +372,9 @@ async fn td_sec_40_the_link_and_try_caps_hold_through_the_route(pool: PgPool) {
     );
     assert_eq!(w.verify.checks(), 5, "the sixth try reaches no Verify");
     for n in 0..5 {
-        ask(&w, "owner@x.example", 10 + n).await;
+        ask_now(&w, "owner@x.example", 10 + n).await;
     }
-    assert_eq!(w.mail.sent().len(), 5, "five links a member in 15 minutes");
+    assert_eq!(emails(&w, 5).await, 5, "five links a member in 15 minutes");
 }
 
 #[sqlx::test(migrator = "MIGRATOR")]
@@ -379,7 +396,7 @@ async fn d_3220_an_encoded_code_field_name_still_counts_as_a_try(pool: PgPool) {
 async fn exhaust<F, Fut>(admit: F)
 where
     F: Fn(u8) -> Fut,
-    Fut: Future<Output = Result<Admission, askhava_intake::api::LimitError>>,
+    Fut: Future<Output = Result<Admission, laftly_intake::api::LimitError>>,
 {
     for n in 100..=250 {
         if matches!(admit(n).await, Ok(Admission::Refused(_))) {
@@ -397,14 +414,14 @@ async fn td_sec_40_the_limits_refuse_before_any_email_or_verify(pool: PgPool) {
     let mut browser = code_step(&w, &link, 2).await;
     exhaust(|_| admit_sign_in_link(&pool, (ip(3), None), now)).await;
     assert_eq!(
-        ask(&w, "owner@x.example", 3).await,
-        None,
+        ask_now(&w, "owner@x.example", 3).await,
+        0,
         "past the per-IP limit"
     );
     exhaust(|n| admit_sign_in_link(&pool, (ip(n), Some(business)), now)).await;
     assert_eq!(
-        ask(&w, "owner@x.example", 4).await,
-        None,
+        ask_now(&w, "owner@x.example", 4).await,
+        0,
         "past the per-business limit"
     );
     assert_eq!(w.mail.sent().len(), 1, "no email past a limit");
@@ -450,8 +467,8 @@ async fn d_3562_the_code_goes_to_the_members_own_line_else_own_address(pool: PgP
         "own texting line, else own address; never main"
     );
     assert_eq!(
-        ask(&w, "c@x.example", 1).await,
-        None,
+        ask_now(&w, "c@x.example", 1).await,
+        0,
         "a removed member gets no link"
     );
 }
@@ -499,3 +516,56 @@ async fn td_sec_40_sign_in_works_on_a_pool_of_one(pool: PgPool) {
     );
     assert_eq!(w.verify.checks(), 1, "the try reached Verify");
 }
+
+/// L-0200: the only connection can serve another query while the provider waits.
+/// Messaging's pooled sender test checks the in-flight placeholder and final outbox row.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn sign_in_releases_the_connection_during_delivery(pool: PgPool) {
+    let pool = pool_of_one(&pool).await;
+    let pause = Arc::new(DeliveryPause::default());
+    let mail = FakeMail(Default::default(), Some(pause.clone()));
+    let w = world_with_mail(&pool, mail).await;
+    let observe = async {
+        pause.started.notified().await;
+        let mut db = pool
+            .acquire()
+            .await
+            .expect("provider released the checkout");
+        sqlx::Connection::ping(&mut *db)
+            .await
+            .expect("connection usable");
+        drop(db);
+        pause.resume.notify_one();
+    };
+    let (link, ()) = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::join!(ask(&w, "owner@x.example", 1), observe)
+    })
+    .await
+    .expect("the link request completed");
+    assert!(link.is_some());
+    assert_eq!(w.mail.sent().len(), 1);
+}
+
+/// Asks as [`ask`] does where no email is due, without waiting for one; how many had gone to anyone
+/// by the reply.
+async fn ask_now(w: &World, address: &str, n: u8) -> usize {
+    let before = w.mail.sent().len();
+    let form = format!("&email={address}");
+    let (_, page) = Browser::at(n).press(&w.app, "/b/sign-in", &form).await;
+    assert!(page.contains("Check your email"), "the same reply always");
+    w.mail.sent().len() - before
+}
+
+/// How many emails have gone, once at least `due` have (D-7608): each to the owner, with a link.
+async fn emails(w: &World, due: usize) -> usize {
+    let sent = settled(|| w.mail.sent(), |s| s.len() >= due).await;
+    for (to, text) in &sent {
+        assert_eq!(to, "owner@x.example", "to the address asked for");
+        assert!(text.contains("/b/sign-in/"), "it carries the link");
+    }
+    sent.len()
+}
+
+#[path = "support/settled.rs"]
+mod settled;
+use settled::settled;

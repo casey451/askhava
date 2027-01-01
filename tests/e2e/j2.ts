@@ -11,7 +11,7 @@
 // `messaging.business_notice`, done rows kept, migrations/0020), the job's open masked line
 // (`calls.number_pool`), the ledger, the Stripe stand-in's charges and events, and the Twilio
 // stand-in's call log (`GET .../Calls.json`, its account SID as the Basic user). Every SQL statement
-// goes through psql on DATABASE_URL (role askhava_ci). Fake data only; no key or value is printed.
+// goes through psql on DATABASE_URL (role laftly_ci). Fake data only; no key or value is printed.
 import { createHmac, randomBytes } from "node:crypto";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { instantSql, keyedIdSecret, keyedUrl, psql, stripeDelivery } from "./keyed";
@@ -27,12 +27,12 @@ const STRIPE_AUTH = { authorization: `Bearer sk_test_${"e2e".repeat(4)}` };
 /** The Twilio stand-in's account SID (stand_ins/twilio.py), as the Basic user it asks for. */
 const TWILIO_SID = `AC${"0".repeat(32)}`;
 
-/** Stores the fixture's ROC row as today's list when no ROC list is stored yet (LIC-007). */
+/** Stores the fixture's ROC row as today's list when no ROC list is stored yet (LIC-007). D-6981: the daily list run may insert the same (source, list_date) first; the seed then yields to it. */
 export function storeRocList(at?: string): void {
   const day = at === undefined ? "current_date" : `(${instantSql(at)} AT TIME ZONE 'America/Phoenix')::date`;
   psql(`WITH i AS (INSERT INTO licensing.list_import (source, list_date, rows_recorded, rows_skipped)
       SELECT 'roc', ${day}, 1, 0 WHERE NOT EXISTS (SELECT 1 FROM licensing.list_import WHERE source = 'roc')
-      RETURNING id)
+      ON CONFLICT (source, list_date) DO NOTHING RETURNING id)
     INSERT INTO licensing.agency_record (import_id, source, list_date, license_number, class_code, status, issued_on)
     SELECT id, 'roc', ${day}, 'ROC100001', 'R-37', 'active', '2015-06-01' FROM i`);
 }
@@ -56,8 +56,13 @@ function derive(secret: string, parts: readonly string[]): string {
   return mac.digest("hex");
 }
 
-/** The emailed code of `business`'s open mailbox check, as `code_of` makes it (BIZ-040). */
+/**
+ * The emailed code of `business`'s open mailbox check, as `code_of` makes it (BIZ-040), once its email is queued: the check
+ * is open from the form on, so without this a send refused at a limit (SEC-014) would go unseen (D-7640).
+ */
 export function emailedCode(business: string): string {
+  expect(psql(`SELECT count(*) FROM messaging.email_outbox e JOIN businesses.signup s ON s.mailbox_id = e.recipient_id
+    WHERE s.business_id = '${business}' AND e.template_id = 'business_mailbox_code'`), "the code's email was queued").toBe("1");
   const row = psql(`SELECT id || '|' || floor(extract(epoch FROM sent_at))::bigint FROM businesses.mailbox_check
     WHERE business_id = '${business}' AND open`);
   const [id = "", sent = ""] = row.split("|");
@@ -68,7 +73,7 @@ export function emailedCode(business: string): string {
 /** The business the browser's sign-up binding cookie names (`<sign-up ID>.<salt>.<MAC>`). */
 export async function boundBusiness(page: Page): Promise<string> {
   const cookies = await page.context().cookies(keyedUrl());
-  const binding = cookies.find((cookie) => cookie.name === "__Host-askhava-signup");
+  const binding = cookies.find((cookie) => cookie.name === "__Host-laftly-signup");
   return binding?.value.split(".")[0] ?? "";
 }
 

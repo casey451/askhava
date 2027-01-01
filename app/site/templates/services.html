@@ -1,11 +1,11 @@
 {% extends "site_layout.html" %}
-{#- The services page, /services (T201; WEB-015, D-3878, D-3879): one section per switched-on trade,
+{#- The services page, /services (WEB-015): one section per switched-on trade,
     anchored at #<category code>, with its own h2. A licensed trade's section opens with
     "Get quotes from licensed <plural>." and the long not-a-contractor statement, the plural read
-    from catalog::api::category_list. Each section opens with a ruled top edge (T609, D-4246). -#}
+    from catalog::api::category_list. Each section opens with a ruled top edge. -#}
 {% block title %}Jobs you can get quotes for{% endblock %}
 {% block content %}
-{%- let brand = askhava_core::api::brand().display_name() %}
+{%- let brand = laftly_core::api::brand().display_name() %}
 <h1>Jobs you can get quotes for</h1>
 {%- if trades.is_empty() %}
 <p>No trades are open yet. See what's coming on <a href="/coverage">What we cover now</a>.</p>

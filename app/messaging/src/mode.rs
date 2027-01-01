@@ -1,44 +1,40 @@
-//! Web-and-email mode, number suspension and the one configured number per audience (TXT-021 to
-//! TXT-024, TXT-034, TXT-035, CON-033; D-144, D-206, D-210, D-275, D-297, D-303, D-315, D-1804 to
-//! D-1808).
+//! Decides whether each line may text now, and what happens when it may not.
 //!
-//! Each audience (homeowners, businesses) has its own [`Line`]: its texting switch, its one
-//! configured [`SendingNumber`] and the provider's [`NumberState`]. A text goes only from that
-//! number while the switch is on and the number works ([`Line::sender`]), and [`send_on_line`] is
-//! the send that takes its `From` from there and refuses while the owner's `texting` or `all`
-//! pause is on; there is no list of numbers to fall back on, so no second number is ever used
-//! (TXT-022). One audience's switch or suspension never changes the other's line (TXT-035).
-//! While texting is paused an update goes by email and the quote page or portal, or, for a
-//! homeowner with no email, onto Casey's call list ([`update_route`], TXT-023). An emergency
-//! message while paused gets the plan of [`emergency_plan`] (TXT-024); [`raise_emergency`] raises
-//! its alert once per inbox message and keeps its `voice_call` for one message per homeowner and
-//! suspension, and that is the `switch_on` intake's `enqueue_safety_call` takes (D-491).
-//! [`TollFree`] is CON-033's code rule.
+//! Homeowners and businesses each have their own [`Line`]: a switch, one sending number and the
+//! number's state. A text goes only from that number ([`Line::sender`]); there is no second number
+//! to fall back on, and one line's trouble never touches the other. The owner's pause stops a send
+//! too.
+//!
+//! While homeowner texting is off, updates go by email or the quote page. An emergency then gets
+//! [`emergency_plan`], and [`raise_emergency`] alerts the owner once per message.
+//!
+//! [`TollFree`] is the rule for using a toll-free number at launch.
+//! Requirements: CON-033, TXT-021, TXT-022, TXT-023, TXT-024, TXT-034, TXT-035.
 
-use askhava_adapters::api::{SentText, SmsAdapter};
-use askhava_ops::api::{
-    AuditEntry, NewAlert, OpsError, Severity, Switch, audit_once, is_paused, raise_alert,
-};
-use askhava_privacy::api::Vault;
 use jiff::Timestamp;
 use jiff::civil::Date;
+use laftly_adapters::api::{SentText, SmsAdapter};
+use laftly_ops::api::{
+    AuditEntry, NewAlert, OpsError, Severity, Switch, audit_once, is_paused, raise_alert,
+};
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 use thiserror::Error;
 
 use crate::models::OutboxError;
-use crate::optout::send_checked;
+use crate::optout::send_checked_at;
 use crate::service::To;
 use crate::templates::Audience;
 
 /// The critical alert kind raised for an emergency message while texting is paused (TXT-024).
 pub const PAUSED_EMERGENCY_ALERT: &str = "messaging.paused_emergency";
 
-/// The `ops.audit_log` action claiming one inbox message's emergency handling (D-1808).
+/// The `ops.audit_log` action claiming one inbox message's emergency handling.
 const HANDLED_ACTION: &str = "messaging.paused_emergency_handled";
 
-/// The `ops.audit_log` action claiming the one safety call per homeowner and suspension (D-1808).
+/// The `ops.audit_log` action claiming the one safety call per homeowner and suspension.
 const CALL_ACTION: &str = "messaging.paused_safety_call";
 
 /// Why a mode change or a toll-free configuration was refused (TXT-022, TXT-024, CON-033).
@@ -47,17 +43,17 @@ pub enum ModeError {
     /// The number is not a `+1` and ten-digit E.164 number.
     #[error("not a +1 E.164 number")]
     BadNumber,
-    /// Texting goes back on only after the provider confirmed the number restored (D-144).
+    /// Texting goes back on only after the provider confirmed the number restored.
     #[error("the provider has not confirmed the number restored")]
     NotRestored,
     /// CON-033: no refusal of the homeowner campaign is recorded.
     #[error("no recorded campaign refusal")]
     NoRefusal,
-    /// CON-033, D-5278: the refusal was Twilio 30951 (third-party lead generation), which the
+    /// CON-033: the refusal was Twilio 30951 (third-party lead generation), which the
     /// toll-free rules forbid too (30468), so there is no toll-free fallback.
     #[error("a 30951 lead-generation refusal leaves no toll-free fallback")]
     LeadGenRefusal,
-    /// CON-033: Casey has not given his go.
+    /// The owner has not given their go (CON-033).
     #[error("no go from the owner")]
     NoGo,
     /// TXT-022, CON-033: the fallback never stands in for a suspended number.
@@ -91,7 +87,7 @@ impl SendingNumber {
     }
 }
 
-/// What the provider reported about a line's number and what Casey did (TXT-022, TXT-024, D-144).
+/// What the provider reported about a line's number and what the owner did (TXT-022, TXT-024).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NumberState {
     /// Texting may go.
@@ -101,7 +97,7 @@ pub enum NumberState {
         /// When the suspension began.
         since: Timestamp,
     },
-    /// The provider reports it restored; texting stays off until Casey switches it on.
+    /// The provider reports it restored; texting stays off until the owner switches it on.
     Restored {
         /// When the suspension began.
         since: Timestamp,
@@ -109,16 +105,17 @@ pub enum NumberState {
 }
 
 impl NumberState {
-    /// TXT-022: a suspension at `at`; one already running keeps its start.
+    /// TXT-022, TXT-024: another suspension while waiting for switch-on cancels the
+    /// restoration but keeps the same safety-call allowance.
     #[must_use]
     pub fn suspend(self, at: Timestamp) -> Self {
         match self {
-            Self::Suspended { since } => Self::Suspended { since },
-            Self::Working | Self::Restored { .. } => Self::Suspended { since: at },
+            Self::Working => Self::Suspended { since: at },
+            Self::Suspended { since } | Self::Restored { since } => Self::Suspended { since },
         }
     }
 
-    /// TXT-024, D-144: the provider confirms the number restored; texting stays paused.
+    /// TXT-024: the provider confirms the number restored; texting stays paused.
     #[must_use]
     pub fn provider_restored(self) -> Self {
         match self {
@@ -127,7 +124,7 @@ impl NumberState {
         }
     }
 
-    /// TXT-024, D-144: Casey switches texting back on, only after the provider's confirmation.
+    /// TXT-024: the owner switches texting back on, only after the provider's confirmation.
     ///
     /// # Errors
     ///
@@ -139,14 +136,14 @@ impl NumberState {
         }
     }
 
-    /// Whether texting on the number is paused (suspended, or restored and waiting for Casey).
+    /// Whether texting on the number is paused (suspended, or restored and waiting for the owner).
     #[must_use]
     pub fn paused(self) -> bool {
         self != Self::Working
     }
 }
 
-/// The launch-channel setting (TXT-021, D-297): the service may start in web-and-email mode.
+/// The launch-channel setting (TXT-021): the service may start in web-and-email mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LaunchChannel {
     /// Texts as usual.
@@ -156,6 +153,10 @@ pub enum LaunchChannel {
 }
 
 /// One audience's texting line (TXT-021, TXT-022, TXT-035).
+///
+/// The two lines never share a number. If one is suspended, its texts wait or go by email; they
+/// are never sent from the other, because the carriers approved each number for one audience
+/// only.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Line {
     /// The audience's own texting switch; off is web-and-email mode for that audience.
@@ -167,7 +168,7 @@ pub struct Line {
 }
 
 impl Line {
-    /// TXT-021, D-297: a line started on `launch`; texting is on only for SMS with a number.
+    /// TXT-021: a line started on `launch`; texting is on only for SMS with a number.
     #[must_use]
     pub fn at_launch(launch: LaunchChannel, number: Option<SendingNumber>) -> Self {
         Self {
@@ -186,7 +187,7 @@ impl Line {
     }
 }
 
-/// Both audiences' lines; one's switch or suspension never touches the other (TXT-035, D-303).
+/// Both audiences' lines; one's switch or suspension never touches the other (TXT-035).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Lines {
     /// The homeowner line.
@@ -217,7 +218,7 @@ pub enum LineSendError {
     Outbox(#[from] OutboxError),
 }
 
-/// TXT-021, TXT-022, TXT-035, OPS-003, D-1808: sends outbox row `id` through
+/// TXT-021, TXT-022, TXT-035, OPS-003: sends outbox row `id` through
 /// `optout::send_checked` from the line of `to`'s audience ([`Line::sender`]), never another
 /// number; [`LineSendError::Paused`] with nothing sent while that line is closed or the owner's
 /// `texting` or `all` pause switch is on (both audiences).
@@ -225,12 +226,12 @@ pub enum LineSendError {
 /// # Errors
 ///
 /// [`LineSendError::Paused`], or any error of `send_checked` as [`LineSendError::Outbox`].
-pub async fn send_on_line(
+pub(crate) async fn send_line_at(
     db: &mut PgConnection,
     (secret, carrier, vault): (&SecretString, &(impl SmsAdapter + Sync), &Vault),
     lines: &Lines,
     (id, to): (Uuid, To<'_>),
-    now: Timestamp,
+    now: crate::outbox_sender::Dispatch<'_>,
 ) -> Result<Option<SentText>, LineSendError> {
     let audience = match to {
         To::Homeowner { .. } => Audience::Homeowner,
@@ -246,7 +247,7 @@ pub async fn send_on_line(
         }
     }
     let from = from.as_str();
-    Ok(send_checked(db, (secret, carrier, vault), id, (to, from), now).await?)
+    Ok(send_checked_at(db, (secret, carrier, vault), id, (to, from), now).await?)
 }
 
 /// How one update reaches a person (TXT-021, TXT-022, TXT-023, TXT-034).
@@ -259,13 +260,13 @@ pub enum UpdateRoute {
     /// Only on the quote page or the portal: a business with no address on file (BIZ-046: never
     /// a call to a business).
     PortalOnly,
-    /// On the quote page, and the homeowner goes on Casey's call list (TXT-023).
+    /// On the quote page, and the homeowner goes on the owner's call list (TXT-023).
     CallList,
 }
 
-/// TXT-021 to TXT-023, D-1804: text while the audience's line is open; otherwise email when one
-/// is on file, else the page plus Casey's call list for a homeowner (the switch off or the
-/// number suspended alike) and the portal alone for a business.
+/// Used only by tests, as the written rule (TXT-021 to TXT-023): text while the audience's line is
+/// open; otherwise email when one is on file, else the page plus the owner's call list for a
+/// homeowner (the switch off or the number suspended alike) and the portal alone for a business.
 #[must_use]
 pub fn update_route(lines: &Lines, audience: Audience, has_email: bool) -> UpdateRoute {
     match (lines.line(audience).sender(), has_email, audience) {
@@ -287,9 +288,9 @@ pub struct EmergencyFacts {
     pub arrived_at: Timestamp,
     /// Whether an email is on file for her.
     pub has_email: bool,
-    /// Whether her number is on the suppression list (CON-013, D-210).
+    /// Whether her number is on the suppression list (CON-013).
     pub opted_out: bool,
-    /// The owner-portal safety voice call switch (CALL-019, CALL-022, D-275).
+    /// The owner-portal safety voice call switch (CALL-019, CALL-022).
     pub safety_switch_on: bool,
 }
 
@@ -297,24 +298,24 @@ pub struct EmergencyFacts {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EmergencyPlan {
     /// The critical [`PAUSED_EMERGENCY_ALERT`]; false for an opted-out number, whose critical
-    /// alert `optout::on_inbound_text` raises on the same inbox row (CON-017, D-1808).
+    /// alert `optout::on_inbound_text` raises on the same inbox row (CON-017).
     pub critical_alert: bool,
     /// The INT-004 text by email.
     pub safety_by_email: bool,
     /// The INT-004 text in the web chat.
     pub safety_in_web_chat: bool,
-    /// The site status banner turns on without Casey, texting off or suspended (D-144, D-1808).
+    /// The site status banner turns on without the owner, texting off or suspended.
     pub banner_on: bool,
     /// A safety voice call is asked for; [`raise_emergency`] keeps one per homeowner and suspension.
     pub voice_call: bool,
 }
 
-/// TXT-024, CALL-019, CALL-022, D-144, D-206, D-210, D-275, D-1808: `None` while the homeowner
+/// TXT-024, CALL-019, CALL-022: `None` while the homeowner
 /// line is open (the INT-004 text goes as usual) or for a message with no 911-list match. Paused
 /// (switched off or suspended): the INT-004 text in the web chat and by email when on file, the
 /// banner, the critical alert unless optout's covers it; and the voice call only for her own
 /// message sent since a suspension began (`Suspended`, or `Restored` and still waiting for
-/// Casey), with the switch on, intake's call trigger, and her number not opted out.
+/// the owner), with the switch on, intake's call trigger, and her number not opted out.
 #[must_use]
 pub fn emergency_plan(line: &Line, facts: &EmergencyFacts) -> Option<EmergencyPlan> {
     if line.sender().is_some() || !facts.matched {
@@ -330,8 +331,8 @@ pub fn emergency_plan(line: &Line, facts: &EmergencyFacts) -> Option<EmergencyPl
     })
 }
 
-/// When the line's running suspension began; a restored number waiting for Casey is still in it
-/// (D-144, D-1806, D-1808).
+/// When the line's running suspension began; a restored
+/// number waiting for the owner is still in it.
 fn suspended_since(line: &Line) -> Option<Timestamp> {
     match line.state {
         NumberState::Suspended { since } | NumberState::Restored { since } => Some(since),
@@ -349,7 +350,7 @@ pub struct Raised {
     pub voice_call: bool,
 }
 
-/// TXT-024, CALL-019, D-1808: in the caller's transaction, claims inbox row `message` once
+/// TXT-024, CALL-019: in the caller's transaction, claims inbox row `message` once
 /// (`ops::audit_once`; `None` on a retry: the first run's commit holds its alert and call), raises
 /// the plan's critical alert, and keeps the plan's voice call only when no earlier message from
 /// contact `her` in this suspension claimed one, so a second emergency message queues no second
@@ -398,8 +399,8 @@ pub async fn raise_emergency(
     Ok(Some(Raised { alert, voice_call }))
 }
 
-/// Twilio's refusal code for third-party lead generation, which toll-free forbids too (CON-033,
-/// D-5278).
+/// Twilio's refusal code for third-party lead
+/// generation, which toll-free forbids too (CON-033).
 const LEAD_GEN_REFUSAL: &str = "30951";
 
 /// A recorded refusal of the homeowner 10DLC campaign (CON-033): its date and the provider's
@@ -412,7 +413,7 @@ pub struct Refusal {
     pub reference: String,
 }
 
-/// The toll-free fallback for the homeowner stream (CON-033, D-315); private fields, so only
+/// The toll-free fallback for the homeowner stream (CON-033); private fields, so only
 /// [`TollFree::configure`] makes one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TollFree {
@@ -420,9 +421,9 @@ pub struct TollFree {
 }
 
 impl TollFree {
-    /// CON-033, TXT-022, D-315, D-1806, D-5278: configured only with a recorded refusal (non-empty
-    /// reference other than 30951, lead generation) and Casey's go, and never while the homeowner
-    /// number is suspended or waiting for Casey after one. Starts unverified.
+    /// CON-033, TXT-022: configured only with a recorded refusal (non-empty
+    /// reference other than 30951, lead generation) and the owner's go, and never while the
+    /// homeowner number is suspended or waiting for the owner after one. Starts unverified.
     ///
     /// # Errors
     ///
@@ -430,7 +431,7 @@ impl TollFree {
     /// [`ModeError::Suspended`].
     pub fn configure(
         refusal: Option<&Refusal>,
-        casey_go: bool,
+        owner_go: bool,
         homeowner: NumberState,
     ) -> Result<Self, ModeError> {
         if !refusal.is_some_and(|r| !r.reference.trim().is_empty()) {
@@ -439,7 +440,7 @@ impl TollFree {
         if refusal.is_some_and(|r| r.reference.trim() == LEAD_GEN_REFUSAL) {
             return Err(ModeError::LeadGenRefusal);
         }
-        if !casey_go {
+        if !owner_go {
             return Err(ModeError::NoGo);
         }
         if homeowner.paused() {
@@ -454,7 +455,7 @@ impl TollFree {
         Self { verified: true }
     }
 
-    /// CON-033, D-315: web-and-email until verified, then SMS.
+    /// CON-033: web-and-email until verified, then SMS.
     #[must_use]
     pub fn launch_channel(&self) -> LaunchChannel {
         if self.verified {
@@ -464,7 +465,7 @@ impl TollFree {
         }
     }
 
-    /// CON-033, TXT-035: homeowner templates only.
+    /// Used only by tests: homeowner templates only (CON-033, TXT-035).
     ///
     /// # Errors
     ///
@@ -475,4 +476,21 @@ impl TollFree {
             Audience::Business => Err(ModeError::BusinessTemplate),
         }
     }
+}
+
+/// Used only by tests: sends on the selected line at the caller's time (TXT-021, OPS-003). The
+/// worker uses the same path with a live quiet-hours check.
+///
+/// # Errors
+///
+/// Returns [`LineSendError::Paused`] or the underlying outbox error.
+pub async fn send_on_line(
+    db: &mut PgConnection,
+    (secret, carrier, vault): (&SecretString, &(impl SmsAdapter + Sync), &Vault),
+    lines: &Lines,
+    (id, to): (Uuid, To<'_>),
+    now: Timestamp,
+) -> Result<Option<SentText>, LineSendError> {
+    let at = crate::outbox_sender::Dispatch::Fixed(now);
+    send_line_at(db, (secret, carrier, vault), lines, (id, to), at).await
 }

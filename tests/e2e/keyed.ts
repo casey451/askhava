@@ -30,7 +30,7 @@ export function keyedUrl(): string {
   return `http://127.0.0.1:${String(keyedPort())}`;
 }
 
-/** The keyed binary's `ASKHAVA_ID_SECRET`, for a spec that makes an ID or link it checks. */
+/** The keyed binary's `LAFTLY_ID_SECRET`, for a spec that makes an ID or link it checks. */
 export function keyedIdSecret(): string {
   return keyedSecrets().idSecret;
 }
@@ -147,7 +147,7 @@ function ownerSql(business: string, existing: boolean, when: string): string {
  * A business (new and active, or the given one), its owner's session, a job waiting for Confirm
  * with its homeowner and a fake plumbing leak repair facts row (the Confirm re-check reads the
  * job's kind, PICK-020, D-4897; R-37 covers `plumbing_repair`, D-5657), and a page pick on it with
- * a `feeCents` fee due ($25 unless given). `at` (an instant, such as the app clock's) dates the job's
+ * a `feeCents` fee due ($25 unless given, zero for a fee-free job). `at` (an instant, such as the app clock's) dates the job's
  * `created_at`, `status_at` and `timer_from` and the pick's `picked_at`, so a timer the daily backstop
  * queues for the job falls after it (D-5809), and a new business's ROC check (ownerSql, D-5978);
  * every other row stays at `now()` unless its independent T850 option is supplied.
@@ -175,7 +175,7 @@ export function seedPick({ business, feeCents = 2500, at, licenseAt, feeAt, fact
     p AS (INSERT INTO picks.pick (id, job_id, business_id, quote_number, channel, status, picked_at)
       SELECT '${pick}', j.id, m.business_id, 1, 'page', 'awaiting_confirm', ${when} FROM j, m RETURNING id)
     INSERT INTO payments.pick_fee (pick_id, business_id, job_id, mode, kind, amount_cents, terms_version, fixed_at)
-      SELECT p.id, '${id}', '${job}', t.mode, 'charged', ${String(feeCents)}, t.authorization_version, ${fee}
+      SELECT p.id, '${id}', '${job}', t.mode, '${feeCents === 0 ? "fee_free" : "charged"}', ${String(feeCents)}, t.authorization_version, ${fee}
       FROM p, payments.fee_terms t`);
   if (homeowner !== undefined) verifySeedContact(contact, job, homeowner);
   return { business: id, pick, job, owner: owner.value, feeCents };
@@ -203,7 +203,7 @@ function verifySeedContact(contact: string, job: string, fixture: SeedContact): 
   }
 }
 
-const SESSION = "__Host-askhava-session";
+const SESSION = "__Host-laftly-session";
 /** `payments::api::AUTHORIZATION_VERSION`: a Confirm needs an acceptance of at least it (`required_version`). */
 const AUTHORIZATION_VERSION = 2;
 /** The server's waiting line once a press is paid but not yet released. */

@@ -1,7 +1,9 @@
-//! The connection rules case by case (TD-CALL-04: CALL-007, CALL-008; the CALL-007 cases of
-//! TD-FEE-13; D-141, D-1690): a person answering is talking whatever the length, a machine never
-//! is, the homeowner's calls are not business attempts, and the 45-second mark is for reports.
-//! Fake call SIDs and line IDs only.
+//! Tests what a logged call means: who talked, and what counts as a business call attempt.
+//!
+//! A person answering is talking whatever the length, a machine never is, and the 45-second mark is
+//! for reports. Fake IDs only.
+//! Test design: TD-CALL-04, TD-FEE-13.
+//! Requirements: CALL-007, CALL-008.
 
 use jiff::{SignedDuration, Timestamp};
 use proptest::prelude::*;
@@ -49,12 +51,14 @@ fn td_call_04_a_person_answering_for_5_seconds_is_talked() {
 }
 
 /// TD-CALL-04, TD-FEE-13 (CALL-007, D-141): a machine answering for 90 seconds is never talking,
-/// past the 45-second mark or not; every machine result counts as a machine.
+/// past the 45-second mark or not; documented `machine_` results and `fax` count as a machine,
+/// while bare `machine_` and similar unknown labels stay unknown.
 #[test]
 fn td_call_04_a_machine_for_90_seconds_is_not_talked() {
     for detected in [
         "machine_start",
         "machine_end_beep",
+        "machine_end_silence",
         "machine_end_other",
         "fax",
     ] {
@@ -67,6 +71,17 @@ fn td_call_04_a_machine_for_90_seconds_is_not_talked() {
         assert!(!talked(call.answered));
         assert!(reached_report_mark(call.length()));
     }
+    for detected in ["machine_", "machinery", "machine"] {
+        let call = finished(
+            Caller::Business,
+            &callback("completed", "90", Some(detected)),
+        )
+        .unwrap();
+        assert_eq!(call.answered, AnsweredBy::Unknown, "{detected}");
+        assert!(!talked(call.answered));
+    }
+    assert_eq!(answered_by("completed", Some("human")), AnsweredBy::Person);
+    assert_eq!(answered_by("completed", Some("fax")), AnsweredBy::Machine);
 }
 
 /// TD-CALL-04, TD-FEE-13 (CALL-007, D-141): a call the homeowner makes that the business answers
@@ -106,19 +121,36 @@ fn td_call_04_unanswered_calls_log_nobody() {
         let call = finished(Caller::Business, &callback(status, "0", None)).unwrap();
         assert_eq!(call.answered, AnsweredBy::Nobody, "{status}");
         assert!(!talked(call.answered));
+        let mut params = callback(status, "0", None);
+        params.retain(|(k, _)| k != "CallDuration");
+        let call = finished(Caller::Business, &params).unwrap();
+        assert_eq!(call.length(), SignedDuration::ZERO, "{status}");
     }
-    let mut params = callback("no-answer", "0", None);
-    params.retain(|(k, _)| k != "CallDuration");
+}
+
+/// L-2366, CALL-008: only an explicit zero is a zero-length completed call.
+#[test]
+fn completed_call_requires_a_reported_duration() {
+    let mut params = callback("completed", "0", Some("human"));
     let call = finished(Caller::Business, &params).unwrap();
     assert_eq!(call.length(), SignedDuration::ZERO);
+    params.retain(|(k, _)| k != "CallDuration");
+    assert!(finished(Caller::Business, &params).is_none());
 }
 
 /// TD-CALL-04, TD-FEE-13 (CALL-007, D-141, D-1690): a connected call with no machine-detection
-/// result, `unknown` or any other word is logged as unknown and never counts as talking, so a
-/// voicemail the detector missed cannot deny the unreachable refund.
+/// result, `unknown`, bare `machine_` or any other word is logged as unknown and never counts as
+/// talking, so a voicemail the detector missed cannot deny the unreachable refund.
 #[test]
 fn td_call_04_an_answerer_nothing_detected_is_unknown_not_a_person() {
-    for detected in [None, Some("unknown"), Some("Human"), Some("")] {
+    for detected in [
+        None,
+        Some("unknown"),
+        Some("Human"),
+        Some(""),
+        Some("machine_"),
+        Some("machinery"),
+    ] {
         let call = finished(Caller::Business, &callback("completed", "30", detected)).unwrap();
         assert_eq!(call.answered, AnsweredBy::Unknown, "{detected:?}");
         assert!(!talked(call.answered));

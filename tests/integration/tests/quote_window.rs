@@ -6,18 +6,18 @@
 //! on a Quotes ready job `quotes` hands the counts to `jobs`, which queues the one all-quotes-in
 //! text or closes a job with no choosable quote left.
 
-use askhava_core::api::{Claimed, Guarded};
-use askhava_jobs::api::rules::WindowsEnd;
-use askhava_jobs::api::{JobStatus, create, current, move_to};
-use askhava_licensing::api::LicenseKind;
-use askhava_ops::api::Actor;
-use askhava_quotes::api::{
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
+use laftly_core::api::{Claimed, Guarded};
+use laftly_jobs::api::rules::WindowsEnd;
+use laftly_jobs::api::{JobStatus, create, current, move_to};
+use laftly_licensing::api::LicenseKind;
+use laftly_ops::api::Actor;
+use laftly_quotes::api::{
     Format, Price, Quote, QuoteForm, QuoteRules, Submitted, WINDOWS_KIND, WindowsCheck,
     confirm_quote, confirm_quote_at, mark_unavailable, parse_quote, run_windows_end, shown_quotes,
     submit_quote, windows_ended,
 };
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 
@@ -86,7 +86,7 @@ async fn tasks(db: &mut Db, kind: &str, job: Uuid) -> Vec<serde_json::Value> {
 /// TD-PICK-01: a card held overnight and sent at 08:00 takes a quote at 07:59:59 the next day and
 /// refuses one at 08:00:00 and 08:00:01; quotes are taken in Awaiting confirm and refused once the
 /// picked business has tapped Confirm (D-042, D-043).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_01_each_card_has_its_own_24_hours(mut db: Db) {
     let open = [JobStatus::Open];
     let id = job_at(&mut db, &open, at("02T21:00:00")).await;
@@ -139,7 +139,7 @@ async fn td_pick_01_each_card_has_its_own_24_hours(mut db: Db) {
 
 /// TD-PICK-02: an AI-read quote is not shown until the business confirms it, a form quote is,
 /// an edit of an AI-read quote needs confirming again, and the table has no expiry field.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_02_only_confirmed_quotes_are_shown(mut db: Db) {
     let id = job_at(&mut db, &[JobStatus::Open], at("03T08:00:00")).await;
     let (a, b) = (
@@ -180,7 +180,7 @@ async fn td_pick_02_only_confirmed_quotes_are_shown(mut db: Db) {
 /// TD-JOB-03 (TXT-042, JOB-025): the check waits for a later card's window, then queues exactly
 /// one "All quotes are in" text with k of N, even when it runs twice; a job with no choosable
 /// quote left closes; a job not in Quotes ready is left alone.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_03_all_quotes_in_once_every_window_ended(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let ready = [JobStatus::Open, JobStatus::QuotesReady];
@@ -246,7 +246,7 @@ async fn td_job_03_all_quotes_in_once_every_window_ended(pool: PgPool) {
 /// back in Quotes ready after a failed pick, an edit is refused while another business's first
 /// quote is still taken; a resubmission after a withdrawal clears it; a Confirm on the read-back
 /// is refused once the job takes no quotes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_02_no_edit_after_a_pick(mut db: Db) {
     let ready = [JobStatus::Open, JobStatus::QuotesReady];
     let id = job_at(&mut db, &ready, at("03T08:00:00")).await;
@@ -295,7 +295,7 @@ async fn td_pick_02_no_edit_after_a_pick(mut db: Db) {
 
 /// TD-JOB-03 (JOB-025): a failed pick's quote, marked unavailable, is not choosable, so once
 /// every window has ended a job whose only quote it was closes; marking it twice changes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_03_a_failed_picks_quote_is_not_choosable(mut db: Db) {
     let ready = [JobStatus::Open, JobStatus::QuotesReady];
     let id = job_at(&mut db, &ready, at("03T08:00:00")).await;
@@ -314,4 +314,63 @@ async fn td_job_03_a_failed_picks_quote_is_not_choosable(mut db: Db) {
     );
     let status = current(&mut db, id).await.expect("job").status;
     assert_eq!(status.code(), "closed");
+}
+
+/// L-2971, L-2969, PICK-001, TXT-042: a later card whose window ends within the same second as
+/// the queued end still gets its own every-window-ended check.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l2971_an_end_later_in_the_same_second_is_still_scheduled(mut db: Db) {
+    let id = job_at(&mut db, &[JobStatus::Open], at("02T21:00:00")).await;
+    let a = card(&mut db, id, 1, at("03T08:00:00.100000")).await;
+    let saved = submit_quote(&mut db, (id, a), &quote(false), at("03T09:00:00")).await;
+    assert_eq!(saved, Ok(Submitted::Saved));
+    card(&mut db, id, 2, at("03T08:00:00.500000")).await;
+    let later = at("04T08:00:00.500000");
+    let early = windows_ended(&mut db, id, at("04T08:00:00.100000")).await;
+    assert_eq!(early, Ok(WindowsCheck::Open(later)));
+    let queued = tasks(&mut db, WINDOWS_KIND, id).await;
+    assert_eq!(queued.len(), 2);
+    assert_eq!(queued[1]["at"], later.to_string());
+}
+
+/// TD-JOB-03 (PICK-001, TXT-042, JOB-025, L-2974): a quote sent just inside the last window and
+/// still being stored when the window ends is counted: the check waits for it, closes nothing and
+/// tells her of both quotes.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l2974_a_quote_still_being_stored_at_the_end_is_counted(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let id = job_at(&mut db, &[JobStatus::Open], at("02T21:00:00")).await;
+    let a = card(&mut db, id, 1, at("03T08:00:00")).await;
+    let b = card(&mut db, id, 2, at("03T08:00:00")).await;
+    let saved = submit_quote(&mut db, (id, a), &quote(false), at("03T09:00:00")).await;
+    assert_eq!(saved, Ok(Submitted::Saved));
+    sqlx::query("UPDATE quotes.quote SET withdrawn_at = now() WHERE job_id = $1")
+        .bind(id)
+        .execute(&mut *db)
+        .await
+        .expect("a's quote is withdrawn");
+    let mut storing = pool.begin().await.expect("storing");
+    let last = at("04T07:59:59.999");
+    let late = submit_quote(&mut storing, (id, b), &quote(false), last).await;
+    assert_eq!(late, Ok(Submitted::Saved));
+    let task = Claimed {
+        id: 2974,
+        kind: WINDOWS_KIND.to_owned(),
+        payload: serde_json::json!({"job": id, "at": at("04T08:00:00").to_string()}),
+        attempts: 1,
+    };
+    let check = tokio::spawn(run_windows_end(pool.clone(), task));
+    let waited = laftly_integration::wait_for_lock_waiters(&pool, 1).await;
+    storing.commit().await.expect("stored");
+    assert_eq!(check.await.expect("check"), Ok(()));
+    assert!(waited, "the check waits for the quote");
+    let status = current(&mut db, id).await.expect("status").status;
+    assert_eq!(status.code(), "quotes_ready", "not closed as none left");
+    let told = tasks(&mut db, "jobs.homeowner_text", id).await;
+    let end = told.iter().find(|t| t["template"] == "all_quotes_in");
+    assert_eq!(
+        end.expect("the all-quotes-in text")["values"]["quoted"],
+        2,
+        "{told:?}"
+    );
 }

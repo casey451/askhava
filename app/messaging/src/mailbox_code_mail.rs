@@ -1,36 +1,34 @@
-//! The business mailbox code email (BIZ-040, SEC-018, SEC-026, PRIV-016; T468, D-3743).
+//! Emails a business the 6-digit code that proves its mailbox.
 //!
-//! [`MailboxCodeSender::send`] queues one business email holding a 6-digit mailbox code (the
-//! sign-up email's check, `businesses::api::start_signup_check`) through the shared account-email
-//! layout (`business_mailbox_code` in the shared templates, the business footer and the checked
-//! postal line) and sends it at once. The code is a credential, so the queued row never holds
-//! it: the stored copy carries [`CODE_MARK`] where the code goes, and the code is put in only on
-//! the way to the provider. A sent row keeps no body (`send_email`); the key is the account-email
-//! key over the template, the mailbox and one ID keyed from the code and the send time (a repeat
-//! of one send is one email, SEC-018; a resend is a new one); the code is never logged. Built as
-//! `signin_mail.rs`' sender is.
+//! [`MailboxCodeSender::send`] queues the email and sends it at once. The code is a credential, so
+//! it is never stored or logged: the queued copy holds [`CODE_MARK`], and the code is put in only
+//! on the way to the provider. Sending one code twice makes one email; a new code makes a new one.
+//! Requirements: BIZ-040, PRIV-016, SEC-018, SEC-026.
 
-use askhava_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
-use askhava_core::api::brand;
 use jiff::Timestamp;
+use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
+use laftly_core::api::brand;
 use secrecy::{ExposeSecret, SecretString};
-use sqlx::PgConnection;
+use sqlx::pool::PoolConnection;
 use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool, Postgres};
 
 use crate::api::{
     DailyLimit, EmailError, EmailSent, EmailTo, Language, MailboxKind, PostalAddress,
-    queue_account_email, render, send_email,
+    queue_account_email, render,
 };
+use crate::email::{EmailConnection, send_email_on};
 
-/// The mailbox code email's template ID (en, draft es; D-491).
+/// The mailbox code email's template ID (en, draft es).
 pub const MAILBOX_CODE_TEMPLATE: &str = "business_mailbox_code";
 /// What the stored copy shows in place of the code (SEC-026, PRIV-016).
 pub const CODE_MARK: &str = "[email code]";
 
 /// The mailbox code mailer: the idempotency key secret, the email provider, the footer's postal
 /// line and the daily limit (BIZ-040, SEC-028, OPS-038). It counts nothing itself: the caller
-/// admits every send first under SEC-014's per-IP and per-business limits (T461 does, where the
-/// client IP is known), and opens the address it is handed under the account-email purpose.
+/// admits every send first under SEC-014's per-IP and per-business limits (the sign-up route does,
+/// where the client IP is known), and opens the address it is handed under the account-email
+/// purpose.
 pub struct MailboxCodeSender<E> {
     secret: SecretString,
     provider: E,
@@ -75,6 +73,34 @@ impl<E: EmailAdapter + Send + Sync> MailboxCodeSender<E> {
         code: &SecretString,
         now: Timestamp,
     ) -> Result<Uuid, EmailError> {
+        self.send_on(EmailConnection::Borrowed(db), (mailbox, address), code, now)
+            .await
+    }
+
+    /// As [`Self::send`], returning the checkout `db` to `pool` before the provider is called and
+    /// taking another only to record its answer.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::send`].
+    pub async fn send_pooled(
+        &self,
+        (pool, db): (&PgPool, PoolConnection<Postgres>),
+        to: (Uuid, &SecretString),
+        code: &SecretString,
+        now: Timestamp,
+    ) -> Result<Uuid, EmailError> {
+        self.send_on(EmailConnection::Pooled(pool, db), to, code, now)
+            .await
+    }
+
+    async fn send_on(
+        &self,
+        mut connection: EmailConnection<'_>,
+        (mailbox, address): (Uuid, &SecretString),
+        code: &SecretString,
+        now: Timestamp,
+    ) -> Result<Uuid, EmailError> {
         let values = [("number", CODE_MARK)];
         let text = render(MAILBOX_CODE_TEMPLATE, Language::En, false, &values)
             .map_err(|_| EmailError::Template)?;
@@ -86,14 +112,16 @@ impl<E: EmailAdapter + Send + Sync> MailboxCodeSender<E> {
             &[send_id(&self.secret, code, now)][..],
         );
         let lines = [text.body];
+        let keys = (&self.secret, postal);
         let (row, _) =
-            queue_account_email(db, (&self.secret, postal), ids, (&subject, &lines), now).await?;
+            queue_account_email(connection.db(), keys, ids, (&subject, &lines), now).await?;
         let provider = WithCode {
             inner: &self.provider,
             code,
         };
         let to = EmailTo::Business(address.expose_secret());
-        match send_email(db, (&self.secret, &provider, self.limit), row, to, now).await? {
+        let keys = (&self.secret, &provider, self.limit);
+        match send_email_on(connection, keys, row, to, now).await? {
             EmailSent::Sent(_) | EmailSent::AlreadySent => Ok(row),
             EmailSent::Waiting(_) => Err(EmailError::Provider),
         }

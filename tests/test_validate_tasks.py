@@ -623,6 +623,28 @@ def test_only_cleanup_or_harness_may_own_a_directory(tmp_path: Path) -> None:
     assert_error(errors_for(tmp_path, tasks), "only cleanup and harness tasks may own a directory")
 
 
+def folder_errors(tmp_path: Path, owns: list[str], files: int, reviewer: str = OPUS) -> list[str]:
+    tasks = valid_tasks()
+    t = task(tasks, "T001")
+    t["owns"], t["reviewer_model"] = [*owns, "tests/unit/fake/test_rules.py"], reviewer
+    t["budget"]["files"] = files
+    return [e for e in errors_for(tmp_path, tasks) if "directory" in e or "owned" in e]
+
+
+@pytest.mark.parametrize("name", ["app/intake/src/order", "app/fake/src/renamed_routes"])
+def test_a_build_task_may_own_the_folder_of_a_file_it_owns(tmp_path: Path, name: str) -> None:
+    """D-7627: `x/` beside an owned `x.rs` is room to grow, not counted as a path or a file, and stays so once
+    a rename or a split takes `x.rs` off CEILINGS (the second name is not there)."""
+    assert folder_errors(tmp_path, [f"{name}.rs", f"{name}/"], 2) == []
+    assert_error(folder_errors(tmp_path / "s", [f"{name}.rs", f"{name}/"], 2, "claude-sonnet-5-5"), "needs an Opus reviewer")
+
+
+@pytest.mark.parametrize("owns", [["app/intake/src/order/"], ["app/intake/src/order.rs", "app/intake/src/orders/"]])
+def test_no_other_folder_is_let_through(tmp_path: Path, owns: list[str]) -> None:
+    """D-7627: not without owning the file of the same name."""
+    assert_error(folder_errors(tmp_path, owns, len(owns) + 1), "only cleanup and harness tasks may own a directory")
+
+
 def test_cleanup_owning_app_needs_opus(tmp_path: Path) -> None:
     tasks = valid_tasks()
     cleanup = make_task("T010", "fake-cleanup", type="cleanup", deps=["T001"], owns=["app/"])
@@ -877,6 +899,22 @@ def test_v9_migrations_rise_in_serial_order(tmp_path: Path) -> None:
     assert_error(errors_for(tmp_path, tasks), "migration migrations/0040_fake_late.sql is numbered at or below 0050 (T010)")
     task(tasks, "T001")["owns"][2] = "migrations/0060_fake_late.sql"
     assert not [e for e in errors_for(tmp_path, tasks) if "migration" in e]
+
+
+def test_v9_a_queued_migration_number_is_free_and_above_the_files_no_task_owns(tmp_path: Path) -> None:
+    tasks = valid_tasks()
+    task(tasks, "T001")["owns"] = ["app/fake/rules.py", "tests/unit/fake/test_rules.py", "migrations/0040_fake_queued.sql"]
+    task(tasks, "T001")["budget"] = {"files": 3, "lines": 200, "context_pct": 10}
+    folder = tmp_path / "migrations"
+    folder.mkdir()
+    (folder / "0039_fix.sql").write_text("SELECT 1;\n", encoding="utf-8")
+    assert not [e for e in errors_for(tmp_path, tasks) if "migration" in e]
+    (folder / "0040_fix.sql").write_text("SELECT 1;\n", encoding="utf-8")
+    assert_error(errors_for(tmp_path, tasks), "0040_fake_queued.sql has the number of migrations/0040_fix.sql")
+    (folder / "0040_fix.sql").rename(folder / "0041_fix.sql")
+    assert_error(errors_for(tmp_path, tasks), "0040_fake_queued.sql would run before migrations/0041_fix.sql")
+    (folder / "0040_fake_queued.sql").write_text("SELECT 1;\n", encoding="utf-8")
+    assert not [e for e in errors_for(tmp_path, tasks) if "migration" in e], "a written migration is not queued"
 
 
 def test_v11_a_rows_case_needs_a_builder_that_runs_first_or_shares_the_row(tmp_path: Path) -> None:

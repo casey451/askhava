@@ -8,9 +8,9 @@
 -- default privileges below (postgres brain P5).
 
 CREATE SCHEMA IF NOT EXISTS catalog;
-GRANT USAGE ON SCHEMA catalog TO askhava_app;
+GRANT USAGE ON SCHEMA catalog TO laftly_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA catalog
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO askhava_app;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO laftly_app;
 
 CREATE TABLE catalog.category (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

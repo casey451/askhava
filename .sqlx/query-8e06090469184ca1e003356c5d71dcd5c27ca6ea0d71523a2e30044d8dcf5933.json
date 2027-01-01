@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\" FROM pg_class c JOIN pg_roles r ON r.oid = c.relowner WHERE r.rolname = 'laftly_backup'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "8e06090469184ca1e003356c5d71dcd5c27ca6ea0d71523a2e30044d8dcf5933"
+}

@@ -1,14 +1,11 @@
-//! A homeowner's HELP record and her vault contact's creation time, for her "Download my data"
-//! file (T820, D-5399, D-5804; PRIV-031, CON-022, CON-034).
+//! Reads when a homeowner last sent HELP and when their contact was made, for their data file.
 //!
-//! HELP is not an opt-out event: `record_help_keyword` keeps one `ops.help_keyword` row per contact
-//! with the time of her latest HELP. [`help_keyword_of`] reads it. [`contact_created_at`] reads the
-//! `contact_created` audit row `privacy::vault::store_contact` writes in the contact's own
-//! transaction (the audit log is append-only, so the row is never lost), whose `at` equals the
-//! contact's `created_at`; `messaging`'s opt-out records start there so a reused number never shows
-//! an earlier holder's events. Both read only the `ops` schema.
+//! The "Download my data" file shows both. The contact's start date also limits the opt-out records
+//! in it, so a phone number that changed hands never shows the last owner's events.
+//! Requirements: CON-022, CON-034, PRIV-031.
 
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -29,11 +26,11 @@ pub async fn help_keyword_of(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(at.map(jiff_sqlx::Timestamp::to_jiff))
 }
 
-/// CON-022, PRIV-031, D-5804: when vault contact `contact` was created (its `contact_created`
+/// CON-022, PRIV-031: when vault contact `contact` was created (its `contact_created`
 /// audit row), or `None` when no such row is held.
 ///
 /// # Errors
@@ -50,6 +47,6 @@ pub async fn contact_created_at(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(at.map(jiff_sqlx::Timestamp::to_jiff))
 }

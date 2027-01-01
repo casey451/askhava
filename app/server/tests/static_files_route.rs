@@ -6,14 +6,14 @@
 
 use std::path::PathBuf;
 
-use askhava_core::api::Settings;
-use askhava_server::request_timeout::RequestTimeout;
-use askhava_server::static_files::{StaticRoot, content_hashed, image_dir};
-use askhava_server::{Hooks, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
 use axum::response::Response;
+use laftly_core::api::Settings;
+use laftly_server::request_timeout::RequestTimeout;
+use laftly_server::static_files::{StaticRoot, content_hashed, image_dir};
+use laftly_server::{Hooks, build_router};
 use sqlx::postgres::PgPoolOptions;
 use tower::ServiceExt;
 
@@ -22,7 +22,7 @@ const FAKE_SCRIPT: &str = "export const fakeT362 = 1;\n";
 /// A fresh temporary folder: `portals/quote_page.js`, a hashed copy, a `portals/inner/` folder
 /// and a file beside `portals/` that no path may reach.
 fn fake_folder(name: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!("askhava-t362-{name}-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("laftly-t362-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("portals").join("inner")).expect("folders");
     std::fs::write(root.join("portals").join("quote_page.js"), FAKE_SCRIPT).expect("script");
@@ -42,6 +42,14 @@ fn app(root: PathBuf) -> Router {
 
 async fn get(app: &Router, path: &str) -> Response {
     let request = Request::get(path).body(Body::empty()).expect("request");
+    app.clone().oneshot(request).await.expect("infallible")
+}
+
+async fn get_if_none_match(app: &Router, path: &str, etag: &str) -> Response {
+    let request = Request::get(path)
+        .header("if-none-match", etag)
+        .body(Body::empty())
+        .expect("request");
     app.clone().oneshot(request).await.expect("infallible")
 }
 
@@ -138,35 +146,68 @@ async fn td_sec_62_the_stylesheet_route_stays_and_only_hashed_names_cache_long()
     assert!(!content_hashed("/static/portals/quote_page.notahash.js"));
 }
 
+/// L-1563: a conditional GET of a found content-hashed file answers 304 and keeps the year's
+/// immutable cache. Unhashed and missing files stay `no-cache` on the same revalidation.
+#[tokio::test]
+async fn l_1563_hashed_asset_revalidation_keeps_immutable_cache() {
+    let app = app(fake_folder("revalidate"));
+    let hashed = get(&app, "/static/portals/app.0123abcd.js").await;
+    assert_eq!(hashed.status(), StatusCode::OK);
+    assert_eq!(
+        header(&hashed, "cache-control"),
+        "public, max-age=31536000, immutable"
+    );
+    let etag = header(&hashed, "etag").to_owned();
+    assert!(!etag.is_empty(), "hashed file must send an ETag");
+    let hashed_304 = get_if_none_match(&app, "/static/portals/app.0123abcd.js", &etag).await;
+    assert_eq!(hashed_304.status(), StatusCode::NOT_MODIFIED);
+    assert_eq!(
+        header(&hashed_304, "cache-control"),
+        "public, max-age=31536000, immutable"
+    );
+
+    let plain = get(&app, "/static/portals/quote_page.js").await;
+    assert_eq!(plain.status(), StatusCode::OK);
+    let plain_etag = header(&plain, "etag").to_owned();
+    assert!(!plain_etag.is_empty(), "unhashed file must send an ETag");
+    let plain_304 = get_if_none_match(&app, "/static/portals/quote_page.js", &plain_etag).await;
+    assert_eq!(plain_304.status(), StatusCode::NOT_MODIFIED);
+    assert_eq!(header(&plain_304, "cache-control"), "no-cache");
+
+    let missing = get(&app, "/static/portals/gone.0123abcd.js").await;
+    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+    assert_eq!(header(&missing, "cache-control"), "no-cache");
+}
+
 /// Fake allow-lists and accounts, so test and live start (SEC-036).
 const TEST_LIST: &str =
-    "twilio:ACtestfake01,stripe:acct_testfake,resend:test.example.com,bucket:askhava-test";
+    "twilio:ACtestfake01,stripe:acct_testfake,resend:test.example.com,bucket:laftly-test";
 const LIVE_LIST: &str =
-    "twilio:AClivefake01,stripe:acct_livefake,resend:mail.example.com,bucket:askhava-live";
+    "twilio:AClivefake01,stripe:acct_livefake,resend:mail.example.com,bucket:laftly-live";
 
 fn settings(env: &str, dir: Option<&str>) -> Settings {
     let mut pairs = vec![
-        ("ASKHAVA_APP_ENV", env),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
-        ("ASKHAVA_ALLOW_LIST_TEST", TEST_LIST),
+        ("LAFTLY_APP_ENV", env),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("LAFTLY_ALLOW_LIST_TEST", TEST_LIST),
     ];
     if env == "live" {
         pairs.extend([
-            ("ASKHAVA_ALLOW_LIST_LIVE", LIVE_LIST),
-            ("ASKHAVA_TWILIO_ACCOUNT_SID", "AClivefake01"),
-            ("ASKHAVA_STRIPE_ACCOUNT_ID", "acct_livefake"),
-            ("ASKHAVA_RESEND_DOMAIN", "mail.example.com"),
-            ("ASKHAVA_STORAGE_BUCKET", "askhava-live"),
+            ("LAFTLY_ALLOW_LIST_LIVE", LIVE_LIST),
+            ("LAFTLY_TWILIO_ACCOUNT_SID", "AClivefake01"),
+            ("LAFTLY_STRIPE_ACCOUNT_ID", "acct_livefake"),
+            ("LAFTLY_RESEND_DOMAIN", "mail.example.com"),
+            ("LAFTLY_STORAGE_BUCKET", "laftly-live"),
         ]);
     }
     if let Some(dir) = dir {
-        pairs.push(("ASKHAVA_STATIC_DIR", dir));
+        pairs.push(("LAFTLY_STATIC_DIR", dir));
     }
     let pairs = pairs.into_iter().map(|(k, v)| (k.to_owned(), v.to_owned()));
     Settings::from_pairs(pairs).expect("settings")
 }
 
-/// TD-SEC-62 (D-2633): `ASKHAVA_STATIC_DIR` wins; unset, test and live read the image's folder
+/// TD-SEC-62 (D-2633): `LAFTLY_STATIC_DIR` wins; unset, test and live read the image's folder
 /// and dev and CI the repository's `app/<crate>/static/`.
 #[test]
 fn td_sec_62_the_folder_comes_from_the_setting_or_the_environment() {

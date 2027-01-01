@@ -28,5 +28,5 @@ CREATE TABLE payments.pick_fee (
 );
 
 -- The one terms row is only ever updated (FEE-007); the fixed fee only inserted (FEE-005).
-REVOKE INSERT ON payments.fee_terms FROM askhava_app;
-GRANT UPDATE ON payments.fee_terms TO askhava_app;
+REVOKE INSERT ON payments.fee_terms FROM laftly_app;
+GRANT UPDATE ON payments.fee_terms TO laftly_app;

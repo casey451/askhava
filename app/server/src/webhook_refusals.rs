@@ -1,26 +1,21 @@
-//! Webhook refusals as security events (SEC-048, SEC-016, D-2207, T319).
+//! Records a security event when a webhook's signature or source is refused.
 //!
-//! [`layer`] goes on the Stripe, Twilio text (inbound and status), Twilio voice and Twilio
-//! call-callback (`voice_status`: status and safety key) routers only, as a route layer. On those
-//! routes a 403 means one thing: a source or signature refusal (`adapters::api::refuse`'s
-//! `REJECTED_STATUS`, the only 403 any of their handlers answers; every other failure is 200 or
-//! 500), so the layer reads the status alone, never the body. Each 403 records one
-//! `webhook_signature_failed` event with the route template and request ID and no actor, through
-//! `portals::api::record_security_event`, under the same per-minute cap (`admit_security_event`)
-//! the portals' refusals use, checked before the pool is touched. The refusal's own log line
-//! (vendor and reason) stays the handler's; the 403 is unchanged.
+//! It goes only on the Stripe and Twilio routes. A 403 there means a refused delivery and nothing
+//! else, so this layer reads the status alone and never the body: never answer 403 for another
+//! reason in those handlers. Events are capped per minute, before the database is touched, so a
+//! flood of forged posts can't fill it. An event is kept even when the sender hangs up.
+//! Requirements: SEC-016, SEC-048.
 
 use std::sync::Arc;
 
-use askhava_core::api::Clock;
-use askhava_portals::api::{
-    SecurityEvent, SecurityEventKind, admit_security_event, record_security_event,
-    security_event_client,
-};
 use axum::extract::{MatchedPath, Request, State};
 use axum::http::StatusCode;
 use axum::middleware::Next;
 use axum::response::Response;
+use laftly_core::api::Clock;
+use laftly_portals::api::{
+    Refusal, SecurityEventKind, record_refusal as record_event, security_event_client,
+};
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 
@@ -66,32 +61,13 @@ pub async fn record_refusal(
     if response.status() != StatusCode::FORBIDDEN {
         return response;
     }
-    let kind = SecurityEventKind::WebhookSignatureFailed;
-    let now = log.clock.now();
-    if !admit_security_event(kind, client, &route, now) {
-        return response;
-    }
-    let event = SecurityEvent {
-        kind,
-        route: &route,
+    let refusal = Refusal {
+        kind: SecurityEventKind::WebhookSignatureFailed,
+        route,
         request_id,
+        client,
         actor_ref: None,
     };
-    let recorded = match log.pool.acquire().await {
-        Ok(mut db) => record_security_event(&mut db, &event, now)
-            .await
-            .map(|_| ()),
-        Err(_) => Err(askhava_portals::api::PortalsError::Database),
-    };
-    if let Err(error) = recorded {
-        let request_id = request_id.map(|id| id.to_string());
-        tracing::error!(
-            %error,
-            kind = kind.as_str(),
-            route,
-            request_id = request_id.as_deref(),
-            "security event not recorded"
-        );
-    }
+    record_event(&log.pool, refusal, log.clock.now()).await;
     response
 }

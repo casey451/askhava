@@ -93,23 +93,23 @@ def test_no_safety_contacts_file_exists_or_is_loaded() -> None:
 @pytest.mark.parametrize(
     "planted",
     [
-        "Ask Hava: Call 928-555-0142 for help.",
-        "Ask Hava: Call (928) 555-0142 for help.",
-        "Ask Hava: Call 928.555.0142 for help.",
-        "Ask Hava: Call 9285550142 for help.",
-        "Ask Hava: Call 1-928-555-0142 for help.",
-        "Ask Hava: Call +1 928 555 0142 for help.",
-        "Ask Hava: Call 555-0142 after hours.",
+        "Laftly: Call 928-555-0142 for help.",
+        "Laftly: Call (928) 555-0142 for help.",
+        "Laftly: Call 928.555.0142 for help.",
+        "Laftly: Call 9285550142 for help.",
+        "Laftly: Call 1-928-555-0142 for help.",
+        "Laftly: Call +1 928 555 0142 for help.",
+        "Laftly: Call 555-0142 after hours.",
         '<a href="tel:+19285550199">Call us</a>',
-        "Ask Hava: For help with bills, call 211.",
-        "Ask Hava: Dial 311 for the city.",
-        "Ask Hava: Call 811 before you dig.",
-        "Ask Hava: Call UniSource about the gas.",
-        "Ask Hava: Call EPCOR about the water.",
-        "Ask Hava: Call APS if the power is out.",
-        "Ask Hava: Find a cooling center near you.",
-        "Ask Hava: Busque un centro de enfriamiento.",
-        "Ask Hava: Call your water company.",
+        "Laftly: For help with bills, call 211.",
+        "Laftly: Dial 311 for the city.",
+        "Laftly: Call 811 before you dig.",
+        "Laftly: Call UniSource about the gas.",
+        "Laftly: Call EPCOR about the water.",
+        "Laftly: Call APS if the power is out.",
+        "Laftly: Find a cooling center near you.",
+        "Laftly: Busque un centro de enfriamiento.",
+        "Laftly: Call your water company.",
     ],
 )
 def test_the_scan_catches_a_planted_number(planted: str) -> None:
@@ -120,7 +120,7 @@ def test_the_scan_catches_a_planted_number(planted: str) -> None:
 def test_the_scan_allows_911_and_ordinary_numbers() -> None:
     """911, a tel:911 link, fees, hours, years, times, ages and placeholders are not phone numbers."""
     clean = (
-        "Ask Hava: Call 911 from outside. Llame al 911. <a href=\"tel:911\">911</a> "
+        "Laftly: Call 911 from outside. Llame al 911. <a href=\"tel:911\">911</a> "
         "$25, $75 or $199. Within 24 hours or 2 days, 8 a.m. to 8 p.m. In 2026, 18 or older. "
         "Request 1042. Call them back on {number}. Apps and maps."
     )

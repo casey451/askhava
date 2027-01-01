@@ -1,34 +1,20 @@
-//! When a masked line closes, who may use a staff phone on it, the LINK request after a blocked
-//! call and the Ask Hava number's greeting (CALL-009 to CALL-012, CALL-018, CALL-020; D-078,
-//! D-191, D-227, D-260, D-288, D-311, D-1694 to D-1697).
+//! Decides when a masked line closes and which staff phones may use it.
 //!
-//! [`close_line`] closes a job's open line when the job is cancelled, the business no-shows or a
-//! complaint is filed; [`close_expired`] closes every line 30 days ([`LINE_DAYS`]) after it opened
-//! (CALL-009). A cancel tells the business by one business notice and counts no no-show strike
-//! (CALL-010): calls records no strike for any reason, and only [`CloseReason::Cancelled`] queues
-//! a notice. Each close writes one audit row naming its reason, in the same transaction, and a
-//! second close finds nothing open and does nothing (JOB-006).
+//! [`close_line`] closes a job's line on a cancel, a no-show or a complaint, and [`close_expired`]
+//! after [`LINE_DAYS`] days. Each close writes one audit row; a second close does nothing. Only a
+//! cancel tells the business, and this file records no strike. A staff phone works only after the
+//! owner approved it ([`phone_works`]); until then it hears the PIN prompt. [`request_link`] tells
+//! the business once per line about a blocked phone. [`greeting_twiml`] is all a call to Laftly's
+//! own number hears: a greeting, then a hang-up.
 //!
-//! [`phone_works`] is the BIZ-033 gate: a phone a member other than the owner linked works only
-//! once the owner approved it; [`gate`] turns such a caller into [`Party::Unlinked`], so it hears
-//! the PIN prompt like any unlinked phone (CALL-012). The approval itself is recorded by T148's
-//! YES and Approve paths (D-492); the caller passes it in. [`request_link`] queues, after a
-//! blocked call from an unlinked phone, one LINK notice: by email to the owner and every
-//! "Confirm and billing" member, and by text ("Reply LINK <PIN>") only to the business's
-//! signed-up main phone and only when the business chose text ([`LINK_TEXT_TO`]), naming only the
-//! last 4 digits of the blocked number and the line's PIN, once per line (CALL-011, D-078,
-//! D-1696).
-//!
-//! The pool never looks at how the homeowner chose to be reached, so an email-preferred homeowner
-//! gets a line like anyone (CALL-018). [`greeting_twiml`] is all a call to the Ask Hava number
-//! hears: the greeting in English then Spanish, then a hang-up, with no voicemail, no recording
-//! and no forward (CALL-020).
+//! Requirements: BIZ-033, CALL-009, CALL-010, CALL-011, CALL-012, CALL-018, CALL-020, JOB-006.
 
-use askhava_businesses::api::{NoticePurpose, notice_addresses};
-use askhava_core::api::{NewTask, brand, enqueue};
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_businesses::api::{NoticePurpose, notice_addresses};
+use laftly_core::api::database_failure;
+use laftly_core::api::{NewTask, brand, enqueue};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::json;
 use sqlx::types::Uuid;
@@ -40,14 +26,14 @@ use crate::routing::{Party, xml_escape};
 
 /// CALL-009: a line closes this many days after it opened.
 pub const LINE_DAYS: i64 = 30;
-/// The `core.task` kind through which a business notice is asked of `messaging` (D-491).
+/// The `core.task` kind through which a business notice is asked of `messaging`.
 pub const BUSINESS_NOTICE_KIND: &str = "messaging.business_notice";
 /// CALL-010: the template telling the business a cancel closed the line, with no strike.
 pub const CANCELLED_TEMPLATE: &str = "line_closed_cancelled";
-/// CALL-011, D-078: the "Link this phone" and "Reply LINK <PIN>" notice.
+/// CALL-011: the "Link this phone" and "Reply LINK <PIN>" notice.
 pub const LINK_TEMPLATE: &str = "link_this_phone";
-/// CALL-020, D-227, WORD-001: the English greeting of the main number, opening with the brand's
-/// legal name (D-1932).
+/// CALL-020, WORD-001: the English greeting of the main number, opening with the brand's
+/// legal name.
 #[must_use]
 pub fn greeting_en() -> String {
     format!(
@@ -56,8 +42,8 @@ pub fn greeting_en() -> String {
         brand().legal_name()
     )
 }
-/// CALL-020, D-1697, WORD-001: the Spanish greeting, said after the English one, opening with the
-/// brand's Spanish legal name (D-1932).
+/// CALL-020, WORD-001: the Spanish greeting, said after the English one, opening with the
+/// brand's Spanish legal name.
 #[must_use]
 pub fn greeting_es() -> String {
     format!(
@@ -66,7 +52,7 @@ pub fn greeting_es() -> String {
         brand().es().legal_name()
     )
 }
-/// CALL-011, D-078, D-1696: the LINK notice's `text_to`: its text goes only to the business's
+/// CALL-011: the LINK notice's `text_to`: its text goes only to the business's
 /// signed-up main phone, and only when the business chose text; `to` is the email list.
 pub const LINK_TEXT_TO: &str = "main_phone";
 const LINE_KIND: &str = "calls.number_pool";
@@ -130,8 +116,8 @@ async fn audit_close(
 }
 
 /// Queues one business notice of `template` with `values` about `line`, once per line and
-/// template (the dedupe key holds only IDs, no personal data, R13), emailed to the owner and every
-/// "Confirm and billing" member (BIZ-019, D-492); `fields` adds payload fields such as
+/// template (the dedupe key holds only IDs, no personal data), emailed to the owner and every
+/// "Confirm and billing" member (BIZ-019); `fields` adds payload fields such as
 /// `text_to`. Returns whether it was queued (`false`: already queued for this line).
 async fn notify(
     tx: &mut PgConnection,
@@ -171,7 +157,10 @@ pub async fn close_line(
     reason: CloseReason,
     now: Timestamp,
 ) -> Result<Option<Uuid>, CallsError> {
-    let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     let row = sqlx::query!(
         "UPDATE calls.number_pool SET closed_at = $2 WHERE job_id = $1 AND closed_at IS NULL \
          RETURNING id, business_id",
@@ -180,16 +169,18 @@ pub async fn close_line(
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     let Some(row) = row else {
         return Ok(None);
     };
     finish_close(&mut tx, (row.id, row.business_id), number, reason, now).await?;
-    tx.commit().await.map_err(|_| CallsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     Ok(Some(row.id))
 }
 
-/// CALL-009, CALL-010, JOB-005 (D-6295): only the queued handler uses the inclusive cutoff.
+/// CALL-009, CALL-010, JOB-005: only the queued handler uses the inclusive cutoff.
 /// The atomic UPDATE selects the actual row to audit and notify; a later line is left alone.
 pub(crate) async fn close_queued_line(
     db: &mut PgConnection,
@@ -198,7 +189,10 @@ pub(crate) async fn close_queued_line(
     now: Timestamp,
     cutoff: Timestamp,
 ) -> Result<Option<Uuid>, CallsError> {
-    let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     let row = sqlx::query!(
         "UPDATE calls.number_pool SET closed_at = $2 WHERE job_id = $1 AND closed_at IS NULL \
          AND assigned_at <= $3 RETURNING id, business_id",
@@ -208,12 +202,14 @@ pub(crate) async fn close_queued_line(
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     let Some(row) = row else {
         return Ok(None);
     };
     finish_close(&mut tx, (row.id, row.business_id), number, reason, now).await?;
-    tx.commit().await.map_err(|_| CallsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     Ok(Some(row.id))
 }
 
@@ -244,7 +240,10 @@ pub async fn close_expired(db: &mut PgConnection, now: Timestamp) -> Result<usiz
     let Ok(cutoff) = now.checked_sub(SignedDuration::from_hours(LINE_DAYS * 24)) else {
         return Ok(0);
     };
-    let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     let lines = sqlx::query_scalar!(
         "UPDATE calls.number_pool SET closed_at = $2 \
          WHERE closed_at IS NULL AND assigned_at <= $1 RETURNING id",
@@ -253,11 +252,13 @@ pub async fn close_expired(db: &mut PgConnection, now: Timestamp) -> Result<usiz
     )
     .fetch_all(&mut *tx)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     for line in &lines {
         audit_close(&mut tx, *line, CloseReason::Expired).await?;
     }
-    tx.commit().await.map_err(|_| CallsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     Ok(lines.len())
 }
 
@@ -266,11 +267,11 @@ pub async fn close_expired(db: &mut PgConnection, now: Timestamp) -> Result<usiz
 pub struct PhoneStanding {
     /// The owner linked it (the main phone always is).
     pub linked_by_owner: bool,
-    /// The owner approved it, by Approve from the email or YES by text (T148).
+    /// The owner approved it, by Approve from the email or YES by text.
     pub owner_approved: bool,
 }
 
-/// CALL-012, BIZ-033, D-288, D-311: a phone works once the owner linked or approved it.
+/// CALL-012, BIZ-033: a phone works once the owner linked or approved it.
 #[must_use]
 pub fn phone_works(standing: PhoneStanding) -> bool {
     standing.linked_by_owner || standing.owner_approved
@@ -286,7 +287,7 @@ pub fn gate(party: Party, standing: PhoneStanding) -> Party {
     }
 }
 
-/// The last 4 digits of `phone`, or `None` when it has fewer than 4 (CALL-011, D-078).
+/// The last 4 digits of `phone`, or `None` when it has fewer than 4 (CALL-011).
 #[must_use]
 pub fn last4(phone: &SecretString) -> Option<String> {
     let digits: Vec<char> = phone
@@ -303,7 +304,7 @@ pub fn last4(phone: &SecretString) -> Option<String> {
 /// <PIN>") only to the business's signed-up main phone when the business chose text
 /// ([`LINK_TEXT_TO`]); it names the last 4 digits and the line's stored PIN
 /// (`calls.number_pool.pin`, read with [`stored_pin`] in this transaction), the PIN the voice
-/// route accepts (CALL-011, CALL-003, D-078, D-311, D-1696, D-2247). Once per line: a later
+/// route accepts (CALL-011, CALL-003). Once per line: a later
 /// blocked call on the same line, from any phone, queues nothing, as the business already holds
 /// the line's PIN. The full number is never stored or sent.
 /// Returns whether a notice was queued now: `false` when the line is not open, the line has no
@@ -322,14 +323,17 @@ pub async fn request_link(
     let Some(last4) = last4(blocked) else {
         return Ok(false);
     };
-    let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     let business = sqlx::query_scalar!(
         "SELECT business_id FROM calls.number_pool WHERE id = $1 AND closed_at IS NULL",
         line
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     let Some(business) = business else {
         return Ok(false);
     };
@@ -343,13 +347,15 @@ pub async fn request_link(
     let mut fields = serde_json::Map::new();
     fields.insert("text_to".to_owned(), json!(LINK_TEXT_TO));
     let queued = notify(&mut tx, (business, line), notice, fields, now).await?;
-    tx.commit().await.map_err(|_| CallsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     Ok(queued)
 }
 
-/// CALL-020, D-227: the whole answer to a call to the Ask Hava number: the greeting in English,
+/// CALL-020: the whole answer to a call to the Laftly number: the greeting in English,
 /// then Spanish, then a hang-up. No `Record`, `Dial` or voicemail verb, so nothing is recorded and
-/// no call is forwarded. Each greeting is XML-escaped (D-4052).
+/// no call is forwarded. Each greeting is XML-escaped.
 #[must_use]
 pub fn greeting_twiml() -> String {
     format!(

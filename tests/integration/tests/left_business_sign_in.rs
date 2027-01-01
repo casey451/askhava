@@ -3,19 +3,19 @@ use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{
+use laftly_adapters::api::{
     AdapterError, CodeChannel, Email, EmailAdapter, IdempotencyKey, VerifyAdapter,
 };
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Acting, add_owner, businesses_of_mailbox, create, record_session_step_up,
 };
-use askhava_core::api::{IdSecret, MIGRATOR, ManualClock, Settings};
-use askhava_messaging::api::{DailyLimit, MailboxKind, SignInLinkSender, sign_in_link};
-use askhava_portals::api::{
+use laftly_core::api::{IdSecret, MIGRATOR, ManualClock, Settings};
+use laftly_messaging::api::{DailyLimit, MailboxKind, SignInLinkSender, sign_in_link};
+use laftly_portals::api::{
     BUSINESS_SESSION_LIFE, CardDetach, CookieJar, DeviceCodes, Realm, business_principal, leave,
     start_session,
 };
-use askhava_privacy::api::{Vault, mailbox_for};
+use laftly_privacy::api::{Vault, mailbox_for};
 /// Real sign-in route, including mailbox discovery and production rate-limit layer.
 #[path = r"../../../app/server/src/business_signin.rs"]
 #[allow(dead_code, reason = "only the fake-adapter constructor is driven")]
@@ -27,7 +27,6 @@ mod business_signin;
     reason = "the test constructs the provider with a fake adapter"
 )]
 mod email_provider;
-use askhava_core::api::Environment;
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -38,6 +37,7 @@ use business_signin::{MemberCodeAddress, ServedSignIn, SignInMailer};
 use jiff::SignedDuration;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::Environment;
 use secrecy::SecretString;
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
@@ -45,7 +45,7 @@ use sqlx::{PgConnection, types::Uuid};
 use tokio::sync::Barrier;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const SECRET: &str = "test-only-id-secret-not-a-real-key-0001";
 const RIGHT: &str = "123456";
 const ADDRESS: &str = "zelda.owner@example.invalid";
@@ -57,7 +57,7 @@ fn key(b: u8) -> String {
 
 /// Test vault.
 fn vault() -> Vault {
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     let (seal, index) = (key(0x53).into(), key(0x63).into());
     Vault::new(&seal, &index, &url).expect("vault")
 }
@@ -136,7 +136,7 @@ struct World {
 /// Production sign-in router over recording adapters.
 fn served(pool: &PgPool, verify: &FakeVerify, mail: &FakeMail, now: Timestamp) -> Router {
     let secret = || SecretString::from(SECRET.to_owned());
-    let clock: Arc<dyn askhava_core::api::Clock> = Arc::new(ManualClock::new(now));
+    let clock: Arc<dyn laftly_core::api::Clock> = Arc::new(ManualClock::new(now));
     let vault = Some(Arc::new(vault()));
     let postal = ("PO Box 1234, Faketown, AZ 00000", MailboxKind::PoBox);
     let limit = DailyLimit::new(100, 90).expect("limit");
@@ -234,7 +234,7 @@ impl Browser {
 
     /// Whether a session cookie was issued.
     fn signed_in(&self) -> bool {
-        self.0.contains_key("__Host-askhava-session")
+        self.0.contains_key("__Host-laftly-session")
     }
 }
 
@@ -245,7 +245,7 @@ async fn ask(w: &World, address: &str, n: u8) -> Option<String> {
     let (status, page) = Browser::at(n).press(&w.app, "/b/sign-in", &form).await;
     assert_eq!(status, 200);
     assert!(page.contains("Check your email"), "the same reply always");
-    let sent = w.mail.sent();
+    let sent = settled(|| w.mail.sent(), |s| s.len() > before).await;
     let (to, text) = sent.get(before)?;
     assert!(to == address, "the link goes to the address asked for");
     let token = text.split("/b/sign-in/").nth(1).expect("a link");
@@ -413,7 +413,7 @@ async fn c06_mailbox_discovery_excludes_left_business(pool: PgPool) {
 async fn c06_left_only_mailbox_gets_no_link(pool: PgPool) {
     let w = world(&pool).await;
     let _ended = depart(&w).await;
-    assert!(ask(&w, ADDRESS, 1).await.is_none());
+    assert_eq!(ask_now(&w, ADDRESS, 1).await, 0);
     assert_eq!(w.mail.sent().len(), 0);
     let n: i64 =
         sqlx::query_scalar("SELECT count(*) FROM portals.login_link WHERE business_id = $1")
@@ -698,7 +698,7 @@ async fn c06_notice_post_shared_mailbox_links_staying_business_only(pool: PgPool
     let _ended = depart(&w).await;
     let before = links(&pool, w.owner.business).await;
     notice_press(&w).await;
-    assert_eq!(w.mail.sent().len(), 1);
+    assert_eq!(emails(&w, 1).await, 1);
     assert_eq!(links(&pool, stay).await, 1);
     assert_eq!(links(&pool, w.owner.business).await, before);
 }
@@ -733,3 +733,23 @@ async fn c06_final_admission_waits_on_the_status_change_alone(pool: PgPool) {
     assert_eq!(member_sessions(&pool, w.owner.member).await, 0);
     assert_eq!(sessions(&pool, w.owner.business).await, 0);
 }
+
+/// Asks as [`ask`] does where no email is due, without waiting for one; how many had gone to anyone
+/// by the reply.
+async fn ask_now(w: &World, address: &str, n: u8) -> usize {
+    let before = w.mail.sent().len();
+    let form = format!("&email={address}");
+    let (status, page) = Browser::at(n).press(&w.app, "/b/sign-in", &form).await;
+    assert_eq!(status, 200);
+    assert!(page.contains("Check your email"), "the same reply always");
+    w.mail.sent().len() - before
+}
+
+/// How many emails have gone, once at least `due` have (D-7608).
+async fn emails(w: &World, due: usize) -> usize {
+    settled(|| w.mail.sent().len(), |n| *n >= due).await
+}
+
+#[path = "../../../app/server/tests/support/settled.rs"]
+mod settled;
+use settled::settled;

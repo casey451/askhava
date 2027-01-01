@@ -1,19 +1,21 @@
-//! Account statuses, ticks, towns and the job-type checklist (TD-BIZ-02: BIZ-004, BIZ-005,
-//! BIZ-006, BIZ-008, BIZ-009; the after-hours tick's column and `night_count`, BIZ-007, D-491).
+//! Checks account statuses, ticks, towns and the job-type checklist.
 //!
-//! The pure cases walk every status against every event; the database cases run on a fresh
-//! database with fake IDs only. The pause rules, own quiet times and the weekly-limit case of
-//! TD-BIZ-02 are T182's; the after-hours conditions are TD-BIZ-24's (T150).
+//! The pure cases walk every status against every event. The database cases run on a fresh database
+//! with fake IDs only.
+//!
+//! Requirements: BIZ-004, BIZ-005, BIZ-006, BIZ-007, BIZ-008, BIZ-009, TD-BIZ-02, TD-BIZ-24.
 
 use std::collections::BTreeSet;
 
-use askhava_ops::api::Actor;
 use jiff::Timestamp;
+use laftly_ops::api::Actor;
 use sqlx::types::Uuid;
 
 use crate::api::{
-    AccountStatus, BusinessesError, Checks, Event, Insurance, JobTypeChoice, PauseReason, Ticks,
-    apply, business, create, job_types, night_count, set_job_types, set_ticks, set_towns, towns,
+    AccountStatus, Acting, BusinessesError, Checks, EMERGENCY_YES_LIFE, Event, Insurance,
+    JobTypeChoice, PauseReason, SwitchError, Ticks, add_owner, after_hours_box, apply, business,
+    create, job_types, night_count, record_alert_answer, send_emergency_test, set_after_hours,
+    set_emergency_emails, set_job_types, set_ticks, set_towns, suspend_after_hours, towns,
 };
 use crate::rules::{checklist, towns as town_list};
 use crate::status::next;
@@ -154,13 +156,11 @@ async fn active_business(db: &mut Db, after_hours: bool, town: &str, category: &
         .await
         .expect("check");
     assert_eq!(to.code(), "active");
-    let ticks = Ticks {
-        overflow_on: false,
-        speaks_spanish: false,
-        insurance: None,
-        after_hours,
-    };
-    set_ticks(db, id, ticks, actor).await.expect("ticks");
+    if after_hours {
+        let now = Timestamp::now();
+        cover(db, id, now).await;
+        enable_nights(db, id, now).await;
+    }
     set_towns(db, id, &[town], actor).await.expect("towns");
     let allowed: BTreeSet<_> = [choice(category, "no heat")].into();
     set_job_types(db, id, &[choice(category, "no heat")], &allowed, actor)
@@ -171,7 +171,7 @@ async fn active_business(db: &mut Db, after_hours: bool, town: &str, category: &
 
 /// TD-BIZ-02 (BIZ-005, BIZ-006, BIZ-008, BIZ-009): the ticks and the insurance answer are stored
 /// as given; insurance No never pauses (D-061); a pause keeps its reason and a resume clears it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_02_ticks_insurance_and_pause_are_stored(mut db: Db) {
     let id = active_business(&mut db, false, "lake_havasu_city", "hvac_repair").await;
     let ticks = Ticks {
@@ -239,7 +239,7 @@ async fn td_biz_02_ticks_insurance_and_pause_are_stored(mut db: Db) {
 
 /// TD-BIZ-02 (BIZ-009, BIZ-003, BIZ-021): waitlist opens to pending; a flagged sign-up waits in
 /// needs review until approval with the code and the match; removed is final.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_02_waitlist_review_and_removed(mut db: Db) {
     let id = create(&mut db, true, at(0)).await.expect("create");
     assert_eq!(
@@ -279,7 +279,7 @@ async fn td_biz_02_waitlist_review_and_removed(mut db: Db) {
 
 /// BIZ-007, D-491: `night_count` counts the active businesses with the after-hours tick in the
 /// trade and town; untick, other town, other trade and paused businesses do not count.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn night_count_counts_active_after_hours_businesses(mut db: Db) {
     active_business(&mut db, true, "lake_havasu_city", "hvac_repair").await;
     active_business(&mut db, false, "lake_havasu_city", "hvac_repair").await;
@@ -306,10 +306,10 @@ async fn night_count_counts_active_after_hours_businesses(mut db: Db) {
 }
 
 /// BIZ-009: the app role cannot delete a business row; removal is a status (postgres brain P5).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_app_role_cannot_delete_a_business(mut db: Db) {
     create(&mut db, false, at(0)).await.expect("create");
-    sqlx::query!("SET ROLE askhava_app")
+    sqlx::query!("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("role");
@@ -317,4 +317,88 @@ async fn the_app_role_cannot_delete_a_business(mut db: Db) {
         .execute(&mut *db)
         .await;
     assert!(deleted.is_err());
+}
+
+async fn cover(db: &mut Db, business: Uuid, now: Timestamp) -> Acting {
+    let member = add_owner(db, business, business, now).await.expect("owner");
+    let owner = Acting { business, member };
+    set_emergency_emails(db, owner, true, now)
+        .await
+        .expect("on");
+    send_emergency_test(db, owner, now).await.expect("test");
+    record_alert_answer(db, owner, true, now)
+        .await
+        .expect("yes");
+    owner
+}
+
+/// BIZ-007: both settings paths require cover. A preference edit cannot clear a suspension.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn after_hours_requires_cover_on_both_settings_paths(mut db: Db) {
+    let id = active_business(&mut db, false, "lake_havasu_city", "hvac_repair").await;
+    let actor = Actor::Business(id);
+    let mut ticks = Ticks {
+        overflow_on: true,
+        speaks_spanish: false,
+        insurance: None,
+        after_hours: true,
+    };
+    let now = Timestamp::now();
+    assert_eq!(
+        set_after_hours(&mut db, id, true, (now, EMERGENCY_YES_LIFE)).await,
+        Err(SwitchError::NoCover)
+    );
+    assert_eq!(
+        set_ticks(&mut db, id, ticks, actor).await,
+        Err(BusinessesError::Refused)
+    );
+    let unchanged = business(&mut db, id).await.expect("read");
+    assert!(!unchanged.after_hours && !unchanged.overflow_on);
+
+    let owner = cover(&mut db, id, now).await;
+    set_ticks(&mut db, id, ticks, actor).await.expect("covered");
+    assert!(
+        suspend_after_hours(&mut db, id, now)
+            .await
+            .expect("suspend")
+    );
+    ticks.speaks_spanish = true;
+    set_ticks(&mut db, id, ticks, actor).await.expect("edit");
+    let state = after_hours_box(&mut db, owner)
+        .await
+        .expect("read")
+        .expect("owner");
+    assert!(state.ticked && state.suspended);
+    assert!(business(&mut db, id).await.expect("read").speaks_spanish);
+}
+
+async fn enable_nights(db: &mut Db, id: Uuid, now: Timestamp) {
+    set_after_hours(db, id, true, (now, EMERGENCY_YES_LIFE))
+        .await
+        .expect("covered tick");
+}
+
+/// INT-033: a suspended tick and one whose coverage has expired remain stored but never count.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn night_count_excludes_expired_and_suspended_ticks(mut db: Db) {
+    let (category, town) = ("hvac_repair", "lake_havasu_city");
+    let now = Timestamp::now();
+    let old = now - EMERGENCY_YES_LIFE;
+    let expired = active_business(&mut db, false, town, category).await;
+    cover(&mut db, expired, old).await;
+    enable_nights(&mut db, expired, old).await;
+    let suspended = active_business(&mut db, true, town, category).await;
+    assert!(
+        suspend_after_hours(&mut db, suspended, now)
+            .await
+            .expect("suspend")
+    );
+    for id in [expired, suspended] {
+        assert!(business(&mut db, id).await.expect("read").after_hours);
+    }
+    assert_eq!(night_count(&mut db, category, town).await, Ok(0));
+    assert_eq!(
+        crate::api::covered_night_count(&mut db, (category, town), (now, EMERGENCY_YES_LIFE)).await,
+        Ok(0)
+    );
 }

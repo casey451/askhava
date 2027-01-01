@@ -14,5 +14,5 @@ CREATE TABLE businesses.source_code (
   created_at timestamptz NOT NULL
 );
 
-REVOKE DELETE, TRUNCATE ON businesses.source_code FROM askhava_app;
-GRANT SELECT, INSERT, UPDATE ON businesses.source_code TO askhava_app;
+REVOKE DELETE, TRUNCATE ON businesses.source_code FROM laftly_app;
+GRANT SELECT, INSERT, UPDATE ON businesses.source_code TO laftly_app;

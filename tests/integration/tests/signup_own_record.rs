@@ -10,22 +10,27 @@
 
 use std::path::PathBuf;
 
-use askhava_adapters::api::LicenseLists;
-use askhava_businesses::api::{
+use jiff::Timestamp;
+use jiff::civil::date;
+use laftly_adapters::api::LicenseLists;
+use laftly_businesses::api::{
     ContactKind, Flag, SignupRecord, create, save_business_name, signup_record,
 };
-use askhava_core::api::{MIGRATOR, Settings};
-use askhava_integration::log_capture::{self, Capture};
-use askhava_integration::set_app_role;
-use askhava_licensing::api::{
+use laftly_catalog::api::any_license_kind;
+use laftly_core::api::{MIGRATOR, Settings};
+use laftly_integration::log_capture::{self, Capture};
+use laftly_integration::set_app_role;
+use laftly_licensing::api::{
     RECORD_HEADER, RECORD_UNREADABLE_ALERT, RecordList, RecordRead, check_license,
     city_match_number, import_city_list, import_roc_list, names_agree, read_own_record,
 };
-use jiff::Timestamp;
-use jiff::civil::date;
 use secrecy::ExposeSecret;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
+
+#[path = "../../../app/server/tests/support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
 
 const FULL: &str = "ROC100001,Example Plumbing Co,Sample Pipes,928-555-0142,mobile,office@example.test,100 Sample Way,Lake Havasu City,86403";
 const SPARSE: &str = "ROC100002,Sample Drains LLC,,928-555-0143,,,,,";
@@ -65,7 +70,7 @@ struct Fixtures(PathBuf);
 
 impl Fixtures {
     fn new() -> Self {
-        let dir = std::env::temp_dir().join(format!("askhava-records-{}", Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("laftly-records-{}", Uuid::new_v4()));
         for list in ["roc", "city"] {
             std::fs::create_dir_all(dir.join("record").join(list)).expect("fixture dir");
         }
@@ -121,7 +126,7 @@ fn now() -> Timestamp {
 
 async fn app(pool: &PgPool) -> sqlx::pool::PoolConnection<sqlx::Postgres> {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
@@ -174,6 +179,28 @@ async fn td_lic_30_own_record_reads_names_and_contacts(pool: PgPool) {
     assert!(sparse.mailing_address().is_none() && sparse.texting_phone().is_some());
     assert_eq!((sparse.town(), sparse.zip()), ("", ""));
     assert_eq!(unreadable_alerts(&pool).await, 0);
+}
+
+/// BIZ-002, L-2011: a record without its town or its ZIP has no address a letter could reach.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn an_address_without_a_town_or_zip_offers_no_letter(pool: PgPool) {
+    let (fixtures, mut conn) = (Fixtures::new(), app(&pool).await);
+    let source = fixtures.source();
+    for (place, whole) in [
+        (",", false),
+        ("Fake Town, ", false),
+        (" ,86403", false),
+        ("Fake Town,86403", true),
+    ] {
+        let row = format!("ROC100001,Fake Co,,,,,100 Test Street,{place}");
+        fixtures.record("roc", "ROC100001", &format!("{RECORD_HEADER}\n{row}\n"));
+        let RecordRead::Found(record) = read(&mut conn, &source, "ROC100001").await else {
+            panic!("the record is found");
+        };
+        let address = record.mailing_address();
+        let address = address.as_ref().map(ExposeSecret::expose_secret);
+        assert_eq!(address, whole.then_some("100 Test Street, Fake Town 86403"));
+    }
 }
 
 /// TD-LIC-30 (D-366): a landline record gives no texting phone and shows the landline; a missing
@@ -307,6 +334,7 @@ async fn seed_alert(pool: &PgPool, offset: &str) {
 /// a new one be raised; one from earlier the same Arizona day suppresses it.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_lic_30_unreadable_alert_follows_the_arizona_day(pool: PgPool) {
+    clear_of_the_hour().await;
     let (fixtures, mut conn) = (Fixtures::new(), app(&pool).await);
     let source = fixtures.source();
     let cases = [("-12 hours", 2), ("-1 hour", 2), ("0 seconds", 1)];
@@ -391,7 +419,7 @@ async fn business(conn: &mut PgConnection, trades: &[&str], name: Option<&str>) 
 
 async fn catalog_and_lists(pool: &PgPool) -> sqlx::pool::PoolConnection<sqlx::Postgres> {
     let mut admin = pool.acquire().await.expect("connection");
-    askhava_catalog::api::load_embedded(&mut admin)
+    laftly_catalog::api::load_embedded(&mut admin)
         .await
         .expect("catalog");
     let mut conn = app(pool).await;
@@ -545,20 +573,20 @@ async fn td_lic_30_landline_record_shows_the_landline(pool: PgPool) {
     );
 }
 
-/// TD-LIC-30 (D-493, D-2954): the settings parser accepts `ASKHAVA_LICENSE_BASE_URL`; absent in
+/// TD-LIC-30 (D-493, D-2954): the settings parser accepts `LAFTLY_LICENSE_BASE_URL`; absent in
 /// `ci`, no source is built and every read is `Unreadable`.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_lic_30_setting_accepted_and_absent_reads_unreadable(pool: PgPool) {
     let pairs = |extra: Option<&str>| {
         let mut p = vec![
-            ("ASKHAVA_APP_ENV".to_owned(), "ci".to_owned()),
+            ("LAFTLY_APP_ENV".to_owned(), "ci".to_owned()),
             (
-                "ASKHAVA_DATABASE_URL".to_owned(),
+                "LAFTLY_DATABASE_URL".to_owned(),
                 "postgres://fake@localhost/fake".to_owned(),
             ),
         ];
         if let Some(url) = extra {
-            p.push(("ASKHAVA_LICENSE_BASE_URL".to_owned(), url.to_owned()));
+            p.push(("LAFTLY_LICENSE_BASE_URL".to_owned(), url.to_owned()));
         }
         p
     };
@@ -632,4 +660,167 @@ impl Lines {
             }
         }
     }
+}
+
+/// Count lookups even for an ordinary 404, which raises no alert.
+struct ObservedSource {
+    source: Option<LicenseLists>,
+    called: std::sync::atomic::AtomicBool,
+}
+
+impl laftly_adapters::api::LicenseRecords for ObservedSource {
+    async fn lookup_record(
+        &self,
+        list: &str,
+        number: &str,
+    ) -> Result<Vec<u8>, laftly_adapters::api::AdapterError> {
+        self.called.store(true, std::sync::atomic::Ordering::SeqCst);
+        laftly_adapters::api::LicenseRecords::lookup_record(&self.source, list, number).await
+    }
+}
+
+/// L-1423: neither a missing record nor a failed source may mask a missing sign-up.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn bound_license_without_signup_never_reads_the_record(pool: PgPool) {
+    use laftly_businesses::api::BusinessesError;
+
+    let fixtures = Fixtures::new();
+    let mut conn = catalog_and_lists(&pool).await;
+    let id = create(&mut conn, false, now())
+        .await
+        .expect("business only");
+    check_license(&mut conn, id, "ROC999999")
+        .await
+        .expect("checked");
+    for source in [Some(fixtures.source()), None] {
+        let observed = ObservedSource {
+            source,
+            called: std::sync::atomic::AtomicBool::new(false),
+        };
+        assert!(matches!(
+            signup_record(&mut conn, &observed, id).await,
+            Err(BusinessesError::UnknownBusiness)
+        ));
+        assert!(!observed.called.into_inner());
+    }
+    assert_eq!(unreadable_alerts(&pool).await, 0);
+}
+
+/// LIC-011, L-2020: a punctuation-only city identifier cannot select a contact.
+/// A usable comparison retains the list's formatting for the provider lookup.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn city_record_lookup_requires_a_usable_number(pool: PgPool) {
+    let fixtures = Fixtures::new();
+    let source = fixtures.source();
+    let mut conn = catalog_and_lists(&pool).await;
+    let city = format!("{CITY_LIST}---,Fake Yard Service,,,2020-03-01\n");
+    import_city_list(&mut conn, date(2026, 11, 13), &city)
+        .await
+        .expect("city list");
+    let id = business(&mut conn, &["house_cleaning"], None).await;
+    for (name, entered) in [
+        ("Fake Yard Service", Some("---")),
+        ("Fake Yard Service", None),
+        ("Fake Pool Folks", None),
+        ("Sample Yard Care LLC", Some("---")),
+    ] {
+        save_business_name(&mut conn, id, (name, None), entered)
+            .await
+            .expect("save");
+        assert_eq!(
+            city_match_number(&mut conn, (name, None), entered).await,
+            Ok(None)
+        );
+        assert!(matches!(
+            signup(&mut conn, &source, id).await,
+            SignupRecord::NoContact
+        ));
+    }
+    let names = ("Sample Yard Care LLC", None);
+    let unlisted = city_match_number(&mut conn, names, Some("!!!")).await;
+    assert_eq!(unlisted, Ok(None), "a mark the form refuses (D-7653)");
+    save_business_name(&mut conn, id, names, Some("cl 100001"))
+        .await
+        .expect("save");
+    let matched = city_match_number(&mut conn, names, Some("cl 100001"))
+        .await
+        .expect("match");
+    assert_eq!(matched.as_deref(), Some("CL-100001"));
+    assert!(matches!(
+        signup(&mut conn, &source, id).await,
+        SignupRecord::Read(_)
+    ));
+}
+
+/// TD-LIC-30 (BIZ-002, BIZ-026; Hermes L-1410): a record phone that is not a ten-digit number is
+/// no phone: it is never masked or offered as a text or landline, the next contact is used, and a
+/// record with nothing else has no contact.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_lic_30_a_record_phone_that_is_no_number_is_absent(pool: PgPool) {
+    let fixtures = Fixtures::new();
+    let source = fixtures.source();
+    let mut conn = catalog_and_lists(&pool).await;
+    let id = business(&mut conn, &["plumbing_repair"], None).await;
+    check_license(&mut conn, id, "ROC100001")
+        .await
+        .expect("checked");
+    let write = |phone: &str, kind: &str, mail: &str| {
+        let row = format!("ROC100001,Example Plumbing Co,,{phone},{kind},{mail},,,");
+        fixtures.record("roc", "ROC100001", &format!("{RECORD_HEADER}\n{row}\n"));
+    };
+    for phone in [
+        "N/A",
+        "0142",
+        "555-0142",
+        "2 928-555-0142",
+        "928-555-0142 x1",
+    ] {
+        for kind in ["mobile", "landline"] {
+            write(phone, kind, "office@example.test");
+            let SignupRecord::Read(found) =
+                signup_record(&mut conn, &source, id).await.expect("read")
+            else {
+                panic!("{phone}: the email is a contact");
+            };
+            assert!(found.contacts().texting_phone.is_none(), "{phone}");
+            let masked = found.masked().expect("masked");
+            assert_eq!(masked.kind(), ContactKind::Email, "{phone} {kind}");
+        }
+        write(phone, "mobile", "");
+        let bare = signup_record(&mut conn, &source, id).await.expect("read");
+        assert!(matches!(bare, SignupRecord::NoContact), "{phone}");
+    }
+    for phone in ["(928) 555-0142", "+1 928 555 0142"] {
+        write(phone, "mobile", "");
+        let SignupRecord::Read(found) = signup_record(&mut conn, &source, id).await.expect("read")
+        else {
+            panic!("{phone} is a phone");
+        };
+        assert_eq!(found.masked().expect("masked").shown(), "(•••) •••-0142");
+    }
+}
+
+/// LIC-008 (Hermes L-1419): one read says whether any of a sign-up's trades has an ROC license
+/// kind, the same as reading each trade's category.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn any_roc_trade_is_found_in_one_read(pool: PgPool) {
+    let mut conn = catalog_and_lists(&pool).await;
+    let kinds = ["roc", "roc_and_state_agency"];
+    let mut plain = vec!["not_a_category".to_owned()];
+    let catalog = laftly_catalog::api::embedded().expect("catalog");
+    for def in &catalog.categories {
+        let one = [def.id.clone()];
+        let roc = any_license_kind(&mut conn, &one, &kinds).await;
+        let stored = laftly_catalog::api::category(&mut conn, &def.id).await;
+        let kind = stored.expect("read").expect("stored").license_kind;
+        assert_eq!(roc, Ok(kinds.contains(&kind.as_str())), "{}", def.id);
+        if roc == Ok(false) {
+            plain.push(def.id.clone());
+        }
+    }
+    assert!(plain.len() > 2);
+    assert_eq!(any_license_kind(&mut conn, &[], &kinds).await, Ok(false));
+    assert_eq!(any_license_kind(&mut conn, &plain, &kinds).await, Ok(false));
+    plain.push("plumbing_repair".to_owned());
+    assert_eq!(any_license_kind(&mut conn, &plain, &kinds).await, Ok(true));
 }

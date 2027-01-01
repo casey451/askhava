@@ -1,47 +1,21 @@
-//! The `intake.picture_text` task: a homeowner's picture text taken off the texting provider
-//! outside the webhook's transaction (INT-044, PRIV-014, PRIV-025, SEC-041; T675, D-4360,
-//! D-5251, D-5337, D-5459).
+//! Fetches the pictures of a homeowner's text from the texting provider, after the webhook.
 //!
-//! The inbound route commits her text and, in the same transaction, queues one task per
-//! homeowner text with media ([`queue_picture_text`]): its payload holds the inbox row's ID, the
-//! Twilio message SID and up to [`MAX_PICTURES`] media SIDs only (no URL, phone, words or image),
-//! and marks the text a picture text of her request (`photos::note_picture_text`). The handler
-//! ([`run_picture_text_at`]) is generic over a [`PictureSource`], which names only `privacy::api`
-//! types; the server's implementation rebuilds each Twilio media URL from its configured account
-//! SID and the `{message SID}/{media SID}` tail this file passes ([`media_tail`]), and calls
-//! `privacy::api::prepare_picture_text`, `store_prepared_picture` and `delete_picture_text`
-//! (SEC-041, provider deletion only after the final transaction commits). The tests use media and storage
-//! stand-ins.
-//!
-//! A request with no job yet (her first text named no trade) holds the picture: nothing is kept or
-//! deleted, and the task queues itself again [`HOLD_EVERY`] (each under its own dedupe key with
-//! its due time) until the job opens; once the request closes, or [`HOLD_FOR`] after the picture
-//! text, it keeps nothing and deletes the media at the provider ([`PictureSource::discard`]). With
-//! a job, each media is taken once: a `photo_media` row per media SID records its outcome, so a
-//! rerun fetches nothing twice. A store error or a failed fetch retries the task (nothing is
-//! deleted at the provider on a store error); on the last attempt it counts as left off and the
-//! media is deleted at the provider, nothing being kept. The exact request is revalidated under
-//! the homeowner/request locks after each fetch and before attaching, then again before
-//! `photos::picture_step` drives step 9 on every outcome.
-//!
-//! Every provider delete goes through [`PictureSource::discard`] (T783, D-5081, D-5550, D-5646):
-//! when it answers false (after a `MediaState::DeletePending` answer, after the last failed store
-//! or on the [`Hold`] discard path) one [`PICTURE_DELETE_KIND`] task is queued, deduped on the
-//! media SID, whose handler ([`run_picture_delete`]) errors until the delete goes, so `core`'s
-//! queue retries it with backoff and dead-letters it after its last attempt (T366's alert).
-//!
-//! No pooled connection is held across a provider fetch, delete or discard: each database step
-//! takes a connection from the pool and gives it back first (D-2349, D-3041; L-1815).
+//! A fetch is slow, so the webhook only queues a task with IDs. The request is checked again after
+//! each fetch, because it may have closed meanwhile. A picture with no job yet waits, and one that
+//! can't be kept is deleted at the provider, retried until that works. Never hold a database
+//! connection across a fetch or a delete.
+//! Requirements: INT-044, PRIV-014, PRIV-025, SEC-041.
 
 use std::future::Future;
 use std::sync::Arc;
 
-use askhava_core::api::{Claimed, DEFAULT_MAX_ATTEMPTS, HandlerError, NewTask, enqueue};
-use askhava_messaging::api::spanish_switch;
-use askhava_privacy::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::database_failure;
+use laftly_core::api::{Claimed, DEFAULT_MAX_ATTEMPTS, HandlerError, NewTask, enqueue};
+use laftly_messaging::api::spanish_switch;
+use laftly_privacy::api::{
     DEFAULT_MIN_SHORT_SIDE, MediaState, PhotoError, PhotoTaken, PictureText, PreparedPicture,
 };
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
@@ -53,7 +27,7 @@ use crate::photos::{PhotoJob, PhotoStep, after_photo, picture_request, picture_s
 use crate::rules::Inbound;
 use crate::service::{TextIn, may_text_request};
 
-/// The task kind the inbound route queues and `server` registers (T675).
+/// The task kind the inbound route queues and `server` registers.
 pub const PICTURE_TEXT_KIND: &str = "intake.picture_text";
 /// The most media of one picture text taken (INT-044: at most 3 photos).
 pub const MAX_PICTURES: usize = 3;
@@ -67,10 +41,10 @@ const PHOTO_MEDIA: &str = "photo_media.";
 const BAD_PAYLOAD: &str = "bad intake picture text payload";
 const FAILED: &str = "the intake picture text task failed";
 const NOT_DELETED: &str = "the picture text media is not deleted at the provider yet";
-/// The task kind of one media's delete-only retry at the provider (T783, D-5550).
+/// The task kind of one media's delete-only retry at the provider.
 pub const PICTURE_DELETE_KIND: &str = "intake.picture_delete";
 
-/// A picture text's media, as the handler reaches it (D-5337). `url` is always the tail
+/// A picture text's media, as the handler reaches it. `url` is always the tail
 /// `{message SID}/{media SID}` ([`media_tail`]); only the implementation builds the provider URL.
 pub trait PictureSource {
     /// Legacy classification seam for existing test sources. Real carrier sources must override
@@ -125,7 +99,7 @@ struct Picture {
     media: Vec<String>,
 }
 
-/// The tail `{message SID}/{media SID}` passed to [`PictureSource`] (D-5459).
+/// The tail `{message SID}/{media SID}` passed to [`PictureSource`].
 #[must_use]
 pub fn media_tail(message: &str, media: &str) -> String {
     format!("{message}/{media}")
@@ -138,7 +112,7 @@ pub fn picture_payload(inbox: Uuid, message: &str, media: &[&str]) -> Value {
     json!({ "inbox": inbox, "message": message, "media": media })
 }
 
-/// INT-044 (T675): queues the one `intake.picture_text` task of picture text `inbox` (deduped per
+/// INT-044: queues the one `intake.picture_text` task of picture text `inbox` (deduped per
 /// inbox row), due at `at`, in the caller's transaction; true when it was new.
 ///
 /// # Errors
@@ -190,7 +164,7 @@ enum Hold {
 }
 
 /// INT-044, CON-021, TXT-034: the hold of this exact picture-text request, never borrowing
-/// another request's SMS consent; it takes the request's active job (D-6605), so a second job's
+/// another request's SMS consent; it takes the request's active job, so a second job's
 /// pictures land on that job.
 async fn hold(db: &mut PgConnection, inbox: Uuid, now: Timestamp) -> Result<Hold, IntakeError> {
     let Some((conversation, sent)) = picture_request(db, inbox).await? else {
@@ -202,6 +176,11 @@ async fn hold(db: &mut PgConnection, inbox: Uuid, now: Timestamp) -> Result<Hold
     let Some(row) = models::conversation(db, conversation).await? else {
         return Ok(Hold::Discard);
     };
+    if row.closed_at.is_none()
+        && let Some(job) = crate::no_quotes::picture_job(db, conversation, inbox).await?
+    {
+        return Ok(Hold::Take(conversation, job));
+    }
     Ok(match row.job_id {
         _ if row.closed_at.is_some() => Hold::Discard,
         Some(first) => Hold::Take(conversation, photo_job_of(db, conversation, first).await?),
@@ -210,8 +189,13 @@ async fn hold(db: &mut PgConnection, inbox: Uuid, now: Timestamp) -> Result<Hold
     })
 }
 
-/// INT-044, PRIV-014, PRIV-025, SEC-041 (T675, D-4360): the `intake.picture_text` handler at
-/// `now`, as the module comment says.
+/// The `intake.picture_text` handler at `now` (INT-044, PRIV-014, PRIV-025, SEC-041).
+///
+/// With no job yet it keeps nothing and runs again [`HOLD_EVERY`], until the request closes or
+/// [`HOLD_FOR`] has passed; then the media is deleted at the provider. With a job, each picture is
+/// taken once: a `photo_media` row records what became of it, so a rerun fetches nothing twice.
+/// A store error retries and deletes nothing. After the last attempt the picture is left off the
+/// card and deleted at the provider. The provider's copy goes only once our own is committed.
 ///
 /// # Errors
 ///
@@ -229,16 +213,12 @@ pub async fn run_picture_text_at<P: PictureSource + Send + Sync>(
     match held.map_err(|_| HandlerError(FAILED))? {
         Hold::Discard => {
             drop(db);
-            for media in &picture.media {
-                let tail = media_tail(&picture.message, media);
-                discard_or_queue(&pool, &keys.source, &tail, now).await?;
-            }
-            Ok(())
+            discard_from(&pool, &keys.source, &picture, 0, now).await
         }
         Hold::Wait => {
             let due = now + HOLD_EVERY;
             let mut next = NewTask::new(PICTURE_TEXT_KIND, task.payload.clone(), due);
-            next.dedupe_key = Some(format!("{PICTURE_TEXT_KIND}:{}:{due}", picture.inbox));
+            next.dedupe_key = Some(format!("{PICTURE_TEXT_KIND}:{}:{}", picture.inbox, task.id));
             let queued = enqueue(&mut db, &next).await;
             queued.map(|_| ()).map_err(|_| HandlerError(FAILED))
         }
@@ -292,7 +272,7 @@ async fn lock_current(
     if !matches!(current, Hold::Take(c, j) if (c, j) == (conversation, job)) {
         return Ok(false);
     }
-    let inbox = askhava_messaging::api::inbox_message(db, binding.picture.inbox)
+    let inbox = laftly_messaging::api::inbox_message(db, binding.picture.inbox)
         .await
         .map_err(|_| IntakeError::Database)?;
     if !inbox.map_or(legacy, |(sid, _)| sid == binding.picture.message)
@@ -301,9 +281,9 @@ async fn lock_current(
     {
         return Ok(false);
     }
-    let status = match askhava_jobs::api::lock_for_quote_change(db, job).await {
+    let status = match laftly_jobs::api::lock_for_quote_change(db, job).await {
         Ok(status) => status,
-        Err(askhava_jobs::api::JobsError::NotFound) => return Ok(false),
+        Err(laftly_jobs::api::JobsError::NotFound) => return Ok(false),
         Err(_) => return Err(IntakeError::Database),
     };
     if status.is_final() {
@@ -312,7 +292,7 @@ async fn lock_current(
     let Some((contact, _)) = models::recipient(db, conversation).await? else {
         return Ok(false);
     };
-    let records = askhava_messaging::api::optout_records(db, contact)
+    let records = laftly_messaging::api::optout_records(db, contact)
         .await
         .map_err(|_| IntakeError::Database)?;
     Ok(records.last().is_none_or(|record| record.start))
@@ -333,12 +313,8 @@ async fn take_all<P: PictureSource>(
     for (index, media) in binding.picture.media.iter().enumerate() {
         let question = format!("{PHOTO_MEDIA}{}", media.to_lowercase());
         let tail = media_tail(&binding.picture.message, media);
-        let one = take_one(db, &keys.source, binding, (&question, &tail), (last, now)).await?;
-        let Some(taken) = one else {
-            for rest in &binding.picture.media[index + 1..] {
-                let tail = media_tail(&binding.picture.message, rest);
-                discard_or_queue(db, &keys.source, &tail, now).await?;
-            }
+        let item = (index, question.as_str(), tail.as_str());
+        let Some(taken) = take_one(db, &keys.source, binding, item, (last, now)).await? else {
             return Ok(None);
         };
         steps.push(after_photo(taken, again));
@@ -352,7 +328,7 @@ async fn take_one<P: PictureSource>(
     db: &PgPool,
     source: &P,
     binding: &Binding<'_>,
-    (question, tail): (&str, &str),
+    (index, question, tail): (usize, &str, &str),
     at: (bool, Timestamp),
 ) -> Result<Option<PhotoTaken>, HandlerError> {
     let mut conn = db.acquire().await.map_err(|_| HandlerError(FAILED))?;
@@ -360,7 +336,7 @@ async fn take_one<P: PictureSource>(
     drop(conn);
     let code = match known {
         Some(code) => code,
-        None => match fetch_and_keep(db, source, binding, (question, tail), at).await? {
+        None => match fetch_and_keep(db, source, binding, (index, question, tail), at).await? {
             Some(code) => code,
             None => return Ok(None),
         },
@@ -375,12 +351,18 @@ async fn fetch_and_keep<P: PictureSource>(
     db: &PgPool,
     source: &P,
     binding: &Binding<'_>,
-    (question, tail): (&str, &str),
+    (index, question, tail): (usize, &str, &str),
     (last, now): (bool, Timestamp),
 ) -> Result<Option<String>, HandlerError> {
     let fail = |_| HandlerError(FAILED);
     let (conversation, job) = binding.ids;
-    let prepared = source.fetch(tail, DEFAULT_MIN_SHORT_SIDE).await;
+    let admission = laftly_privacy::api::admit_photo(db, job)
+        .await
+        .map_err(|_| HandlerError(FAILED))?;
+    let prepared = source
+        .fetch(tail, DEFAULT_MIN_SHORT_SIDE)
+        .await
+        .map(|image| image.map(|p| p.admitted(admission)));
     let legacy = matches!(&prepared, Ok(None));
     let mut tx = db.begin().await.map_err(fail)?;
     if !lock_current(&mut tx, binding, now, legacy)
@@ -388,9 +370,8 @@ async fn fetch_and_keep<P: PictureSource>(
         .map_err(|_| HandlerError(FAILED))?
     {
         tx.rollback().await.map_err(fail)?;
-        if !matches!(&prepared, Ok(Some(p)) if !p.needs_delete()) {
-            discard_or_queue(db, source, tail, now).await?;
-        }
+        let clean = matches!(&prepared, Ok(Some(p)) if !p.needs_delete());
+        discard_from(db, source, binding.picture, index + usize::from(clean), now).await?;
         return Ok(None);
     }
     let code = match known_outcome(&mut tx, conversation, question).await? {
@@ -513,7 +494,26 @@ async fn keep<P: PictureSource>(
     Ok((taken, prefix))
 }
 
-/// INT-044, PRIV-014 (T783, D-5550, D-5646): deletes media `tail` at the provider through
+/// PRIV-014: attempt every remaining provider delete even if an earlier
+/// attachment could neither be deleted nor queued. Preserve the first error
+/// for the parent task, including on its final attempt.
+async fn discard_from<P: PictureSource>(
+    db: &PgPool,
+    source: &P,
+    picture: &Picture,
+    start: usize,
+    now: Timestamp,
+) -> Result<(), HandlerError> {
+    let mut result = Ok(());
+    for media in &picture.media[start..] {
+        let tail = media_tail(&picture.message, media);
+        let deleted = discard_or_queue(db, source, &tail, now).await;
+        result = result.and(deleted);
+    }
+    result
+}
+
+/// INT-044, PRIV-014: deletes media `tail` at the provider through
 /// [`PictureSource::discard`]; when it answers false, queues its [`PICTURE_DELETE_KIND`] task, due
 /// at `now` and deduped on the media SID.
 async fn discard_or_queue<P: PictureSource>(
@@ -533,7 +533,7 @@ async fn discard_or_queue<P: PictureSource>(
     queued.map(|_| ()).map_err(|_| HandlerError(FAILED))
 }
 
-/// INT-044, PRIV-014 (T783, D-5081, D-5550): the [`PICTURE_DELETE_KIND`] handler: deletes the
+/// INT-044, PRIV-014: the [`PICTURE_DELETE_KIND`] handler: deletes the
 /// payload's media tail at the provider through [`PictureSource::discard`].
 ///
 /// # Errors
@@ -567,7 +567,7 @@ async fn outcomes(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| (r.question_id, r.choice))
@@ -610,7 +610,7 @@ pub(crate) async fn job_trade(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// INT-044, CON-009, CON-021: under the homeowner then request lock, revalidate the exact
@@ -624,7 +624,10 @@ async fn drive(
 ) -> Result<(), IntakeError> {
     let (conversation, job) = binding.ids;
     let picture = binding.picture;
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     if !lock_current(&mut tx, binding, now, false).await? {
         return Ok(());
     }
@@ -652,6 +655,18 @@ async fn drive(
         job,
         spanish_on,
     };
-    picture_step(&mut tx, secret, (&msg, conversation), about, steps).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)
+    if !crate::no_quotes::show_pictures(
+        &mut tx,
+        secret,
+        (&msg, conversation),
+        (job, spanish_on),
+        steps,
+    )
+    .await?
+    {
+        picture_step(&mut tx, secret, (&msg, conversation), about, steps).await?;
+    }
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))
 }

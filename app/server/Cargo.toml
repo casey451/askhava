@@ -1,6 +1,6 @@
 [package]
-name = "askhava-server"
-description = "Ask Hava composition root: the web and worker binaries (docs/architecture.md section 2)"
+name = "laftly-server"
+description = "Laftly composition root: the web and worker binaries (docs/architecture.md section 2)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,25 +11,25 @@ name = "server"
 path = "src/main.rs"
 
 [dependencies]
-askhava-adapters = { workspace = true }
+laftly-adapters = { workspace = true }
 # The process's one AI client (T299, D-2065); also the owner AI switch route test (T737).
-askhava-ai = { workspace = true }
-askhava-businesses = { workspace = true }
-askhava-calls = { workspace = true }
-askhava-catalog = { workspace = true }
-askhava-core = { workspace = true }
-askhava-intake = { workspace = true }
-askhava-jobs = { workspace = true }
-askhava-licensing = { workspace = true }
-askhava-messaging = { workspace = true }
-askhava-ops = { workspace = true }
-askhava-payments = { workspace = true }
-askhava-picks = { workspace = true }
-askhava-portals = { workspace = true }
-askhava-privacy = { workspace = true }
-askhava-quotes = { workspace = true }
-askhava-recovery = { workspace = true }
-askhava-site = { workspace = true }
+laftly-ai = { workspace = true }
+laftly-businesses = { workspace = true }
+laftly-calls = { workspace = true }
+laftly-catalog = { workspace = true }
+laftly-core = { workspace = true }
+laftly-intake = { workspace = true }
+laftly-jobs = { workspace = true }
+laftly-licensing = { workspace = true }
+laftly-messaging = { workspace = true }
+laftly-ops = { workspace = true }
+laftly-payments = { workspace = true }
+laftly-picks = { workspace = true }
+laftly-portals = { workspace = true }
+laftly-privacy = { workspace = true }
+laftly-quotes = { workspace = true }
+laftly-recovery = { workspace = true }
+laftly-site = { workspace = true }
 axum = { workspace = true }
 rustls = { workspace = true }
 secrecy = { workspace = true }

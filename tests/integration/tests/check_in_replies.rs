@@ -11,15 +11,6 @@
 
 use std::sync::Arc;
 
-use askhava_core::api::{Claimed, Environment, ManualClock};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
-use askhava_jobs::api::{JobStatus, PROBLEM_ALERT, PROBLEM_SAFETY_ALERT, move_to};
-use askhava_ops::api::Actor;
-use askhava_picks::api::{ContactChoice, record_contact_choice};
-use askhava_privacy::api::{
-    CUT_WORDS_KIND, NewContact, REMOVED, Vault, run_words_cut_at, run_words_purge, store_contact,
-};
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
@@ -28,6 +19,16 @@ use hmac::{Hmac, KeyInit, Mac};
 use inbound_text::{INBOUND_PATH, Webhooks, routes};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::{Claimed, Environment, ManualClock};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
+use laftly_integration::{executed, one_connection};
+use laftly_jobs::api::{JobStatus, PROBLEM_ALERT, PROBLEM_SAFETY_ALERT, move_to};
+use laftly_ops::api::Actor;
+use laftly_picks::api::{ContactChoice, record_contact_choice};
+use laftly_privacy::api::{
+    CUT_WORDS_KIND, NewContact, REMOVED, Vault, run_words_cut_at, run_words_purge, store_contact,
+};
 use secrecy::SecretString;
 use serde_json::json;
 use sha1::Sha1;
@@ -56,7 +57,7 @@ fn days_ago(d: i64) -> Timestamp {
 
 fn vault() -> Vault {
     let key = |byte: u8| format!("1:{}", STANDARD.encode([byte; 32]));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x5a).into(), &key(0x6a).into(), &url).expect("vault")
 }
 
@@ -177,7 +178,7 @@ async fn connected_job(db: &mut PgConnection, connected: Timestamp) -> Uuid {
 /// A paid pick of a fake business on `job`, with her contact choice `choice`.
 async fn picked(db: &mut PgConnection, job: Uuid, choice: ContactChoice) -> Uuid {
     let at = days_ago(5);
-    let business = askhava_businesses::api::create(db, false, at)
+    let business = laftly_businesses::api::create(db, false, at)
         .await
         .expect("business");
     let pick: Uuid = sqlx::query_scalar("INSERT INTO picks.pick (job_id, business_id, quote_number, channel, status, picked_at) VALUES ($1, $2, 1, 'page', 'paid', $3) RETURNING id")
@@ -190,7 +191,7 @@ async fn picked(db: &mut PgConnection, job: Uuid, choice: ContactChoice) -> Uuid
 
 async fn status(pool: &PgPool, job: Uuid) -> &'static str {
     let mut db = pool.acquire().await.expect("conn");
-    askhava_jobs::api::current(&mut db, job)
+    laftly_jobs::api::current(&mut db, job)
         .await
         .expect("job")
         .status
@@ -227,7 +228,7 @@ async fn inbox_row(pool: &PgPool, n: u32) -> Option<Uuid> {
 /// TD-JOB-12 (JOB-015, JOB-016, TXT-029, PRIV-006): a day-3 PROBLEM closes the job, its words
 /// are kept bound to the job and the alert's inbox row before the 200, a stated name and phone are
 /// `[removed]`, and a new pool (a restart) still finds them by the alert's inbox row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_12_a_problem_keeps_its_scrubbed_words(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let job = connected_job(&mut db, days_ago(4)).await;
@@ -254,11 +255,12 @@ async fn td_job_12_a_problem_keeps_its_scrubbed_words(pool: PgPool) {
     }
     assert_eq!(text(&hooks(&pool), 1, words).await, StatusCode::OK);
     assert_eq!(kept(&pool, job).await.len(), 1, "a resend keeps one row");
+    assert_eq!(answer_count(&pool, job).await, 1);
 }
 
 /// TD-JOB-12 (JOB-016, OPS-005): a PROBLEM holding a safety word raises the safety alert kind and
 /// keeps the flag with the words.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_12_a_safety_word_gives_the_safety_alert(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let job = connected_job(&mut db, days_ago(4)).await;
@@ -275,7 +277,7 @@ async fn td_job_12_a_safety_word_gives_the_safety_alert(pool: PgPool) {
 
 /// TD-JOB-12 (JOB-016, TXT-012): a database failure before the store answers 500 and keeps
 /// nothing (no row, no close, no alert, no inbox row), so Twilio's resend is handled in full.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_12_a_failed_store_rolls_the_delivery_back(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let job = connected_job(&mut db, days_ago(4)).await;
@@ -306,7 +308,7 @@ async fn steps(pool: &PgPool, pick: Uuid) -> Vec<(String, i64)> {
 
 /// TD-JOB-12 (JOB-015, FEE-035, D-3488): an email-contact day-3 NO queues one `day3_no` step for
 /// the pick, due now; a repeat queues nothing more; `intake` records no no-show and moves nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_12_an_email_day_3_no_queues_the_no_show_step(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let job = connected_job(&mut db, days_ago(4)).await;
@@ -326,9 +328,37 @@ async fn td_job_12_an_email_day_3_no_queues_the_no_show_step(pool: PgPool) {
     assert!(kept(&pool, job).await.is_empty());
 }
 
+/// F-194, FEE-035: a button NO uses the linked pick's contact choice. Neither an early
+/// day-14 answer nor a repeated day-3 answer can bypass or duplicate the no-show review.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn email_button_no_respects_the_introduction_and_day(pool: PgPool) {
+    use laftly_intake::api::check_in_button_no;
+    use laftly_jobs::api::rules::CheckIn;
+    let mut db = pool.acquire().await.expect("conn");
+    let job = connected_job(&mut db, days_ago(4)).await;
+    let pick = picked(&mut db, job, ContactChoice::Email).await;
+    let now = ts(NOW);
+    let early = check_in_button_no(&mut db, job, CheckIn::Day14, now)
+        .await
+        .expect("early");
+    assert!(early.applied().is_none());
+    for _ in 0..2 {
+        let answer = check_in_button_no(&mut db, job, CheckIn::Day3, now)
+            .await
+            .expect("day 3");
+        assert!(answer.applied().is_some());
+    }
+    drop(db);
+    assert_eq!(
+        steps(&pool, pick).await,
+        [("day3_no".to_owned(), now.as_second())]
+    );
+    assert_eq!(status(&pool, job).await, "connected");
+}
+
 /// TD-JOB-12 (JOB-015): a call-contact day-3 NO closes the job through `answer_check_in` and
 /// queues no step.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_12_a_call_contact_no_closes_the_job(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let job = connected_job(&mut db, days_ago(4)).await;
@@ -341,7 +371,7 @@ async fn td_job_12_a_call_contact_no_closes_the_job(pool: PgPool) {
 
 /// TD-JOB-12 (JOB-015): 14 days after the connection the reply answers the day-14 check-in; a
 /// day-14 NO under email contact closes the job and queues no step.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_12_a_day_14_no_closes_even_under_email(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let job = connected_job(&mut db, days_ago(15)).await;
@@ -354,7 +384,7 @@ async fn td_job_12_a_day_14_no_closes_even_under_email(pool: PgPool) {
 
 /// TD-JOB-12 (JOB-015): a check-in word on a Connected job with no check-in due yet goes to
 /// intake as before: nothing moves and nothing is kept.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_12_no_check_in_due_goes_to_intake(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let job = connected_job(&mut db, days_ago(1)).await;
@@ -376,7 +406,7 @@ fn claimed(kind: &str, payload: serde_json::Value) -> Claimed {
 
 /// TD-JOB-12 (TXT-020, PRIV-008): the daily step deletes words over 30 days old and queues the
 /// next day's run; the job's text stage deletes the job's words, any other stage none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_12_old_words_go_after_30_days(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let job = connected_job(&mut db, days_ago(4)).await;
@@ -452,4 +482,135 @@ fn td_job_12_only_the_owner_session_reads_the_words() {
     for other in ["HomeownerSessionProof", "BusinessSessionProof"] {
         assert!(!source.contains(other), "{other} named");
     }
+}
+
+/// OPS-031: the audit row belongs to the applied answer.
+async fn answer_count(pool: &PgPool, job: Uuid) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM ops.audit_log WHERE action = $1 AND subject_id = $2")
+        .bind(laftly_jobs::api::CHECK_IN_ANSWER)
+        .bind(job)
+        .fetch_one(pool)
+        .await
+        .expect("answers")
+}
+
+/// L-1628, JOB-016: leave the close uncommitted so selection sees Connected.
+/// Release it only when the answer's guarded move is waiting on the same job.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_lost_problem_race_keeps_only_the_receipt(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let job = connected_job(&mut db, days_ago(4)).await;
+    drop(db);
+    let mut close = pool.begin().await.expect("competing close");
+    let step = (JobStatus::Connected, JobStatus::Closed);
+    let moved = move_to(&mut close, job, step, ts(NOW), Actor::System).await;
+    assert!(moved.expect("close").applied().is_some());
+    let release = async {
+        let waiting = "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted
+                       AND pg_backend_pid() = ANY(pg_blocking_pids(pid)))";
+        while !sqlx::query_scalar::<_, bool>(waiting)
+            .fetch_one(&mut *close)
+            .await
+            .expect("guarded move waiting")
+        {
+            tokio::task::yield_now().await;
+        }
+        close.commit().await.expect("finish competing close");
+    };
+    let route = hooks(&pool);
+    let delivery = text(&route, 101, "PROBLEM the drain leaks again");
+    let (code, ()) = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::join!(delivery, release)
+    })
+    .await
+    .expect("check-in raced the competing close");
+    assert_eq!(code, StatusCode::OK);
+    assert!(inbox_row(&pool, 101).await.is_some());
+    assert_eq!(status(&pool, job).await, "closed");
+    assert!(kept(&pool, job).await.is_empty());
+    assert!(problem_alerts(&pool).await.is_empty());
+    assert_eq!(answer_count(&pool, job).await, 0);
+}
+
+/// Adds `job` (Connected at `connected`, no pick) to her closed request, as its first job or, with
+/// `linked`, as a stored job link.
+async fn another_request(db: &mut PgConnection, connected: Timestamp, linked: bool) -> Uuid {
+    let job = laftly_jobs::api::create(db, connected, false, Actor::System).await;
+    let job = job.expect("job");
+    sqlx::query("UPDATE jobs.job SET status = 'connected' WHERE id = $1")
+        .bind(job)
+        .execute(&mut *db)
+        .await
+        .expect("connected");
+    let request: Uuid = sqlx::query_scalar(
+        "INSERT INTO intake.conversation (homeowner_id, job_id, language, first_inbox_id, \
+         consent_template, consent_sent_at, opened_at, closed_at) SELECT id, $1, 'en', \
+         gen_random_uuid(), 'consent', $2, $2, $2 FROM intake.homeowner RETURNING id",
+    )
+    .bind((!linked).then_some(job))
+    .bind(connected.to_sqlx())
+    .fetch_one(&mut *db)
+    .await
+    .expect("request");
+    if linked {
+        sqlx::query(
+            "INSERT INTO intake.intake_answer (conversation_id, question_id, choice, answered_at) \
+             VALUES ($1, 'job.' || $2, $2, $3)",
+        )
+        .bind(request)
+        .bind(job.simple().to_string())
+        .bind(connected.to_sqlx())
+        .execute(&mut *db)
+        .await
+        .expect("link");
+    }
+    job
+}
+
+/// TD-JOB-12 (JOB-015; L-1626, L-1630): with jobs in several requests, first jobs and linked ones, each
+/// NO answers the latest connection whose check-in is due, then the next; one not due is passed over.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_job_12_the_latest_due_connection_answers_across_requests(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let oldest = connected_job(&mut db, days_ago(9)).await;
+    let not_due = another_request(&mut db, days_ago(1), false).await;
+    let latest = another_request(&mut db, days_ago(5), true).await;
+    let middle = another_request(&mut db, days_ago(7), false).await;
+    drop(db);
+    let h = hooks(&pool);
+    let mut closed = Vec::new();
+    for (n, job) in [(31, latest), (32, middle), (33, oldest)] {
+        assert_eq!(text(&h, n, "NO").await, StatusCode::OK);
+        closed.push(job);
+        for job in [latest, middle, oldest, not_due] {
+            let want = closed.contains(&job);
+            assert_eq!(status(&pool, job).await == "closed", want, "text {n}");
+        }
+    }
+}
+
+/// JOB-015 (L-1626, L-1630, D-7666): a check-in reply takes as many statements for a homeowner with
+/// a dozen old jobs as for one with none.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_check_in_reply_reads_all_her_jobs_at_once(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let last = connected_job(&mut db, days_ago(9)).await;
+    let mut counted = Vec::new();
+    for (n, old, job) in [(41, 0, days_ago(5)), (42, 12, days_ago(6))] {
+        for at in 0..old {
+            let done = another_request(&mut db, days_ago(20 + at), at % 2 == 0).await;
+            sqlx::query("UPDATE jobs.job SET status = 'closed' WHERE id = $1")
+                .bind(done)
+                .execute(&mut *db)
+                .await
+                .expect("closed");
+        }
+        let due = another_request(&mut db, job, false).await;
+        let one = one_connection(&pool).await;
+        assert_eq!(text(&hooks(&one), n, "NO").await, StatusCode::OK);
+        assert_eq!(status(&pool, due).await, "closed");
+        counted.push(executed(&one, "%").await);
+    }
+    assert_eq!(counted[0], counted[1], "the same statements");
+    assert_eq!(status(&pool, last).await, "connected");
 }

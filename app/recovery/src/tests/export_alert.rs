@@ -1,16 +1,17 @@
-//! OPS-013, PRIV-029, D-5081: a failed or timed-out nightly export raises one High
-//! `recovery.export_failed` alert per Arizona day, about no record (so it names no path, key or
-//! size) and never a safe-mode kind; a stored export raises none. Fake data only; the fake
-//! `pg_dump` is written through a waited-on child shell, never in-process (D-4864).
+//! Tests that a failed or stuck nightly backup raises one High alert a day, and a good one none.
+//!
+//! The alert names no path, key or size and never starts safe mode. The fake `pg_dump` is written
+//! by a child process, because a file this process still holds open can't be run. Fake data only.
+//! Requirements: OPS-013, PRIV-029.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use askhava_adapters::api::LocalStorage;
-use askhava_core::api::{Clock, HandlerError, ManualClock, SystemClock};
-use askhava_ops::api::{DigestAlert, SAFE_MODE_KINDS, alert_subject, digest_alerts};
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::LocalStorage;
+use laftly_core::api::{Clock, HandlerError, ManualClock, SystemClock};
+use laftly_ops::api::{DigestAlert, SAFE_MODE_KINDS, alert_subject, digest_alerts};
 use secrecy::SecretString;
 use sqlx::PgPool;
 
@@ -49,6 +50,7 @@ fn fake_dump(name: &str, body: &str) -> OsString {
 
 /// One nightly run (task `task`) at `clock`'s time with the fake dump on `search`, stored under
 /// a scratch folder.
+#[expect(deprecated, reason = "PRIV-024 keeps the offline X25519 recovery key")]
 async fn run(
     pool: &PgPool,
     (search, clock): (&OsString, &dyn Clock),
@@ -89,7 +91,7 @@ async fn export_failures(pool: &PgPool) -> Vec<Option<String>> {
     .unwrap()
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_dump_past_its_deadline_is_one_timeout_row_and_one_high_alert(pool: PgPool) {
     let slow = fake_dump("slow", "exec sleep 30");
     let late = run(&pool, (&slow, &SystemClock), (1, Duration::from_secs(1))).await;
@@ -110,7 +112,7 @@ async fn a_dump_past_its_deadline_is_one_timeout_row_and_one_high_alert(pool: Pg
     assert!(!SAFE_MODE_KINDS.contains(&EXPORT_FAILED_ALERT));
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_second_failure_the_same_day_is_quiet_and_the_next_day_alerts_again(pool: PgPool) {
     let broken = fake_dump("broken", "exit 1");
     let clock = ManualClock::new("2026-03-02T10:00:00Z".parse::<Timestamp>().unwrap());
@@ -136,7 +138,7 @@ async fn a_second_failure_the_same_day_is_quiet_and_the_next_day_alerts_again(po
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_stored_export_raises_no_alert(pool: PgPool) {
     let good = fake_dump("good", "printf PGDMP-fake");
     run(&pool, (&good, &SystemClock), (1, EXPORT_DEADLINE))

@@ -1,14 +1,14 @@
 // The business billing and complaints pages in a browser (T195; TD-BIZ-04, TD-BIZ-09, TD-SEC-17;
 // BIZ-015, BIZ-029, SEC-038; D-491, D-492, D-1896, D-1914).
 //
-// The business portal routes are not served yet (D-1728): business sign-in waits on the
-// composition, so no browser can hold a business session. What a request can check now is the
-// privacy edge: a signed-out browser asking for the billing page, the CSV statement, the complaints
-// page or a billing or reply POST gets no ledger line, no card and no complaint, and no PDF
-// statement exists. The pages' words (totals and CSV equal to the ledger, no PDF, kind and date
-// with no homeowner detail, the 5-day reply box, the 5-minute code) are checked on the rendered
-// templates and the database in app/portals/src/business_portal.rs; when the routes are served
-// this spec signs in and checks them here (D-1914). Fake data only.
+// The signed-out half of the billing and complaints pages. A browser with no session that asks for the
+// billing page, the CSV statement, the complaints page or a billing or reply POST gets no ledger line, no
+// card and no complaint, and no PDF statement exists. Each case accepts any 4xx or 5xx answer, so it
+// proves that nothing leaks, not that the page works. The served pages are tested signed in: billing in
+// business_portal_served.spec.ts and app/server/tests/business_portal_route.rs, complaints in
+// business_account_served.spec.ts and app/server/tests/business_account_route.rs. The pages' words (totals
+// and CSV equal to the ledger, no PDF, no homeowner detail, the 5-day reply box, the 5-minute code) are
+// checked in app/portals/src/business_portal.rs. Fake data only.
 import { test, expect } from "./fixtures";
 
 const PAGES = [

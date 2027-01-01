@@ -1,15 +1,13 @@
-//! Property tests of the job state machine (TD-JOB-01: JOB-001, JOB-002, JOB-003, JOB-005, JOB-006).
+//! Tests the job statuses with random runs of events against a hand-copied list of arrows.
 //!
-//! Random runs of quotes, picks, confirms, declines, calls, replies, cancels, closes and clock
-//! advances against an oracle copied by hand from the diagram in `docs/architecture.md` section 6:
-//! one status at a time, only the oracle's arrows, and every waiting status times out along an
-//! arrow. The same random event runs also drive `move_to` against the database, which must write
-//! exactly one history row and one audit row per applied change. The timer firing cases with a
-//! database are in `transitions.rs`; the per-status timer values are TD-JOB-03's (D-492).
+//! A job has one status at a time, moves only along an arrow, and every wait ends. The same runs
+//! also drive the database, which must write exactly one history row and one audit row per move.
+//! Test design: TD-JOB-01, TD-JOB-03.
+//! Requirements: JOB-001, JOB-002, JOB-003, JOB-005, JOB-006.
 
-use askhava_core::api::Guarded;
-use askhava_ops::api::Actor;
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::Guarded;
+use laftly_ops::api::Actor;
 use proptest::prelude::*;
 use proptest::strategy::ValueTree;
 use proptest::test_runner::TestRunner;
@@ -206,7 +204,7 @@ async fn drive(
 /// TD-JOB-01 against the database: random event runs through `move_to` write exactly one
 /// `jobs.status_history` row and one `status_changed` audit row per applied change, in order, and
 /// nothing for a refused one (JOB-002, JOB-005).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn every_applied_move_writes_one_audit_row(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let mut runner = TestRunner::deterministic();

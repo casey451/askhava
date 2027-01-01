@@ -1,32 +1,32 @@
-//! The business's own names and its Google and Yelp links, kept for its quote cards (BIZ-022,
-//! BIZ-052, PICK-041, LIC-011, SEC-041; D-336, D-439, D-2943, D-2954).
+//! Saves a business's names and its Google and Yelp links, after checking them.
 //!
-//! [`save_business_name`] screens the business name (required), the trade name or DBA and the
-//! city license number a no-license business entered, then writes or replaces the one
-//! `businesses.business_name` row with an audit row naming the field only (PRIV-028). A name with
-//! a phone number, a link or a direction to another channel is refused with its reason and
-//! nothing is stored ([`screen_public_name`]); the city license number goes through the same
-//! screen (D-3037). [`check_links`] accepts only a Google Business Profile link shape
-//! ([`GOOGLE_SHAPES`]) and a Yelp business page ([`YELP_SHAPES`]) with no phone number and no
-//! link inside it, and only when it opens through the SEC-041 guard ([`GuardedOpener`] over
-//! `adapters::api::fetch_untrusted`); only a
-//! [`ReviewLinks`] it built is saved ([`save_review_links`]). The quote card reads
-//! [`review_links`] (PICK-041). Editing the links in the portal is T204's; leaving is T228's.
+//! [`save_business_name`] refuses a name that holds a phone number, a link or a
+//! pointer to another channel. [`check_links`] accepts only a Google Business
+//! Profile or Yelp business page address, and opens it only through
+//! [`GuardedOpener`], which blocks private network addresses. Never fetch a typed
+//! link any other way.
+//!
+//! Only a [`ReviewLinks`] built by that check can be saved. The audit row names the
+//! field, never its value.
+//!
+//! Requirements: BIZ-022, BIZ-052, LIC-011, PICK-041, PRIV-028, SEC-041.
 
+use std::collections::HashMap;
 use std::time::Duration;
 
-use askhava_adapters::api::{FetchError, FetchPolicy, WebLink, fetch_untrusted};
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+use laftly_adapters::api::{FetchError, FetchPolicy, WebLink, fetch_untrusted};
+use laftly_core::api::{is_invisible, unify_text};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 use thiserror::Error;
 
-use crate::about_us::{AboutUsRefusal, screen_public_name};
+use crate::about_us::{AboutUsRefusal, contact_in_license_number, screen_public_name};
 use crate::models::BusinessesError;
 
-/// The longest business name or trade name (D-2943).
+/// The longest business name or trade name.
 pub const NAME_MAX: usize = 200;
-/// The longest city license number (D-2954).
+/// The longest city license number.
 pub const CITY_LICENSE_MAX: usize = 64;
 /// The longest review link (BIZ-052).
 pub const LINK_MAX: usize = 500;
@@ -35,8 +35,9 @@ pub const LINK_MAX: usize = 500;
 pub const GOOGLE_HOSTS: [&str; 5] = ["google.com", "g.page", "goo.gl", "g.co", "share.google"];
 /// SEC-041: Yelp's hosts, subdomains included, the guarded fetch of a Yelp link may visit.
 pub const YELP_HOSTS: [&str; 1] = ["yelp.com"];
-/// BIZ-052, D-3037: the Business Profile link shapes Google gives out, as an exact host and a
-/// start of the path; a prefix ending in `/` needs more after it. Search, Sites, Docs and
+/// BIZ-052: the Business Profile link shapes Google gives out, as an exact host and a
+/// start of the path; a prefix ending in `/` needs more after it, and `/?cid=` a profile's number,
+/// which alone is saved (`profile_number`). Search, Sites, Docs and
 /// `/url?q=` links on Google's domains are refused.
 pub const GOOGLE_SHAPES: [(&str, &str); 8] = [
     ("g.page", "/"),
@@ -48,9 +49,11 @@ pub const GOOGLE_SHAPES: [(&str, &str); 8] = [
     ("maps.google.com", "/?cid="),
     ("business.google.com", ""),
 ];
-/// BIZ-052, D-3037: a Yelp business page, `/biz/<page>` on `www.yelp.com` or `yelp.com`.
+/// BIZ-052: a Yelp business page, `/biz/<page>` on `www.yelp.com` or `yelp.com`.
 pub const YELP_SHAPES: [(&str, &str); 2] = [("www.yelp.com", "/biz/"), ("yelp.com", "/biz/")];
-/// D-3037: the characters a written phone number may hold between its digits.
+/// BIZ-052: a profile link by its number, all of it that is opened and saved.
+const CID_LINK: &str = "https://maps.google.com/?cid=";
+/// The characters a written phone number may hold between its digits.
 const PHONE_SEPARATORS: [char; 6] = [' ', '-', '.', '(', ')', '+'];
 
 /// Why a name or city license number was refused (BIZ-022); `reason` is shown beside the field.
@@ -60,13 +63,14 @@ pub enum NameRefusal {
     Missing,
     /// A name is over [`NAME_MAX`] characters.
     TooLong,
-    /// A name holds a phone number, a link or a direction to another channel (PICK-041, D-336).
+    /// A name holds a phone number, a link or a direction to another channel (PICK-041).
     Screened(AboutUsRefusal),
     /// The city license number is over [`CITY_LICENSE_MAX`] characters.
     CityLicense,
-    /// The city license number holds a phone number, a link or a direction to another channel
-    /// (D-3037).
+    /// The city license number is a phone number, an address or a domain.
     CityLicenseScreened(AboutUsRefusal),
+    /// The city license number holds a character no license number has.
+    CityLicenseCharacters,
 }
 
 impl NameRefusal {
@@ -79,6 +83,10 @@ impl NameRefusal {
             Self::Screened(r) | Self::CityLicenseScreened(r) => r.reason(),
             Self::CityLicense => {
                 "Keep the city license number to 64 characters or fewer.".to_owned()
+            }
+            Self::CityLicenseCharacters => {
+                "Use only letters, numbers, spaces and - / . # in the city license number."
+                    .to_owned()
             }
         }
     }
@@ -103,7 +111,7 @@ impl ReviewSite {
         }
     }
 
-    /// The link shapes a business may paste (BIZ-052, D-3037).
+    /// The link shapes a business may paste (BIZ-052).
     #[must_use]
     pub const fn shapes(self) -> &'static [(&'static str, &'static str)] {
         match self {
@@ -161,7 +169,7 @@ pub enum LinksError {
     Businesses(#[from] BusinessesError),
 }
 
-/// The names stored for one business (D-2943, D-2954).
+/// The names stored for one business.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BusinessNames {
     /// The business name it signed up under.
@@ -177,8 +185,29 @@ fn given(text: Option<&str>) -> Option<&str> {
     text.map(str::trim).filter(|t| !t.is_empty())
 }
 
-/// BIZ-022, PICK-041, D-336, D-2943, D-2954, D-3037: checks the names and the city license
-/// number (length, then the same phone, link and channel screen); the trimmed values on success.
+/// LIC-011, BIZ-022: the city license number's own screen: at most [`CITY_LICENSE_MAX`]
+/// characters, no phone number, address or domain, and only letters, digits, spaces and `-/.#`.
+/// The public-name screen refused real license numbers, so it does not apply.
+fn screen_city_license(number: &str) -> Result<(), NameRefusal> {
+    if number.chars().count() > CITY_LICENSE_MAX {
+        return Err(NameRefusal::CityLicense);
+    }
+    if contact_in_license_number(number) {
+        return Err(NameRefusal::CityLicenseScreened(AboutUsRefusal::Contact));
+    }
+    let known = |c: char| {
+        (c.is_alphabetic() && !is_invisible(c)) || c.is_ascii_digit() || " -/.#".contains(c)
+    };
+    if number.chars().all(known) {
+        Ok(())
+    } else {
+        Err(NameRefusal::CityLicenseCharacters)
+    }
+}
+
+/// BIZ-022, LIC-011, PICK-041: checks the names (length, then the phone,
+/// link and channel screen) and the city license number ([`screen_city_license`]); the trimmed
+/// values on success.
 ///
 /// # Errors
 /// The first [`NameRefusal`].
@@ -197,10 +226,7 @@ pub fn screen_names<'a>(
     }
     let city = given(city_license);
     if let Some(c) = city {
-        if c.chars().count() > CITY_LICENSE_MAX {
-            return Err(NameRefusal::CityLicense);
-        }
-        screen_public_name(c).map_err(NameRefusal::CityLicenseScreened)?;
+        screen_city_license(c)?;
     }
     Ok((name, trade, city))
 }
@@ -223,7 +249,7 @@ async fn log_field(
         .map_err(|_| BusinessesError::Audit)
 }
 
-/// BIZ-022, PICK-041, D-2943, D-2954: screens again ([`screen_names`]), then writes or replaces
+/// BIZ-022, PICK-041: screens again ([`screen_names`]), then writes or replaces
 /// `business`'s name row with one audit row naming the field only (PRIV-028).
 ///
 /// # Errors
@@ -236,7 +262,12 @@ pub async fn save_business_name(
 ) -> Result<(), LinksError> {
     let (name, trade, city) =
         screen_names(name, trade_name, city_license).map_err(LinksError::Name)?;
-    let mut tx = sqlx::Connection::begin(&mut *conn).await.map_err(db)?;
+    let mut tx =
+        sqlx::Connection::begin(&mut *conn)
+            .await
+            .map_err(laftly_core::api::database_failure(
+                BusinessesError::Database,
+            ))?;
     let saved = sqlx::query!(
         "INSERT INTO businesses.business_name \
            (business_id, business_name, trade_name, city_license_number, changed_at) \
@@ -251,16 +282,22 @@ pub async fn save_business_name(
     )
     .execute(&mut *tx)
     .await
-    .map_err(db)?;
+    .map_err(laftly_core::api::database_failure(
+        BusinessesError::Database,
+    ))?;
     if saved.rows_affected() == 0 {
         return Err(BusinessesError::UnknownBusiness.into());
     }
     log_field(&mut tx, business, "business_name").await?;
-    tx.commit().await.map_err(db)?;
+    tx.commit()
+        .await
+        .map_err(laftly_core::api::database_failure(
+            BusinessesError::Database,
+        ))?;
     Ok(())
 }
 
-/// D-2943, D-2954: `business`'s stored names, or none before sign-up saved them.
+/// `business`'s stored names, or none before sign-up saved them.
 ///
 /// # Errors
 /// [`BusinessesError::Database`].
@@ -268,19 +305,39 @@ pub async fn business_names(
     conn: &mut PgConnection,
     business: Uuid,
 ) -> Result<Option<BusinessNames>, BusinessesError> {
-    sqlx::query_as!(
-        BusinessNames,
-        "SELECT business_name, trade_name, city_license_number \
-         FROM businesses.business_name WHERE business_id = $1",
-        business,
-    )
-    .fetch_optional(conn)
-    .await
-    .map_err(db)
+    Ok(business_names_of(conn, &[business])
+        .await?
+        .remove(&business))
 }
 
-fn db(_: sqlx::Error) -> BusinessesError {
-    BusinessesError::Database
+/// [`business_names`] of each of `businesses`, by business, read in one statement;
+/// one with no stored names is absent.
+///
+/// # Errors
+/// [`BusinessesError::Database`].
+pub async fn business_names_of(
+    conn: &mut PgConnection,
+    businesses: &[Uuid],
+) -> Result<HashMap<Uuid, BusinessNames>, BusinessesError> {
+    let rows = sqlx::query!(
+        "SELECT business_id, business_name, trade_name, city_license_number \
+         FROM businesses.business_name WHERE business_id = ANY($1)",
+        businesses,
+    )
+    .fetch_all(conn)
+    .await
+    .map_err(laftly_core::api::database_failure(
+        BusinessesError::Database,
+    ))?;
+    let names = rows.into_iter().map(|r| {
+        let names = BusinessNames {
+            business_name: r.business_name,
+            trade_name: r.trade_name,
+            city_license_number: r.city_license_number,
+        };
+        (r.business_id, names)
+    });
+    Ok(names.collect())
 }
 
 /// SEC-041: opens a review link. The production one is [`GuardedOpener`]; tests bring a fake.
@@ -301,19 +358,20 @@ impl LinkOpener for GuardedOpener {
     }
 }
 
-/// SEC-041, D-3034: a guarded fetch's result counts as open on a normal answer or a body over the
+/// SEC-041: a guarded fetch's result counts as open on a normal answer or a body over the
 /// cap (the page answered); every other failure is "didn't open".
 pub(crate) const fn opened(fetched: &Result<Vec<u8>, FetchError>) -> bool {
     matches!(fetched, Ok(_) | Err(FetchError::TooLarge))
 }
 
-/// BIZ-052, D-3037: whether `url` is an `https` link, with no user name, password, port or
+/// BIZ-052: whether `url` is an `https` link, with no user name, password, port or
 /// whitespace, of one of `site`'s [`ReviewSite::shapes`] both as written and as the browser
-/// reads it (dot segments, `%2e` and backslashes resolved; Hermes L-2813), with no phone number
-/// and no link inside it, and at most [`LINK_MAX`] characters.
+/// reads it (dot segments, `%2e` and backslashes resolved), with no phone number
+/// and no link inside it, read through `core`'s `unify_text` so other scripts' digits and dashes
+/// count too, and at most [`LINK_MAX`] characters.
 #[must_use]
 pub fn on_site(site: ReviewSite, url: &str) -> bool {
-    let Some(after) = url.strip_prefix("https://") else {
+    let Some(after) = short_https_url(url) else {
         return false;
     };
     let cut = after.find(['/', '?', '#']).unwrap_or(after.len());
@@ -322,10 +380,10 @@ pub fn on_site(site: ReviewSite, url: &str) -> bool {
     let clean = !host.contains(['@', ':', '\\']) && !url.chars().any(char::is_whitespace);
     let read = WebLink::read(url).filter(|r| r.is_plain_https() && r.host() == host);
     let resolved = read.is_some_and(|r| shaped(site, r.host(), r.rest()));
-    let inner = decoded(rest).to_ascii_lowercase();
-    let nested = inner.contains("://") || inner.contains("http:") || inner.contains("https:");
-    let fits = !nested && !holds_phone(&inner) && url.chars().count() <= LINK_MAX;
-    clean && shaped(site, &host, rest) && resolved && fits
+    let inner = fully_decoded(rest).map(|d| unify_text(&d).to_ascii_lowercase());
+    let fits = inner.is_some_and(|i| !nested_link(&i) && !holds_phone(&i));
+    let allowed = clean && shaped(site, &host, rest) && resolved;
+    allowed && fits
 }
 
 /// `text` with `%XX` escapes decoded and `+` read as a space, as a browser reads a query.
@@ -352,7 +410,7 @@ fn decoded(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// D-3037: whether `text` holds a written phone number: 7 to 15 digits joined only by
+/// Whether `text` holds a written phone number: 7 to 15 digits joined only by
 /// [`PHONE_SEPARATORS`], not glued to a letter or digit on either side (so map IDs, short codes
 /// and `!3d34.48` data are not numbers), and not one decimal number such as a map coordinate.
 fn holds_phone(text: &str) -> bool {
@@ -392,6 +450,8 @@ fn decimal(token: &[char]) -> bool {
 
 /// The Google and Yelp links of one business, each checked on its site and open (BIZ-052). Only
 /// [`check_links`] and [`review_links`] build one, so only checked links are saved (R2).
+///
+/// There is no other way to make one.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ReviewLinks {
     google: Option<String>,
@@ -424,13 +484,15 @@ async fn checked(
         return Err(LinkRefusal::WrongSite(site));
     }
     let href = WebLink::read(url).map_or_else(|| url.to_owned(), |r| r.href().to_owned());
+    let number = href.strip_prefix(CID_LINK).and_then(profile_number);
+    let href = number.map_or(href.clone(), |number| format!("{CID_LINK}{number}"));
     if !opener.opens(site, &href).await {
         return Err(LinkRefusal::DoesNotOpen(site));
     }
     Ok(Some(href))
 }
 
-/// BIZ-052, SEC-041, D-439: checks the optional Google and Yelp links; a blank one is none.
+/// BIZ-052, SEC-041: checks the optional Google and Yelp links; a blank one is none.
 ///
 /// # Errors
 /// The first [`LinkRefusal`], Google before Yelp.
@@ -444,7 +506,7 @@ pub async fn check_links(
     Ok(ReviewLinks { google, yelp })
 }
 
-/// BIZ-052, D-439: writes or replaces `business`'s checked links with one audit row naming the
+/// BIZ-052: writes or replaces `business`'s checked links with one audit row naming the
 /// field only (PRIV-028).
 ///
 /// # Errors
@@ -454,7 +516,12 @@ pub async fn save_review_links(
     business: Uuid,
     links: &ReviewLinks,
 ) -> Result<(), BusinessesError> {
-    let mut tx = sqlx::Connection::begin(&mut *conn).await.map_err(db)?;
+    let mut tx =
+        sqlx::Connection::begin(&mut *conn)
+            .await
+            .map_err(laftly_core::api::database_failure(
+                BusinessesError::Database,
+            ))?;
     let saved = sqlx::query!(
         "INSERT INTO businesses.review_link (business_id, google_url, yelp_url, changed_at) \
          SELECT id, $2, $3, now() FROM businesses.business WHERE id = $1 \
@@ -466,12 +533,18 @@ pub async fn save_review_links(
     )
     .execute(&mut *tx)
     .await
-    .map_err(db)?;
+    .map_err(laftly_core::api::database_failure(
+        BusinessesError::Database,
+    ))?;
     if saved.rows_affected() == 0 {
         return Err(BusinessesError::UnknownBusiness);
     }
     log_field(&mut tx, business, "review_links").await?;
-    tx.commit().await.map_err(db)
+    tx.commit()
+        .await
+        .map_err(laftly_core::api::database_failure(
+            BusinessesError::Database,
+        ))
 }
 
 /// BIZ-052, PICK-041: `business`'s saved links; none saved reads as no links.
@@ -482,186 +555,94 @@ pub async fn review_links(
     conn: &mut PgConnection,
     business: Uuid,
 ) -> Result<ReviewLinks, BusinessesError> {
-    let row = sqlx::query!(
-        "SELECT google_url, yelp_url FROM businesses.review_link WHERE business_id = $1",
-        business,
-    )
-    .fetch_optional(conn)
-    .await
-    .map_err(db)?;
-    Ok(row.map_or_else(ReviewLinks::default, |r| ReviewLinks {
-        google: r.google_url,
-        yelp: r.yelp_url,
-    }))
+    let mut saved = review_links_of(conn, &[business]).await?;
+    Ok(saved.remove(&business).unwrap_or_default())
 }
 
-/// Pure checks (BIZ-052, SEC-041, BIZ-022; D-3034, D-3037): the Business Profile and Yelp page
-/// shapes, the phone and nested-link refusals, the guarded opener's mapping of a fetch result and
-/// the city license number screen. Fake links and numbers only; no network.
+/// BIZ-052: [`review_links`] of each of `businesses`, by business, read in one statement;
+/// one with none saved is absent.
+///
+/// # Errors
+/// [`BusinessesError::Database`].
+pub async fn review_links_of(
+    conn: &mut PgConnection,
+    businesses: &[Uuid],
+) -> Result<HashMap<Uuid, ReviewLinks>, BusinessesError> {
+    let rows = sqlx::query!(
+        "SELECT business_id, google_url, yelp_url FROM businesses.review_link \
+         WHERE business_id = ANY($1)",
+        businesses,
+    )
+    .fetch_all(conn)
+    .await
+    .map_err(laftly_core::api::database_failure(
+        BusinessesError::Database,
+    ))?;
+    let links = rows.into_iter().map(|r| {
+        let links = ReviewLinks {
+            google: r.google_url,
+            yelp: r.yelp_url,
+        };
+        (r.business_id, links)
+    });
+    Ok(links.collect())
+}
+
 /// `host` and `rest` (path, query, fragment) match one of `site`'s shapes; a prefix ending in `/`
-/// needs more after it (D-3037).
+/// needs more after it.
 fn shaped(site: ReviewSite, host: &str, rest: &str) -> bool {
     site.shapes().iter().any(|(h, prefix)| {
         host == *h
-            && rest.starts_with(prefix)
-            && (!prefix.ends_with('/') || rest.len() > prefix.len())
+            && rest.strip_prefix(prefix).is_some_and(|more| match *prefix {
+                "/?cid=" => profile_number(more).is_some(),
+                p => !p.ends_with('/') || !more.is_empty(),
+            })
     })
 }
 
-#[cfg(test)]
-mod tests {
-    use askhava_adapters::api::FetchError;
+/// The profile's number at the start of `more`, what follows `?cid=`; `None` unless it is digits
+/// up to the end, the next field or the fragment.
+fn profile_number(more: &str) -> Option<&str> {
+    let number = more.split(['&', '#']).next().unwrap_or_default();
+    (!number.is_empty() && number.bytes().all(|b| b.is_ascii_digit())).then_some(number)
+}
 
-    use super::{AboutUsRefusal, NameRefusal, ReviewSite, on_site, opened, screen_names};
-
-    /// D-3037: the shapes Google and Yelp give out are accepted.
-    #[test]
-    fn td_biz_32_profile_shapes_are_accepted() {
-        let google = [
-            "https://g.page/example-sample-plumbing",
-            "https://maps.app.goo.gl/AbCd1234567Ef",
-            "https://share.google/AbCdEf9876543",
-            "https://g.co/kgs/AbC1234",
-            "https://www.google.com/maps/place/Sample+Plumbing/@34.4838826,-114.3225123,17z/data=!3m1!4b1!4m6!3m5!1s0x80d1a2b3c4d5e6f7:0x1234567890abcdef!8m2!3d34.4838826!4d-114.3225123",
-            "https://maps.google.com/?cid=12345678901234567890",
-            "https://business.google.com/example",
-        ];
-        for url in google {
-            assert!(on_site(ReviewSite::Google, url), "{url}");
-        }
-        for url in [
-            "https://www.yelp.com/biz/example-sample-plumbing-2",
-            "https://yelp.com/biz/example-sample-plumbing",
-        ] {
-            assert!(on_site(ReviewSite::Yelp, url), "{url}");
-        }
+/// Check the character limit before parsing or decoding the review link.
+fn short_https_url(url: &str) -> Option<&str> {
+    if url.chars().nth(LINK_MAX).is_some() {
+        return None;
     }
+    url.strip_prefix("https://")
+}
 
-    /// D-3037: any other page on Google's or Yelp's domains is refused.
-    #[test]
-    fn td_biz_32_other_pages_on_the_domains_are_refused() {
-        let google = [
-            "https://www.google.com/search?q=sample+plumbing",
-            "https://google.com/maps/place/x",
-            "https://sites.google.com/view/example-sample",
-            "https://docs.google.com/document/d/example",
-            "https://www.google.com/url?q=https://example.com",
-            "https://maps.google.com/url?q=https://example.com",
-            "https://g.page/",
-            "https://g.co/x",
-            "https://evil.g.page/x",
-        ];
-        for url in google {
-            assert!(!on_site(ReviewSite::Google, url), "{url}");
-        }
-        for url in [
-            "https://www.yelp.com/search?find_desc=sample",
-            "https://www.yelp.com/biz/",
-            "https://m.yelp.com/biz/example",
-            "https://www.yelp.com/user_details?userid=example",
-        ] {
-            assert!(!on_site(ReviewSite::Yelp, url), "{url}");
-        }
-    }
+/// BIZ-052: the last pass must confirm the text has stopped changing.
+const DECODE_PASSES: usize = 4;
 
-    /// D-3037: a link holding a phone number or another link is refused, also percent-encoded.
-    #[test]
-    fn td_biz_32_a_link_holding_a_phone_or_a_link_is_refused() {
-        let google = [
-            "https://www.google.com/maps/search/928-555-0100",
-            "https://www.google.com/maps/place/Sample+Plumbing+(928)+555+0100",
-            "https://www.google.com/maps/search/928%20555%200100",
-            "https://maps.google.com/?cid=1&q=9285550100",
-            "https://www.google.com/maps/place/x?u=https%3A%2F%2Fexample.com",
-        ];
-        for url in google {
-            assert!(!on_site(ReviewSite::Google, url), "{url}");
+/// BIZ-052: `text` percent-decoded until it no longer changes, so a double-encoded link or phone
+/// number reads as itself; `None` when it still changes after [`DECODE_PASSES`] passes.
+fn fully_decoded(text: &str) -> Option<String> {
+    let mut current = text.to_owned();
+    for _ in 0..DECODE_PASSES {
+        let next = decoded(&current);
+        if next == current {
+            return Some(current);
         }
-        let yelp = "https://www.yelp.com/biz/sample-plumbing-928-555-0100";
-        assert!(!on_site(ReviewSite::Yelp, yelp));
+        current = next;
     }
+    None
+}
 
-    /// BIZ-052 (Hermes L-2813, L-2811): a path that the browser resolves off the profile shape
-    /// (dot segments, `%2e`, backslashes) is refused; the shapes themselves still pass.
-    #[test]
-    fn td_biz_32_a_path_that_resolves_off_the_shape_is_refused() {
-        let google = [
-            "https://www.google.com/maps/../search?q=x",
-            "https://www.google.com/maps/%2e%2e/search?q=x",
-            "https://www.google.com/maps/./../search?q=x",
-            "https://www.google.com/maps/%2E%2e/search?q=x",
-            "https://www.google.com/maps\\..\\search?q=x",
-            "https://maps.google.com/maps/x/../../url?q=x",
-            "https://g.co/kgs/../search?q=x",
-        ];
-        for url in google {
-            assert!(!on_site(ReviewSite::Google, url), "{url}");
-        }
-        for url in [
-            "https://www.yelp.com/biz/../search?find_desc=x",
-            "https://www.yelp.com/biz/x\\..\\..\\search?find_desc=x",
-            "https://yelp.com/biz/%2e%2e/search",
-        ] {
-            assert!(!on_site(ReviewSite::Yelp, url), "{url}");
-        }
-    }
-
-    /// Class guard (BIZ-052): no accepted link changes its path or host when the browser reads it,
-    /// over the accepted shapes and the refused tables' spellings.
-    #[test]
-    fn an_accepted_link_reads_the_same_in_the_browser() {
-        let tails = [
-            "", "x", "x/./y", "x/../y", "%2e%2e/y", "x\\y", "a%2Fb", "?q=1", "x#f",
-        ];
-        let sites = [ReviewSite::Google, ReviewSite::Yelp];
-        let shapes = sites
-            .iter()
-            .flat_map(|s| s.shapes().iter().map(move |shape| (*s, shape)));
-        for ((site, (host, prefix)), tail) in shapes.flat_map(|s| tails.map(|t| (s, t))) {
-            let url = format!("https://{host}{prefix}{tail}");
-            if on_site(site, &url) {
-                let read = askhava_adapters::api::WebLink::read(&url).expect("reads");
-                assert_eq!(read.host(), *host, "{url}");
-                assert!(read.rest().starts_with(prefix), "{url}: {}", read.rest());
-            }
-        }
-    }
-
-    /// SEC-041, D-3034: a normal answer or a body over the cap opens; every other failure does not.
-    #[test]
-    fn td_sec_20_guarded_fetch_result_maps_to_open() {
-        assert!(opened(&Ok(Vec::new())));
-        assert!(opened(&Err(FetchError::TooLarge)));
-        let shut = [
-            FetchError::BadUrl,
-            FetchError::HostNotAllowed,
-            FetchError::AddressRefused,
-            FetchError::TooManyRedirects,
-            FetchError::TimedOut,
-            FetchError::Status(403),
-            FetchError::Status(404),
-            FetchError::Failed,
-        ];
-        for e in shut {
-            let label = format!("{e:?}");
-            assert!(!opened(&Err(e)), "{label}");
-        }
-    }
-
-    /// BIZ-022, D-3037: the city license number gets the public-name screen; a plain number passes.
-    #[test]
-    fn td_biz_32_city_license_number_is_screened() {
-        let ok = screen_names("Sample Plumbing", None, Some(" CL-7001 "));
-        assert_eq!(ok, Ok(("Sample Plumbing", None, Some("CL-7001"))));
-        let cases = [
-            ("928-555-0100", AboutUsRefusal::Contact),
-            ("sampleplumbing.com", AboutUsRefusal::Contact),
-            ("https://example.com", AboutUsRefusal::Contact),
-            ("search us on Google", AboutUsRefusal::Channel),
-        ];
-        for (city, why) in cases {
-            let got = screen_names("Sample Plumbing", None, Some(city));
-            assert_eq!(got, Err(NameRefusal::CityLicenseScreened(why)), "{city}");
-        }
-    }
+/// BIZ-052: whether decoded, lower-cased `inner` holds a link: a scheme, a protocol-relative
+/// `//` before a host (extra slashes skipped), or `www.` at the start of a word.
+fn nested_link(inner: &str) -> bool {
+    let schemed = inner.contains("://") || inner.contains("http:") || inner.contains("https:");
+    let relative = inner.match_indices("//").any(|(i, _)| {
+        inner[i..]
+            .trim_start_matches('/')
+            .starts_with(|c: char| c.is_ascii_alphanumeric())
+    });
+    let www = inner
+        .match_indices("www.")
+        .any(|(i, _)| !inner[..i].ends_with(char::is_alphanumeric));
+    schemed || relative || www
 }

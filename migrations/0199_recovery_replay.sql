@@ -19,7 +19,7 @@ CREATE TABLE recovery.replay_run (
   charges_booked integer NOT NULL CHECK (charges_booked >= 0),
   charges_already integer NOT NULL CHECK (charges_already >= 0)
 );
-REVOKE UPDATE, DELETE, TRUNCATE ON recovery.replay_run FROM askhava_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON recovery.replay_run FROM laftly_app;
 
 CREATE TABLE recovery.replay_item (
   run_id uuid NOT NULL REFERENCES recovery.replay_run (id),
@@ -28,7 +28,7 @@ CREATE TABLE recovery.replay_item (
   subject text NOT NULL CHECK (subject ~ '^[A-Za-z0-9_-]{1,255}$'),
   PRIMARY KEY (run_id, kind, subject)
 );
-REVOKE UPDATE, DELETE, TRUNCATE ON recovery.replay_item FROM askhava_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON recovery.replay_item FROM laftly_app;
 
 CREATE TABLE recovery.restore_drill (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -38,4 +38,4 @@ CREATE TABLE recovery.restore_drill (
   restore_seconds integer CHECK (restore_seconds >= 0),
   outcome text NOT NULL CHECK (outcome IN ('ok', 'failed'))
 );
-REVOKE UPDATE, DELETE, TRUNCATE ON recovery.restore_drill FROM askhava_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON recovery.restore_drill FROM laftly_app;

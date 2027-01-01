@@ -1,26 +1,26 @@
 //! T925; TD-PICK-59, TD-PICK-10, TD-CALL-05, TD-JOB-02; D-6194; fake data only.
 //! PostgreSQL ordering witnesses: separate connections, actual release/re-view/retry APIs, no sleeps.
 //! The composition root supplies the existing proof singleton (never a new privacy mint).
-use askhava_adapters::api::{
-    AdapterError, Charge, Delivery, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
-    WebhookVendor, verify_webhook,
-};
-use askhava_adapters::api::{MaskedPool, TwilioConfig};
-use askhava_businesses::api::{Acting, Roles, add_member, add_owner, set_roles};
-use askhava_calls::api::{
-    Answer, Attestation, CallTurn, CloseReason, IncomingCall, Step, answer_call, close_line,
-};
-use askhava_core::api::Claimed;
-use askhava_jobs::api::{JobStatus, current, job_number, move_to};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{DisputeOpened, record_dispute};
-use askhava_payments::api::{Releasable, StripeAccount, VerifiedStripeEvent, paid_release};
-use askhava_picks::api::{LINE_RETRY_KIND, Released, ViewAnswer, released_view, retry_line};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::Timestamp;
+use laftly_adapters::api::{
+    AdapterError, Charge, Delivery, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
+    WebhookVendor, verify_webhook,
+};
+use laftly_adapters::api::{MaskedPool, TwilioConfig};
+use laftly_businesses::api::{Acting, Roles, add_member, add_owner, set_roles};
+use laftly_calls::api::{
+    Answer, Attestation, CallTurn, CloseReason, IncomingCall, Step, answer_call, close_line,
+};
+use laftly_core::api::Claimed;
+use laftly_jobs::api::{JobStatus, current, job_number, move_to};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{DisputeOpened, record_dispute};
+use laftly_payments::api::{Releasable, StripeAccount, VerifiedStripeEvent, paid_release};
+use laftly_picks::api::{LINE_RETRY_KIND, Released, ViewAnswer, released_view, retry_line};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::json;
 use sha2::Sha256;
@@ -38,31 +38,31 @@ use server::*;
 /// Test fixture or assertion helper.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x66), &key(0x76), &url).expect("vault")
 }
 
 /// A masked pool of one fake number.
 fn masked() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
     .collect();
-    let settings = askhava_core::api::Settings::from_pairs(pairs.clone()).expect("settings");
+    let settings = laftly_core::api::Settings::from_pairs(pairs.clone()).expect("settings");
     TwilioConfig::from_settings(&settings, pairs)
         .expect("pool")
         .pool()
@@ -203,7 +203,7 @@ fn stamp() -> Timestamp {
 /// Connected job and paid pick, seeded as in release_fraud_race.rs.
 async fn paid_job(pool: &PgPool, business: Uuid) -> Uuid {
     let mut db = pool.acquire().await.expect("connection");
-    let job = askhava_jobs::api::create(&mut db, stamp(), false, Actor::System)
+    let job = laftly_jobs::api::create(&mut db, stamp(), false, Actor::System)
         .await
         .expect("job");
     let path = [
@@ -236,7 +236,7 @@ struct Case {
 /// Seeds a normal paid job and a confirm/billing member; fake names and numbers only.
 async fn case(pool: &PgPool) -> Case {
     let mut db = pool.acquire().await.expect("connection");
-    let business = askhava_businesses::api::create(&mut db, false, stamp())
+    let business = laftly_businesses::api::create(&mut db, false, stamp())
         .await
         .expect("business");
     let owner = add_owner(&mut db, business, Uuid::new_v4(), stamp())
@@ -275,10 +275,10 @@ async fn case(pool: &PgPool) -> Case {
 /// Links `contact` to `job` through her intake answer, as the release's contact lookup reads it.
 async fn name_job(pool: &PgPool, contact: Uuid, job: Uuid) {
     let mut db = pool.acquire().await.expect("connection");
-    let text = askhava_intake::api::TextIn {
+    let text = laftly_intake::api::TextIn {
         inbox_id: Uuid::new_v4(),
         contact,
-        inbound: askhava_intake::api::rules::Inbound {
+        inbound: laftly_intake::api::rules::Inbound {
             words: "my sink leaks",
             opt_out: false,
             help: false,
@@ -287,23 +287,23 @@ async fn name_job(pool: &PgPool, contact: Uuid, job: Uuid) {
         },
         received_at: stamp(),
     };
-    let opened = askhava_intake::api::receive_text(
+    let opened = laftly_intake::api::receive_text(
         &mut db,
         &SecretString::from("fake-id-secret"),
         &text,
-        askhava_intake::api::rules::Settings::default(),
+        laftly_intake::api::rules::Settings::default(),
     )
     .await
     .expect("request");
     let code = job.simple().to_string();
-    let answer = askhava_intake::api::Answer {
+    let answer = laftly_intake::api::Answer {
         conversation: opened.conversation.expect("conversation"),
         question: "job.plumbing.p0",
         options: Some(&[(code.as_str(), "fakejob")]),
         words: "fakejob",
         reply: (Uuid::new_v4(), stamp()),
     };
-    askhava_intake::api::record_answer(&mut db, &answer)
+    laftly_intake::api::record_answer(&mut db, &answer)
         .await
         .expect("job named");
     link_job(&mut db, answer.conversation, job).await;
@@ -427,7 +427,7 @@ fn sink(pool: &PgPool) -> release_sink::PickReleaser {
         pool.clone(),
         vault(),
         masked(),
-        Arc::new(askhava_core::api::ManualClock::new(stamp())),
+        Arc::new(laftly_core::api::ManualClock::new(stamp())),
     )
 }
 
@@ -440,21 +440,43 @@ async fn show(pool: &PgPool, c: &Case) -> Released {
 }
 
 /// V04: cancel commits while the release sink waits at post-settlement contact lookup.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn v04_cancel_before_claim(pool: PgPool) {
     claim_loses(&pool, Some(JobStatus::Cancelled)).await;
 }
 
 /// V04: final close commits before the claim (a separate vector from cancellation).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn v04_close_before_claim(pool: PgPool) {
     claim_loses(&pool, Some(JobStatus::Closed)).await;
 }
 
 /// V04: dispute commits before the claim on the same paid charge.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn v04_dispute_before_claim(pool: PgPool) {
     claim_loses(&pool, None).await;
+}
+
+/// L-3262, L-3267, L-3269 (FEE-026, PICK-022): a refund stored after the paid pick was cleared and
+/// before the release claims it: the claim refuses, so the refunded pick discloses nothing.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l_3262_refund_between_clearing_and_claim_releases_nothing(pool: PgPool) {
+    let c = case(&pool).await;
+    let cleared = cleared(&pool, c.job, c.by.business).await;
+    sqlx::query(
+        "INSERT INTO payments.refund (pick_id, trigger, status, tries, requested_at)
+         VALUES ($1, 'owner', 'sending', 1, now())",
+    )
+    .bind(PICK)
+    .execute(&pool)
+    .await
+    .expect("refund");
+    let result = sink(&pool).settle_and_release(cleared).await;
+    assert!(
+        matches!(result, Ok(Released::MovedOn)),
+        "a refunded pick was released"
+    );
+    assert_eq!(effects(&pool, &c).await, (0, 0, 0, 0), "refunded claim");
 }
 
 /// Pauses the real sink at contact lookup, after its settlement/finality check.
@@ -499,13 +521,13 @@ async fn claim_loses(pool: &PgPool, final_status: Option<JobStatus>) {
 }
 
 /// V04 reverse order: a legitimate paid release completes before cancellation.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn v04_claim_before_cancel(pool: PgPool) {
     claim_wins(&pool, JobStatus::Cancelled).await;
 }
 
 /// V04 reverse order: the already-disclosed release remains recorded when the job closes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn v04_claim_before_close(pool: PgPool) {
     claim_wins(&pool, JobStatus::Closed).await;
 }
@@ -537,7 +559,7 @@ async fn claim_wins(pool: &PgPool, status: JobStatus) {
 
 /// V04 reverse order: later dispute does not recall a legitimately disclosed introduction.
 /// The current paid re-view behavior is a product-policy pin, not a demand for a new policy.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn v04_claim_before_dispute_policy_pin(pool: PgPool) {
     let c = case(&pool).await;
     assert!(matches!(show(&pool, &c).await, Released::Shown(_)));
@@ -572,13 +594,13 @@ async fn revoke(db: &mut PgConnection, c: &Case, demote: bool) {
 }
 
 /// V05: billing-seat removal after eligibility but before the first vault SELECT.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn v05_demotion_before_open(pool: PgPool) {
     view_loses(&pool, true).await;
 }
 
 /// V05: a paid pick becomes a refused status after eligibility but before the vault SELECT.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn v05_refused_status_before_open(pool: PgPool) {
     view_loses(&pool, false).await;
 }
@@ -609,7 +631,7 @@ async fn view_loses(pool: &PgPool, demote: bool) {
 
 /// D-6238: with a pool of one the re-view gets no second connection: an error inside 5 seconds,
 /// no details and no vault read.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn v05_pool_of_one_fails_closed(pool: PgPool) {
     let c = case(&pool).await;
     assert!(matches!(show(&pool, &c).await, Released::Shown(_)));
@@ -638,13 +660,13 @@ async fn v05_pool_of_one_fails_closed(pool: PgPool) {
 }
 
 /// V05 reverse order: authorized member opens first, demotion then prevents another open.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn v05_open_before_demotion(pool: PgPool) {
     view_wins(&pool, true).await;
 }
 
 /// V05 reverse order: authorized view first, refused pick status then prevents re-view.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn v05_open_before_refused_status(pool: PgPool) {
     view_wins(&pool, false).await;
 }
@@ -687,13 +709,13 @@ fn retry_task() -> Claimed {
 }
 
 /// V06: cancellation wins after retry eligibility but before allocation's advisory lock.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn v06_cancel_before_retry_assignment(pool: PgPool) {
     retry_loses(&pool, JobStatus::Cancelled).await;
 }
 
 /// V06: close wins after retry eligibility but before allocation's advisory lock.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn v06_close_before_retry_assignment(pool: PgPool) {
     retry_loses(&pool, JobStatus::Closed).await;
 }
@@ -726,13 +748,13 @@ async fn retry_loses(pool: &PgPool, status: JobStatus) {
 }
 
 /// V06 reverse: allocation completes before cancel; close still removes the line, never reopens.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn v06_retry_assignment_before_cancel(pool: PgPool) {
     retry_wins(&pool, JobStatus::Cancelled).await;
 }
 
 /// V06 reverse: allocation completes before close; close still removes the line, never reopens.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn v06_retry_assignment_before_close(pool: PgPool) {
     retry_wins(&pool, JobStatus::Closed).await;
 }
@@ -758,13 +780,13 @@ async fn retry_wins(pool: &PgPool, status: JobStatus) {
 }
 
 /// V06: actual initial release follow-up pauses at the same allocation lock after claim/read.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn v06_cancel_before_initial_assignment(pool: PgPool) {
     initial_loses(&pool, JobStatus::Cancelled).await;
 }
 
 /// V06: initial assignment after a final close is refused too.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn v06_close_before_initial_assignment(pool: PgPool) {
     initial_loses(&pool, JobStatus::Closed).await;
 }
@@ -826,4 +848,159 @@ async fn no_routing(pool: &PgPool) {
         "closed line routed"
     );
     assert_eq!(audits(pool, "vault_read.calls.call_readback").await, before);
+}
+
+/// CALL-017, OPS-004, L-2425: filling all PINs makes both assignment paths refuse.
+/// Their outer transactions must preserve the pool alert and the retry must still fail.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn full_pool_alert_survives_release_and_retry(pool: PgPool) {
+    use laftly_calls::api::POOL_ALERT;
+    use laftly_picks::api::RELEASE_LINE_FAILED_ALERT;
+
+    let c = case(&pool).await;
+    sqlx::query(
+        "INSERT INTO calls.number_pool (job_id, homeowner_id, business_id, pool_number, shared,
+         pin, assigned_at) SELECT gen_random_uuid(), gen_random_uuid(), gen_random_uuid(),
+         '+15005550100', true, lpad(n::text, 4, '0'), now() FROM generate_series(0, 9999) AS n",
+    )
+    .execute(&pool)
+    .await
+    .expect("every PIN held");
+    let alerts = |kind: &'static str| {
+        sqlx::query_scalar::<_, i64>(
+            "SELECT count(*) FROM ops.alert WHERE kind = $1 AND severity = 'high'
+             AND resolved_at IS NULL",
+        )
+        .bind(kind)
+        .fetch_one(&pool)
+    };
+    assert!(matches!(show(&pool, &c).await, Released::Shown(_)));
+    assert_eq!(open_lines(&pool, c.job).await, 0);
+    assert_eq!(alerts(POOL_ALERT).await.expect("pool alert"), 1);
+    assert_eq!(
+        alerts(RELEASE_LINE_FAILED_ALERT)
+            .await
+            .expect("release alert"),
+        1
+    );
+    let retries: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM core.task WHERE kind = $1 AND payload->>'pick' = $2",
+    )
+    .bind(LINE_RETRY_KIND)
+    .bind(PICK.to_string())
+    .fetch_one(&pool)
+    .await
+    .expect("retry");
+    assert_eq!(retries, 1);
+
+    // First retry sees the open alert. After acknowledgement the next retry must
+    // independently persist a new alert, even though assignment still fails.
+    for acknowledge in [false, true] {
+        if acknowledge {
+            sqlx::query("UPDATE ops.alert SET resolved_at = now() WHERE kind = $1")
+                .bind(POOL_ALERT)
+                .execute(&pool)
+                .await
+                .expect("acknowledge");
+        }
+        assert!(
+            retry_line(pool.clone(), masked(), retry_task(), stamp())
+                .await
+                .is_err()
+        );
+        assert_eq!(alerts(POOL_ALERT).await.expect("pool alert"), 1);
+        assert_eq!(open_lines(&pool, c.job).await, 0);
+    }
+}
+
+/// TXT-027: a paid pick alone is not a caller notice. The release must match,
+/// the line must have been assigned and the job must still be connected.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn web_caller_notice_tracks_the_current_release_and_line(pool: PgPool) {
+    use laftly_messaging::api::Language;
+    use laftly_picks::api::web_call_notice;
+
+    let c = case(&pool).await;
+    let mut db = pool.acquire().await.expect("db");
+    let language = (Language::En, false);
+    let parties = (c.job, c.contact);
+    for ids in [(Uuid::new_v4(), c.contact), parties] {
+        let notice = web_call_notice(&mut db, ids, language, stamp())
+            .await
+            .expect("lookup");
+        assert!(notice.is_none(), "no released pick");
+    }
+    released_without_line(&pool, &c).await;
+    let waiting = web_call_notice(&mut db, parties, language, stamp())
+        .await
+        .expect("waiting");
+    assert!(waiting.is_none());
+    retry_line(pool.clone(), masked(), retry_task(), stamp())
+        .await
+        .expect("line");
+    let other = (c.job, Uuid::new_v4());
+    let absent = web_call_notice(&mut db, other, language, stamp())
+        .await
+        .expect("other contact");
+    assert!(absent.is_none());
+    let body = web_call_notice(&mut db, parties, language, stamp())
+        .await
+        .expect("notice");
+    assert!(body.is_some(), "active release and line");
+    finish_job(&pool, c.job, JobStatus::Closed).await;
+    let ended = web_call_notice(&mut db, parties, language, stamp())
+        .await
+        .expect("closed");
+    assert!(ended.is_none());
+}
+
+/// BIZ-035, TXT-030: only the business's calls from this release count. A missed
+/// first attempt has one delivery status even when the next call reaches a person.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn released_attempts_start_at_release_and_report_the_first_miss_once(pool: PgPool) {
+    use laftly_messaging::api::NoticeDelivery;
+    use laftly_picks::api::released_calls;
+
+    let c = case(&pool).await;
+    let proof = session_minter().business(c.by.member, c.by.business);
+    let mut db = pool.acquire().await.expect("db");
+    let before = released_calls(&mut db, &proof, PICK)
+        .await
+        .expect("not released");
+    assert!(before.is_empty());
+    released_without_line(&pool, &c).await;
+    let waiting = released_calls(&mut db, &proof, PICK)
+        .await
+        .expect("no line");
+    assert!(waiting.is_empty());
+    retry_line(pool.clone(), masked(), retry_task(), stamp())
+        .await
+        .expect("line");
+    let empty = released_calls(&mut db, &proof, PICK)
+        .await
+        .expect("no attempts");
+    assert!(empty.is_empty());
+    sqlx::query(
+        "INSERT INTO calls.call_log
+         (line_id, call_sid, caller, answered_by, length_seconds, reached_45s, ended_at)
+         SELECT n.id, 'CA' || md5(v.delta::text), v.caller, v.answer, 20, false,
+                to_timestamp($2::bigint + v.delta)
+         FROM calls.number_pool n CROSS JOIN (VALUES
+           (-60, 'business', 'person'), (0, 'business', 'nobody'),
+           (60, 'homeowner', 'person'), (120, 'business', 'person')
+         ) AS v(delta, caller, answer) WHERE n.job_id = $1",
+    )
+    .bind(c.job)
+    .bind(NOW)
+    .execute(&mut *db)
+    .await
+    .expect("call history");
+    let attempts = released_calls(&mut db, &proof, PICK)
+        .await
+        .expect("attempts");
+    assert_eq!(attempts.len(), 2);
+    assert_eq!(attempts[0].0.at, stamp());
+    assert_eq!(attempts[0].1, Some(NoticeDelivery::Absent));
+    assert_eq!(attempts[1].0.at.as_second(), NOW + 120);
+    assert_eq!(attempts[1].1, None);
 }

@@ -1,12 +1,12 @@
-# Ask Hava trade knowledge file: plumbing
+# Laftly trade knowledge file: plumbing
 # Schema: foundation/schema.yaml (v2). Items marked [judgment] are not from a cited source;
-# [unverified] = could not confirm in an official source. Ask Hava never diagnoses, prices, recommends or supervises work.
+# [unverified] = could not confirm in an official source. Laftly never diagnoses, prices, recommends or supervises work.
 trade: plumbing
 display_name: Plumbing (leaks, drains, fixtures, pipes)
 summary: 'Water supply and drain work inside the property line: leaks, burst pipes, slab leaks, clogs, sewer backups,
   toilets, faucets, shower valves, pressure, outdoor spigots, re-pipes and adding fixtures. Lake Havasu City water
   is very hard (about 19 grains per gallon) so scale on fixtures and valves is common, and many homes from the 1970s-90s
-  may have older pipe types worth noting from photos [LHC-CCR][judgment]. Ask Hava sorts active water (urgent) from
+  may have older pipe types worth noting from photos [LHC-CCR][judgment]. Laftly sorts active water (urgent) from
   slow problems, learns where the issue shows up, how many fixtures are affected and what pipe is visible, then writes
   a card. It never says what failed or what to do. Water heaters, softeners/RO and gas piping have their own files.
   Licensed work is ROC R-37 / R-37R Plumbing / CR-37 / CR-77; drains and sewer lines also CR-80 [S2][S3].'
@@ -317,7 +317,7 @@ questions:
   - Not sure
   ask_if: q1_problem in ['Water spraying or running now', 'Slow leak or drip'] or job_type == repipe
   changes_price: 'yes'
-  why: Pipe type shapes repair method and re-pipe quotes. Ask Hava only records what is seen. [judgment]
+  why: Pipe type shapes repair method and re-pipe quotes. Laftly only records what is seen. [judgment]
 - id: q5_home
   text: What kind of home is it?
   options:

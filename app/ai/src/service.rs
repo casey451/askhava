@@ -1,27 +1,26 @@
-//! One AI call from request to record (AI-001, AI-006, AI-021, AI-023, AI-024, AI-025).
+//! Makes one AI call, from building the request to recording how it ended.
 //!
-//! [`call`] builds the request (the versioned instruction, the first 1,600 scrubbed characters in
-//! `<homeowner_message>`, the schema in `output_config`, the model setting, no tools: AI-006,
-//! AI-015, AI-022, AI-024, AI-025, AI-028), sends it with the AI-023 timeout and retries, uses
-//! the reply only on an `end_turn` stop with one schema-valid text block (AI-005); [`record`]
-//! stores the model ID, instruction version and request ID (AI-024), a key or spend alert once a
-//! day (AI-023) and the text-free reading (AI-013). Every other ending is [`AiOff::CallEnded`].
-//! The app's entry is `budget::read_scoped` (AI-028, AI-029); [`read_intake`] on a held
-//! connection is for tests, admitted under the daily cap only (AI-021, D-7244).
+//! [`call`] sends the versioned instruction and the first 1,600 scrubbed characters, with no tools,
+//! and uses the answer only when it ended normally and fits the schema. [`record`] stores the
+//! outcome and IDs, never text, and raises one alert a day for a bad key or a spent budget.
+//! The app enters through `budget::read_scoped`. [`read_intake`] is for tests: it knows only the
+//! daily cap.
+//!
+//! Requirements: AI-001, AI-005, AI-006, AI-013, AI-015, AI-021, AI-022, AI-023, AI-024, AI-025,
+//! AI-028, AI-029.
 
 use std::collections::BTreeSet;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use askhava_ops::api::{NewAlert, Severity, StreamEvent, is_code_name, raise_alert, stream_event};
-use askhava_privacy::api::ScrubbedText;
+use laftly_core::api::database_failure;
+use laftly_ops::api::{NewAlert, Severity, StreamEvent, is_code_name, raise_alert, stream_event};
+use laftly_privacy::api::ScrubbedText;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
-use crate::models::{
-    self, AiConfig, AiError, CallRow, Endpoint, Fault, INTAKE_READING, Reply, Transport,
-};
+use crate::models::{self, AiConfig, AiError, CallRow, Fault, INTAKE_READING, Reply, Transport};
 use crate::schemas::{
     Discard, IntakeReading, Language, OpenTrades, Tag, intake_schema, parse_reading, wrap,
 };
@@ -110,8 +109,8 @@ impl CallEnd {
             Self::Refusal => "refusal",
             Self::MaxTokens => "max_tokens",
             Self::OtherStop => "other_stop",
-            Self::Discarded(Discard::Schema) => "schema",
-            Self::Discarded(Discard::Catalog) => "catalog",
+            // AI-005: a fault, or the answer that no category fits.
+            Self::Discarded(why) => why.code(),
         }
     }
 }
@@ -158,20 +157,22 @@ pub(crate) fn retry_wait(fault: Fault, attempts: u32) -> Option<Duration> {
     }
 }
 
-/// Sends `body` for AI job `job` to `/v1/messages` with the AI-023 retries, all within the
-/// timeout setting; returns the result and the number of attempts made.
+/// AI-023 retries within one timeout. Keep only the final attempt's request ID (AI-024).
+/// Successful replies carry their own ID. The third value preserves it on failure.
 pub(crate) async fn send<T: Transport>(
     transport: &T,
     config: &AiConfig,
     job: &str,
     subject: Uuid,
     body: &Value,
-) -> (Result<Reply, CallEnd>, u32) {
+) -> (Result<Reply, CallEnd>, u32, Option<String>) {
+    let mut id = None;
     let mut attempts = 0;
     let run = async {
         loop {
             attempts += 1;
-            match transport.post(Endpoint::Messages, job, subject, body).await {
+            id = None;
+            match transport.post_message(job, subject, body, &mut id).await {
                 Ok(reply) => return Ok(reply),
                 Err(fault) => match retry_wait(fault, attempts) {
                     Some(wait) => tokio::time::sleep(wait).await,
@@ -181,7 +182,7 @@ pub(crate) async fn send<T: Transport>(
         }
     };
     let result = tokio::time::timeout(config.timeout(), run).await;
-    (result.unwrap_or(Err(CallEnd::TimedOut)), attempts)
+    (result.unwrap_or(Err(CallEnd::TimedOut)), attempts, id)
 }
 
 fn end_of(fault: Fault) -> CallEnd {
@@ -236,7 +237,7 @@ pub(crate) fn reading_from_reply(
 }
 
 /// Reads one scrubbed request on a held connection, for tests only: no AI-028 budget and no
-/// scope, the AI-021 admission still applies (AI-005, AI-010, AI-021, AI-023, AI-024, D-7244).
+/// scope, the AI-021 admission still applies (AI-005, AI-010, AI-021, AI-023, AI-024).
 /// The app reads through [`crate::budget::read_scoped`], which holds no connection over the call.
 ///
 /// # Errors
@@ -279,7 +280,9 @@ pub(crate) async fn call<'a, T: Transport>(
 ) -> (CallRow<'a>, Result<IntakeReading, CallEnd>) {
     let mut row = CallRow::new(call.subject, names(), config.model());
     let body = intake_request(config, call.text);
-    let (sent, attempts) = send(transport, config, INTAKE_READING.job, call.subject, &body).await;
+    let (sent, attempts, id) =
+        send(transport, config, INTAKE_READING.job, call.subject, &body).await;
+    row.request_id = id.filter(|id| is_request_id(id));
     let result = sent.and_then(|reply| {
         row.request_id = reply.request_id.filter(|id| is_request_id(id));
         reading_from_reply(&reply.body, call.open)
@@ -294,7 +297,7 @@ pub(crate) async fn call<'a, T: Transport>(
 }
 
 /// A request ID safe to store: 1 to 128 ASCII letters, digits, `_` or `-`.
-fn is_request_id(id: &str) -> bool {
+pub(crate) fn is_request_id(id: &str) -> bool {
     (1..=128).contains(&id.len())
         && id
             .bytes()
@@ -309,7 +312,10 @@ pub(crate) async fn record(
     row: &CallRow<'_>,
     reading: Option<&IntakeReading>,
 ) -> Result<(), AiError> {
-    let mut tx = db.begin().await.map_err(|_| AiError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(AiError::Database))?;
     let mut alert_id = None;
     if let Some(kind) = row.alert
         && models::claim_alert(&mut tx, kind).await?
@@ -329,12 +335,14 @@ pub(crate) async fn record(
     if let Some(reading) = reading {
         write_reading(&mut tx, row.subject, reading).await?;
     }
-    tx.commit().await.map_err(|_| AiError::Database)
+    tx.commit()
+        .await
+        .map_err(database_failure(AiError::Database))
 }
 
 /// Stores the reading's confidences and flags in `ai.reading`, which has no text column, and
 /// queues its trade, job type, flags and language for the off-database stream in the same
-/// transaction (AI-013, PRIV-029, D-734, D-842).
+/// transaction (AI-013, PRIV-029).
 async fn write_reading(
     db: &mut PgConnection,
     subject: Uuid,
@@ -354,7 +362,7 @@ async fn write_reading(
     )
     .fetch_one(&mut *db)
     .await
-    .map_err(|_| AiError::Database)?;
+    .map_err(database_failure(AiError::Database))?;
     let flag = |on: bool| if on { "true" } else { "false" };
     let fields: Vec<(&'static str, &'static str)> = [
         ("trade", interned(code_of(&reading.trade))),
@@ -378,7 +386,7 @@ async fn write_reading(
 
 /// A catalog trade code or job-type name as a code name: lower-case letters and digits, every
 /// other run of characters one `_` ("evaporative (swamp) cooler repair" becomes
-/// `evaporative_swamp_cooler_repair`) (AI-013, D-842).
+/// `evaporative_swamp_cooler_repair`) (AI-013).
 pub(crate) fn code_of(value: &str) -> String {
     let lower = value.to_lowercase();
     let words: Vec<&str> = lower
@@ -388,9 +396,9 @@ pub(crate) fn code_of(value: &str) -> String {
     words.join("_")
 }
 
-/// `value` as a `&'static str`, which the stream's field list takes (D-734). Only codes of
-/// catalog-checked trades and job types reach it, so the set it keeps is bounded by the catalog
-/// (D-842).
+/// `value` as a `&'static str`, which the stream's field list takes. Only codes of
+/// catalog-checked trades and job types reach it,
+/// so the set it keeps is bounded by the catalog.
 fn interned(value: String) -> &'static str {
     static SEEN: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
     let mut seen = SEEN.lock().unwrap_or_else(PoisonError::into_inner);

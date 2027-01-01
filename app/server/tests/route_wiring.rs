@@ -1,29 +1,32 @@
-//! Every documented route is served, and every route still to come names the task that wires it
+//! Every documented route is served, and every route still to come names its task or explains the delay
 //! (TD-SEC-41, T284, D-1868, D-2269 to D-2271).
 //!
 //! `docs/architecture.md` section 13 is compiled in: one row per method and path, `Wired` either
-//! `yes` or the ID of the queued task in `kit/tasks.json` that will wire it. The router is the one
+//! `yes`, `no: reason` or a queued task ID from `kit/tasks.json`. The router is the one
 //! `build_router` builds with every optional part configured from fake values over a lazy pool
 //! (no database is reached). Each row is probed with an extension method no route takes, sent as
 //! a same-origin request: a matched path answers 405 with an `Allow` header naming the methods it
 //! takes, the fallback answers 404, so a row reaches its route only when the answer is 405 and
-//! `Allow` names the row's method. Route layers run before that 405, so a task row counts as
+//! `Allow` names the row's method. Route layers run before that 405, so a pending row counts as
 //! reached on any other answer than the fallback 404 or a 405 whose `Allow` lacks its method (a
 //! wired route whose layer answers 4xx still fails its row). A `yes` row must reach its route and
-//! a task row must not, so a route never merged into `build_router` fails here naming its row, and
-//! the task that wires a route flips its own row. A malformed row, a duplicate row or an unknown task ID fails with the
-//! row quoted, and a header other than `| Method | Path | Module | Wired |` or a missing separator
-//! fails with that line quoted. Fake values only.
+//! a pending row must not, so a route never merged into `build_router` fails here naming its row, and
+//! the change that wires a route must update its row. A malformed row, a duplicate row or an
+//! unknown task ID fails with the row quoted. A header other than
+//! `| Method | Path | Module | Wired |` or a missing separator fails with that line quoted.
+//! Fake values only.
 
 use std::collections::HashSet;
 use std::path::Path;
 
-use askhava_core::api::{Settings, TestControl};
 use axum::Router;
-use axum::body::Body;
+use axum::body::{Body, to_bytes};
 use axum::http::{Method, Request, StatusCode, header};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use laftly_core::api::{MIGRATOR, Settings, TestControl};
+use laftly_portals::api::{CookieJar, csrf_token, ensure_pre_session};
+use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 use tower::ServiceExt;
 
@@ -34,15 +37,15 @@ const SECTION: &str = "## 13. Routes";
 /// The methods a row may name.
 const METHODS: [&str; 5] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 /// The fake host every probe names, so a same-origin request passes the cross-site refusal.
-const HOST: &str = "askhava.example";
+const HOST: &str = "laftly.example";
 
 /// What a row says about its route.
 #[derive(Debug, PartialEq, Eq)]
 enum Wired {
     /// `build_router` serves it on `main` today.
     Yes,
-    /// The queued task that will wire it.
-    Task(String),
+    /// Why the route is missing, or the task that will wire it.
+    Pending(String),
 }
 
 /// One checked row of the table.
@@ -91,9 +94,15 @@ fn path_ok(path: &str) -> bool {
                 .all(|seg| !seg.is_empty() && !seg.chars().any(|c| c.is_whitespace() || c == '|')))
 }
 
+/// Reject task numbers inside a reason, even ones with too few digits.
+fn task_number(word: &str) -> bool {
+    word.strip_prefix('T')
+        .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+}
+
 /// A task ID: `T` and three or more digits.
 fn task_shaped(cell: &str) -> bool {
-    cell.len() >= 4 && cell.starts_with('T') && cell[1..].chars().all(|c| c.is_ascii_digit())
+    cell.len() >= 4 && task_number(cell)
 }
 
 /// One body line of the table checked against the row rules (the header and separator are
@@ -115,11 +124,19 @@ fn parse_line(line: &str, tasks: &HashSet<String>) -> Result<Row, String> {
         !module.is_empty() && module.chars().all(|c| c.is_ascii_lowercase() || c == '_');
     let wired = match wired {
         "yes" => Wired::Yes,
-        id if task_shaped(id) && tasks.contains(id) => Wired::Task(id.to_owned()),
+        id if task_shaped(id) && tasks.contains(id) => Wired::Pending(id.to_owned()),
         id if task_shaped(id) => {
             return bad(&format!("unknown task id {id} (not in kit/tasks.json)"));
         }
-        _ => return bad("malformed row (Wired is yes or a task id)"),
+        reason
+            if reason.strip_prefix("no: ").is_some_and(|why| {
+                why.chars().any(char::is_alphabetic)
+                    && !why.split(|c: char| !c.is_alphanumeric()).any(task_number)
+            }) =>
+        {
+            Wired::Pending(reason.to_owned())
+        }
+        _ => return bad("malformed row (Wired is yes, no: reason or a task id)"),
     };
     if !METHODS.contains(&method) || !path_ok(path) || !module_ok {
         return bad("malformed row (method, path or module)");
@@ -201,27 +218,27 @@ fn vault_key(byte: u8) -> String {
 /// pool), the public base URL, the vault keys, `ID_SECRET` and the Stripe webhook. Fake values.
 fn pairs() -> Vec<(String, String)> {
     let fixed = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
-        ("ASKHAVA_PUBLIC_BASE_URL", "https://askhava.example"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("LAFTLY_PUBLIC_BASE_URL", "https://laftly.example"),
         (
-            "ASKHAVA_ID_SECRET",
+            "LAFTLY_ID_SECRET",
             "test-only-id-secret-not-a-real-key-0001",
         ),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
-        ("ASKHAVA_STRIPE_WEBHOOK_SECRET", "whsec_fake_value_0001"),
-        ("ASKHAVA_STRIPE_SECRET_KEY", "sk_test_fake_value_0001"),
-        ("ASKHAVA_STRIPE_ACCOUNT_ID", "acct_testfake"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_STRIPE_WEBHOOK_SECRET", "whsec_fake_value_0001"),
+        ("LAFTLY_STRIPE_SECRET_KEY", "sk_test_fake_value_0001"),
+        ("LAFTLY_STRIPE_ACCOUNT_ID", "acct_testfake"),
     ];
     let keys = [
         ("VAULT_KEY", vault_key(0x41)),
@@ -234,35 +251,40 @@ fn pairs() -> Vec<(String, String)> {
         .collect()
 }
 
-/// The app's router as `main` builds it, every optional part `Some` (asserted), over a lazy pool.
+/// [`router_over`] a lazy pool.
 fn router() -> Router {
-    let pairs = pairs();
-    let settings = Settings::from_pairs(pairs.clone()).expect("fake settings");
     let pool = PgPoolOptions::new()
         .connect_lazy("postgres://fake@127.0.0.1:1/none")
         .expect("a lazy pool");
+    router_over(pool)
+}
+
+/// The app's router as `main` builds it, every optional part `Some` (asserted), over `pool`.
+fn router_over(pool: PgPool) -> Router {
+    let pairs = pairs();
+    let settings = Settings::from_pairs(pairs.clone()).expect("fake settings");
     let control = TestControl::from_settings(&settings, pairs.clone()).expect("test control");
-    let webhooks = askhava_server::webhooks(&settings, pool.clone(), pairs.clone()).expect("hooks");
-    let voice = askhava_server::voice_hooks(&settings, webhooks.as_ref(), pairs.clone())
+    let webhooks = laftly_server::webhooks(&settings, pool.clone(), pairs.clone()).expect("hooks");
+    let voice = laftly_server::voice_hooks(&settings, webhooks.as_ref(), pairs.clone())
         .expect("voice hooks");
-    let pick_keys = askhava_server::pick_code_keys(&settings, pairs.clone()).expect("pick keys");
+    let pick_keys = laftly_server::pick_code_keys(&settings, pairs.clone()).expect("pick keys");
     let stripe =
-        askhava_server::release_sink::stripe_webhook(&settings, pool.clone(), pairs.clone())
+        laftly_server::release_sink::stripe_webhook(&settings, pool.clone(), pairs.clone())
             .expect("stripe hooks");
     let all = webhooks.is_some() && voice.is_some() && pick_keys.is_some() && stripe.is_some();
     assert!(all, "every optional part of build_router is configured");
-    let signin = askhava_server::business_signin::ServedSignIn::from_settings(
+    let signin = laftly_server::business_signin::ServedSignIn::from_settings(
         &settings,
         pool.clone(),
         pairs.clone(),
     )
     .expect("sign-in part");
-    let signup = askhava_server::business_signup::ServedSignUp::from_settings(pool.clone(), pairs)
+    let signup = laftly_server::business_signup::ServedSignUp::from_settings(pool.clone(), pairs)
         .expect("sign-up part");
-    let parts = askhava_server::RouterParts::from((webhooks, voice, pick_keys, stripe))
+    let parts = laftly_server::RouterParts::from((webhooks, voice, pick_keys, stripe))
         .with_sign_in(signin)
         .with_sign_up(signup);
-    askhava_server::build_router(pool, control.router(), parts)
+    laftly_server::build_router(pool, control.router(), parts)
 }
 
 /// `path` with each `{name}` segment filled with a fake value.
@@ -316,8 +338,8 @@ async fn probe(app: &Router, method: &Method, path: &str) -> Probe {
 }
 
 /// TD-SEC-41: section 13 parses (no malformed or duplicate row, no unknown task ID), every `yes`
-/// row reaches a route of the assembled router and every row naming a queued task does not; each
-/// failure names its row.
+/// row reaches a route of the assembled router and every pending route must be absent.
+/// Each failure names its row.
 #[tokio::test]
 async fn td_sec_41_yes_rows_are_served_and_task_rows_are_not() {
     let rows = parse_table(section(ARCHITECTURE), &task_ids(&tasks_json()))
@@ -334,8 +356,8 @@ async fn td_sec_41_yes_rows_are_served_and_task_rows_are_not() {
             (Wired::Yes, Probe::Absent | Probe::Other) => {
                 problems.push(format!("marked yes, not served: {:?}", row.line));
             }
-            (Wired::Task(id), Probe::Served | Probe::Other) => problems.push(format!(
-                "served, still names {id} (mark it yes): {:?}",
+            (Wired::Pending(reason), Probe::Served | Probe::Other) => problems.push(format!(
+                "served, still marked {reason} (mark it yes): {:?}",
                 row.line
             )),
             _ => {}
@@ -399,7 +421,17 @@ fn td_sec_41_a_bad_header_or_separator_fails_with_the_line_quoted() {
 #[test]
 fn td_sec_41_a_bad_row_fails_with_the_row_quoted() {
     let tasks: HashSet<String> = ["T261".to_owned()].into_iter().collect();
+    let direct = "| GET | /b | portals | no: waiting for translations |";
+    assert_eq!(
+        parse_table(&format!("{HEAD}{direct}"), &HashSet::new()).expect("a reason")[0].wired,
+        Wired::Pending("no: waiting for translations".to_owned())
+    );
     let cases = [
+        "| GET | /b | portals | no: T9999 |",
+        "| GET | /b | portals | no: see (T9999). |",
+        "| GET | /b | portals | no: T12 |",
+        "| GET | /b | portals | no: 123 |",
+        "| GET | /b | portals | no:  |",
         "| GET | /q/{token} | portals |",
         "| FETCH | /q/{token} | portals | yes |",
         "| GET | q/{token} | portals | yes |",
@@ -427,4 +459,101 @@ fn td_sec_41_a_bad_row_fails_with_the_row_quoted() {
     let row = "| GET | /b/picks/{pick}/confirm | portals | T261 |";
     let problems = parse_table(&format!("{HEAD}{row}\n{row}\n"), &tasks).expect_err("duplicate");
     assert_eq!(problems, vec![format!("duplicate row: {row:?}")]);
+}
+
+/// Every served `POST` row a browser form reaches: all but the vendors' webhooks.
+fn form_posts() -> Vec<String> {
+    let rows = parse_table(section(ARCHITECTURE), &task_ids(&tasks_json())).expect("section 13");
+    let posts: Vec<String> = rows
+        .into_iter()
+        .filter(|r| r.method == Method::POST && r.wired == Wired::Yes)
+        .map(|r| r.path)
+        .filter(|path| !path.starts_with("/webhooks/"))
+        .collect();
+    assert!(posts.len() > 60, "the form routes were found: {posts:?}");
+    posts
+}
+
+/// `path` with each segment filled by a value its handler can read, so the form is reached.
+fn filled(path: &str) -> String {
+    let segment = |seg| match seg {
+        "{token}" => "A".repeat(43),
+        "{kind}" => "quote".to_owned(),
+        "{answer}" => "yes".to_owned(),
+        "{j}" => "1".to_owned(),
+        seg if seg.starts_with('{') => "00000000-0000-4000-8000-000000000001".to_owned(),
+        seg => seg.to_owned(),
+    };
+    path.split('/').map(segment).collect::<Vec<_>>().join("/")
+}
+
+/// A form `POST` of `body` to `path` with `jar`'s cookies, marked by the browser as from `site`.
+async fn form_post(
+    app: &Router,
+    (path, site): (&str, &str),
+    jar: &CookieJar,
+    body: String,
+) -> (StatusCode, bool, String) {
+    let cookies: Vec<String> = jar
+        .iter()
+        .map(|c| format!("{}={}", c.name(), c.value()))
+        .collect();
+    let request = Request::post(filled(path))
+        .header(header::HOST, HOST)
+        .header("sec-fetch-site", site)
+        .header(header::COOKIE, cookies.join("; "))
+        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .body(Body::from(body))
+        .expect("a form post");
+    let response = app.clone().oneshot(request).await.expect("an answer");
+    let status = response.status();
+    let kept = response.headers().get(header::CACHE_CONTROL);
+    let no_store = kept.is_some_and(|v| v == "no-store");
+    let text = to_bytes(response.into_body(), 1 << 22).await.expect("body");
+    (
+        status,
+        no_store,
+        String::from_utf8_lossy(&text).into_owned(),
+    )
+}
+
+/// SEC-034, SEC-042 (L-0158, L-3328): every form route's 403 for a cross-site post is `no-store`.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn sec_034_every_cross_site_refusal_is_no_store(pool: PgPool) {
+    let app = router_over(pool);
+    let mut problems = Vec::new();
+    for path in form_posts() {
+        let jar = CookieJar::new();
+        let (status, no_store, _) =
+            form_post(&app, (&path, "cross-site"), &jar, String::new()).await;
+        if (status, no_store) != (StatusCode::FORBIDDEN, true) {
+            problems.push(format!("{path}: {status}, no-store {no_store}"));
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// SEC-010 (L-0015, L-0028, L-0029, L-0040): every form route refuses a post with two `csrf`
+/// fields as it refuses any repeated field, both of them right; the same post with one, as a page
+/// opened before a deploy sends it, is not refused for its token or that field. The photo post
+/// takes multipart, so `web_chat_route.rs` has its case.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn sec_010_every_form_refuses_a_second_csrf_field(pool: PgPool) {
+    let app = router_over(pool);
+    let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
+    let once = format!("csrf={}", csrf_token(&jar).expect("token"));
+    let mut problems = Vec::new();
+    // Behind the token check a sign-up step answers a browser with no sign-up its own bare 403.
+    let own_403 = |path: &str| path.starts_with("/b/signup/");
+    for path in form_posts().iter().filter(|p| *p != "/request/photos") {
+        let to = (path.as_str(), "same-origin");
+        let (one, _, _) = form_post(&app, to, &jar, once.clone()).await;
+        let (two, _, twice) = form_post(&app, to, &jar, format!("{once}&{once}")).await;
+        let refused = [StatusCode::BAD_REQUEST, StatusCode::UNPROCESSABLE_ENTITY].contains(&two);
+        let for_it = one != two || twice.contains("field `csrf`");
+        if !refused || !for_it || one == StatusCode::FORBIDDEN && !own_403(path) {
+            problems.push(format!("{path}: once {one}, twice {two} {twice:.80}"));
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
 }

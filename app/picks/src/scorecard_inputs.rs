@@ -1,21 +1,23 @@
-//! The pilot scorecard's pick inputs (OPS-039; D-458, D-468, D-3753, D-3877, D-3920), read-only,
-//! from `picks.pick` only.
+//! Reads the pick shares on the owner's pilot scorecard.
 //!
-//! No `picks` table stores a trade or a quote fact, so each reader takes job IDs from a `quotes`
-//! reader: the trade's jobs (`quotes::api::jobs_by_trade`), the requests with 1 or with 2 or more
-//! quotes (`quotes::api::requests_with_quotes`, windowed on the request's own first card), or the
-//! diagnostic-visit quotes (`quotes::api::diagnostic_quotes`). Shares only; `None` when empty.
+//! No `picks` table stores a trade or a quote fact, so each reader takes job IDs that `quotes`
+//! chose: a trade's jobs, requests by quote count, or diagnostic-visit quotes. Read-only, from
+//! `picks.pick` alone. A share of nothing is `None`.
+//! Requirements: OPS-039, OPS-047.
 
-use askhava_payments::api::Share;
+use std::collections::HashMap;
+
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
+use laftly_payments::api::Share;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
 use crate::models::PicksError;
 use crate::status::{PickStatus, confirmed};
 
-/// OPS-039, D-468: picks per request with quotes, and picks among requests with 2 or more quotes:
+/// OPS-039: picks per request with quotes, and picks among requests with 2 or more quotes:
 /// of `requests` (the window's requests with enough quotes), the part with a pick made before
 /// `to`; a request picked again after a lapse counts once. `None` with no request.
 ///
@@ -35,7 +37,7 @@ pub async fn picked_requests(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     let whole = i64::try_from(requests.len()).map_err(|_| PicksError::Database)?;
     Ok((whole > 0).then_some(Share { part, whole }))
 }
@@ -70,7 +72,7 @@ pub async fn confirmed_share(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok((r.whole > 0).then_some(Share {
         part: r.part,
         whole: r.whole,
@@ -102,9 +104,33 @@ pub async fn diagnostic_share(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok((r.whole > 0).then_some(Share {
         part: r.part,
         whole: r.whole,
     }))
+}
+
+/// OPS-047: count every pick on the trade's jobs in the half-open window by business,
+/// including expired and repeated picks. Businesses with no picks have no entry.
+///
+/// # Errors
+///
+/// [`PicksError::Database`] if the read fails.
+pub async fn picks_per_business(
+    db: &mut PgConnection,
+    jobs: &[Uuid],
+    (from, to): (Timestamp, Timestamp),
+) -> Result<HashMap<Uuid, i64>, PicksError> {
+    let rows = sqlx::query!(
+        "SELECT business_id, count(*) AS \"n!\" FROM picks.pick WHERE job_id = ANY($1) \
+         AND picked_at >= $2 AND picked_at < $3 GROUP BY business_id",
+        jobs,
+        from.to_sqlx(),
+        to.to_sqlx()
+    )
+    .fetch_all(db)
+    .await
+    .map_err(database_failure(PicksError::Database))?;
+    Ok(rows.into_iter().map(|r| (r.business_id, r.n)).collect())
 }

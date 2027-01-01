@@ -1,21 +1,24 @@
-//! Row types and queries of the `intake` schema (migration `0053_intake_tables.sql`, D-492, D-493).
+//! Row types and queries of the `intake` database tables.
 //!
-//! One row type per table; T181 added the consent and terms records (`0054_intake_terms_acceptance.sql`);
-//! T039, T040 and T043 add their queries here. T040 keeps a request's jobs as `intake_answer` rows
-//! (no new table, D-993); T050 adds the homeowner pause (`0076_intake_optout_jobs.sql`, CON-029);
-//! T251 adds the property's ZIP (`0165_intake_property_zip.sql`, INT-049) and the card sender's
-//! reads ([`insert_property`], [`property_town`]).
-//! Every row holds IDs, codes
-//! and times only, never a contact value or homeowner text (PRIV-001, PRIV-028).
+//! Every row holds IDs, codes and times only, never a phone, a name, an address or a homeowner's
+//! words: those live in the vault and in `quotes`.
+//! A request's steps and answers are `intake_answer` rows, where the newest row of a question wins.
+//! `lock_homeowner` is the lock every writer that opens or changes a request takes first.
+//! Requirements: CON-029, INT-049, PRIV-001, PRIV-028.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
-/// Why an intake call failed. No variant carries a value from a message (rust brain R5, R6).
+/// Why an intake call failed. No variant carries a value from a message, so an error
+/// can be logged.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum IntakeError {
+    /// The card approval timer needs a positive wait that fits on the clock.
+    #[error("invalid card approval wait")]
+    InvalidCardWait,
     /// A database call failed.
     #[error("intake database call failed")]
     Database,
@@ -43,7 +46,7 @@ pub enum IntakeError {
     /// The vault could not store the name and address.
     #[error("intake could not store the name and address")]
     Vault,
-    /// The compiled-in question bank or golden set did not load (T156).
+    /// The compiled-in question bank or golden set did not load.
     #[error("intake catalog files failed to load")]
     Catalog,
     /// The quotes module could not read the quotes or build the LIST text (TXT-031).
@@ -52,16 +55,20 @@ pub enum IntakeError {
     /// The `ops` alert could not be raised (INT-023's call-back).
     #[error("intake could not raise an alert")]
     Alert,
-    /// The card sender found no stored card to send, so its task fails and retries (T251, D-3189).
+    /// The card sender found no stored card to send, so its task fails and retries.
     #[error("intake found no stored card to send")]
     NoStoredCard,
-    /// The consent guard refused a request text: no consent record lets it go (CON-005, CON-021,
-    /// D-5848); nothing is queued.
+    /// The consent guard refused a request text: no consent record lets it go (CON-005, CON-021);
+    /// nothing is queued.
     #[error("intake request has no consent for this text")]
     NoConsent,
+    /// The page's photo could not be cleaned, sealed or stored; not a database error.
+    #[error("intake could not store the photo")]
+    Photo,
 }
 
-/// `intake.homeowner`: one person by vault contact ID.
+/// `intake.homeowner`: one person by vault contact ID. The phone, name and address are in the
+/// vault (`privacy`), so nothing here says who the person is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HomeownerRow {
     /// Row ID.
@@ -83,7 +90,7 @@ pub struct PropertyRow {
     pub contact_id: Uuid,
     /// The catalog town code.
     pub town: String,
-    /// The 5-digit ZIP of the home; none on rows written before the ZIP question (T251).
+    /// The 5-digit ZIP of the home; none on rows written before the ZIP question.
     pub zip: Option<String>,
     /// When it was recorded.
     pub created_at: Timestamp,
@@ -96,7 +103,7 @@ pub struct ConversationRow {
     pub id: Uuid,
     /// The homeowner.
     pub homeowner_id: Uuid,
-    /// The `jobs.job` once opened (T040).
+    /// The `jobs.job` once opened.
     pub job_id: Option<Uuid>,
     /// `en` or `es`, the consent text's language (CON-026).
     pub language: String,
@@ -163,7 +170,7 @@ pub struct TermsAcceptanceRow {
     pub accepted_at: Timestamp,
 }
 
-/// `intake.intake_answer`: one answer to one question (T040).
+/// `intake.intake_answer`: one answer to one question.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IntakeAnswerRow {
     /// Row ID.
@@ -180,7 +187,7 @@ pub struct IntakeAnswerRow {
     pub answered_at: Timestamp,
 }
 
-/// `intake.emergency_event`: one 911-list match (INT-004, T039).
+/// `intake.emergency_event`: one 911-list match (INT-004).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EmergencyEventRow {
     /// Row ID.
@@ -199,7 +206,7 @@ pub struct EmergencyEventRow {
     pub created_at: Timestamp,
 }
 
-/// `intake.recruiting_demand`: a request no business covers yet (T043, OPS-041).
+/// `intake.recruiting_demand`: a request no business covers yet (OPS-041).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecruitingDemandRow {
     /// Row ID.
@@ -228,7 +235,7 @@ pub(crate) async fn open_conversation(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// The homeowner row for `contact`, made at `now` if new.
@@ -237,6 +244,10 @@ pub(crate) async fn homeowner_for(
     contact: Uuid,
     now: Timestamp,
 ) -> Result<Uuid, IntakeError> {
+    // Keep the turn lock without rewriting the row. The upsert still covers two first contacts.
+    if let Some(id) = crate::web_chat::lock_homeowner_of(db, contact).await? {
+        return Ok(id);
+    }
     sqlx::query_scalar!(
         "INSERT INTO intake.homeowner (contact_id, created_at) VALUES ($1, $2) \
          ON CONFLICT (contact_id) DO UPDATE SET contact_id = EXCLUDED.contact_id RETURNING id",
@@ -245,7 +256,7 @@ pub(crate) async fn homeowner_for(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// Opens a request with its consent text queued now; `None` when one is already open (CON-027).
@@ -268,7 +279,7 @@ pub(crate) async fn open(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// One conversation row by ID.
@@ -276,15 +287,24 @@ pub(crate) async fn conversation(
     db: &mut PgConnection,
     id: Uuid,
 ) -> Result<Option<ConversationRow>, IntakeError> {
-    let row = sqlx::query!(
+    Ok(conversations(db, &[id]).await?.pop())
+}
+
+/// The conversation rows of `ids`, oldest first; an unknown ID is left out.
+pub(crate) async fn conversations(
+    db: &mut PgConnection,
+    ids: &[Uuid],
+) -> Result<Vec<ConversationRow>, IntakeError> {
+    let rows = sqlx::query!(
         "SELECT id, homeowner_id, job_id, language, first_inbox_id, consent_template, \
-         consent_sent_at, opened_at, closed_at FROM intake.conversation WHERE id = $1",
-        id
+         consent_sent_at, opened_at, closed_at FROM intake.conversation WHERE id = ANY($1) \
+         ORDER BY opened_at, id",
+        ids
     )
-    .fetch_optional(db)
+    .fetch_all(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
-    Ok(row.map(|r| ConversationRow {
+    .map_err(database_failure(IntakeError::Database))?;
+    let rows = rows.into_iter().map(|r| ConversationRow {
         id: r.id,
         homeowner_id: r.homeowner_id,
         job_id: r.job_id,
@@ -294,7 +314,8 @@ pub(crate) async fn conversation(
         consent_sent_at: r.consent_sent_at.to_jiff(),
         opened_at: r.opened_at.to_jiff(),
         closed_at: r.closed_at.map(|t| t.to_jiff()),
-    }))
+    });
+    Ok(rows.collect())
 }
 
 /// Stores the SMS consent of request `conversation`, given by inbound text `inbox` (CON-005).
@@ -317,7 +338,7 @@ pub(crate) async fn record_consent(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// The consent records of request `conversation`, oldest first (CON-005, CON-007).
@@ -325,15 +346,23 @@ pub(crate) async fn consent_records(
     db: &mut PgConnection,
     conversation: Uuid,
 ) -> Result<Vec<ConsentRecordRow>, IntakeError> {
+    consent_records_of(db, &[conversation]).await
+}
+
+/// The consent records of every request of `conversations`, oldest first (CON-022).
+pub(crate) async fn consent_records_of(
+    db: &mut PgConnection,
+    conversations: &[Uuid],
+) -> Result<Vec<ConsentRecordRow>, IntakeError> {
     let rows = sqlx::query!(
         "SELECT id, homeowner_id, conversation_id, channel, inbox_id, web_chat_session, \
-         consent_version, consented_at FROM intake.consent_record WHERE conversation_id = $1 \
+         consent_version, consented_at FROM intake.consent_record WHERE conversation_id = ANY($1) \
          ORDER BY consented_at, id",
-        conversation
+        conversations
     )
     .fetch_all(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| ConsentRecordRow {
@@ -350,7 +379,7 @@ pub(crate) async fn consent_records(
 }
 
 /// Whether vault contact `contact` is a homeowner with an `sms` consent record, her own first
-/// inbound text; a `web_chat` record never counts (CON-021, CON-005, D-5848 R1-01).
+/// inbound text; a `web_chat` record never counts (CON-021, CON-005).
 pub(crate) async fn contact_consented(
     db: &mut PgConnection,
     contact: Uuid,
@@ -363,11 +392,11 @@ pub(crate) async fn contact_consented(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// Whether request `conversation` has an `sms` consent record of its own, the one predicate that
-/// lets a request be texted (CON-005, CON-007, CON-021, D-5848); a `web_chat` record never counts.
+/// lets a request be texted (CON-005, CON-007, CON-021); a `web_chat` record never counts.
 pub(crate) async fn sms_consented(
     db: &mut PgConnection,
     conversation: Uuid,
@@ -379,11 +408,11 @@ pub(crate) async fn sms_consented(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// Locks request `conversation`'s row until the transaction ends (`SELECT ... FOR UPDATE`), so two
-/// racing first texts into a web-opened request append one `sms` record (D-5848); true while it
+/// racing first texts into a web-opened request append one `sms` record; true while it
 /// is still open.
 pub(crate) async fn lock_conversation(
     db: &mut PgConnection,
@@ -396,7 +425,7 @@ pub(crate) async fn lock_conversation(
     .fetch_optional(db)
     .await
     .map(|open| open.unwrap_or(false))
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// One terms acceptance's stored values, the request first (TERMS-033).
@@ -437,7 +466,7 @@ pub(crate) async fn insert_acceptance(
     .fetch_optional(db)
     .await
     .map(|row| row.is_some())
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// The terms acceptances of request `conversation`, oldest first (TERMS-016).
@@ -453,7 +482,7 @@ pub(crate) async fn acceptances(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| TermsAcceptanceRow {
@@ -474,7 +503,7 @@ pub(crate) async fn acceptances(
 }
 
 /// How the INT-004 warning of a SAFE hold was issued (`intake.emergency_event.warned_by`,
-/// migration 0219; INT-004, INT-005, D-5989, D-5997).
+/// migration 0219; INT-004, INT-005).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Warned {
     /// The INT-004 text was queued in the outbox.
@@ -498,7 +527,7 @@ impl Warned {
 
 /// Records one emergency-list event of inbound text `inbox` (INT-004, INT-037): `matched` is the
 /// 911-list code or `beep_question`; `hold` when this event starts a SAFE hold, with the time the
-/// INT-004 warning was issued (`text_queued_at`) and how (`warned_by`, D-5989). Once per inbound
+/// INT-004 warning was issued (`text_queued_at`) and how (`warned_by`). Once per inbound
 /// text.
 pub(crate) async fn insert_event(
     db: &mut PgConnection,
@@ -521,7 +550,20 @@ pub(crate) async fn insert_event(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
+}
+
+/// INT-023, INT-037. A beep question alone does not count as an emergency
+/// keyword. The call-back deadline needs only the first qualifying match.
+pub(crate) async fn keyword_event(db: &mut PgConnection, id: Uuid) -> Result<bool, IntakeError> {
+    sqlx::query_scalar!(
+        "SELECT EXISTS (SELECT 1 FROM intake.emergency_event WHERE conversation_id = $1 \
+         AND matched <> 'beep_question') AS \"matched!\"",
+        id
+    )
+    .fetch_one(db)
+    .await
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// The emergency events of request `conversation`, oldest first.
@@ -536,7 +578,7 @@ pub(crate) async fn events(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| EmergencyEventRow {
@@ -567,12 +609,12 @@ pub(crate) async fn mark_safe(
     .execute(db)
     .await
     .map(|r| r.rows_affected() > 0)
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// Whether `conversation` has a SAFE hold whose INT-004 warning was shown on the page
-/// (`warned_by = 'page'`, not yet answered SAFE): T858 leads every page reply with the INT-004
-/// words while it waits (D-5989, D-6036).
+/// (`warned_by = 'page'`, not yet answered SAFE): every page reply then starts with the INT-004
+/// words while it waits.
 pub(crate) async fn page_warned(
     db: &mut PgConnection,
     conversation: Uuid,
@@ -584,11 +626,11 @@ pub(crate) async fn page_warned(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
-/// The vault contact of the request whose emergency event is inbound text `inbox` (TXT-023,
-/// D-5997): the subject of the call-back alert its retry task raises.
+/// The vault contact of the request whose emergency event is inbound text `inbox` (TXT-023):
+/// the subject of the call-back alert its retry task raises.
 pub(crate) async fn event_contact(
     db: &mut PgConnection,
     inbox: Uuid,
@@ -601,7 +643,7 @@ pub(crate) async fn event_contact(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// Stores one answer to question `question` of `conversation` (INT-030, INT-006, INT-037).
@@ -623,7 +665,7 @@ pub(crate) async fn insert_answer(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// The latest stored answer to `question` in `conversation`, if any.
@@ -641,509 +683,15 @@ pub(crate) async fn latest_answer(
     .fetch_optional(db)
     .await
     .map(Option::flatten)
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
-/// The time of the latest stored answer to `question` in `conversation`, if any (T208).
-pub(crate) async fn latest_answer_time(
-    db: &mut PgConnection,
-    conversation: Uuid,
-    question: &str,
-) -> Result<Option<Timestamp>, IntakeError> {
-    sqlx::query_scalar!(
-        "SELECT max(answered_at) FROM intake.intake_answer WHERE conversation_id = $1 \
-         AND question_id = $2",
-        conversation,
-        question
-    )
-    .fetch_one(db)
-    .await
-    .map(|t| t.map(|t| t.to_jiff()))
-    .map_err(|_| IntakeError::Database)
-}
-
-/// Whether a question that can be asked more than once in one request is open: it was asked, and
-/// its newest ask (`asked`) is later than its newest stored answer (`answered`), so an answer to
-/// an earlier ask never closes a later one (INT-027, INT-037, D-7405).
-pub(crate) fn asked_since_answer(asked: Option<Timestamp>, answered: Option<Timestamp>) -> bool {
-    asked.is_some_and(|asked| answered.is_none_or(|answered| asked > answered))
-}
-
-/// What the release of an emergency job waits on (INT-029): consent recorded, no 911 text still
-/// waiting for SAFE, the emergency choice, and the ZIP and area check (a property in a town).
-pub(crate) struct ReleaseState {
-    pub(crate) consented: bool,
-    pub(crate) waiting_safe: bool,
-    pub(crate) emergency: bool,
-    pub(crate) area_done: bool,
-}
-
-/// The release state of `conversation` (INT-005, INT-029).
-pub(crate) async fn release_state(
-    db: &mut PgConnection,
-    conversation: Uuid,
-) -> Result<ReleaseState, IntakeError> {
-    let r = sqlx::query!(
-        "SELECT EXISTS (SELECT 1 FROM intake.consent_record WHERE conversation_id = c.id) \
-         AS \"consented!\", \
-         EXISTS (SELECT 1 FROM intake.emergency_event WHERE conversation_id = c.id \
-         AND text_queued_at IS NOT NULL AND safe_at IS NULL) AS \"waiting!\", \
-         COALESCE((SELECT choice = 'emergency' FROM intake.intake_answer \
-         WHERE conversation_id = c.id AND question_id = 'emergency_choice' \
-         ORDER BY answered_at DESC, id DESC LIMIT 1), false) AS \"emergency!\", \
-         EXISTS (SELECT 1 FROM intake.property WHERE homeowner_id = c.homeowner_id) AS \"area!\" \
-         FROM intake.conversation c WHERE c.id = $1",
-        conversation
-    )
-    .fetch_optional(db)
-    .await
-    .map_err(|_| IntakeError::Database)?
-    .ok_or(IntakeError::UnknownRequest)?;
-    Ok(ReleaseState {
-        consented: r.consented,
-        waiting_safe: r.waiting,
-        emergency: r.emergency,
-        area_done: r.area,
-    })
-}
-
-/// Locks the homeowner row until the transaction ends, so two messages at once open one job
-/// (INT-009).
-pub(crate) async fn lock_homeowner(
-    db: &mut PgConnection,
-    homeowner: Uuid,
-) -> Result<(), IntakeError> {
-    sqlx::query_scalar!(
-        "SELECT id FROM intake.homeowner WHERE id = $1 FOR UPDATE",
-        homeowner
-    )
-    .fetch_one(db)
-    .await
-    .map(|_| ())
-    .map_err(|_| IntakeError::Database)
-}
-
-/// The homeowner and open state of request `conversation`: `None` when it does not exist.
-pub(crate) async fn conversation_state(
-    db: &mut PgConnection,
-    conversation: Uuid,
-) -> Result<Option<(Uuid, bool)>, IntakeError> {
-    sqlx::query!(
-        "SELECT homeowner_id, closed_at IS NULL AS \"open!\" FROM intake.conversation WHERE id = $1",
-        conversation
-    )
-    .fetch_optional(db)
-    .await
-    .map(|r| r.map(|r| (r.homeowner_id, r.open)))
-    .map_err(|_| IntakeError::Database)
-}
-
-/// The active job stored under any of `kinds` (`job.<trade>.<property>`) in an open request of
-/// the homeowner, if any (INT-009): a closed request never blocks a new job.
-pub(crate) async fn active_job(
-    db: &mut PgConnection,
-    homeowner: Uuid,
-    kinds: &[String],
-) -> Result<Option<Uuid>, IntakeError> {
-    let hex = sqlx::query_scalar!(
-        "SELECT a.choice FROM intake.intake_answer a \
-         JOIN intake.conversation c ON c.id = a.conversation_id \
-         WHERE c.homeowner_id = $1 AND c.closed_at IS NULL AND a.question_id = ANY($2) LIMIT 1",
-        homeowner,
-        kinds
-    )
-    .fetch_optional(db)
-    .await
-    .map_err(|_| IntakeError::Database)?;
-    Ok(hex.flatten().and_then(|h| Uuid::parse_str(&h).ok()))
-}
-
-/// The homeowner's newest job and the time of the homeowner's last message to it (INT-010): the
-/// later of the job's opening and the latest `heard` row of its request.
-pub(crate) async fn newest_job(
-    db: &mut PgConnection,
-    homeowner: Uuid,
-) -> Result<Option<(Uuid, Timestamp)>, IntakeError> {
-    let row = sqlx::query!(
-        "SELECT a.choice, GREATEST(a.answered_at, COALESCE((SELECT max(h.answered_at) \
-         FROM intake.intake_answer h WHERE h.conversation_id = a.conversation_id \
-         AND h.question_id = 'heard'), a.answered_at)) AS \"last!\" \
-         FROM intake.intake_answer a JOIN intake.conversation c ON c.id = a.conversation_id \
-         WHERE c.homeowner_id = $1 AND c.closed_at IS NULL AND a.question_id LIKE 'job.%' \
-         ORDER BY a.answered_at DESC, a.id DESC LIMIT 1",
-        homeowner
-    )
-    .fetch_optional(db)
-    .await
-    .map_err(|_| IntakeError::Database)?;
-    Ok(row.and_then(|r| Some((Uuid::parse_str(&r.choice?).ok()?, r.last.to_jiff()))))
-}
-
-/// Stores an answer row with no inbound text (a job link): question, choice and time.
-pub(crate) async fn insert_plain(
-    db: &mut PgConnection,
-    conversation: Uuid,
-    (question, choice): (&str, &str),
-    at: Timestamp,
-) -> Result<(), IntakeError> {
-    sqlx::query!(
-        "INSERT INTO intake.intake_answer (conversation_id, question_id, choice, answered_at) \
-         VALUES ($1, $2, $3, $4)",
-        conversation,
-        question,
-        choice,
-        at.to_sqlx() as _
-    )
-    .execute(db)
-    .await
-    .map(|_| ())
-    .map_err(|_| IntakeError::Database)
-}
-
-/// The IDs of every job the request opened: its job links and its first job (INT-038).
-pub(crate) async fn request_jobs(
-    db: &mut PgConnection,
-    conversation: Uuid,
-) -> Result<Vec<Uuid>, IntakeError> {
-    let links = sqlx::query_scalar!(
-        "SELECT choice FROM intake.intake_answer WHERE conversation_id = $1 AND question_id LIKE 'job.%' \
-         UNION SELECT replace(job_id::text, '-', '') FROM intake.conversation WHERE id = $1",
-        conversation
-    )
-    .fetch_all(db)
-    .await
-    .map_err(|_| IntakeError::Database)?;
-    Ok(links
-        .into_iter()
-        .flatten()
-        .filter_map(|h| Uuid::parse_str(&h).ok())
-        .collect::<std::collections::BTreeSet<_>>()
-        .into_iter()
-        .collect())
-}
-
-/// Closes request `conversation` at `at` and drops its job links (INT-038); `false` if it was
-/// already closed. Its `intake.request_job` rows stay (D-4748).
-pub(crate) async fn close_request(
-    db: &mut PgConnection,
-    conversation: Uuid,
-    at: Timestamp,
-) -> Result<bool, IntakeError> {
-    let done = sqlx::query!(
-        "UPDATE intake.conversation SET closed_at = GREATEST($2, opened_at) \
-         WHERE id = $1 AND closed_at IS NULL",
-        conversation,
-        at.to_sqlx() as _
-    )
-    .execute(&mut *db)
-    .await
-    .map_err(|_| IntakeError::Database)?;
-    sqlx::query!(
-        "DELETE FROM intake.intake_answer WHERE conversation_id = $1 AND question_id LIKE 'job.%'",
-        conversation
-    )
-    .execute(db)
-    .await
-    .map_err(|_| IntakeError::Database)?;
-    Ok(done.rows_affected() > 0)
-}
-
-/// Deletes the request's data except its consent record (INT-038, under 13): answers, 911-list
-/// events, recruiting demand and the homeowner's property rows. The conversation row stays as
-/// the consent record's anchor and holds only IDs and times.
-pub(crate) async fn purge_request(
-    db: &mut PgConnection,
-    conversation: Uuid,
-    homeowner: Uuid,
-) -> Result<(), IntakeError> {
-    let err = |_| IntakeError::Database;
-    sqlx::query!(
-        "DELETE FROM intake.intake_answer WHERE conversation_id = $1",
-        conversation
-    )
-    .execute(&mut *db)
-    .await
-    .map_err(err)?;
-    sqlx::query!(
-        "DELETE FROM intake.emergency_event WHERE conversation_id = $1",
-        conversation
-    )
-    .execute(&mut *db)
-    .await
-    .map_err(err)?;
-    sqlx::query!(
-        "DELETE FROM intake.recruiting_demand WHERE conversation_id = $1",
-        conversation
-    )
-    .execute(&mut *db)
-    .await
-    .map_err(err)?;
-    sqlx::query!(
-        "DELETE FROM intake.property WHERE homeowner_id = $1",
-        homeowner
-    )
-    .execute(db)
-    .await
-    .map_err(err)?;
-    Ok(())
-}
-
-/// The homeowner's newest property row, if the ZIP and area check made one (INT-009).
-pub(crate) async fn latest_property(
-    db: &mut PgConnection,
-    homeowner: Uuid,
-) -> Result<Option<Uuid>, IntakeError> {
-    sqlx::query_scalar!(
-        "SELECT id FROM intake.property WHERE homeowner_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1",
-        homeowner
-    )
-    .fetch_optional(db)
-    .await
-    .map_err(|_| IntakeError::Database)
-}
-
-/// Sets request `conversation`'s first job if it has none (`conversation.job_id`) and records
-/// `job` in `intake.request_job`, which a close never drops (CARD-023, FEE-013, PRIV-011, D-4748,
-/// D-5553). Both job openers (`begin_job`, `order_dispatch`'s `open_job`) call it in their
-/// transaction right after the job's `job.%` link, whose time is the row's `opened_at`.
-pub(crate) async fn set_first_job(
-    db: &mut PgConnection,
-    conversation: Uuid,
-    job: Uuid,
-) -> Result<(), IntakeError> {
-    let err = |_| IntakeError::Database;
-    sqlx::query!(
-        "UPDATE intake.conversation SET job_id = COALESCE(job_id, $2) WHERE id = $1",
-        conversation,
-        job
-    )
-    .execute(&mut *db)
-    .await
-    .map_err(err)?;
-    sqlx::query!(
-        "INSERT INTO intake.request_job (conversation_id, job_id, opened_at) \
-         SELECT $1, $2, COALESCE((SELECT max(answered_at) FROM intake.intake_answer \
-         WHERE conversation_id = $1 AND question_id LIKE 'job.%' AND choice = $3), now()) \
-         ON CONFLICT (conversation_id, job_id) DO NOTHING",
-        conversation,
-        job,
-        job.simple().to_string()
-    )
-    .execute(db)
-    .await
-    .map(|_| ())
-    .map_err(err)
-}
-
-/// Records one request no business covers yet (INT-017, OPS-041).
-pub(crate) async fn insert_demand(
-    db: &mut PgConnection,
-    conversation: Uuid,
-    (town, trade, job_type): (&str, &str, Option<&str>),
-    at: Timestamp,
-) -> Result<(), IntakeError> {
-    sqlx::query!(
-        "INSERT INTO intake.recruiting_demand (conversation_id, town, trade, job_type, created_at) \
-         VALUES ($1, $2, $3, $4, $5)",
-        conversation,
-        town,
-        trade,
-        job_type,
-        at.to_sqlx() as _
-    )
-    .execute(db)
-    .await
-    .map(|_| ())
-    .map_err(|_| IntakeError::Database)
-}
-
-/// The recruiting-demand rows of request `conversation`, oldest first (INT-017).
-pub(crate) async fn demand_rows(
-    db: &mut PgConnection,
-    conversation: Uuid,
-) -> Result<Vec<RecruitingDemandRow>, IntakeError> {
-    let rows = sqlx::query!(
-        "SELECT id, conversation_id, town, trade, job_type, created_at \
-         FROM intake.recruiting_demand WHERE conversation_id = $1 ORDER BY created_at, id",
-        conversation
-    )
-    .fetch_all(db)
-    .await
-    .map_err(|_| IntakeError::Database)?;
-    Ok(rows
-        .into_iter()
-        .map(|r| RecruitingDemandRow {
-            id: r.id,
-            conversation_id: r.conversation_id,
-            town: r.town,
-            trade: r.trade,
-            job_type: r.job_type,
-            created_at: r.created_at.to_jiff(),
-        })
-        .collect())
-}
-
-/// The homeowner's vault contact ID and the language code of request `conversation`, the
-/// recipient of its no-reply texts (INT-019); `None` when it does not exist.
-pub(crate) async fn recipient(
-    db: &mut PgConnection,
-    conversation: Uuid,
-) -> Result<Option<(Uuid, String)>, IntakeError> {
-    sqlx::query!(
-        "SELECT h.contact_id, c.language FROM intake.conversation c \
-         JOIN intake.homeowner h ON h.id = c.homeowner_id WHERE c.id = $1",
-        conversation
-    )
-    .fetch_optional(db)
-    .await
-    .map(|r| r.map(|r| (r.contact_id, r.language)))
-    .map_err(|_| IntakeError::Database)
-}
-
-/// The open request that opened job `job` and its homeowner, if any (JOB-019's close button).
-pub(crate) async fn request_of_job(
-    db: &mut PgConnection,
-    job: Uuid,
-) -> Result<Option<(Uuid, Uuid)>, IntakeError> {
-    sqlx::query!(
-        "SELECT c.id, c.homeowner_id FROM intake.conversation c WHERE c.closed_at IS NULL \
-         AND (c.job_id = $1 OR EXISTS (SELECT 1 FROM intake.intake_answer a \
-         WHERE a.conversation_id = c.id AND a.question_id LIKE 'job.%' AND a.choice = $2))",
-        job,
-        job.simple().to_string()
-    )
-    .fetch_optional(db)
-    .await
-    .map(|r| r.map(|r| (r.id, r.homeowner_id)))
-    .map_err(|_| IntakeError::Database)
-}
-
-/// Marks job `job` of request `conversation` paused by the homeowner from inbox row `inbox` at
-/// `at` (CON-029, migration `0076_intake_optout_jobs.sql`); a job already paused keeps its pause.
-/// Returns whether a pause row was inserted (`false` for a job already paused).
-pub(crate) async fn insert_pause(
-    db: &mut PgConnection,
-    (conversation, job): (Uuid, Uuid),
-    inbox: Uuid,
-    at: Timestamp,
-) -> Result<bool, IntakeError> {
-    sqlx::query!(
-        "INSERT INTO intake.homeowner_pause (conversation_id, job_id, inbox_id, paused_at) \
-         VALUES ($1, $2, $3, $4) ON CONFLICT (job_id) WHERE ended_at IS NULL DO NOTHING",
-        conversation,
-        job,
-        inbox,
-        at.to_sqlx() as _
-    )
-    .execute(db)
-    .await
-    .map(|r| r.rows_affected() > 0)
-    .map_err(|_| IntakeError::Database)
-}
-
-/// Whether job `job` has an open homeowner pause (CON-029).
-pub(crate) async fn is_paused(db: &mut PgConnection, job: Uuid) -> Result<bool, IntakeError> {
-    sqlx::query_scalar!(
-        "SELECT EXISTS (SELECT 1 FROM intake.homeowner_pause \
-         WHERE job_id = $1 AND ended_at IS NULL) AS \"paused!\"",
-        job
-    )
-    .fetch_one(db)
-    .await
-    .map_err(|_| IntakeError::Database)
-}
-
-/// `intake.golden_result` (T156, `0083_intake_golden_result.sql`): one golden-set run per catalog
-/// version, counts only (OPS-040, D-493).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GoldenResultRow {
-    /// The catalog version the run was made for.
-    pub catalog_version: String,
-    /// The rows run.
-    pub rows_total: i32,
-    /// The rows that reached the right trade, job type and first question with no human.
-    pub rows_right: i32,
-    /// When it ran.
-    pub ran_at: Timestamp,
-}
-
-/// Stores one run unless `version` already has one; true when stored (OPS-040).
-pub(crate) async fn insert_golden(
-    db: &mut PgConnection,
-    row: &GoldenResultRow,
-) -> Result<bool, IntakeError> {
-    sqlx::query!(
-        "INSERT INTO intake.golden_result (catalog_version, rows_total, rows_right, ran_at) \
-         VALUES ($1, $2, $3, $4) ON CONFLICT (catalog_version) DO NOTHING",
-        row.catalog_version,
-        row.rows_total,
-        row.rows_right,
-        row.ran_at.to_sqlx() as _
-    )
-    .execute(db)
-    .await
-    .map(|r| r.rows_affected() == 1)
-    .map_err(|_| IntakeError::Database)
-}
-
-/// Every stored run, newest first (OPS-040).
-pub(crate) async fn golden_rows(
-    db: &mut PgConnection,
-) -> Result<Vec<GoldenResultRow>, IntakeError> {
-    let rows = sqlx::query!(
-        "SELECT catalog_version, rows_total, rows_right, ran_at \
-         FROM intake.golden_result ORDER BY ran_at DESC, id"
-    )
-    .fetch_all(db)
-    .await
-    .map_err(|_| IntakeError::Database)?;
-    Ok(rows
-        .into_iter()
-        .map(|r| GoldenResultRow {
-            catalog_version: r.catalog_version,
-            rows_total: r.rows_total,
-            rows_right: r.rows_right,
-            ran_at: r.ran_at.to_jiff(),
-        })
-        .collect())
-}
-
-/// INT-049, PRIV-028: stores the homeowner's property with the vault contact, the town and the
-/// 5-digit ZIP; never an address.
-pub(crate) async fn insert_property(
-    db: &mut PgConnection,
-    (homeowner, contact): (Uuid, Uuid),
-    (town, zip): (&str, &str),
-    at: Timestamp,
-) -> Result<(), IntakeError> {
-    sqlx::query!(
-        "INSERT INTO intake.property (homeowner_id, contact_id, town, zip, created_at) \
-         VALUES ($1, $2, $3, $4, $5)",
-        homeowner,
-        contact,
-        town,
-        zip,
-        at.to_sqlx() as _
-    )
-    .execute(db)
-    .await
-    .map(|_| ())
-    .map_err(|_| IntakeError::Database)
-}
-
-/// INT-049, CARD-001: the town of the newest property of request `conversation`'s homeowner,
-/// the job's own town for its cards; `None` before the ZIP and area check.
-pub(crate) async fn property_town(
-    db: &mut PgConnection,
-    conversation: Uuid,
-) -> Result<Option<String>, IntakeError> {
-    sqlx::query_scalar!(
-        "SELECT p.town FROM intake.property p JOIN intake.conversation c \
-         ON c.homeowner_id = p.homeowner_id WHERE c.id = $1 \
-         ORDER BY p.created_at DESC, p.id DESC LIMIT 1",
-        conversation
-    )
-    .fetch_optional(db)
-    .await
-    .map_err(|_| IntakeError::Database)
-}
+mod requests;
+pub use requests::GoldenResultRow;
+pub(crate) use requests::{
+    active_job, asked_since_answer, close_request, conversation_state, demand_rows, golden_exists,
+    insert_demand, insert_golden, insert_pause, insert_plain, insert_property, is_paused,
+    latest_answer_time, latest_property, linked_jobs, lock_homeowner, lock_homeowner_request,
+    newest_job, property_town, purge_request, recipient, release_state, request_jobs,
+    request_of_job, set_first_job,
+};

@@ -4,4 +4,4 @@
 -- same transaction as the request's purge, so nothing of the session remains (INT-038, D-4726).
 ALTER TABLE intake.web_chat_session
   ADD COLUMN language text CHECK (language IN ('en', 'es'));
-GRANT DELETE ON intake.web_chat_session TO askhava_app;
+GRANT DELETE ON intake.web_chat_session TO laftly_app;

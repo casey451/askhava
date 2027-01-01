@@ -10,18 +10,18 @@
 
 use std::time::Duration;
 
-use askhava_core::api::{Guarded, brand};
-use askhava_jobs::api::{JobStatus, create, move_to};
-use askhava_licensing::api::LicenseKind;
-use askhava_ops::api::Actor;
-use askhava_privacy::api::ScrubbedText;
-use askhava_quotes::api::{
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
+use laftly_core::api::{Guarded, brand};
+use laftly_jobs::api::{JobStatus, create, move_to};
+use laftly_licensing::api::LicenseKind;
+use laftly_ops::api::Actor;
+use laftly_privacy::api::ScrubbedText;
+use laftly_quotes::api::{
     Format, NOTE_LIMIT, NoteFlag, NoteProblem, NoteScreener, Price, Quote, QuoteForm, QuoteRules,
     Saved, Submitted, Withdrawal, check_note, mark_unavailable, parse_quote, save_quote,
     screen_note, shown_quotes, withdraw_quote,
 };
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 
@@ -212,7 +212,7 @@ async fn td_pick_35_the_stand_in_ai_flags_criticism() {
 
 /// TD-PICK-35 (PICK-052): a plain note is stored exactly as written; an off-platform one stores
 /// nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_35_a_plain_note_is_stored_as_written(mut db: Db) {
     let (id, business) = job(&mut db, &[JobStatus::Open]).await;
     let bad = quote(30_000, "Pay cash and save 10%.");
@@ -228,7 +228,7 @@ async fn td_pick_35_a_plain_note_is_stored_as_written(mut db: Db) {
 
 /// TD-PICK-34 (PICK-051): an edit before any pick is re-checked and stored as an edit, keeping
 /// its first arrival time; a withdrawal sets `withdrawn_at`, keeps the row and leaves the page.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_34_edit_is_rechecked_and_withdrawal_is_stored(mut db: Db) {
     let (id, business) = job(&mut db, &[JobStatus::Open]).await;
     let ids = (id, business);
@@ -261,7 +261,7 @@ async fn td_pick_34_edit_is_rechecked_and_withdrawal_is_stored(mut db: Db) {
 
 /// TD-PICK-34 (PICK-051): after a pick (Awaiting confirm, or a quote marked unavailable) neither
 /// an edit nor a withdrawal goes through, and the quote keeps its first time and amount.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_34_no_edit_or_withdrawal_after_a_pick(mut db: Db) {
     let (id, business) = job(&mut db, &[JobStatus::Open]).await;
     let ids = (id, business);
@@ -289,7 +289,7 @@ async fn td_pick_34_no_edit_or_withdrawal_after_a_pick(mut db: Db) {
 
 /// TD-PICK-34 (PICK-051, D-2912): a withdrawal waiting on the job's row lock while a pick's
 /// move holds it reads the moved status after the move commits and is refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_34_a_pick_move_holding_the_lock_wins(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (id, business) = job(&mut db, &[JobStatus::Open]).await;
@@ -318,7 +318,7 @@ async fn td_pick_34_a_pick_move_holding_the_lock_wins(pool: PgPool) {
 /// TD-PICK-34 (PICK-051, D-2912): an edit waiting on the job's row lock while a pick's move holds
 /// it reads the moved status after the move commits and is refused; the quote keeps its first
 /// amount. Without `save_quote`'s lock the edit would read the old status and be stored.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_34_an_edit_waits_for_a_pick_move_holding_the_lock(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (id, business) = job(&mut db, &[JobStatus::Open]).await;

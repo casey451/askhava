@@ -8,19 +8,19 @@
 //! T456's HOLD refuses it; an emergency pick never waits; a pick sent after away ended starts at
 //! its send. A HOLD queues one PICK-043 notice per held pick with the new end.
 
-use askhava_businesses::api::{
-    Acting, BusinessesError, Roles, add_member, add_owner, away_until, create, remove_member,
-    set_away,
-};
-use askhava_core::api::Guarded;
-use askhava_jobs::api::{JobStatus, move_to};
-use askhava_ops::api::Actor;
-use askhava_picks::api::{
-    ConfirmSettings, HOLD_END_TEMPLATE, TimeRefusal, WindowRules, hold_pick, notice_sent,
-};
 use jiff::Timestamp;
 use jiff::civil::date;
 use jiff_sqlx::ToSqlx;
+use laftly_businesses::api::{
+    Acting, BusinessesError, Roles, add_member, add_owner, away_until, create, remove_member,
+    set_away,
+};
+use laftly_core::api::Guarded;
+use laftly_jobs::api::{JobStatus, move_to};
+use laftly_ops::api::Actor;
+use laftly_picks::api::{
+    ConfirmSettings, HOLD_END_TEMPLATE, TimeRefusal, WindowRules, hold_pick, notice_sent,
+};
 use serde_json::Value;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -54,7 +54,7 @@ async fn team(db: &mut PgConnection, at: Timestamp) -> (Uuid, [Acting; 3]) {
 
 /// A job picked at `at` (an emergency when `emergency`), waiting with one page pick of `business`.
 async fn picked(db: &mut PgConnection, (business, emergency): (Uuid, bool), at: Timestamp) -> Uuid {
-    let job = askhava_jobs::api::create(db, at, emergency, Actor::System).await;
+    let job = laftly_jobs::api::create(db, at, emergency, Actor::System).await;
     let job = job.expect("job");
     for step in [
         (JobStatus::Intake, JobStatus::Open),
@@ -97,7 +97,7 @@ async fn audit_rows(pool: &PgPool, business: Uuid) -> i64 {
 /// BIZ-034, BIZ-023, D-285: the owner and a "Confirm and billing" member store the end, each with
 /// one audit row; a "Cards and quotes" member, a removed member, another business's member and
 /// an end not ahead are refused and store nothing; the end reads none once past.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn biz_034_set_away_stores_the_end_for_the_roles_that_may(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let at = az(10, 8, 0);
@@ -148,7 +148,7 @@ async fn biz_034_set_away_stores_the_end_for_the_roles_that_may(pool: PgPool) {
 /// BIZ-034, PICK-043, PICK-045, D-285: away until 10 a.m., a pick sent at 9 starts its 4 business
 /// hours at 10 (ends 2 p.m.), marked `away_delayed`, so its HOLD is refused and nothing moves; an
 /// emergency pick sent while away never waits; a pick sent after away ended starts at its send.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn biz_034_a_pick_sent_while_away_starts_when_away_ends(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (business, [owner, ..]) = team(&mut db, az(10, 7, 0)).await;
@@ -183,7 +183,7 @@ async fn biz_034_a_pick_sent_while_away_starts_when_away_ends(pool: PgPool) {
 
 /// PICK-043, D-3890: a HOLD queues one business notice with the new end in the same
 /// transaction; a refused second HOLD queues no other.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn pick_043_one_hold_notice_per_held_pick(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (business, _) = team(&mut db, az(10, 7, 0)).await;

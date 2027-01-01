@@ -1,9 +1,9 @@
-//! TD-FEE-07 property cases (FEE-009, FEE-014, FEE-048): whatever the business, the only Stripe
-//! object `payments` asks for when saving a card is an off-session, cards-only SetupIntent on that
-//! business's customer, with nothing else in the form, so no flow can charge anyone there; and
-//! every payment method type but `card` is refused, bank debits included (D-073). The database
-//! and route cases are `tests/integration/tests/setup_intent.rs` and
+//! Property tests: saving a card can never charge anyone, and only a card can be saved.
+//!
+//! The one Stripe object asked for belongs to the business and has nothing else in its form. The
+//! route cases are in `tests/integration/tests/setup_intent.rs` and
 //! `tests/security/tests/no_homeowner_charge.rs`.
+//! Requirements: FEE-009, FEE-014, FEE-048, TD-FEE-07.
 
 use proptest::prelude::*;
 

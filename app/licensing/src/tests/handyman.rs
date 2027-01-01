@@ -1,7 +1,9 @@
-//! The handyman limits (TD-LIC-08, TD-LIC-09, TD-LIC-10; AI-012, LIC-019 to LIC-025, LIC-036):
-//! every worked example in `docs/catalog/worked_examples.yaml` through `check_quote`, the
-//! certification box, the card line, the gas list against the catalog file, the request-text
-//! blocks and the two-jobs case that shows no split-job check exists (LIC-023, D-2407). Every business, address and price is fake.
+//! Tests the limits on handymen, with every worked example in `docs/catalog/worked_examples.yaml`.
+//!
+//! One case shows that two jobs are never added together. Every business, address and price is
+//! fake.
+//! Test design: TD-LIC-08, TD-LIC-09, TD-LIC-10.
+//! Requirements: AI-012, LIC-019, LIC-020, LIC-021, LIC-022, LIC-023, LIC-024, LIC-025, LIC-036.
 
 use std::collections::BTreeMap;
 
@@ -64,7 +66,7 @@ fn price(quote: &BTreeMap<String, String>) -> QuotePrice {
 }
 
 fn submission(example: &Example, certified: bool) -> QuoteSubmission {
-    let catalog = askhava_catalog::api::parse(CATEGORIES).expect("catalog parses");
+    let catalog = laftly_catalog::api::parse(CATEGORIES).expect("catalog parses");
     let def = catalog
         .categories
         .iter()
@@ -294,6 +296,51 @@ fn request_text_alone_blocks_smoke_sprinkler_and_permit_work() {
     }
 }
 
+/// TD-LIC-09 (LIC-022, D-2637, L-1996): the text alone can name the permit work.
+#[test]
+fn water_heater_replacement_blocks_even_with_only_a_repair_candidate() {
+    let repair = ["door repair".to_owned()];
+    for text in [
+        "Water heater replacement and a door repair",
+        "Replace my water heater",
+        "Replace my broken water heater",
+        "Installing a new electric water-heater",
+        "The old hot water heater needs to be replaced",
+        "I need a new tankless water heater",
+        "Cambiar el calentador de agua",
+        "Instalar un calentador de agua eléctrico",
+        "Reemplazo del calentador de agua",
+        "Necesito un calentador de agua nuevo",
+        "El calentador de agua necesita reemplazo",
+    ] {
+        assert_eq!(
+            never_handyman(&request(text, &repair)),
+            Some(NeverHandyman::PermitType),
+            "{text}"
+        );
+    }
+    for text in [
+        "Water heater repair",
+        "Repair a water heater installed last year",
+        "Inspect my water heater replaced two years ago",
+        "Inspect and flush the water heater",
+        "Inspect my new water heater",
+        "New water heater inspection",
+        "Replace the water heater heating element",
+        "Replace my water heater thermostat",
+        "I need water heater replacement parts",
+        "Replace a door near the water heater",
+        "Reparar el calentador de agua",
+        "Cambiar la válvula del calentador de agua",
+    ] {
+        assert_eq!(never_handyman(&request(text, &repair)), None, "{text}");
+    }
+    assert_eq!(
+        never_handyman(&request("replace my gas water heater", &repair)),
+        Some(NeverHandyman::Gas)
+    );
+}
+
 /// TD-LIC-09 (AI-012, LIC-021, LIC-022, D-2637, D-7416; L-1999): a hyphen or other dash between
 /// two words reads as a space, so a hyphenated gas, smoke-alarm, sprinkler or re-roof wording
 /// blocks a handyman as its spaced form does; a lawn sprinkler head still does not.
@@ -399,4 +446,114 @@ fn each_handyman_job_is_judged_only_by_its_own_price() {
         check_quote(&handyman_quote(QuotePrice::Fixed(100_000), true)),
         Err(QuoteRefusal::OverHandymanLimit)
     );
+}
+
+/// TD-LIC-09, D-7425, L-1999: fold the catalog, request and candidates alike
+/// before testing whole words. An accent inside a word never splits it.
+#[test]
+fn equivalent_spellings_keep_handyman_exclusions_and_word_boundaries() {
+    let phrases = parse_gas("decision: D-157\nen: []\nes: [PÍLOTO]\n").expect("keyword");
+    assert_eq!(phrases, vec![vec!["piloto".to_owned()]]);
+    for (text, expected) in [
+        ("piloto", Some(NeverHandyman::Gas)),
+        ("PÍLOTO", Some(NeverHandyman::Gas)),
+        ("pi\u{301}loto", Some(NeverHandyman::Gas)),
+        ("won’t light", Some(NeverHandyman::Gas)),
+        (
+            "ＳＭＯＫＥ‑ＤＥＴＥＣＴＯＲ",
+            Some(NeverHandyman::SmokeAlarm),
+        ),
+        ("gas\u{301}ket", None),
+        ("gásket", None),
+        ("lawn sprinkler", None),
+    ] {
+        assert_eq!(never_handyman(&request(text, &[])), expected, "{text}");
+        let candidate = [text.to_owned()];
+        assert_eq!(never_handyman(&request("", &candidate)), expected, "{text}");
+    }
+    for adjective in ["eléctrico", "ele\u{301}ctrico", "electrico"] {
+        let text = format!("El calentador de agua {adjective} necesita reemplazo");
+        assert_eq!(
+            never_handyman(&request(&text, &[])),
+            Some(NeverHandyman::PermitType),
+            "{text}"
+        );
+    }
+}
+
+/// D-7416, L-1999: keep both readings of an invisible word boundary.
+#[test]
+fn invisible_separators_preserve_joined_and_spaced_exclusions() {
+    for mark in ['\u{ad}', '\u{200b}'] {
+        for (text, reason) in [
+            (format!("gas{mark}line"), NeverHandyman::Gas),
+            (format!("ga{mark}s"), NeverHandyman::Gas),
+            (format!("fire{mark}sprinkler"), NeverHandyman::Sprinkler),
+            (format!("smoke{mark}alarm"), NeverHandyman::SmokeAlarm),
+            (format!("panel{mark}upgrade"), NeverHandyman::PermitType),
+        ] {
+            assert_eq!(never_handyman(&request(&text, &[])), Some(reason));
+            assert_eq!(never_handyman(&request("", &[text])), Some(reason));
+        }
+    }
+}
+
+/// LIC-022: installation history alone does not turn a repair into a new installation.
+#[test]
+fn distinguish_previous_installations_and_unrelated_units_from_new_work() {
+    let repair = ["door repair".to_owned()];
+    for text in [
+        "Water heater installed last summer is leaking",
+        "Water heater replaced yesterday needs inspection",
+        "Water heater installed previously needs service",
+        "Water heater replaced two years ago is leaking",
+        "Fix a water heater installed by the previous owner",
+        "Service the water heater replaced under warranty",
+        "Flush a water heater installed by my plumber",
+        "New water heater repair",
+        "New water heater flush",
+        "Replace the water filter",
+        "Cambiar el calentador de piscina",
+        "Reparar el calentador en casa",
+        "Water heater",
+    ] {
+        assert_eq!(never_handyman(&request(text, &repair)), None, "{text}");
+    }
+    for text in [
+        "Water heaters need replacing",
+        "Need a water heater installed",
+        "I want a new water heater",
+        "Quiero un nuevo calentador de agua",
+        "Necesito calentadores de agua nuevos",
+        "Door repair and water heater installation",
+    ] {
+        assert_eq!(
+            never_handyman(&request(text, &repair)),
+            Some(NeverHandyman::PermitType),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn fixed_rules_keep_priority_and_distinguish_exact_job_types() {
+    let candidates = ["fence panel".to_owned(), "RE-ROOF".to_owned()];
+    for _ in 0..2 {
+        assert_eq!(
+            never_handyman(&request("fence panel", &candidates[..1])),
+            None
+        );
+        assert_eq!(
+            never_handyman(&request("fence panel", &candidates)),
+            Some(NeverHandyman::PermitType)
+        );
+        assert_eq!(
+            never_handyman(&request("Removing a wall", &[])),
+            Some(NeverHandyman::PermitType)
+        );
+        assert_eq!(
+            never_handyman(&request("fire sprinklers and smoke-detectors", &candidates)),
+            Some(NeverHandyman::SmokeAlarm)
+        );
+    }
 }

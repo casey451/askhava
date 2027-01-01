@@ -1,0 +1,222 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT shown_number AS \"shown_number!\", business_id, withdrawn_at IS NOT NULL AS \"withdrawn!\", unavailable_at IS NOT NULL AS \"unavailable!\", format, amount_cents, low_cents, high_cents, tier_names, tier_cents, period, setup_cents, hourly_rate_cents, hours_low, hours_high, confirm_on_site, earliest_visit AS \"visit?: jiff_sqlx::Date\", visit_part FROM quotes.quote WHERE job_id = $1 AND confirmed ORDER BY shown_number",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "shown_number!",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "quotes.quote",
+            "name": "shown_number"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "business_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "quotes.quote",
+            "name": "business_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "withdrawn!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "unavailable!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "format",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "quotes.quote",
+            "name": "format"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "amount_cents",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "quotes.quote",
+            "name": "amount_cents"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "low_cents",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "quotes.quote",
+            "name": "low_cents"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "high_cents",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "quotes.quote",
+            "name": "high_cents"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "tier_names",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "quotes.quote",
+            "name": "tier_names"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "tier_cents",
+        "type_info": "Int8Array",
+        "origin": {
+          "Table": {
+            "table": "quotes.quote",
+            "name": "tier_cents"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "period",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "quotes.quote",
+            "name": "period"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "setup_cents",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "quotes.quote",
+            "name": "setup_cents"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "hourly_rate_cents",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "quotes.quote",
+            "name": "hourly_rate_cents"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "hours_low",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "quotes.quote",
+            "name": "hours_low"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "hours_high",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "quotes.quote",
+            "name": "hours_high"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "confirm_on_site",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "quotes.quote",
+            "name": "confirm_on_site"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "visit?: jiff_sqlx::Date",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "quotes.quote",
+            "name": "earliest_visit"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "visit_part",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "quotes.quote",
+            "name": "visit_part"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      false,
+      null,
+      null,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "67ee46cc68ba339eb5d4d5a63b496a8d0786baeb09811b9fd47f88cd788c3e25"
+}

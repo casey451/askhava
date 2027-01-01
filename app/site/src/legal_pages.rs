@@ -1,30 +1,26 @@
-//! The legal pages and the two data pages (T221; WEB-014, TERMS-021, TERMS-023, AI-018, D-3144,
-//! D-3155, D-3844, D-3878).
+//! The terms, privacy and texting-terms pages, and the two "your data" pages.
 //!
-//! [`legal_routes`] serves `/terms` (the homeowner terms, then the business terms, each its own
-//! section with its anchor and version line), `/privacy` and `/sms-terms` from the drafts in
-//! `docs/legal/`, compiled in with `include_str!` by literal path (a missing document fails the
-//! build) and rendered once from Markdown with `pulldown-cmark` when the router is built; raw HTML
-//! in a draft is shown as text (SEC-011). [`accessibility_statement`] renders T115's statement
-//! the same way. `/your-data` and `/business-data`, with their Spanish pages under `/es/`, are
-//! written in their templates; they show AI-018's switched-off sentence while
-//! `intake::api::ai_on` is false. Every page extends `templates/site_layout.html` (WORD-002 footer)
-//! and sets `banner_shown` first (WEB-007). GET only; nothing is written.
+//! The legal text is compiled in from `docs/legal/`, so a missing document fails the build and
+//! there is never a second copy. The data pages are written in their templates and say so while the
+//! AI is switched off.
+//! Never break: raw HTML in a legal draft is shown as text, never run. The texts are drafts until a
+//! lawyer has reviewed them.
+//! Requirements: WEB-007, WEB-014, TERMS-021, TERMS-023, AI-018, SEC-011, WORD-002.
 
 use std::sync::Arc;
 
 use askama::Template;
-use askhava_core::api::Environment;
 use axum::Router;
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
+use laftly_core::api::Environment;
 use pulldown_cmark::{CowStr, Event, HeadingLevel, Options, Parser, Tag, TagEnd, html};
 use sqlx::PgPool;
 
-use crate::routes::banner_shown;
+use crate::routes::{banner_and_ai, banner_shown};
 
-/// Both terms documents on one page (D-3144).
+/// Both terms documents on one page.
 pub const TERMS_PATH: &str = "/terms";
 /// The privacy policy (WEB-014).
 pub const PRIVACY_PATH: &str = "/privacy";
@@ -32,11 +28,11 @@ pub const PRIVACY_PATH: &str = "/privacy";
 pub const SMS_TERMS_PATH: &str = "/sms-terms";
 /// The homeowner data page (TERMS-023).
 pub const YOUR_DATA_PATH: &str = "/your-data";
-/// The Spanish homeowner data page (TERMS-023, D-3844).
+/// The Spanish homeowner data page (TERMS-023).
 pub const ES_YOUR_DATA_PATH: &str = "/es/your-data";
 /// The business data page (TERMS-021).
 pub const BUSINESS_DATA_PATH: &str = "/business-data";
-/// The Spanish business data page (TERMS-021, D-3844).
+/// The Spanish business data page (TERMS-021).
 pub const ES_BUSINESS_DATA_PATH: &str = "/es/business-data";
 
 /// One drafted legal document, rendered: its title, draft note, version line and HTML body.
@@ -231,7 +227,7 @@ impl TableAsList {
     }
 }
 
-/// D-3155: the accessibility statement for T115's `/accessibility` page, rendered as the legal
+/// The accessibility statement for `/accessibility` page, rendered as the legal
 /// pages are.
 #[must_use]
 pub fn accessibility_statement() -> LegalDoc {
@@ -239,7 +235,7 @@ pub fn accessibility_statement() -> LegalDoc {
     LegalDoc::render("accessibility-statement", source, 0)
 }
 
-/// The three legal pages' documents, rendered once (WEB-014, D-3144).
+/// The three legal pages' documents, rendered once (WEB-014).
 struct Docs {
     terms: [LegalDoc; 2],
     privacy: LegalDoc,
@@ -262,7 +258,7 @@ impl Docs {
         }
     }
 
-    /// `/terms`: one page titled "Terms", the homeowner terms first (D-3144).
+    /// `/terms`: one page titled "Terms", the homeowner terms first.
     fn terms(&self) -> (&str, &[LegalDoc]) {
         ("Terms", self.terms.as_slice())
     }
@@ -276,7 +272,7 @@ impl Docs {
     }
 }
 
-/// A page of drafted legal documents (WEB-014, D-3144).
+/// A page of drafted legal documents (WEB-014).
 #[derive(Template)]
 #[template(path = "legal.html")]
 struct LegalPage<'a> {
@@ -350,8 +346,7 @@ async fn data_html(
     page: DataPage,
     es: bool,
 ) -> Result<String, askama::Error> {
-    let banner_shown = banner_shown(pool).await;
-    let ai_on = ai_on(pool, env).await;
+    let (banner_shown, ai_on) = banner_and_ai(pool, env).await;
     match page {
         DataPage::Homeowner => YourDataPage {
             banner_shown,
@@ -366,19 +361,6 @@ async fn data_html(
         }
         .render(),
     }
-}
-
-/// AI-018: whether the AI switch is on; a failed read shows the switched-off wording and logs one
-/// warning with no values (R5).
-async fn ai_on(pool: &PgPool, env: Environment) -> bool {
-    let read = match pool.acquire().await {
-        Ok(mut db) => askhava_intake::api::ai_on(&mut db, env).await.ok(),
-        Err(_) => None,
-    };
-    read.unwrap_or_else(|| {
-        tracing::warn!("AI switch read failed; the page shows the switched-off wording");
-        false
-    })
 }
 
 /// A rendered page, or a bare 500 that names nothing (R4, R5).
@@ -473,7 +455,7 @@ mod tests {
         }
     }
 
-    /// TD-WEB-01 (WEB-014, D-3144): /terms holds the homeowner terms, then the business terms,
+    /// TD-WEB-01 (WEB-014): /terms holds the homeowner terms, then the business terms,
     /// each its own section with its anchor, heading, draft note and version line; section
     /// headings sit below the document's.
     #[test]
@@ -498,6 +480,8 @@ mod tests {
             html.matches("<p class=\"legal-version\">Version ").count(),
             2
         );
+        let draft = "Draft prepared with AI research; not reviewed by a lawyer.";
+        assert_eq!(html.matches(draft).count(), 2, "one draft note each");
         assert!(html.contains("<h2>Laftly Homeowner Terms</h2>"));
         assert!(html.contains("<h3>1. What Laftly is</h3>"));
         assert!(!html.contains("<h1>Laftly"));
@@ -530,7 +514,7 @@ mod tests {
         assert!(docs.privacy.body.as_str().contains(AI_OFF));
     }
 
-    /// SEC-011, D-3155: raw HTML in a draft is shown as text; the accessibility statement renders.
+    /// SEC-011: raw HTML in a draft is shown as text; the accessibility statement renders.
     #[test]
     fn raw_html_is_text_and_the_statement_renders() {
         let doc = LegalDoc::render(

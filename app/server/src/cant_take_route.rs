@@ -1,33 +1,14 @@
-//! The served "Can't take it" page and button (PICK-050, SEC-019, SEC-026, SEC-009, SEC-034,
-//! SEC-042, SEC-048, A11Y-007; T472, D-3750, D-3883).
+//! Serves the "Can't take it" page, where a picked business gives the job back.
 //!
-//! [`routes`] (or [`routes_at`] on a given clock) serves `GET` and `POST` [`CANT_TAKE_ROUTE`], the address the Confirm page and the
-//! pick notice link to (`picks::api::cant_take_link`); `build_router` merges it beside the
-//! business portal under the same business session. Each request first reads the person with
-//! `portals::api::business_principal`: no business person gets `portals::api::signed_out` (a 401
-//! linking to the sign-in). The `GET` renders `portals::api::cant_take_page` with the job's number
-//! and the session's CSRF token for the owner or a "Confirm and billing" member of the picked
-//! business while the pick waits for its Confirm, in a transaction it rolls back, so it changes
-//! nothing (SEC-026). The `POST` (CSRF form check and the cross-site refusal, SEC-009, SEC-042)
-//! runs `portals::api::cant_take_pick` in one transaction and answers 303 to the portal home.
-//! Every other case (another business's pick, a cards-only member, a pick no longer waiting, an
-//! unknown or malformed ID) is the one not-found answer with an `authz_denied` event, and its
-//! `POST` changes nothing (SEC-019, SEC-048). Every response is `no-store` (SEC-034). The page
-//! links `/static/portals/forms.css` (T301, D-3700) for its contrast (A11Y-007).
+//! The confirm page and the pick email link here. Opening the page changes nothing; pressing the
+//! button ends the pick, so the homeowner's next choice can go ahead. Only the owner or a "Confirm
+//! and billing" member of the picked business may press it, while the pick still waits. Every other
+//! case is the same not-found page.
+//! Requirements: A11Y-007, PICK-050, SEC-009, SEC-019, SEC-026, SEC-034, SEC-042, SEC-048.
 
 use std::sync::Arc;
 
 use crate::business_portal::not_found;
-use askhava_core::api::{Clock, SystemClock};
-use askhava_jobs::api::job_number;
-use askhava_picks::api::cant_take_job;
-use askhava_portals::api::RequestSite as Site;
-use askhava_portals::api::{
-    BUSINESS_HOME_ROUTE, BusinessPrincipal, ButtonForm, CookieJar, CsrfForm, Need, SESSION_COOKIE,
-    SecurityEvent, SecurityEventKind, WebSecurity, admit_security_event, business_principal,
-    cant_take_page, cant_take_pick, csrf_token, no_store, note_request_site, record_security_event,
-    refuse_cross_site, signed_out,
-};
 use axum::Router;
 use axum::extract::{Extension, FromRef, Path, State};
 use axum::http::StatusCode;
@@ -35,10 +16,20 @@ use axum::http::header::{HeaderValue, LOCATION};
 use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
+use laftly_core::api::{Clock, SystemClock};
+use laftly_jobs::api::job_number;
+use laftly_picks::api::cant_take_job;
+use laftly_portals::api::RequestSite as Site;
+use laftly_portals::api::{
+    BUSINESS_HOME_ROUTE, BusinessPrincipal, ButtonForm, CookieJar, CsrfForm, Need, Refusal,
+    SESSION_COOKIE, SecurityEventKind, WebSecurity, business_principal, cant_take_page,
+    cant_take_pick, csrf_token, no_store, note_request_site, record_refusal, refuse_cross_site,
+    signed_out,
+};
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 
-/// PICK-050, D-3024: the "Can't take it" page and button of one pick.
+/// PICK-050: the "Can't take it" page and button of one pick.
 pub const CANT_TAKE_ROUTE: &str = "/b/picks/{pick}/cant-take";
 
 /// The route's state.
@@ -55,13 +46,13 @@ impl FromRef<Served> for WebSecurity {
     }
 }
 
-/// PICK-050, SEC-026, SEC-034, SEC-042: `GET` and `POST` [`CANT_TAKE_ROUTE`] over `pool`, behind
-/// `no-store` and the cross-site refusal, timed by the system clock.
+/// `GET` and `POST` [`CANT_TAKE_ROUTE`] over `pool`, behind `no-store` and the cross-site refusal,
+/// timed by the system clock (PICK-050, SEC-026, SEC-034, SEC-042).
 pub fn routes(pool: PgPool) -> Router {
     routes_at(pool, Arc::new(SystemClock))
 }
 
-/// [`routes`] timed by `clock` (D-5836, D-6837): the router's clock, so a press after the test
+/// [`routes`] timed by `clock`: the router's clock, so a press after the test
 /// clock moved forward never ends a pick before it was made.
 pub fn routes_at(pool: PgPool, clock: Arc<dyn Clock>) -> Router {
     let security = WebSecurity::new(pool.clone(), Arc::clone(&clock));
@@ -78,7 +69,7 @@ pub fn routes_at(pool: PgPool, clock: Arc<dyn Clock>) -> Router {
         .layer(from_fn_with_state(security, refuse_cross_site))
 }
 
-/// A failed read or render: a bare 500, logged once here without values (R5).
+/// A failed read or render: a bare 500, logged once here without values.
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "can't take page failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
@@ -87,34 +78,24 @@ fn failed(what: &'static str) -> Response {
 /// SEC-048: records an `authz_denied` event for `site` with `actor`, under the per-client cap; a
 /// failure to record is logged once and never changes the answer.
 async fn denied_event(served: &Served, site: Site, actor: Option<Uuid>) {
-    let now = served.clock.now();
-    let kind = SecurityEventKind::AuthzDenied;
-    if !admit_security_event(kind, site.client, CANT_TAKE_ROUTE, now) {
-        return;
-    }
-    let event = SecurityEvent {
-        kind,
-        route: CANT_TAKE_ROUTE,
+    let refusal = Refusal {
+        kind: SecurityEventKind::AuthzDenied,
+        route: CANT_TAKE_ROUTE.to_owned(),
         request_id: site.request_id,
+        client: site.client,
         actor_ref: actor,
     };
-    let recorded = match served.pool.acquire().await {
-        Ok(mut db) => record_security_event(&mut db, &event, now).await.is_ok(),
-        Err(_) => false,
-    };
-    if !recorded {
-        tracing::error!(route = CANT_TAKE_ROUTE, "security event not recorded");
-    }
+    record_refusal(&served.pool, refusal, served.clock.now()).await;
 }
 
-/// SEC-019, SEC-048: the one not-found answer for `who`, recorded as an `authz_denied` event.
+/// The one not-found answer for `who`, recorded as an `authz_denied` event (SEC-019, SEC-048).
 async fn denied(served: &Served, site: Site, who: &BusinessPrincipal) -> Response {
     denied_event(served, site, Some(who.member())).await;
     not_found()
 }
 
-/// SEC-004, SEC-024: the signed-in business person, else the answer to send: a session that is
-/// not a current business member's is recorded as an `authz_denied` event.
+/// The signed-in business person, else the answer to send: a session that is not a current business
+/// member's is recorded as an `authz_denied` event (SEC-004, SEC-024).
 async fn signed_in(
     served: &Served,
     site: Site,
@@ -136,9 +117,9 @@ async fn signed_in(
     }
 }
 
-/// PICK-050, SEC-019: the job number of `pick` while it waits for the Confirm of `who`'s
-/// business and `who` is its owner or a "Confirm and billing" member, else `None`; read in a
-/// transaction that is rolled back, so nothing changes (SEC-026).
+/// The job number of `pick` while it waits for the Confirm of `who`'s business and `who` is its
+/// owner or a "Confirm and billing" member, else `None`; read in a transaction that is rolled back,
+/// so nothing changes (SEC-026, PICK-050, SEC-019).
 async fn waiting_number(
     served: &Served,
     who: &BusinessPrincipal,

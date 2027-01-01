@@ -1,7 +1,7 @@
 //! TD-SEC-42 (T286, D-1870; FEE-037): with the clock paused, `build_router`'s whole-request time
 //! limit answers a never-answering handler and a stalled body 503 with `Retry-After`, the SEC-012
 //! headers, `no-store` and the request ID; a handler just inside the limit is untouched; a bad
-//! `ASKHAVA_REQUEST_TIMEOUT_SECS` stops start-up naming the key only; a Confirm press cut while its
+//! `LAFTLY_REQUEST_TIMEOUT_SECS` stops start-up naming the key only; a Confirm press cut while its
 //! Stripe call is in flight leaves its attempt `sent`, and a later press charges nothing until
 //! Stripe says the first failed. Fake data only.
 
@@ -11,20 +11,20 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-use askhava_adapters::api::PaymentsAdapter;
-use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, IntentMetadata, PaymentIntent};
-use askhava_core::api::Settings;
-use askhava_payments::api::{BusinessId, ChargeOutcome, IntentStripe, PickNow, Press};
-use askhava_payments::api::{
-    FeeJob, FeeMode, FeeQuote, PeriodJob, RecurringCap, Service, VisitTier, confirm_and_pay,
-    ensure_customer, fee_at_pick, fix_fee_at_pick,
-};
-use askhava_server::request_timeout::RequestTimeout;
-use askhava_server::{Hooks, build_router};
 use axum::Router;
 use axum::body::{Body, Bytes};
 use axum::http::{HeaderMap, Request, StatusCode};
 use axum::routing::{get, post};
+use laftly_adapters::api::PaymentsAdapter;
+use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, IntentMetadata, PaymentIntent};
+use laftly_core::api::Settings;
+use laftly_payments::api::{BusinessId, ChargeOutcome, IntentStripe, PickNow, Press};
+use laftly_payments::api::{
+    FeeJob, FeeMode, FeeQuote, PeriodJob, RecurringCap, Service, VisitTier, confirm_and_pay,
+    ensure_customer, fee_at_pick, fix_fee_at_pick,
+};
+use laftly_server::request_timeout::RequestTimeout;
+use laftly_server::{Hooks, build_router};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
@@ -34,12 +34,12 @@ use tokio::sync::Notify;
 use tokio::time::Instant;
 use tower::ServiceExt;
 
-const KEY: &str = "ASKHAVA_REQUEST_TIMEOUT_SECS";
+const KEY: &str = "LAFTLY_REQUEST_TIMEOUT_SECS";
 
 fn settings(timeout: Option<&str>) -> Result<Settings, String> {
     let mut pairs = vec![
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
     ];
     pairs.extend(timeout.map(|t| (KEY, t)));
     Settings::from_pairs(pairs.into_iter().map(|(k, v)| (k.to_owned(), v.to_owned())))
@@ -295,7 +295,7 @@ async fn pressed(pool: &PgPool, stripe: &StalledStripe, n: u128) -> ChargeOutcom
 /// TD-SEC-42 (FEE-037): a Confirm press cut at the limit during its Stripe call leaves its
 /// attempt `sent`; a second press asks Stripe and charges nothing while the first may still go
 /// through, and only Stripe saying it failed lets the next try confirm.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_42_a_press_cut_in_flight_never_charges_twice(pool: PgPool) {
     let stripe = Arc::new(StalledStripe {
         in_flight: Notify::new(),

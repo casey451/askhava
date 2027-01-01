@@ -1,21 +1,11 @@
-//! Database measurements, numbers only: statements run and pool-acquire waits (D-3292, D-3298).
+//! Counts database statements and measures waits for a connection, in numbers only.
 //!
-//! sqlx 0.9 reports each executed statement as an event on the target `sqlx::query` (statement
-//! logging is on by default at DEBUG; `db::app_pool` sets it explicitly) and each pool acquire on
-//! `sqlx::pool::acquire` with the field `acquired_after_secs` (turned on by
-//! `acquire_time_level`). An acquire slower than `acquire_slow_threshold` emits only sqlx's
-//! "exceeded slow threshold" event, so both acquire events count. [`MetricsLayer`] reads the
-//! event's target and that one float, and nothing else: never the SQL text in `db.statement` or
-//! `summary`, a bind value or the database URL (SEC-001, PRIV-016). The JSON log never sees a
-//! `sqlx::query` event (`logging::subscriber` gives it its own per-layer filter, which drops the
-//! target at every level, since a slow statement arrives at WARN with the full SQL text).
-//!
-//! The counters only grow. A reader (the test-control route `GET /__test/perf/db`, the route
-//! benchmark, the war games) takes two [`DbSnapshot`]s and subtracts: the statement difference
-//! with one request in flight is that request's queries, and the bucket differences give a
-//! nearest-rank p95 of the acquire wait. The maximum is since the process started. sqlx emits no
-//! event for an acquire that times out, so timeouts are not counted here; the benchmark's error
-//! rate covers them. Nothing here changes how a request behaves.
+//! [`MetricsLayer`] listens to sqlx's own log events and reads the event's name and one number. It
+//! never reads the SQL text, a value or the database address; keep it that way. The counters only
+//! grow. A reader takes two [`DbSnapshot`]s and subtracts, which gives the queries of one request
+//! and the spread of waits. A wait that times out is not counted, because sqlx reports none.
+//! Nothing here changes how a request behaves.
+//! Requirements: PRIV-016, SEC-001.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
@@ -35,7 +25,7 @@ pub(crate) const ACQUIRE_TARGET: &str = "sqlx::pool::acquire";
 /// The one field read from an acquire event.
 const WAIT_FIELD: &str = "acquired_after_secs";
 /// Upper bounds of the wait buckets in microseconds, log-scale from 0.1 ms to 5 s; one more
-/// bucket holds every wait above the last bound (D-3298).
+/// bucket holds every wait above the last bound.
 pub const WAIT_BUCKETS_US: [u64; 15] = [
     100, 250, 500, 1_000, 2_500, 5_000, 10_000, 25_000, 50_000, 100_000, 250_000, 500_000,
     1_000_000, 2_500_000, 5_000_000,
@@ -45,7 +35,7 @@ const BUCKETS: usize = WAIT_BUCKETS_US.len() + 1;
 static GLOBAL: LazyLock<Arc<DbMetrics>> = LazyLock::new(|| Arc::new(DbMetrics::new()));
 
 /// The process's own counters: the ones `logging::init` installs, `db::app_pool` registers its
-/// pool with and `GET /__test/perf/db` reads (D-3292).
+/// pool with and `GET /__test/perf/db` reads.
 #[must_use]
 pub fn global() -> Arc<DbMetrics> {
     Arc::clone(&GLOBAL)
@@ -55,11 +45,17 @@ pub fn global() -> Arc<DbMetrics> {
 #[derive(Debug, Default)]
 pub struct DbMetrics {
     statements: AtomicU64,
-    acquires: AtomicU64,
-    wait_sum_us: AtomicU64,
-    wait_max_us: AtomicU64,
-    buckets: [AtomicU64; BUCKETS],
+    waits: Mutex<AcquireStats>,
     pool: Mutex<Option<PgPool>>,
+}
+
+/// Copy all wait counters together so a snapshot cannot split one acquire across intervals.
+#[derive(Debug, Clone, Copy, Default)]
+struct AcquireStats {
+    acquires: u64,
+    wait_sum_us: u64,
+    wait_max_us: u64,
+    buckets: [u64; BUCKETS],
 }
 
 /// One reading of [`DbMetrics`]: numbers only (SEC-001, PRIV-016).
@@ -121,21 +117,19 @@ impl DbMetrics {
         }
     }
 
-    /// Reads every counter and the registered pool (D-3292).
+    /// Reads every counter and the registered pool.
     #[must_use]
     pub fn snapshot(&self) -> DbSnapshot {
+        let waits = *self.waits.lock().unwrap_or_else(PoisonError::into_inner);
         let bounds = WAIT_BUCKETS_US.iter().copied().map(Some).chain([None]);
         DbSnapshot {
             statements: self.statements.load(Ordering::Relaxed),
-            acquires: self.acquires.load(Ordering::Relaxed),
-            wait_sum_us: self.wait_sum_us.load(Ordering::Relaxed),
-            wait_max_us: self.wait_max_us.load(Ordering::Relaxed),
+            acquires: waits.acquires,
+            wait_sum_us: waits.wait_sum_us,
+            wait_max_us: waits.wait_max_us,
             buckets: bounds
-                .zip(&self.buckets)
-                .map(|(le_us, count)| WaitBucket {
-                    le_us,
-                    count: count.load(Ordering::Relaxed),
-                })
+                .zip(waits.buckets)
+                .map(|(le_us, count)| WaitBucket { le_us, count })
                 .collect(),
             pool: self.pool_snapshot(),
             acquire_timeouts: "not exposed",
@@ -157,10 +151,12 @@ impl DbMetrics {
 
     fn record_acquire(&self, wait_secs: f64) {
         let wait_us = micros(wait_secs);
-        self.acquires.fetch_add(1, Ordering::Relaxed);
-        self.wait_sum_us.fetch_add(wait_us, Ordering::Relaxed);
-        self.wait_max_us.fetch_max(wait_us, Ordering::Relaxed);
-        self.buckets[bucket_of(wait_us)].fetch_add(1, Ordering::Relaxed);
+        let bucket = bucket_of(wait_us);
+        let mut waits = self.waits.lock().unwrap_or_else(PoisonError::into_inner);
+        waits.acquires = waits.acquires.wrapping_add(1);
+        waits.wait_sum_us = waits.wait_sum_us.wrapping_add(wait_us);
+        waits.wait_max_us = waits.wait_max_us.max(wait_us);
+        waits.buckets[bucket] = waits.buckets[bucket].wrapping_add(1);
     }
 }
 
@@ -179,7 +175,7 @@ fn bucket_of(wait_us: u64) -> usize {
         .unwrap_or(WAIT_BUCKETS_US.len())
 }
 
-/// The tracing layer that counts sqlx's statement and acquire events (D-3292, D-3298).
+/// The tracing layer that counts sqlx's statement and acquire events.
 /// It stores and logs nothing but numbers (SEC-001, PRIV-016).
 #[derive(Debug, Clone)]
 pub struct MetricsLayer {
@@ -213,4 +209,43 @@ impl Visit for WaitVisitor {
     }
 
     fn record_debug(&mut self, _field: &Field, _value: &dyn std::fmt::Debug) {}
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Barrier;
+    use std::thread;
+
+    use super::DbMetrics;
+
+    /// A snapshot must never see just part of a one-millisecond acquire.
+    #[test]
+    fn concurrent_acquire_snapshots_keep_counts_and_waits_together() {
+        let metrics = DbMetrics::new();
+        let check = || {
+            let snapshot = metrics.snapshot();
+            let count = snapshot.acquires;
+            let total: u64 = snapshot.buckets.iter().map(|bucket| bucket.count).sum();
+            assert_eq!(total, count);
+            assert_eq!(snapshot.wait_sum_us, count * 1_000);
+            assert_eq!(snapshot.wait_max_us, if count == 0 { 0 } else { 1_000 });
+            count
+        };
+        assert_eq!(check(), 0);
+        let start = Barrier::new(5);
+        let write = || {
+            start.wait();
+            for _ in 0..25_000 {
+                metrics.record_acquire(0.001);
+            }
+        };
+        thread::scope(|scope| {
+            let writers = [(); 4].map(|()| scope.spawn(write));
+            start.wait();
+            while writers.iter().any(|writer| !writer.is_finished()) {
+                check();
+            }
+        });
+        assert_eq!(check(), 100_000);
+    }
 }

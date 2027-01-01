@@ -15,36 +15,6 @@ use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{
-    AdapterError, AdapterMode, Charge, CodeChannel, IdempotencyKey, IntentMetadata, PaymentIntent,
-    PaymentsAdapter, VerifyAdapter,
-};
-use askhava_businesses::api::{Checks, Event, add_owner, apply};
-use askhava_core::api::{ClientIpPolicy, Guarded, MIGRATOR, ManualClock, SystemClock};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{Answer as TextAnswer, TextIn, receive_text, record_answer};
-use askhava_jobs::api::{JobStatus, create, move_to, record_job_facts};
-use askhava_licensing::api::{
-    ClassMap, DailyCheck, Holder, Job, LicenseKind, arizona_day, check_license, import_roc_list,
-};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
-    AUTHORIZATION_TEXT, BusinessId, IntentStripe, Releasable, ReleaseError, ReleaseSink,
-    StripeAccount, StripeWebhook, accept_authorization, ensure_customer, fee_terms_in_force,
-};
-use askhava_picks::api::{HoldAsk, PagePick, page_pick};
-use askhava_portals::api::{
-    ActionKind, ActionTarget, ApprovalSecret, CodeAddress, CodeCheck, CodeFuture, CodeSent, CodeTo,
-    ConfirmCodes, ConfirmRoute, ConfirmSettings, CookieJar, PortalsError, PressCodes,
-    SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SecretAnswer, SignIn, SignInAddress, SignInMail,
-    confirm_routes_with, csrf_token, ensure_pre_session, fresh_code_needed, mint_action_link,
-    signin_post, signin_request, use_action_link,
-};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
-    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, Submitted, parse_quote,
-    send_cards, submit_quote,
-};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -53,6 +23,36 @@ use axum::routing::post;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{
+    AdapterError, AdapterMode, Charge, CodeChannel, IdempotencyKey, IntentMetadata, PaymentIntent,
+    PaymentsAdapter, VerifyAdapter,
+};
+use laftly_businesses::api::{Checks, Event, add_owner, apply};
+use laftly_core::api::{ClientIpPolicy, Guarded, MIGRATOR, ManualClock, SystemClock};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{Answer as TextAnswer, TextIn, receive_text, record_answer};
+use laftly_jobs::api::{JobStatus, create, move_to, record_job_facts};
+use laftly_licensing::api::{
+    ClassMap, DailyCheck, Holder, Job, LicenseKind, arizona_day, check_license, import_roc_list,
+};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
+    AUTHORIZATION_TEXT, BusinessId, IntentStripe, Releasable, ReleaseError, ReleaseSink,
+    StripeAccount, StripeWebhook, accept_authorization, ensure_customer, fee_terms_in_force,
+};
+use laftly_picks::api::{HoldAsk, PagePick, page_pick};
+use laftly_portals::api::{
+    ActionKind, ActionTarget, ApprovalSecret, CodeAddress, CodeCheck, CodeFuture, CodeSent, CodeTo,
+    ConfirmCodes, ConfirmRoute, ConfirmSettings, CookieJar, PortalsError, PressCodes,
+    SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SecretAnswer, SignIn, SignInAddress, SignInMail,
+    confirm_routes_with, csrf_token, ensure_pre_session, fresh_code_needed, mint_action_link,
+    signin_post, signin_request, use_action_link,
+};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
+    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, Submitted, parse_quote,
+    send_cards, submit_quote,
+};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -80,10 +80,14 @@ impl ReleaseSink for Sink {
     }
 }
 
-/// What the fake Stripe was asked: PaymentIntents opened and charges confirmed.
+/// What the fake Stripe was asked: PaymentIntents opened, for how much, and charges confirmed.
 #[derive(Default)]
 struct Counts {
+    end_during_open: Mutex<Option<(PgPool, &'static str)>>,
+    opened: Mutex<Option<PaymentIntent>>,
+    cancel_keys: Mutex<Vec<String>>,
     intents: AtomicUsize,
+    amounts: Mutex<Vec<u32>>,
     confirms: AtomicUsize,
 }
 
@@ -120,7 +124,8 @@ impl PaymentsAdapter for FakeStripe {
     }
 
     async fn fetch_payment_intent(&self, id: &str) -> Result<PaymentIntent, AdapterError> {
-        Ok(intent(id, "succeeded"))
+        let opened = self.0.opened.lock().expect("opened");
+        Ok(opened.clone().unwrap_or_else(|| intent(id, "succeeded")))
     }
 
     async fn create_refund(&self, _: &IdempotencyKey, _: &str) -> Result<String, AdapterError> {
@@ -132,12 +137,70 @@ impl IntentStripe for FakeStripe {
     async fn create_intent(
         &self,
         _: &IdempotencyKey,
-        _: &str,
-        _: u32,
+        customer: &str,
+        amount_cents: u32,
         pick: &str,
     ) -> Result<String, AdapterError> {
         self.0.intents.fetch_add(1, Ordering::SeqCst);
-        Ok(format!("pi_fake{}", pick.replace('-', "")))
+        self.0.amounts.lock().expect("lock").push(amount_cents);
+        let id = format!("pi_fake{}", pick.replace('-', ""));
+        let during = self.0.end_during_open.lock().expect("action").take();
+        if let Some((pool, state)) = during {
+            let mut opened = intent(
+                &id,
+                if state == "lost" {
+                    "requires_payment_method"
+                } else {
+                    state
+                },
+            );
+            opened.metadata.pick_id = pick.to_owned();
+            opened.customer = customer.to_owned();
+            opened.amount = i64::from(amount_cents);
+            *self.0.opened.lock().expect("opened") = Some(opened);
+            let update = sqlx::query("UPDATE picks.pick SET status='cancelled', end_reason='paused', ended_at=now() WHERE id=$1")
+                .bind(Uuid::parse_str(pick).expect("pick")).execute(&pool);
+            let changed = tokio::time::timeout(std::time::Duration::from_secs(5), update)
+                .await
+                .expect("no lock across create");
+            assert_eq!(changed.expect("end").rows_affected(), 1);
+            if state == "lost" {
+                return Err(AdapterError::OutcomeUnknown);
+            }
+        }
+        Ok(id)
+    }
+
+    async fn customer_intents(
+        &self,
+        _: &str,
+        _: Timestamp,
+    ) -> Result<Vec<laftly_adapters::api::ListedIntent>, AdapterError> {
+        let opened = self.0.opened.lock().expect("opened");
+        let Some(i) = opened.as_ref() else {
+            return Err(AdapterError::NotSent);
+        };
+        Ok(vec![laftly_adapters::api::ListedIntent {
+            id: i.id.clone(),
+            pick_id: Some(i.metadata.pick_id.clone()),
+            amount: i.amount,
+            currency: i.currency.clone(),
+            status: i.status.clone(),
+        }])
+    }
+
+    async fn cancel_intent(&self, key: &IdempotencyKey, id: &str) -> Result<(), AdapterError> {
+        let mut keys = self.0.cancel_keys.lock().expect("keys");
+        keys.push(key.as_str().to_owned());
+        if keys.len() == 1 {
+            return Err(AdapterError::OutcomeUnknown);
+        }
+        let mut opened = self.0.opened.lock().expect("opened");
+        let current = opened.as_mut().expect("intent");
+        assert_eq!(current.id, id);
+        assert_eq!(current.status, "requires_payment_method");
+        current.status = "canceled".to_owned();
+        Ok(())
     }
 
     async fn confirm_intent(
@@ -338,7 +401,9 @@ async fn press(w: &World, p: &Picked, code: Option<&str>) -> String {
         "&press={}&payment_method=pm_card_visa{code}",
         Uuid::new_v4()
     );
-    call(&w.app, (&Method::POST, ""), p, &body).await.1
+    call(&w.app, (&Method::POST, ""), p, &with_terms(body))
+        .await
+        .1
 }
 
 /// The owner's one sign-in address; the link it "emails" is kept.
@@ -378,7 +443,8 @@ async fn signed_in(pool: &PgPool, to: SignInAddress) -> CookieJar {
         .route(SIGNIN_ROUTE, post(signin_request::<OneMail>))
         .route(SIGNIN_LINK_ROUTE, post(signin_post::<OneMail>));
     let app =
-        SignIn::new(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail)).into_router(routes);
+        SignIn::new_link_only_for_tests(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail))
+            .into_router(routes);
     let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
     let asked = request(
         (&Method::POST, SIGNIN_ROUTE),
@@ -407,8 +473,15 @@ async fn signed_in(pool: &PgPool, to: SignInAddress) -> CookieJar {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x41), &key(0x42), &url).expect("vault")
+}
+
+/// A fake phone no earlier call in this program gave: a random one can come twice in one test.
+fn next_phone() -> SecretString {
+    static LAST: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = LAST.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % 10_000;
+    SecretString::from(format!("+1928555{n:04}"))
 }
 
 /// Her contact and request naming `job` (fake data).
@@ -416,10 +489,7 @@ async fn her_request(pool: &PgPool, job: Uuid) {
     let mut db = pool.acquire().await.expect("db");
     let new = NewContact {
         name: Some(SecretString::from("Dana Testperson")),
-        phone: Some(SecretString::from(format!(
-            "+1928555{:04}",
-            Uuid::new_v4().as_u128() % 10_000
-        ))),
+        phone: Some(next_phone()),
         email: None,
         address: Some(SecretString::from("100 Example Way, Lake Havasu City")),
         onsite_contact: None,
@@ -469,7 +539,7 @@ fn card(business: Uuid) -> (CardJob, CardBusiness) {
     };
     let to = CardBusiness {
         id: business,
-        status: askhava_businesses::api::AccountStatus::Active,
+        status: laftly_businesses::api::AccountStatus::Active,
         verified: true,
         towns: BTreeSet::from(["lake_havasu_city".to_owned()]),
         ticked: BTreeSet::from([("hvac_repair".to_owned(), "AC not cooling".to_owned())]),
@@ -490,7 +560,7 @@ async fn quoted(pool: &PgPool, business: Uuid) -> Uuid {
     let job = create(&mut db, now(), false, Actor::System)
         .await
         .expect("job");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let types = ["AC not cooling".to_owned()];
@@ -566,7 +636,7 @@ async fn eligible(db: &mut PgConnection, business: Uuid, now: Timestamp) {
 async fn picked(pool: &PgPool) -> Picked {
     let (secret, mailbox) = (SecretString::from(ID_SECRET), Uuid::new_v4());
     let mut db = pool.acquire().await.expect("db");
-    let business = askhava_businesses::api::create(&mut db, false, now()).await;
+    let business = laftly_businesses::api::create(&mut db, false, now()).await;
     let business = business.expect("business");
     let owner = add_owner(&mut db, business, mailbox, now())
         .await
@@ -726,7 +796,7 @@ async fn td_sec_82_quote_and_hold_links_act_by_the_link_alone(pool: PgPool) {
     let p = picked(&pool).await;
     shared(&pool, &p).await;
     let hold = Some(HoldAsk {
-        by: askhava_businesses::api::Roles::BOTH,
+        by: laftly_businesses::api::Roles::BOTH,
         emergency: false,
         held: false,
         away_delayed: false,
@@ -748,4 +818,145 @@ async fn td_sec_82_quote_and_hold_links_act_by_the_link_alone(pool: PgPool) {
         assert!(!fresh_code_needed(kind, false, true));
     }
     assert!(fresh_code_needed(ActionKind::Confirm, true, true));
+}
+
+#[path = "../../../app/server/tests/support/confirm_post.rs"]
+mod confirm_post;
+use confirm_post::with_terms;
+
+/// TD-TERMS-11, TERMS-033: the form, link, version, assent and stored digest
+/// identify the same English document. A repeated press keeps the first row.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn confirm_records_the_full_linked_business_terms_once(pool: PgPool) {
+    use sha2::{Digest, Sha256};
+
+    let p = picked(&pool).await;
+    let w = world(&pool, p.owner);
+    let text = include_str!("../../../docs/legal/business-terms.md");
+    let version = text
+        .lines()
+        .find_map(|s| s.strip_prefix("Version "))
+        .and_then(|s| s.split_whitespace().next())
+        .expect("version");
+    let digest: String = Sha256::digest(text.as_bytes())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    let line = format!("You're agreeing to business terms version {version}.");
+    let (status, shown) = page(&w, &p).await;
+    assert_eq!(status, 200);
+    assert!(shown.contains(&line));
+    assert!(shown.contains("href=\"/terms#business-terms\""));
+    assert!(shown.contains(&format!("name=\"terms_hash\" value=\"{digest}\"")));
+    let body = format!(
+        "&press={}&payment_method=pm_card_visa&terms_hash={digest}",
+        Uuid::new_v4()
+    );
+    for _ in 0..2 {
+        let (status, _) = call(&w.app, (&Method::POST, ""), &p, &body).await;
+        assert_eq!(status, 200);
+    }
+    assert_eq!(w.confirms(), 1);
+    let records: Vec<(String, String, String, String)> = sqlx::query_as(
+        "SELECT version, text_sha256, language, assent_line FROM businesses.terms_acceptance
+         WHERE pick_id = $1 AND person_id = $2 AND business_id = $3
+           AND document = 'business_terms' AND channel = 'confirm_page'",
+    )
+    .bind(p.pick)
+    .bind(p.owner)
+    .bind(p.business)
+    .fetch_all(&pool)
+    .await
+    .expect("row");
+    assert_eq!(
+        records,
+        vec![(version.to_owned(), digest, "en".to_owned(), line)]
+    );
+}
+
+/// FEE-005, FEE-016, PICK-021 (D-1871): a pick made before the fee table changed still opens and
+/// charges the amount stored at the pick. $49 stands for the old price here, because no fee today
+/// is $49. The page names no size of job, since the amount no longer stands for one.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn a_pick_at_an_old_price_opens_and_charges_its_stored_amount(pool: PgPool) {
+    let p = picked(&pool).await;
+    let w = world(&pool, p.owner);
+    let aged = sqlx::query("UPDATE payments.pick_fee SET amount_cents = 4900 WHERE pick_id = $1")
+        .bind(p.pick)
+        .execute(&pool)
+        .await;
+    assert_eq!(aged.expect("the old price").rows_affected(), 1);
+    let (status, shown) = page(&w, &p).await;
+    assert_eq!(status, 200, "{shown}");
+    assert!(
+        shown.contains("Introduction fee by job size: $49.</li>"),
+        "{shown}"
+    );
+    assert!(shown.contains(">Confirm and pay $49</button>"), "{shown}");
+    let pressed = press(&w, &p, None).await;
+    assert!(pressed.contains("\"waiting\""), "{pressed}");
+    assert_eq!(w.confirms(), 1, "charged once");
+    assert_eq!(*w.counts.amounts.lock().expect("lock"), vec![4900]);
+}
+
+/// FEE-047: the fake ends the pick while Stripe creates the intent and loses the first
+/// cancellation answer. The committed task retries under the same key without confirming.
+async fn ended_open(pool: &PgPool, state: &'static str) {
+    use laftly_payments::api::CANCEL_UNCONFIRMED_KIND;
+    let p = picked(pool).await;
+    let w = world(pool, p.owner);
+    *w.counts.end_during_open.lock().expect("action") = Some((pool.clone(), state));
+    let (status, body) = page(&w, &p).await;
+    assert_eq!(status, 200, "{body}");
+    assert!(!body.contains("_secret_"));
+    assert_eq!((w.intents(), w.confirms()), (1, 0));
+    let payloads: Vec<serde_json::Value> =
+        sqlx::query_scalar("SELECT payload FROM core.task WHERE kind=$1")
+            .bind(CANCEL_UNCONFIRMED_KIND)
+            .fetch_all(pool)
+            .await
+            .expect("queue");
+    assert_eq!(payloads, [serde_json::json!({"pick":p.pick})]);
+    let open: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM payments.pick_intent WHERE pick_id=$1 AND ended_at IS NULL",
+    )
+    .bind(p.pick)
+    .fetch_one(pool)
+    .await
+    .expect("payment status");
+    assert_eq!(open, 0);
+    let stripe = FakeStripe(Arc::clone(&w.counts));
+    let secret = SecretString::from(ID_SECRET);
+    for _ in 0..2 {
+        laftly_picks::api::run_ended_open(pool, &stripe, &secret, &payloads[0])
+            .await
+            .expect("retry");
+    }
+    let keys = w.counts.cancel_keys.lock().expect("keys");
+    if state == "processing" || state == "succeeded" {
+        assert!(keys.is_empty());
+    } else {
+        assert_eq!(keys.len(), 2);
+        assert_eq!(keys[0], keys[1]);
+    }
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn confirm_get_cancels_an_ended_unconfirmed_intent(pool: PgPool) {
+    ended_open(&pool, "requires_payment_method").await;
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn confirm_get_recovers_a_lost_create_for_an_ended_pick(pool: PgPool) {
+    ended_open(&pool, "lost").await;
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn confirm_get_does_not_cancel_a_processing_payment(pool: PgPool) {
+    ended_open(&pool, "processing").await;
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn confirm_get_does_not_cancel_a_succeeded_payment(pool: PgPool) {
+    ended_open(&pool, "succeeded").await;
 }

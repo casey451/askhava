@@ -9,25 +9,25 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_businesses::api::{Acting, Roles, add_member, add_owner, create, remove_member};
-use askhava_core::api::{ManualClock, brand};
-use askhava_portals::api::{
+use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::http::{HeaderMap, HeaderValue, Request, StatusCode, header};
+use axum::routing::get;
+use jiff::Timestamp;
+use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_businesses::api::{Acting, Roles, add_member, add_owner, create, remove_member};
+use laftly_core::api::{ManualClock, brand};
+use laftly_portals::api::{
     CODE_TRIES, CodeAddress, CodeFuture, CodeTo, CookieJar, DEVICE_COOKIE, DeviceCodes,
     PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail,
     business_principal, signin_form, signin_open, signin_post, signin_request,
 };
-use axum::Router;
-use axum::body::{Body, to_bytes};
-use axum::http::{HeaderMap, HeaderValue, Request, header};
-use axum::routing::get;
-use jiff::Timestamp;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const CODE: &str = "246810";
 const OWNER_PHONE: &str = "+15005550101";
 
@@ -180,6 +180,17 @@ impl Browser {
     }
 
     async fn send(&mut self, app: &Router, method: &str, uri: &str, form: &str) -> String {
+        self.answer(app, method, uri, form).await.1
+    }
+
+    /// One request; the response's status and body.
+    async fn answer(
+        &mut self,
+        app: &Router,
+        method: &str,
+        uri: &str,
+        form: &str,
+    ) -> (StatusCode, String) {
         let line: Vec<String> = self.0.iter().map(|(n, v)| format!("{n}={v}")).collect();
         let request = Request::builder()
             .method(method)
@@ -192,6 +203,7 @@ impl Browser {
             .body(Body::from(form.to_owned()))
             .expect("request");
         let response = app.clone().oneshot(request).await.expect("response");
+        let status = response.status();
         for cookie in response.headers().get_all(header::SET_COOKIE) {
             let pair = cookie
                 .to_str()
@@ -207,29 +219,41 @@ impl Browser {
             }
         }
         let body = to_bytes(response.into_body(), 1 << 20).await.expect("body");
-        String::from_utf8_lossy(&body).into_owned()
+        (status, String::from_utf8_lossy(&body).into_owned())
     }
 
     /// Opens `uri` and posts its form to `action` with the page's CSRF token and `fields`.
     async fn press(&mut self, app: &Router, uri: &str, action: &str, fields: &str) -> String {
+        self.pressed(app, uri, action, fields).await.1
+    }
+
+    /// [`Browser::press`] with the answer's status.
+    async fn pressed(
+        &mut self,
+        app: &Router,
+        uri: &str,
+        action: &str,
+        fields: &str,
+    ) -> (StatusCode, String) {
         let page = self.send(app, "GET", uri, "").await;
         let csrf = page
             .split("name=\"csrf\" value=\"")
             .nth(1)
             .and_then(|r| r.split('"').next());
         let form = format!("csrf={}{fields}", csrf.unwrap_or_default());
-        self.send(app, "POST", action, &form).await
+        self.answer(app, "POST", action, &form).await
     }
 }
 
 /// Asks for a sign-in link for `address`; returns its path.
 async fn link_for(w: &World, address: &str) -> String {
+    let before = sent_links(w).len();
     let field = format!("&email={address}");
     Browser::default()
         .press(&w.app, SIGNIN_ROUTE, SIGNIN_ROUTE, &field)
         .await;
-    let sent = w.mail.sent.lock().unwrap_or_else(PoisonError::into_inner);
-    sent.last().expect("a link").clone()
+    let sent = settled(|| sent_links(w), |s| s.len() > before).await;
+    sent.get(before).expect("a link").clone()
 }
 
 fn sends(w: &World) -> Vec<(String, CodeChannel)> {
@@ -242,7 +266,7 @@ fn sends(w: &World) -> Vec<(String, CodeChannel)> {
 /// TD-BIZ-06, TD-TXT-19: the crew member signs in as themself; with no phone that gets texts the
 /// code goes by email to their own address, never to the owner's phone and never by a call; only
 /// the right code signs in; the device is then known; removing the member signs them out.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_06_member_gets_own_code_by_email_and_signs_in_as_themself(pool: PgPool) {
     let w = world(&pool).await;
     let link = link_for(&w, "crew@x.example").await;
@@ -307,7 +331,7 @@ async fn td_biz_06_member_gets_own_code_by_email_and_signs_in_as_themself(pool: 
 
 /// TD-BIZ-06, TD-TXT-19: the owner's code goes by text to the owner's own phone; another
 /// member's known device and a used emailed link never skip the owner's code (D-1773).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_19_owner_code_by_text_and_devices_are_per_person(pool: PgPool) {
     let w = world(&pool).await;
     let crew_link = link_for(&w, "crew@x.example").await;
@@ -353,7 +377,7 @@ async fn td_txt_19_owner_code_by_text_and_devices_are_per_person(pool: PgPool) {
 /// D-1776, D-1777: pressing again never sends a second code; each wrong code is an
 /// `auth_failed` event naming the link; after `CODE_TRIES` wrong codes even the right code is
 /// refused, the link has stopped working and no one is signed in.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn one_code_per_link_and_wrong_codes_are_capped(pool: PgPool) {
     let w = world(&pool).await;
     let link = link_for(&w, "crew@x.example").await;
@@ -393,3 +417,38 @@ async fn one_code_per_link_and_wrong_codes_are_capped(pool: PgPool) {
     let reopened = Browser::default().send(&w.app, "GET", &link, "").await;
     assert!(reopened.contains("This sign-in link has stopped working"));
 }
+
+/// SEC-014, D-7640, D-1951: when the count of sign-in code sends can't be written the press is a 500
+/// that calls no Verify, never the "too many codes" page, and the send is given back as failed.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn sec_014_a_count_that_fails_sends_no_code(pool: PgPool) {
+    let w = world(&pool).await;
+    let link = link_for(&w, "owner@x.example").await;
+    for sql in [
+        "CREATE FUNCTION public.test_refuse_count() RETURNS trigger LANGUAGE plpgsql AS \
+         $$ BEGIN RAISE EXCEPTION 'fake fault'; END $$",
+        "CREATE TRIGGER test_refuse_count BEFORE INSERT ON core.rate_limit \
+         FOR EACH ROW EXECUTE FUNCTION public.test_refuse_count()",
+    ] {
+        sqlx::query(sql).execute(&pool).await.expect("fault");
+    }
+    let mut phone = Browser::default();
+    let (status, page) = phone.pressed(&w.app, &link, &link, "").await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{page}");
+    assert!(sends(&w).is_empty(), "Verify was never called");
+    let outcomes: Vec<String> = sqlx::query_scalar("SELECT outcome FROM portals.code_send")
+        .fetch_all(&pool)
+        .await
+        .expect("sends");
+    assert_eq!(outcomes, ["failed"]);
+}
+
+/// Every link emailed so far.
+fn sent_links(w: &World) -> Vec<String> {
+    let sent = w.mail.sent.lock().unwrap_or_else(PoisonError::into_inner);
+    sent.clone()
+}
+
+#[path = "../../../app/server/tests/support/settled.rs"]
+mod settled;
+use settled::settled;

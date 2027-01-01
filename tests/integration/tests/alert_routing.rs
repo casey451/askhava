@@ -7,7 +7,7 @@
 //! done and sends nothing when nothing is open; the email-limit alert pushes once a day with the
 //! upgrade wording; and a raised pushing alert reaches the fake email provider through the worker,
 //! as an email only, with a critical alert's call task queued even when the email fails, while the webhook-silence check runs
-//! hourly. The worker cases run `askhava_server::worker_registry`, compiled in place as
+//! hourly. The worker cases run `laftly_server::worker_registry`, compiled in place as
 //! `session_sweep.rs` does (D-2853's exception, logged for this file in D-4083), against a local
 //! recording server shaped as the Resend stand-in. The Stripe and health alerts are planted rows,
 //! as T518 raises them (D-3877). Fake data only.
@@ -17,25 +17,28 @@ use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering::SeqCst;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
-use askhava_core::api::{Clock, Lease, ManualClock, Registry, Settings, WorkerId, claim};
-use askhava_messaging::api::{
-    CALL_BACK_ALERT, EmailLimits, HOURLY_CHECKS_KIND, OWNER_ALERT_CALL_KIND, WEBHOOKS_SILENT_ALERT,
-    check_email_use, schedule_alert_push, schedule_hourly_checks,
-};
-use askhava_ops::api::{
-    EMAIL_LIMIT_ALERT, FAILED_TEXT_CALL_BACK_ALERT, HEALTH_ALERT, LEDGER_ALERT, VENDOR_ALERT,
-    VOLUME_HIGH_ALERT, acknowledge_cleared, add_push_item, alerts_to_push, away_until,
-    daytime_push_due, mark_push_item_done, push_slot, record_daytime_push, record_push,
-    set_away_until, vendor_quiet,
-};
-use askhava_payments::api::{ReconcileStripe, StripeCharge, reconcile};
-use askhava_picks::api::ConfirmSettings;
 use axum::Router;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::routing::post;
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use laftly_core::api::{
+    Clock, DEFAULT_MAX_ATTEMPTS, Lease, ManualClock, Outcome, Registry, Settings, WorkerId, claim,
+};
+use laftly_messaging::api::{
+    ALERT_PUSH_KIND, CALL_BACK_ALERT, EmailLimits, HOURLY_CHECKS_KIND, OWNER_ALERT_CALL_KIND,
+    WEBHOOKS_SILENT_ALERT, alert_lines, check_email_use, ensure_alert_push, ensure_hourly_checks,
+    schedule_alert_push, schedule_hourly_checks,
+};
+use laftly_ops::api::{
+    EMAIL_LIMIT_ALERT, FAILED_TEXT_CALL_BACK_ALERT, HEALTH_ALERT, LEDGER_ALERT, PushAlert,
+    VENDOR_ALERT, VOLUME_HIGH_ALERT, acknowledge_cleared, add_push_item, alerts_to_push,
+    away_until, daytime_push_due, mark_push_item_done, push_slot, record_daytime_push, record_push,
+    set_away_until, vendor_quiet,
+};
+use laftly_payments::api::{ReconcileStripe, StripeCharge, reconcile};
+use laftly_picks::api::ConfirmSettings;
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -92,7 +95,7 @@ async fn pushed(pool: &PgPool, now: Timestamp) -> Vec<Uuid> {
     due.into_iter().map(|a| a.id).collect()
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_08_only_the_ops_029_kinds_push(pool: PgPool) {
     let now = at(NIGHT);
     let mut pushes = Vec::new();
@@ -102,6 +105,8 @@ async fn td_ops_08_only_the_ops_029_kinds_push(pool: PgPool) {
         (EMAIL_LIMIT_ALERT, "normal"),
         ("privacy.vault_read_spike", "high"),
         ("privacy.vault_read_unregistered", "high"),
+        ("portals.owner_factor_added_by_recovery", "high"),
+        ("portals.owner_password_reset", "high"),
     ] {
         pushes.push(plant(&pool, kind, severity, now).await);
     }
@@ -125,7 +130,7 @@ async fn td_ops_08_only_the_ops_029_kinds_push(pool: PgPool) {
     assert_eq!(due, pushes, "the OPS-029 kinds and nothing else");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_08_a_health_check_that_recovers_never_pushes_and_one_still_failing_does(
     pool: PgPool,
 ) {
@@ -164,7 +169,7 @@ async fn td_ops_08_a_health_check_that_recovers_never_pushes_and_one_still_faili
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_08_cleared_alerts_are_acknowledged_by_kind_and_only_a_match_clears_a_ledger(
     pool: PgPool,
 ) {
@@ -201,7 +206,7 @@ async fn td_ops_08_cleared_alerts_are_acknowledged_by_kind_and_only_a_match_clea
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_09_a_ledger_difference_pushes_only_when_still_there_the_next_night(pool: PgPool) {
     let night_one = at(NIGHT);
     let first = plant(&pool, LEDGER_ALERT, "high", night_one).await;
@@ -256,7 +261,7 @@ impl ReconcileStripe for ListOnly {
     }
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_08_only_a_matched_reconcile_acknowledges_the_ledger_alert(pool: PgPool) {
     let ledger = plant(&pool, LEDGER_ALERT, "high", at(NIGHT)).await;
     let secret = SecretString::from("fake-id-secret-t204".to_owned());
@@ -292,7 +297,7 @@ async fn td_ops_08_only_a_matched_reconcile_acknowledges_the_ledger_alert(pool: 
     assert_eq!(count(&pool, open, ledger).await, 0);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_09_the_daytime_push_lists_open_items_until_done(pool: PgPool) {
     assert_eq!(
         push_slot(at(AFTERNOON) - MIN),
@@ -370,7 +375,7 @@ async fn td_ops_09_the_daytime_push_lists_open_items_until_done(pool: PgPool) {
 
 /// TD-OPS-09, INT-023: a 911-list request whose texts all fail with no email on file leaves a High
 /// `messaging.call_back_due` alert, which the next 9:00 push lists; a no-rush (Normal) one is not.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_09_an_urgent_failed_text_call_back_is_in_the_daytime_push(pool: PgPool) {
     assert_eq!(
         FAILED_TEXT_CALL_BACK_ALERT, CALL_BACK_ALERT,
@@ -399,7 +404,7 @@ async fn td_ops_09_an_urgent_failed_text_call_back_is_in_the_daytime_push(pool: 
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_08_the_away_date_is_stored_and_cleared(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("conn");
     assert_eq!(away_until(&mut conn).await.expect("read"), None);
@@ -457,18 +462,18 @@ fn registry(clock: Arc<dyn Clock>, base: &str, name: &str) -> Registry {
     std::fs::create_dir_all(&dir).expect("storage dir");
     let storage = format!("file://{}", dir.display());
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "ci"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
-        ("ASKHAVA_STORAGE_BASE_URL", storage.as_str()),
+        ("LAFTLY_APP_ENV", "ci"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_STORAGE_BASE_URL", storage.as_str()),
         (
-            "ASKHAVA_ID_SECRET",
+            "LAFTLY_ID_SECRET",
             "test-only-id-secret-for-t204-not-a-real-key",
         ),
-        ("ASKHAVA_RESEND_DOMAIN", "testfake.example.com"),
-        ("ASKHAVA_RESEND_API_KEY", "re_fake_key_never_real_0204"),
-        ("ASKHAVA_RESEND_BASE_URL", base),
-        ("ASKHAVA_POSTAL_ADDRESS", "PO Box 1234, Faketown, AZ 00000"),
-        ("ASKHAVA_ALERT_EMAIL", ALERT_TO),
+        ("LAFTLY_RESEND_DOMAIN", "testfake.example.com"),
+        ("LAFTLY_RESEND_API_KEY", "re_fake_key_never_real_0204"),
+        ("LAFTLY_RESEND_BASE_URL", base),
+        ("LAFTLY_POSTAL_ADDRESS", "PO Box 1234, Faketown, AZ 00000"),
+        ("LAFTLY_ALERT_EMAIL", ALERT_TO),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -504,7 +509,7 @@ fn emails(seen: &Seen) -> Vec<(String, String)> {
     seen.lock().unwrap_or_else(PoisonError::into_inner).clone()
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_10_a_critical_alert_reaches_the_email_provider_through_the_worker(pool: PgPool) {
     let seen = Seen::default();
     let base = recorder(Arc::clone(&seen)).await;
@@ -568,7 +573,7 @@ async fn td_ops_10_a_critical_alert_reaches_the_email_provider_through_the_worke
     assert_eq!(next, 1, "the next hour's check is queued");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_10_the_call_is_queued_when_the_email_fails(pool: PgPool) {
     let clock = Arc::new(ManualClock::new(at(NIGHT)));
     let registry = registry(clock.clone(), "http://127.0.0.1:9/resend", "down");
@@ -596,7 +601,7 @@ async fn td_ops_10_the_call_is_queued_when_the_email_fails(pool: PgPool) {
     assert_eq!(count(&pool, push_row, safety).await, 0);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_10_one_failed_email_does_not_stop_the_rest(pool: PgPool) {
     let seen = Seen::default();
     let base = failing_recorder(Arc::clone(&seen), 1).await;
@@ -653,7 +658,7 @@ async fn sent_emails(pool: &PgPool, n: i32, sent: Timestamp, tag: &str) {
     .expect("sent rows");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_13_email_use_pushes_once_a_day_with_the_upgrade_wording(pool: PgPool) {
     let limits = EmailLimits::new(100, 3_000).expect("limits");
     assert_eq!(limits.alert_percent(69, 0), None, "69 of 100: no alert");
@@ -711,4 +716,393 @@ async fn td_ops_13_email_use_pushes_once_a_day_with_the_upgrade_wording(pool: Pg
     .await
     .expect("alert");
     assert_eq!(alert, 1, "below High, so never safe mode");
+}
+
+/// L-2060 (OPS-004): an email-limit alert pushed after the count fell back below both alert levels
+/// says so and names no share; one pushed while it is over names the share counted.
+#[test]
+fn a_late_email_limit_alert_names_no_made_up_share() {
+    let alert = PushAlert {
+        id: Uuid::from_u128(0x2060),
+        kind: EMAIL_LIMIT_ALERT.to_owned(),
+        severity: "normal".to_owned(),
+        subject_id: None,
+    };
+    let (_, late) = alert_lines(&alert, None);
+    let late = late.join("\n");
+    assert!(!late.contains('%'), "{late}");
+    assert!(
+        late.contains("email use passed its alert level earlier and is below it now."),
+        "{late}"
+    );
+    let (_, over) = alert_lines(&alert, Some(82));
+    let over = over.join("\n");
+    assert!(
+        over.contains("email use is at 82% of the plan limit."),
+        "{over}"
+    );
+}
+
+/// L-2067: a fake provider that cannot respond until an independent query gets the
+/// worker's sole connection. Both kinds of push must release it after the claim.
+async fn probing_provider(pool: PgPool, calls: Arc<AtomicUsize>) -> String {
+    async fn reply(State((db, calls)): State<(PgPool, Arc<AtomicUsize>)>) -> String {
+        let sending: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM messaging.email_outbox WHERE status = 'sending'",
+        )
+        .fetch_one(&db)
+        .await
+        .expect("database available during email delivery");
+        assert_eq!(sending, 1, "claim is committed before delivery");
+        let n = calls.fetch_add(1, SeqCst);
+        format!("{{\"id\":\"re_fake_alert_{n}\"}}")
+    }
+    let app = Router::new()
+        .route("/resend/emails", post(reply))
+        .with_state((pool, calls));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind");
+    let address = listener.local_addr().expect("address");
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    format!("http://{address}/resend")
+}
+
+/// OPS-029, OPS-032, L-2067: one immediate alert and one daytime slot. Neither
+/// holds the checkout during the provider call or repeats on the next tick.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn alert_and_daytime_send_release_the_only_connection(pool: PgPool) {
+    let one = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(2))
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("single connection");
+    let calls = Arc::new(AtomicUsize::new(0));
+    let base = probing_provider(one.clone(), calls.clone()).await;
+    let clock = Arc::new(ManualClock::new(at(NEXT_MORNING)));
+    let registry = registry(clock.clone(), &base, "single-connection");
+    let immediate = plant(&pool, "messaging.number_suspended", "high", at(NIGHT)).await;
+    let daytime = plant(&pool, CALL_BACK, "high", at(NIGHT)).await;
+    schedule_alert_push(&mut pool.acquire().await.expect("seed"), clock.now())
+        .await
+        .expect("schedule");
+    for _ in 0..2 {
+        clock.advance(MIN);
+        run_due(&one, &registry, &clock, true).await;
+    }
+    assert_eq!(calls.load(SeqCst), 2);
+    for id in [immediate, daytime] {
+        let pushed = "SELECT count(*) FROM ops.alert_push WHERE alert_id = $1";
+        assert_eq!(count(&pool, pushed, id).await, 1);
+    }
+    let sent: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM messaging.email_outbox WHERE status = 'sent' AND attempts = 1",
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("sent once");
+    assert_eq!(sent, 2);
+    one.close().await;
+}
+
+/// L-2061: a provider that takes 25 seconds of the worker's clock for each email and notes how many
+/// owner calls were already queued when the email reached it.
+async fn slow_provider(
+    pool: PgPool,
+    clock: Arc<ManualClock>,
+    calls: Arc<Mutex<Vec<i64>>>,
+) -> String {
+    type Shared = (PgPool, Arc<ManualClock>, Arc<Mutex<Vec<i64>>>);
+    async fn reply(State((db, clock, calls)): State<Shared>) -> String {
+        let queued: i64 = sqlx::query_scalar("SELECT count(*) FROM core.task WHERE kind = $1")
+            .bind(OWNER_ALERT_CALL_KIND)
+            .fetch_one(&db)
+            .await
+            .expect("calls");
+        clock.advance(SignedDuration::from_secs(25));
+        let mut calls = calls.lock().unwrap_or_else(PoisonError::into_inner);
+        calls.push(queued);
+        format!("{{\"id\":\"re_fake_slow_{}\"}}", calls.len())
+    }
+    let app = Router::new()
+        .route("/resend/emails", post(reply))
+        .with_state((pool, clock, calls));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind");
+    let address = listener.local_addr().expect("address");
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    format!("http://{address}/resend")
+}
+
+/// L-2061 (OPS-029, OPS-032, OPS-035, D-3880): with a slow provider and four older alerts, the
+/// critical alert's call is queued before the first email goes; the run stops its alert emails after
+/// a minute, so the daytime push still goes in it, and the next run emails the rest.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_slow_provider_holds_back_no_call_and_no_daytime_push(pool: PgPool) {
+    // The critical alert came after 9:00, so the daytime push does not list it.
+    let clock = Arc::new(ManualClock::new(at(NEXT_MORNING) + MIN * 2));
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let base = slow_provider(pool.clone(), clock.clone(), calls.clone()).await;
+    let registry = registry(clock.clone(), &base, "slow");
+    for n in 0..4 {
+        let raised = at(NIGHT) + MIN * n;
+        plant(&pool, "messaging.number_suspended", "high", raised).await;
+    }
+    let raised = at(NEXT_MORNING) + MIN;
+    let safety = plant(&pool, "jobs.problem_report_safety", "critical", raised).await;
+    plant(&pool, CALL_BACK, "high", at(NIGHT)).await;
+    let mut conn = pool.acquire().await.expect("conn");
+    schedule_alert_push(&mut conn, clock.now() - MIN)
+        .await
+        .expect("seed");
+    let owner = WorkerId::new(&pool).await.expect("worker");
+    let push_row = "SELECT count(*) FROM ops.alert_push WHERE alert_id = $1";
+    // Three alert emails (at 0, 25 and 50 seconds) and the daytime push; then the other two.
+    for (emails, critical_pushed) in [(4, 0), (6, 1)] {
+        let due = claim(&pool, owner, clock.now(), MIN * 10, 50)
+            .await
+            .expect("claim");
+        for task in due.into_iter().filter(|t| t.kind == ALERT_PUSH_KIND) {
+            let run = registry.run(&pool, clock.as_ref(), owner, task, Lease::WORKER);
+            run.await.expect("run");
+        }
+        let queued = calls.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        assert_eq!(queued, vec![1; emails], "one call, before every email");
+        assert_eq!(count(&pool, push_row, safety).await, critical_pushed);
+    }
+    let slots: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM messaging.email_outbox WHERE template_id = 'owner_daytime_push'",
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("daytime");
+    assert_eq!(slots, 1, "the 9:00 push went in the first run");
+}
+
+/// L-2068: run the watcher's check independently of the worker's claim.
+async fn ensure_chain(db: &mut sqlx::PgConnection, kind: &str, now: Timestamp) {
+    match kind {
+        ALERT_PUSH_KIND => ensure_alert_push(db, now).await,
+        HOURLY_CHECKS_KIND => ensure_hourly_checks(db, now).await,
+        _ => panic!("unexpected schedule"),
+    }
+    .expect("check the alert schedule");
+}
+
+async fn run_chain(pool: &PgPool, registry: &Registry, clock: &ManualClock, kind: &str) -> Outcome {
+    let owner = WorkerId::new(pool).await.expect("worker");
+    let mut tasks = claim(pool, owner, clock.now(), MIN, 50)
+        .await
+        .expect("claim");
+    assert_eq!(tasks.len(), 1, "one due run");
+    let run = tasks.pop().expect("run");
+    assert_eq!(run.kind, kind);
+    registry
+        .run(pool, clock, owner, run, Lease::WORKER)
+        .await
+        .expect("run")
+}
+
+/// Reject scheduling alone through the final attempt. Every watcher check
+/// during backoff must leave the original run in place.
+async fn exhaust_alert_chain(pool: &PgPool, registry: &Registry, clock: &ManualClock, kind: &str) {
+    let mut db = pool.acquire().await.expect("connection");
+    ensure_chain(&mut db, kind, clock.now()).await;
+    clock.advance(if kind == ALERT_PUSH_KIND { MIN } else { HOUR });
+    sqlx::query(
+        "ALTER TABLE core.task ADD CONSTRAINT refuse_alert_schedule CHECK \
+         (kind NOT IN ('messaging.alert_push','messaging.hourly_checks') OR attempts > 0) NOT VALID",
+    )
+    .execute(pool)
+    .await
+    .expect("stop scheduling");
+    for _ in 1..DEFAULT_MAX_ATTEMPTS {
+        let Outcome::Retry(retry) = run_chain(pool, registry, clock, kind).await else {
+            panic!("expected retry");
+        };
+        ensure_chain(&mut db, kind, retry - SignedDuration::from_secs(1)).await;
+        clock.set(retry);
+    }
+    assert_eq!(run_chain(pool, registry, clock, kind).await, Outcome::Dead);
+    sqlx::query("ALTER TABLE core.task DROP CONSTRAINT refuse_alert_schedule")
+        .execute(pool)
+        .await
+        .expect("restore inserts");
+}
+
+/// Two workers polling across a minute boundary resume the missing chain,
+/// even while a dead hourly run still owns its scheduled hour.
+async fn recover_alert_chain(pool: &PgPool, registry: &Registry, clock: &ManualClock, kind: &str) {
+    let mut first = pool.acquire().await.expect("first");
+    let mut second = pool.acquire().await.expect("second");
+    tokio::join!(
+        ensure_chain(&mut first, kind, clock.now()),
+        ensure_chain(&mut second, kind, clock.now() + MIN)
+    );
+    drop((first, second));
+    clock.advance(MIN);
+    assert_eq!(run_chain(pool, registry, clock, kind).await, Outcome::Done);
+    let next = clock.now() + if kind == ALERT_PUSH_KIND { MIN } else { HOUR };
+    let counts: (i64, i64, i64, i64) = sqlx::query_as(
+        "SELECT count(*), count(*) FILTER (WHERE dead_at IS NOT NULL), \
+         count(*) FILTER (WHERE done_at IS NOT NULL), \
+         count(*) FILTER (WHERE dead_at IS NULL AND done_at IS NULL AND run_at=$2::text::timestamptz) \
+         FROM core.task WHERE kind=$1",
+    )
+    .bind(kind)
+    .bind(next.to_string())
+    .fetch_one(pool)
+    .await
+    .expect("schedule");
+    assert_eq!(counts, (3, 1, 1, 1), "total, dead, done, next period");
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn critical_push_recovers_without_restart(pool: PgPool) {
+    let seen = Seen::default();
+    let base = recorder(Arc::clone(&seen)).await;
+    let clock = Arc::new(ManualClock::new(at(NIGHT)));
+    let registry = registry(clock.clone(), &base, "recover-push");
+    let safety = plant(&pool, "jobs.problem_report_safety", "critical", at(NIGHT)).await;
+    exhaust_alert_chain(&pool, &registry, &clock, ALERT_PUSH_KIND).await;
+    assert!(emails(&seen).is_empty());
+    recover_alert_chain(&pool, &registry, &clock, ALERT_PUSH_KIND).await;
+    assert_eq!(emails(&seen).len(), 1);
+    let call = "SELECT count(*) FROM core.task WHERE kind = 'calls.owner_alert_call' \
+                AND payload->>'alert' = $1::text";
+    assert_eq!(count(&pool, call, safety).await, 1);
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn hourly_checks_recover_without_restart(pool: PgPool) {
+    let base = recorder(Seen::default()).await;
+    let clock = Arc::new(ManualClock::new(at(NIGHT)));
+    let registry = registry(clock.clone(), &base, "recover-hourly");
+    sent_emails(&pool, 1, at(NIGHT) - HOUR, "silent").await;
+    exhaust_alert_chain(&pool, &registry, &clock, HOURLY_CHECKS_KIND).await;
+    recover_alert_chain(&pool, &registry, &clock, HOURLY_CHECKS_KIND).await;
+    let silent: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM ops.alert WHERE kind = $1 AND resolved_at IS NULL",
+    )
+    .bind(WEBHOOKS_SILENT_ALERT)
+    .fetch_one(&pool)
+    .await
+    .expect("silent");
+    assert_eq!(silent, 1, "the recovered hourly check ran");
+}
+
+async fn check_usage_window(pool: PgPool, limits: EmailLimits, below: i32) {
+    let reset: Timestamp = "2027-01-01T00:00:00Z".parse().expect("UTC reset");
+    let tick = SignedDuration::from_micros(1);
+    sent_emails(&pool, below, reset - MIN, "before").await;
+    sent_emails(&pool, 1, reset - tick, "last").await;
+    sent_emails(&pool, below, reset, "start").await;
+    sent_emails(&pool, 1, reset + tick, "after").await;
+    let mut conn = pool.acquire().await.expect("conn");
+    for observation in [reset - tick, reset, reset + tick] {
+        assert_eq!(
+            check_email_use(&mut conn, limits, observation)
+                .await
+                .expect("usage"),
+            None,
+            "count only rows since the UTC reset and strictly before {observation}"
+        );
+    }
+    assert!(
+        check_email_use(&mut conn, limits, reset + 2 * tick)
+            .await
+            .expect("threshold")
+            .is_some()
+    );
+    assert_eq!(
+        check_email_use(&mut conn, limits, reset + MIN)
+            .await
+            .expect("same day"),
+        None
+    );
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn daily_usage_stops_at_the_observation(pool: PgPool) {
+    check_usage_window(pool, EmailLimits::new(10, 100).expect("limits"), 6).await;
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn monthly_usage_stops_at_the_observation(pool: PgPool) {
+    check_usage_window(pool, EmailLimits::new(100, 10).expect("limits"), 7).await;
+}
+
+/// L-2066 (SEC-051, OPS-004): the two hourly checks do not wait on each other: with the webhook
+/// check failing, email use at its limit still raises its alert, the next run is still queued and the
+/// failed run stays to be tried again.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_failed_webhook_check_does_not_skip_the_email_use_check(pool: PgPool) {
+    let base = recorder(Seen::default()).await;
+    let clock = Arc::new(ManualClock::new(at(NIGHT)));
+    let registry = registry(clock.clone(), &base, "l2066");
+    sent_emails(&pool, 90, at(NIGHT) - HOUR * 2, "c").await;
+    let mut conn = pool.acquire().await.expect("conn");
+    schedule_hourly_checks(&mut conn, clock.now() - HOUR)
+        .await
+        .expect("seed");
+    sqlx::query("ALTER TABLE messaging.email_event RENAME TO email_event_gone")
+        .execute(&pool)
+        .await
+        .expect("break the webhook check");
+    run_due(&pool, &registry, &clock, false).await;
+    let alerts: i64 = sqlx::query_scalar("SELECT count(*) FROM ops.alert WHERE kind = $1")
+        .bind(EMAIL_LIMIT_ALERT)
+        .fetch_one(&pool)
+        .await
+        .expect("alerts");
+    assert_eq!(alerts, 1, "the email-use check ran");
+    let waiting: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM core.task WHERE kind = $1 AND done_at IS NULL")
+            .bind(HOURLY_CHECKS_KIND)
+            .fetch_one(&pool)
+            .await
+            .expect("tasks");
+    assert_eq!(waiting, 2, "the failed run and the next one");
+}
+
+/// OPS-029, D-7680: the paper-code alert's email says what happened, how long he has and what to
+/// press, and names no code.
+#[test]
+fn the_recovery_alert_says_what_to_do() {
+    let alert = PushAlert {
+        id: Uuid::from_u128(0x7680),
+        kind: "portals.owner_factor_added_by_recovery".to_owned(),
+        severity: "high".to_owned(),
+        subject_id: None,
+    };
+    let (_, lines) = alert_lines(&alert, None);
+    let text = lines.join("\n");
+    assert!(
+        text.contains("added to your account with recovery codes"),
+        "{text}"
+    );
+    assert!(text.contains("24 hours after"), "{text}");
+    assert!(
+        text.contains("open Sign-in methods in the owner portal and remove it"),
+        "{text}"
+    );
+}
+
+/// OPS-029, D-7687: the password-reset alert's email says what happened and what to do first.
+#[test]
+fn the_reset_alert_says_what_to_do() {
+    let alert = PushAlert {
+        id: Uuid::from_u128(0x7687),
+        kind: "portals.owner_password_reset".to_owned(),
+        severity: "high".to_owned(),
+        subject_id: None,
+    };
+    let text = alert_lines(&alert, None).1.join("\n");
+    assert!(text.contains("password was reset on the server"), "{text}");
+    assert!(
+        text.contains("Secure your hosting account first."),
+        "{text}"
+    );
 }

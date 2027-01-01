@@ -5,7 +5,7 @@
 //! "what?", "is this a real person?", agreement words, STOP, HELP) fed through `rules::plan` with
 //! the request's state carried along, and every planned text rendered from the templates.
 
-use askhava_messaging::api::{Language, Registry, render};
+use laftly_messaging::api::{Language, Registry, render};
 use proptest::prelude::*;
 
 use crate::rules::{Inbound, SAFETY_TEMPLATE, Send, Settings, Then, plan};

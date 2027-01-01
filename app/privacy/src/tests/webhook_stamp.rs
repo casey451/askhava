@@ -1,7 +1,7 @@
-//! The Svix timestamp check never overflows (PRIV-026, SEC-016, D-4196).
-//!
-//! `reader::verify` reads the unauthenticated `svix-timestamp` before the signature; an extreme
-//! stamp is `Stale` without a panic or wrapped arithmetic, and the 300-second edge is inclusive.
+//! Tests that an absurd time stamp on an email webhook can't break the check.
+//! The stamp is read before the signature, so it can hold anything. The 300-second edge counts as
+//! valid.
+//! Requirements: PRIV-026, SEC-016.
 
 use jiff::Timestamp;
 use secrecy::SecretString;

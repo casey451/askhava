@@ -1,18 +1,17 @@
-//! The help requests one homeowner asked, by ID, for "Delete my data" (PRIV-011, PRIV-006,
-//! PRIV-030; T757, D-4765).
+//! Lists the help requests one homeowner asked, for "Delete my data".
 //!
-//! A help request with no job keeps its words in `privacy.message_body` under the request's own ID
-//! (`open_help` in `intake`), so `privacy`'s `delete_my_data` reads her request IDs here to delete
-//! those words too. This is the second reader of `ops.help_request`
-//! (`migrations/0194_help_requests.sql`) beside `help_requests.rs`, the one writer; it reads IDs
-//! only and writes nothing.
+//! A request with no job keeps its words in `privacy` under the request's own ID, so the delete
+//! needs these IDs to find them. It reads IDs only and writes nothing; `help_requests.rs` is the
+//! one writer.
+//! Requirements: PRIV-006, PRIV-011, PRIV-030.
 
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
 use crate::models::OpsError;
 
-/// PRIV-011, PRIV-030, D-4765: the ID of every help request the homeowner with vault contact
+/// PRIV-011, PRIV-030: the ID of every help request the homeowner with vault contact
 /// `contact` asked (`Asker::Homeowner(contact)`), open or closed, oldest first; empty when none.
 ///
 /// # Errors
@@ -29,5 +28,5 @@ pub async fn help_requests_of_homeowner(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }

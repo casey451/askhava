@@ -1,62 +1,60 @@
-//! The business portal home and its step-up gate (T085; BIZ-025, CARD-022, SEC-038; D-480,
-//! D-491, D-492).
+//! The business portal's home, billing and complaints pages, and the fresh-code gate.
 //!
-//! [`business_home_page`] shows the "Your numbers" panel from the [`YourNumbers`] the composition
-//! reads (BIZ-025, D-193, D-250, D-284, D-331) and the signed-in person's own open-cards email
-//! times with their form (CARD-022); [`save_open_cards_times`] stores that person's choice through
-//! `businesses::api`, for themselves only. [`require_step_up`] is the gate every SEC-038 change
-//! calls first: a live 30-day session is not enough, the person must have passed a Verify code in
-//! the last 5 minutes in this same session (`businesses::api::has_fresh_step_up`, D-5314); a
-//! refusal is one `authz_denied` security event (SEC-048). The routes ([`BUSINESS_HOME_ROUTE`],
-//! [`OPEN_CARDS_ROUTE`]) are served with the business portal (D-1728).
-//!
-//! T195 (BIZ-015, BIZ-029, SEC-038; D-491, D-492, D-1912 to D-1916): [`billing_page`] and
-//! [`statement_csv`] show a `payments::api::Statement` (the ledger only; CSV, no PDF);
-//! [`change_fee_limit`] and [`change_saved_card`] pass the role check and [`require_step_up`]
-//! first; [`complaints_page`] and [`reply_to_complaint`] read and write through
-//! `businesses::api` (kind and date, no homeowner detail, the reply box open for 5 days).
-//!
-//! T199 (BIZ-046, SEC-027, CALL-017; D-333, D-344, D-492): [`contact_card`] renders the
-//! "<brand> homeowner calls" vCard from the current masked pool ([`CONTACT_CARD_ROUTE`]); the home
-//! lists the same numbers; [`set_inbox_shared`] keeps the person's "This inbox is shared" switch
-//! in `portals.shared_inbox` (a text phone to turn it on, a fresh code either way) and
-//! [`inbox_shared`] reads it for the Confirm page (T232).
-//!
-//! T483 (OPS-026, BIZ-052; D-207, D-439, D-3753, D-3844, D-3890): [`business_home_page_with`]
-//! adds the review and dispute lines (with the owner's "away until" date while it is set; no timer
-//! changes) and the Google and Yelp links form; [`save_home_links`] checks and stores the links
-//! through `businesses::api` for the owner only. The statement shows a won dispute's
-//! `dispute-reversal` and `countering-fee-return` rows as a won dispute.
+//! `server::business_portal` serves them. What a page shows is read by the server or through
+//! another crate's `api`, and written the same way.
+//! Never break: a sensitive change checks the role, then [`require_step_up`], before anything is
+//! stored; and no page here shows a homeowner's contact details.
+//! Requirements: BIZ-015, BIZ-025, BIZ-029, BIZ-032, BIZ-044, BIZ-046, BIZ-052, CARD-022, FEE-041, SEC-027,
+//! SEC-038, SEC-048, CALL-017, OPS-026.
 
 use askama::Template;
-use askhava_adapters::api::PoolNumber;
-use askhava_businesses::api::{
-    Acting, Complaint, ComplaintError, LinkOpener, LinkRefusal, OpenCardsTime, OpenCardsTimes,
-    ReviewLinks, ReviewSite, check_links, has_fresh_step_up, reply, save_review_links,
-    set_open_cards_times,
-};
-use askhava_core::api::brand;
-use askhava_payments::api::{
-    BusinessId, DISPUTE_FEE_CENTS, EntryKind, SavedCard, Statement, save_card, set_fee_limit,
-};
 use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff_sqlx::ToSqlx;
-use sqlx::PgConnection;
+use laftly_adapters::api::PoolNumber;
+use laftly_businesses::api::{
+    Complaint, ComplaintError, LinkOpener, LinkRefusal, OpenCardsTime, OpenCardsTimes, ReviewLinks,
+    ReviewSite, check_links, has_fresh_step_up, reply, save_review_links, set_open_cards_times,
+};
+use laftly_core::api::brand;
+use laftly_core::api::database_failure;
+use laftly_payments::api::{
+    BusinessId, DISPUTE_FEE_CENTS, EntryKind, SavedCard, Statement, save_card, set_fee_limit,
+};
 use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool};
 
 use crate::business_auth::{BusinessPrincipal, CodeTo, Need};
 use crate::confirm_pay::money;
-use crate::security::{SecurityEvent, SecurityEventKind, record_security_event};
+use crate::security::{SecurityEvent, SecurityEventKind, current_request_id, store_security_event};
+
+// The home page combines personal inbox settings with business-wide owner controls.
+
+/// The home's "This inbox is shared" switch for the signed-in person (SEC-027).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct InboxSwitch {
+    /// Whether the person's notice inbox is marked shared now ([`inbox_shared`]).
+    pub shared: bool,
+    /// Whether the person has a phone that gets texts; without one the switch can't be turned on.
+    pub text_phone: bool,
+}
 
 /// The portal home's path.
 pub const BUSINESS_HOME_ROUTE: &str = "/b";
+/// BIZ-044: where the owner changes the monthly email setting.
+pub const MONTHLY_EMAIL_ROUTE: &str = "/b/missed-cards-email";
 /// Where the open-cards times form posts.
 pub const OPEN_CARDS_ROUTE: &str = "/b/open-cards";
 /// Where the Google and Yelp links form posts (BIZ-052).
 pub const REVIEW_LINKS_ROUTE: &str = "/b/review-links";
 
-/// A change SEC-038 guards with a fresh Verify code (D-480).
+// [`require_step_up`] stands in front of every sensitive change. A live
+// session alone is insufficient. The member must have passed a code in
+// this session in the last five minutes. A refusal records one
+// `authz_denied` event. The server then sends the member to the code
+// page before they can try the change again.
+
+/// A change SEC-038 guards with a fresh Verify code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SensitiveChange {
     /// A notice address.
@@ -105,9 +103,12 @@ pub enum StepUpError {
     Database,
 }
 
-/// SEC-038, SEC-048, D-480, D-5314: `Ok` only when `principal` passed a Verify code in its own
+/// SEC-038, SEC-048: `Ok` only when `principal` passed a Verify code in its own
 /// session no more than 5 minutes before `now`; else one `authz_denied` event for `route` with
-/// the member as actor, and one log line naming `change` (no value).
+/// the member as actor and the ID of the request being answered, and one log line naming `change`
+/// (no value). When only that event's burst alert can't be raised, the event is stored and the
+/// answer is still [`StepUpError::NeedsCode`], so the person gets the code step, never an error
+/// page.
 ///
 /// The refusal's event is written on `db`, so call this on a connection whose work is kept, never
 /// inside a transaction the caller rolls back when this refuses: the rollback would drop the
@@ -121,11 +122,11 @@ pub async fn require_step_up(
     (change, route): (SensitiveChange, &str),
     now: Timestamp,
 ) -> Result<(), StepUpError> {
-    let by = Acting {
-        business: principal.business,
-        member: principal.member,
-    };
+    let by = principal.acting();
+    // A code accepted in another browser belongs to another session. A failed read
+    // must return a database error before we record a refusal against this member.
     let fresh = has_fresh_step_up(db, by, principal.session, now).await;
+
     if fresh.map_err(|_| StepUpError::Database)? {
         return Ok(());
     }
@@ -133,21 +134,25 @@ pub async fn require_step_up(
     let event = SecurityEvent {
         kind: SecurityEventKind::AuthzDenied,
         route,
-        request_id: None,
+        request_id: current_request_id(),
         actor_ref: Some(principal.member),
     };
-    record_security_event(db, &event, now)
+    store_security_event(db, &event, now)
         .await
         .map_err(|_| StepUpError::Database)?;
     Err(StepUpError::NeedsCode)
 }
+
+// --- The home page ------------------------------------------------------------------------------
+// Every count is read by the server and handed in, so this part only words
+// them.
 
 /// This month's "Your numbers", counted by the composition from the ledger and the jobs (BIZ-025).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct YourNumbers {
     /// Job cards sent.
     pub cards: u32,
-    /// Cards that ended without a quote (D-331).
+    /// Cards that ended without a quote.
     pub cards_without_quote: u32,
     /// Quotes sent.
     pub quotes: u32,
@@ -157,9 +162,9 @@ pub struct YourNumbers {
     pub confirms: u32,
     /// Introduction fees charged, in cents.
     pub fees_cents: u64,
-    /// Picks that ran out of time (D-284).
+    /// Picks that ran out of time.
     pub lapsed_picks: u32,
-    /// Picked jobs by the homeowner's DONE, NO and OTHER replies (D-250).
+    /// Picked jobs by the homeowner's DONE, NO and OTHER replies.
     pub finished: (u32, u32, u32),
     /// The typical (median) quotes per job in each trade, in tenths: (trade, tenths).
     pub typical_quotes: Vec<(String, u32)>,
@@ -206,6 +211,7 @@ struct TimeBox {
     checked: bool,
 }
 
+/// The signed-in member's home, including only the controls the server offers them.
 #[derive(Template)]
 #[template(path = "business_home.html")]
 struct HomeView<'a> {
@@ -213,20 +219,29 @@ struct HomeView<'a> {
     typical: Vec<(&'a str, String)>,
     boxes: Vec<TimeBox>,
     too_many: bool,
+    retry_only: bool,
+    monthly_email: Option<bool>,
+    may_edit_job_types: bool,
     csrf: &'a str,
     card: Vec<String>,
     card_name: String,
     card_note: String,
     inbox: &'a InboxSwitch,
     away: Option<String>,
-    link_fields: [(&'static str, &'static str, &'a str); 2],
+    link_fields: [(&'static str, &'static str, Option<&'a str>); 2],
     link_error: Option<(&'static str, &'static str)>,
+    waiting: &'a [(i64, String)],
 }
 
-/// What T483 adds to the portal home (OPS-026, BIZ-052): the owner's away date, the links shown
-/// in the form (the saved ones, or the ones just refused) and the refusal, if any.
+/// The optional parts of the home; the review links are the saved ones or the ones just refused.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct HomeExtras<'a> {
+    /// BIZ-049: the signed-in person may open the job type checklist.
+    pub may_edit_job_types: bool,
+    /// BIZ-044: the monthly email setting, visible only to the owner.
+    pub monthly_email: Option<bool>,
+    /// Render only the refused form. Carries the submitted time codes, empty for links.
+    pub retry_only: Option<&'a [String]>,
     /// The date the owner is away until (`ops::api::away_until`), `None` while not away.
     pub away_until: Option<Date>,
     /// The Google Business Profile link shown in the form.
@@ -235,22 +250,12 @@ pub struct HomeExtras<'a> {
     pub yelp: Option<&'a str>,
     /// Why the links just sent were refused (BIZ-052); nothing was stored.
     pub refused: Option<LinkRefusal>,
+    /// The job number and Confirm page path of each pick this person may confirm now (BIZ-038).
+    pub waiting: &'a [(i64, String)],
 }
 
-/// The portal home's calls card and "This inbox is shared" switch, read by the composition for
-/// the signed-in person (BIZ-046, SEC-027).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct InboxSwitch {
-    /// Whether the person's notice inbox is marked shared now ([`inbox_shared`]).
-    pub shared: bool,
-    /// Whether the person has a phone that gets texts; without one the switch can't be turned on.
-    pub text_phone: bool,
-}
-
-/// BIZ-025, CARD-022, BIZ-046, SEC-027: the portal home with `numbers` and the person's `times`;
-/// `too_many` shows the form's error after more than two times were sent (A11Y-030). It lists
-/// the current masked `pool` numbers with the [`CONTACT_CARD_ROUTE`] download, so a pool change
-/// shows at the next load, and the `inbox` switch.
+/// The home without its optional parts; only tests call this. The masked `pool` numbers are the
+/// current ones, so a change shows at the next load (BIZ-025, CARD-022, BIZ-046, A11Y-030).
 ///
 /// # Errors
 /// [`askama::Error`] when the template fails.
@@ -264,9 +269,8 @@ pub fn business_home_page(
     business_home_page_with(numbers, (times, too_many), (pool, inbox), &extras, csrf)
 }
 
-/// OPS-026, BIZ-052, D-207, D-3890: [`business_home_page`] with `extras`: the review and dispute
-/// lines say "away until <date>" while the owner's date is set, and the Google and Yelp links form
-/// shows the given links and a refusal's reason beside its field.
+/// [`business_home_page`] with `extras`: the away date in the review and dispute lines, the links
+/// form with a refusal's reason beside its field, and the waiting picks (OPS-026, BIZ-052, BIZ-038).
 ///
 /// # Errors
 /// [`askama::Error`] when the template fails.
@@ -283,7 +287,12 @@ pub fn business_home_page_with(
         OpenCardsTime::Noon => "Noon",
         OpenCardsTime::FivePm => "5 p.m.",
     };
+    let google = ("google", "Google Business Profile link", extras.google);
+    let yelp = ("yelp", "Yelp page link", extras.yelp);
     let view = HomeView {
+        retry_only: extras.retry_only.is_some(),
+        monthly_email: extras.monthly_email,
+        may_edit_job_types: extras.may_edit_job_types,
         lines: number_lines(numbers),
         typical: (numbers.typical_quotes.iter())
             .map(|(trade, t)| (trade.as_str(), format!("{}.{}", t / 10, t % 10)))
@@ -292,7 +301,10 @@ pub fn business_home_page_with(
             .map(|t| TimeBox {
                 code: t.code(),
                 label: label(t),
-                checked: chosen.contains(&t),
+                checked: match extras.retry_only {
+                    Some(codes) => codes.iter().any(|c| c == t.code()),
+                    None => chosen.contains(&t),
+                },
             })
             .collect(),
         too_many,
@@ -302,14 +314,8 @@ pub fn business_home_page_with(
         card_note: contact_card_note(),
         inbox,
         away: (extras.away_until).map(|d| d.strftime("%B %-d").to_string()),
-        link_fields: [
-            (
-                "google",
-                "Google Business Profile link",
-                extras.google.unwrap_or_default(),
-            ),
-            ("yelp", "Yelp page link", extras.yelp.unwrap_or_default()),
-        ],
+        link_fields: [google, yelp],
+        waiting: extras.waiting,
         link_error: extras.refused.map(|r| (refused_field(r), r.reason())),
     };
     view.render()
@@ -317,12 +323,10 @@ pub fn business_home_page_with(
 
 /// The form field a link refusal belongs to.
 const fn refused_field(refusal: LinkRefusal) -> &'static str {
+    use LinkRefusal::{DoesNotOpen, WrongSite};
     match refusal {
-        LinkRefusal::WrongSite(ReviewSite::Google)
-        | LinkRefusal::DoesNotOpen(ReviewSite::Google) => "google",
-        LinkRefusal::WrongSite(ReviewSite::Yelp) | LinkRefusal::DoesNotOpen(ReviewSite::Yelp) => {
-            "yelp"
-        }
+        WrongSite(ReviewSite::Google) | DoesNotOpen(ReviewSite::Google) => "google",
+        WrongSite(ReviewSite::Yelp) | DoesNotOpen(ReviewSite::Yelp) => "yelp",
     }
 }
 
@@ -340,14 +344,15 @@ pub enum LinksChangeError {
     Database,
 }
 
-/// BIZ-052, SEC-041, D-439, D-492: checks `(google, yelp)` with `businesses::api::check_links`
+/// BIZ-052, SEC-041: checks `(google, yelp)` with `businesses::api::check_links`
 /// (each optional, only on its own site's domain, and it must open through `opener`) and stores
-/// them for `principal`'s business, owner only; a refused link stores nothing.
+/// them for `principal`'s business, owner only; a refused link stores nothing. It takes the pool, so
+/// no connection is held while the two outside pages are opened.
 ///
 /// # Errors
 /// [`LinksChangeError`].
 pub async fn save_home_links(
-    db: &mut PgConnection,
+    pool: &PgPool,
     opener: &impl LinkOpener,
     principal: &BusinessPrincipal,
     (google, yelp): (Option<&str>, Option<&str>),
@@ -356,48 +361,49 @@ pub async fn save_home_links(
         return Err(LinksChangeError::Role);
     }
     let links = (check_links(opener, google, yelp).await).map_err(LinksChangeError::Refused)?;
-    save_review_links(db, principal.business, &links)
+    let mut db = pool
+        .acquire()
+        .await
+        .map_err(database_failure(LinksChangeError::Database))?;
+    save_review_links(&mut db, principal.business, &links)
         .await
         .map_err(|_| LinksChangeError::Database)?;
     Ok(links)
 }
 
-/// CARD-022, D-492: stores the form's `codes` as `principal`'s own open-cards times. `Ok(None)`
+/// CARD-022: stores the form's `codes` as `principal`'s own open-cards times. `Ok(None)`
 /// for more than two times or an unknown value (nothing stored); the page shows the error.
 ///
 /// # Errors
-/// `askhava_businesses::api::BusinessesError` when the person is no longer on the team or the
+/// `laftly_businesses::api::BusinessesError` when the person is no longer on the team or the
 /// database fails.
 pub async fn save_open_cards_times(
     db: &mut PgConnection,
     principal: &BusinessPrincipal,
     codes: &[String],
     now: Timestamp,
-) -> Result<Option<OpenCardsTimes>, askhava_businesses::api::BusinessesError> {
+) -> Result<Option<OpenCardsTimes>, laftly_businesses::api::BusinessesError> {
     let parsed: Option<Vec<_>> = codes.iter().map(|c| OpenCardsTime::parse(c)).collect();
     let Some(times) = parsed.and_then(|p| OpenCardsTimes::new(&p)) else {
         return Ok(None);
     };
-    let by = Acting {
-        business: principal.business,
-        member: principal.member,
-    };
+    let by = principal.acting();
     set_open_cards_times(db, by, times, now).await?;
     Ok(Some(times))
 }
 
 /// The portal's contact-card download (BIZ-046); the done screen and the welcome email link here.
 pub const CONTACT_CARD_ROUTE: &str = "/b/contact-card.vcf";
-/// Where the "This inbox is shared" switch posts (SEC-027; not served yet, D-1728).
+/// Where the "This inbox is shared" switch posts (SEC-027).
 pub const SHARED_INBOX_ROUTE: &str = "/b/shared-inbox";
 
-/// BIZ-046, D-344: the card's name, "<brand> homeowner calls".
+/// BIZ-046: the card's name, "<brand> homeowner calls".
 #[must_use]
 pub fn contact_card_name() -> String {
     format!("{} homeowner calls", brand().display_name())
 }
 
-/// BIZ-046, D-359: the line the card, the done screen and the portal carry.
+/// BIZ-046: the line the card, the done screen and the portal carry.
 #[must_use]
 pub fn contact_card_note() -> String {
     let name = brand().display_name();
@@ -427,7 +433,7 @@ fn vcard_text(text: &str) -> String {
 /// The card's shape: `{name}`, `{numbers}` (one `TEL` line each) and `{note}` are filled in.
 const CARD: &str = include_str!("../templates/contact_card.vcf");
 
-/// BIZ-046, CALL-017, D-344: the "<brand> homeowner calls" vCard holding exactly the current
+/// BIZ-046, CALL-017: the "<brand> homeowner calls" vCard holding exactly the current
 /// masked `pool` numbers, CRLF line ends; served at [`CONTACT_CARD_ROUTE`], so a pool change gives
 /// an updated card. No business or homeowner number is ever on it. The template is plain text
 /// with `{name}`, `{numbers}` and `{note}` slots (no HTML escaping applies to a vCard, SEC-011).
@@ -456,7 +462,7 @@ pub enum SharedInboxError {
     Database,
 }
 
-/// SEC-027, D-333, D-478: whether `member` marked their notice inbox "This inbox is shared".
+/// SEC-027: whether `member` marked their notice inbox "This inbox is shared".
 ///
 /// # Errors
 /// [`SharedInboxError::Database`].
@@ -467,11 +473,11 @@ pub async fn inbox_shared(db: &mut PgConnection, member: Uuid) -> Result<bool, S
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| SharedInboxError::Database)?;
+    .map_err(database_failure(SharedInboxError::Database))?;
     Ok(shared.unwrap_or(false))
 }
 
-/// SEC-027, SEC-038, D-333, D-478: sets `principal`'s own "This inbox is shared" switch. Turning
+/// SEC-027, SEC-038: sets `principal`'s own "This inbox is shared" switch. Turning
 /// it on needs a phone that gets texts (`code_to` is [`CodeTo::Phone`]); either way the person
 /// must have passed a Verify code in the last 5 minutes ([`require_step_up`], checked before the
 /// change is written).
@@ -505,679 +511,20 @@ pub async fn set_inbox_shared(
     )
     .execute(db)
     .await
-    .map_err(|_| SharedInboxError::Database)?;
+    .map_err(database_failure(SharedInboxError::Database))?;
     Ok(())
 }
 
-/// The billing page's path (BIZ-015; not served yet, D-1728).
-pub const BILLING_ROUTE: &str = "/b/billing";
-/// The CSV statement's path; V1 offers no PDF statement (BIZ-015, D-491).
-pub const STATEMENT_ROUTE: &str = "/b/billing/statement.csv";
-/// The complaints page's path (BIZ-029; not served yet, D-1728).
-pub const COMPLAINTS_ROUTE: &str = "/b/complaints";
-/// The reply form's path; `{complaint}` is the complaint ID (BIZ-029; not served yet, D-1728).
-pub const COMPLAINT_REPLY_ROUTE: &str = "/b/complaints/{complaint}/reply";
-
-/// A saved payment method as the billing page shows it: brand and last four only (FEE-014).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PaymentMethod {
-    /// The card brand, such as `visa`.
-    pub brand: String,
-    /// The card's last four digits.
-    pub last4: String,
-}
-
-/// BIZ-015, D-1912, D-1915: a ledger entry in the business's words and its direction (1 for money
-/// the business paid, -1 for money back to it: refunds, credits, disputes); `None` for Ask Hava's
-/// own Stripe costs (processing fees, countering fees, payouts), which are not the business's money.
-/// D-3844, D-2625: a won dispute's `dispute-reversal` (a `Dispute` line with negative cents) is the
-/// fee back on the business's account, and its `countering-fee-return` moves none of its money.
-fn entry_label(kind: EntryKind, cents: i64) -> Option<(&'static str, i64)> {
-    match kind {
-        EntryKind::Dispute if cents < 0 => Some(("Bank dispute closed: fee owed again", -1)),
-        EntryKind::CounteringFeeReturn => Some(("Bank dispute closed: no cost to you", 0)),
-        EntryKind::Charge => Some(("Introduction fee by job size", 1)),
-        EntryKind::Refund => Some(("Refund", -1)),
-        EntryKind::Credit => Some(("Credit", -1)),
-        EntryKind::FreeFirstWin => Some(("Free first win", 1)),
-        EntryKind::RepeatCustomer => Some(("Repeat customer: no fee", 1)),
-        EntryKind::FeeFreeJobType => Some(("No fee for this job type", 1)),
-        EntryKind::Dispute => Some(("You disputed this charge with your bank", -1)),
-        EntryKind::CounteringFee | EntryKind::ProcessingFee | EntryKind::Payout => None,
-    }
-}
-
-/// One statement row the business sees: Arizona date, words, job and signed cents (negative for
-/// money back to the business; a dispute without Stripe's dispute fee, as `MoneyView` splits it).
-struct Row {
-    date: String,
-    what: &'static str,
-    job: String,
-    cents: i64,
-}
-
-/// BIZ-015: the statement's business rows, in ledger order.
-fn statement_rows(statement: &Statement) -> Vec<Row> {
-    let date = |t: Timestamp| {
-        t.in_tz("America/Phoenix")
-            .map_or_else(|_| String::new(), |z| z.strftime("%Y-%m-%d").to_string())
-    };
-    (statement.lines.iter())
-        .filter_map(|l| {
-            let fee = if l.kind == EntryKind::Dispute {
-                l.amount_cents.clamp(0, DISPUTE_FEE_CENTS)
-            } else {
-                0
-            };
-            let (what, sign) = entry_label(l.kind, l.amount_cents)?;
-            Some(Row {
-                date: date(l.recorded_at),
-                what,
-                job: l.job.map(|j| j.to_string()).unwrap_or_default(),
-                cents: sign * (l.amount_cents - fee),
-            })
-        })
-        .collect()
-}
-
-/// Signed cents as dollars for the page, "$" and thousands groups.
-fn signed_money(cents: i64) -> String {
-    let sign = if cents < 0 { "-" } else { "" };
-    format!("{sign}{}", money(cents.unsigned_abs()))
-}
-
-/// BIZ-015, D-491, D-1915: the statement as CSV (date, entry, job, amount in dollars, negative
-/// for money back to the business), one line per business row of the ledger; the only statement
-/// format in V1.
-#[must_use]
-pub fn statement_csv(statement: &Statement) -> String {
-    let mut csv = String::from("date,entry,job,amount\n");
-    for r in statement_rows(statement) {
-        let abs = r.cents.unsigned_abs();
-        let sign = if r.cents < 0 { "-" } else { "" };
-        let amount = format!("{sign}{}.{:02}", abs / 100, abs % 100);
-        csv.push_str(&format!("{},{},{},{amount}\n", r.date, r.what, r.job));
-    }
-    csv
-}
-
-#[derive(Template)]
-#[template(path = "business_billing.html")]
-struct BillingView<'a> {
-    statement_route: &'static str,
-    totals: [(&'static str, String); 4],
-    rows: Vec<(String, &'static str, String)>,
-    methods: Vec<(String, &'a str)>,
-    limit: Option<String>,
-}
-
-/// BIZ-015, D-491: the billing page from `statement` (the ledger), the saved `methods` and the
-/// monthly fee `limit` in cents; the statement link is CSV only.
-///
-/// # Errors
-/// [`askama::Error`] when the template fails.
-pub fn billing_page(
-    statement: &Statement,
-    methods: &[PaymentMethod],
-    limit: Option<u32>,
-) -> Result<String, askama::Error> {
-    let free = (statement.lines.iter())
-        .filter(|l| l.kind == EntryKind::FreeFirstWin)
-        .count();
-    let t = &statement.totals;
-    let view = BillingView {
-        statement_route: STATEMENT_ROUTE,
-        totals: [
-            ("Introduction fees charged", signed_money(t.charges)),
-            ("Free first win", free.to_string()),
-            ("Refunds to you", signed_money(t.refunds)),
-            ("Credits to you", signed_money(t.credits)),
-        ],
-        rows: (statement_rows(statement).into_iter())
-            .map(|r| (r.date, r.what, signed_money(r.cents)))
-            .collect(),
-        methods: (methods.iter())
-            .map(|m| (kind_words(&m.brand), m.last4.as_str()))
-            .collect(),
-        limit: limit.map(|c| money(u64::from(c))),
-    };
-    view.render()
-}
-
-/// Why a billing change did not go ahead.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-pub enum BillingChangeError {
-    /// The person is neither the owner nor a "Confirm and billing" member.
-    #[error("this person may not change billing")]
-    Role,
-    /// The step-up gate refused or failed (SEC-038).
-    #[error(transparent)]
-    StepUp(#[from] StepUpError),
-    /// `payments` refused the change or failed.
-    #[error("the payments change failed")]
-    Payments,
-}
-
-/// Checks the role, then the SEC-038 step-up for `change` on [`BILLING_ROUTE`].
-async fn billing_gate(
-    db: &mut PgConnection,
-    principal: &BusinessPrincipal,
-    change: SensitiveChange,
-    now: Timestamp,
-) -> Result<(), BillingChangeError> {
-    if !principal.may(principal.business, Need::ConfirmAndBilling) {
-        return Err(BillingChangeError::Role);
-    }
-    require_step_up(db, principal, (change, BILLING_ROUTE), now).await?;
-    Ok(())
-}
-
-/// SEC-038, FEE-041, D-480: sets (or with `None` removes) the monthly fee limit, only for the owner
-/// or a "Confirm and billing" member with a Verify code from the last 5 minutes.
-///
-/// # Errors
-/// [`BillingChangeError`].
-pub async fn change_fee_limit(
-    db: &mut PgConnection,
-    principal: &BusinessPrincipal,
-    limit_cents: Option<u32>,
-    now: Timestamp,
-) -> Result<(), BillingChangeError> {
-    billing_gate(db, principal, SensitiveChange::MonthlyLimit, now).await?;
-    let business = BusinessId(principal.business);
-    set_fee_limit(db, business, limit_cents)
-        .await
-        .map_err(|_| BillingChangeError::Payments)
-}
-
-/// SEC-038, FEE-014, FEE-015: saves a new card with the authorization accepted `now`, only for the
-/// owner or a "Confirm and billing" member with a Verify code from the last 5 minutes.
-///
-/// # Errors
-/// [`BillingChangeError`].
-pub async fn change_saved_card(
-    db: &mut PgConnection,
-    principal: &BusinessPrincipal,
-    card: &SavedCard,
-    now: Timestamp,
-) -> Result<(), BillingChangeError> {
-    billing_gate(db, principal, SensitiveChange::SavedCard, now).await?;
-    save_card(db, BusinessId(principal.business), card, now)
-        .await
-        .map(|_| ())
-        .map_err(|_| BillingChangeError::Payments)
-}
-
-/// One complaint as the page shows it: no homeowner detail and no job (BIZ-029). `error` and
-/// `kept` are the inline message and the typed words of a refused reply (A11Y-030).
-struct ComplaintRow {
-    id: String,
-    kind: String,
-    date: String,
-    until: String,
-    reply: Option<String>,
-    open: bool,
-    action: String,
-    error: Option<&'static str>,
-    kept: String,
-}
-
-#[derive(Template)]
-#[template(path = "business_complaints.html")]
-struct ComplaintsView<'a> {
-    rows: Vec<ComplaintRow>,
-    summary: Option<&'static str>,
-    summary_link: Option<String>,
-    csrf: &'a str,
-}
-
-/// A reply the business sent that `businesses::api::reply` refused: which complaint, why, and
-/// the words as typed, so the page can keep them (BIZ-029, A11Y-030).
-#[derive(Debug, Clone, Copy)]
-pub struct RefusedReply<'a> {
-    /// The complaint the reply was for.
-    pub complaint: Uuid,
-    /// Why it was refused.
-    pub error: ComplaintError,
-    /// The words the business typed.
-    pub words: &'a str,
-}
-
-/// BIZ-029, A11Y-030, D-1916: what to tell the business about a refused reply. Only empty or
-/// over-long words are the field's fault; a closed or used box, or a lost complaint, is not.
-const fn refusal_words(error: ComplaintError) -> &'static str {
-    match error {
-        ComplaintError::BadReply => "Write a reply of up to 1,000 characters, then send it.",
-        ComplaintError::Closed | ComplaintError::BoxOpen | ComplaintError::Unknown => {
-            "Your reply was not sent because the reply box for this complaint is closed."
-        }
-        ComplaintError::Database | ComplaintError::Audit | ComplaintError::BadKind => {
-            "Your reply was not sent. Please send it again."
-        }
-    }
-}
-
-/// BIZ-029: one complaint's row at `now`, with the refused reply's message and words when it is
-/// this complaint's and its box still shows.
-fn complaint_row(
-    c: &Complaint,
-    now: Timestamp,
-    refused: Option<&RefusedReply<'_>>,
-) -> ComplaintRow {
-    let at = |t: Timestamp| {
-        t.in_tz("America/Phoenix").map_or_else(
-            |_| String::new(),
-            |z| z.strftime("%b %-d, %Y, %-I:%M %p").to_string(),
-        )
-    };
-    let open = c.reply.is_none() && c.received_at <= now && now < c.reply_until;
-    let mine = refused.filter(|r| open && r.complaint == c.id);
-    let id = c.id.to_string();
-    ComplaintRow {
-        action: COMPLAINT_REPLY_ROUTE.replace("{complaint}", &id),
-        id,
-        kind: kind_words(&c.kind),
-        date: at(c.received_at),
-        until: at(c.reply_until),
-        reply: c.reply.clone(),
-        open,
-        error: mine.map(|r| refusal_words(r.error)),
-        kept: mine.map_or_else(String::new, |r| r.words.to_owned()),
-    }
-}
-
-/// BIZ-029, D-200, D-1916: the complaints page: each complaint's kind and date, the reply if
-/// written, and the reply box while it is open (before exactly 5 days). A `refused` reply gives the
-/// A11Y-030 error summary with that refusal's own words, a link to the reply box only while the
-/// box shows, the same words by the box and the typed words kept in it.
-///
-/// # Errors
-/// [`askama::Error`] when the template fails.
-pub fn complaints_page(
-    list: &[Complaint],
-    (now, refused): (Timestamp, Option<RefusedReply<'_>>),
-    csrf: &str,
-) -> Result<String, askama::Error> {
-    let rows: Vec<ComplaintRow> = (list.iter())
-        .map(|c| complaint_row(c, now, refused.as_ref()))
-        .collect();
-    let summary_link = (rows.iter())
-        .find(|r| r.error.is_some())
-        .map(|r| format!("#reply-{}", r.id));
-    ComplaintsView {
-        rows,
-        summary: refused.map(|r| refusal_words(r.error)),
-        summary_link,
-        csrf,
-    }
-    .render()
-}
-
-/// A code (`no_show`, `visa`, `plumbing_repair`) in words, first letter capital ("No show", "Visa",
-/// "Plumbing repair"); the sign-up form's category names use it too (D-1709, T517).
-pub(crate) fn kind_words(code: &str) -> String {
-    let words = code.replace('_', " ");
-    let mut chars = words.chars();
-    chars.next().map_or_else(String::new, |first| {
-        first.to_uppercase().chain(chars).collect()
-    })
-}
-
-/// BIZ-029, D-200: stores the signed-in person's business's one reply to `complaint` through
-/// `businesses::api::reply` (refused at exactly 5 days, empty or over 1,000 characters).
-///
-/// # Errors
-/// `askhava_businesses::api::ComplaintError`.
-pub async fn reply_to_complaint(
-    db: &mut PgConnection,
-    principal: &BusinessPrincipal,
-    (complaint, words): (Uuid, &str),
-    now: Timestamp,
-) -> Result<(), ComplaintError> {
-    reply(db, (principal.business, complaint), words, now).await
-}
+mod billing;
+pub(crate) use billing::kind_words;
+pub use billing::{
+    BILLING_ROUTE, BillingChangeError, COMPLAINT_REPLY_ROUTE, COMPLAINTS_ROUTE, JobNumbers,
+    PaymentMethod, RefusedReply, STATEMENT_ROUTE, billing_page, change_fee_limit,
+    change_saved_card, complaints_page, reply_to_complaint, statement_csv,
+};
 
 #[cfg(test)]
-mod tests {
-    use askhava_businesses::api::{
-        BusinessesError, NewComplaint, add_owner, complaints, create, open_cards_times,
-        record_complaint, record_session_step_up,
-    };
-    use askhava_payments::api::MoneyView;
+use billing::{refusal_words, signed_money};
 
-    use super::*;
-
-    type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;
-
-    /// TD-PICK-17 and TD-BIZ-11 page cases (BIZ-025): every panel number shows as given, fee per
-    /// win is fees over confirms, and the typical quotes per trade show.
-    #[test]
-    fn td_pick_17_your_numbers_panel_shows_each_number() {
-        let n = YourNumbers {
-            cards: 12,
-            cards_without_quote: 7,
-            quotes: 5,
-            picks: 3,
-            confirms: 2,
-            fees_cents: 10_000,
-            lapsed_picks: 1,
-            finished: (4, 2, 9),
-            typical_quotes: vec![("Plumbing".to_owned(), 25)],
-        };
-        let off = InboxSwitch::default();
-        let page = business_home_page(&n, (OpenCardsTimes::DEFAULT, false), (&[], &off), "t");
-        let page = page.expect("page");
-        for want in [
-            "<dd>12</dd>",
-            "<dd>7</dd>",
-            "$100.00",
-            "<dd>$50.00</dd>",
-            "<dd>9</dd>",
-        ] {
-            assert!(page.contains(want), "{want}");
-        }
-        assert!(page.contains("Plumbing: 2.5"));
-        assert!(page.contains(r#"value="5pm" checked"#), "5 p.m. by default");
-        assert!(!page.contains("role=\"alert\""));
-        let none = business_home_page(
-            &YourNumbers::default(),
-            (OpenCardsTimes::DEFAULT, true),
-            (&[], &off),
-            "t",
-        );
-        let none = none.expect("page");
-        assert!(none.contains("None yet") && none.contains("<title>Error: "));
-        assert!(none.contains(r#"aria-describedby="times-hint times-error""#));
-        assert!(!page.contains("times-error"));
-    }
-
-    /// CARD-022, D-492: the person's own times are stored; more than two times or an unknown
-    /// value stores nothing; a person not on the business's team is refused.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
-    async fn card_022_save_open_cards_times_for_the_person_only(mut db: Db) {
-        let at = Timestamp::from_second(1_790_000_000).expect("time");
-        let business = create(&mut db, false, at).await.expect("business");
-        let member = add_owner(&mut db, business, Uuid::from_u128(0xd1), at).await;
-        let me = BusinessPrincipal {
-            member: member.expect("owner"),
-            business,
-            owner: true,
-            roles: (true, true),
-            session: Uuid::new_v4(),
-        };
-        let codes = |c: &[&str]| c.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
-        for bad in [codes(&["8am", "noon", "5pm"]), codes(&["9am"])] {
-            let none = save_open_cards_times(&mut db, &me, &bad, at).await;
-            assert_eq!(none.expect("ok"), None, "{bad:?}");
-        }
-        let unchanged = open_cards_times(&mut db, me.member).await.expect("read");
-        assert_eq!(unchanged, OpenCardsTimes::DEFAULT, "nothing stored");
-        let saved = save_open_cards_times(&mut db, &me, &codes(&["noon"]), at).await;
-        let noon = OpenCardsTimes::new(&[OpenCardsTime::Noon]).expect("one");
-        assert_eq!(saved.expect("ok"), Some(noon));
-        assert_eq!(open_cards_times(&mut db, me.member).await.expect("r"), noon);
-        let stranger = BusinessPrincipal {
-            member: Uuid::from_u128(0xd2),
-            ..me
-        };
-        let refused = save_open_cards_times(&mut db, &stranger, &codes(&["8am"]), at).await;
-        assert_eq!(refused, Err(BusinessesError::UnknownBusiness));
-    }
-
-    fn t(secs: i64) -> Timestamp {
-        Timestamp::from_second(1_790_000_000 + secs).expect("time")
-    }
-
-    const LEDGER_JOB: Uuid = Uuid::from_u128(0x10b);
-
-    /// A fake ledger: a free first win, a $75 fee refunded, a $25 credit, a $199 fee disputed (with
-    /// the dispute fee on the dispute line) and one of Ask Hava's own processing fees.
-    fn ledger() -> Statement {
-        let job = LEDGER_JOB;
-        let entries = [
-            (EntryKind::FreeFirstWin, 0),
-            (EntryKind::Charge, 7_500),
-            (EntryKind::ProcessingFee, 248),
-            (EntryKind::Refund, 7_500),
-            (EntryKind::Credit, 2_500),
-            (EntryKind::Charge, 19_900),
-            (EntryKind::Dispute, 19_900 + DISPUTE_FEE_CENTS),
-        ];
-        let lines: Vec<_> = (entries.iter())
-            .map(
-                |&(kind, amount_cents)| askhava_payments::api::StatementLine {
-                    kind,
-                    job: Some(job),
-                    amount_cents,
-                    recorded_at: t(0),
-                },
-            )
-            .collect();
-        let totals = MoneyView::from_entries(entries);
-        Statement { lines, totals }
-    }
-
-    /// TD-BIZ-04 page case (BIZ-015, D-491, D-1912, D-1915): the totals and rows equal the
-    /// ledger's business lines (a dispute without the dispute fee; money back shown negative), Ask
-    /// Hava's own costs are left out, the cards show brand and last four, and no PDF is offered.
-    #[test]
-    fn td_biz_04_billing_page_equals_the_ledger() {
-        let statement = ledger();
-        let visa = PaymentMethod {
-            brand: "visa".to_owned(),
-            last4: "4242".to_owned(),
-        };
-        let page = billing_page(&statement, &[visa], Some(50_000)).expect("page");
-        for want in [
-            "<dd>$274.00</dd>",
-            "<dd>1</dd>",
-            "<dd>$75.00</dd>",
-            "<dd>$25.00</dd>",
-        ] {
-            assert!(page.contains(want), "{want}");
-        }
-        assert!(page.contains("Visa card ending in 4242") && page.contains("$500.00"));
-        assert!(page.contains(STATEMENT_ROUTE) && !page.to_lowercase().contains("pdf"));
-        assert!(!page.contains("$2.48") && page.contains("<td>$199.00</td>"));
-        assert!(page.contains("<td>-$75.00</td>") && page.contains("<td>-$25.00</td>"));
-        assert!(page.contains("<td>-$199.00</td>") && page.contains("minus sign"));
-    }
-
-    /// TD-BIZ-04 CSV case (BIZ-015, D-491, D-1915): one line per business row, money back to the
-    /// business negative, so the amount column sums to what the business paid net.
-    #[test]
-    fn td_biz_04_csv_equals_the_ledger() {
-        let (statement, job) = (ledger(), LEDGER_JOB);
-        let csv = statement_csv(&statement);
-        let rows: Vec<&str> = csv.lines().collect();
-        assert_eq!(rows.len(), 7, "header and six business lines");
-        assert_eq!(rows[0], "date,entry,job,amount");
-        assert_eq!(
-            rows[2],
-            format!("2026-09-21,Introduction fee by job size,{job},75.00")
-        );
-        assert!(rows[3].starts_with("2026-09-21,Refund,") && rows[3].ends_with(",-75.00"));
-        assert!(rows[4].ends_with(",-25.00") && rows[5].ends_with(",199.00"));
-        assert!(rows[6].ends_with(",-199.00") && rows.iter().all(|r| r.split(',').count() == 4));
-        let sum: f64 = (rows[1..].iter())
-            .map(|r| {
-                r.rsplit(',')
-                    .next()
-                    .and_then(|a| a.parse().ok())
-                    .unwrap_or(f64::NAN)
-            })
-            .sum();
-        assert!(
-            (sum + 25.0).abs() < 0.001,
-            "75 - 75 - 25 + 199 - 199 = -25, got {sum}"
-        );
-    }
-
-    /// TD-BIZ-04 empty case (BIZ-015): an empty ledger shows no card, no limit and a header-only
-    /// CSV; a negative amount keeps its sign.
-    #[test]
-    fn td_biz_04_empty_statement() {
-        let empty = Statement {
-            lines: Vec::new(),
-            totals: MoneyView::default(),
-        };
-        let none = billing_page(&empty, &[], None).expect("page");
-        assert!(none.contains("No card saved.") && none.contains("haven't set a monthly limit"));
-        assert_eq!(statement_csv(&empty), "date,entry,job,amount\n");
-        assert_eq!(signed_money(-150), "-$1.50");
-    }
-
-    /// TD-BIZ-09 page case (BIZ-029, D-200, D-1916): kind and date only, no job; the box is open at
-    /// 4 days 23:59 and closed at exactly 5 days; a written reply shows; a refusal is summarized in
-    /// its own words, linked and repeated by the box with the words kept only while the box shows.
-    #[test]
-    fn td_biz_09_complaint_shows_kind_and_date_and_a_five_day_box() {
-        let job = Uuid::from_u128(0x10c);
-        let c = complaint();
-        let open_at = t(5 * 86_400 - 60);
-        let open = complaints_page(std::slice::from_ref(&c), (open_at, None), "t").expect("page");
-        assert!(open.contains("No show, Sep 21, 2026") && open.contains("<textarea"));
-        assert!(!open.contains(&job.to_string()) && !open.contains("role=\"alert\""));
-        let replied = Complaint {
-            reply: Some("We came on Tuesday.".to_owned()),
-            ..c
-        };
-        let page = complaints_page(&[replied], (open_at, None), "t").expect("page");
-        assert!(page.contains("Your reply: We came on Tuesday.") && !page.contains("<textarea"));
-        let none = complaints_page(&[], (open_at, None), "t").expect("page");
-        assert!(none.contains("No complaints."));
-        assert_eq!(kind_words(""), "");
-    }
-
-    /// A fake no-show complaint received at `t(0)`, not replied to.
-    fn complaint() -> Complaint {
-        Complaint {
-            id: Uuid::from_u128(0xc1),
-            kind: "no_show".to_owned(),
-            received_at: t(0),
-            reply_until: t(0) + askhava_businesses::api::REPLY_BOX,
-            reply: None,
-        }
-    }
-
-    /// TD-BIZ-09 refusal case (BIZ-029, A11Y-030, D-1916): a closed box gets the closed message,
-    /// no link and no field; too-long words get the field message, linked, repeated by the box,
-    /// with the words kept; a failed save asks to send again.
-    #[test]
-    fn td_biz_09_a_refused_reply_says_why() {
-        let (c, open_at) = (complaint(), t(5 * 86_400 - 60));
-        let refused = |error, words| RefusedReply {
-            complaint: c.id,
-            error,
-            words,
-        };
-        let closed = Some(refused(ComplaintError::Closed, "We came."));
-        let shut = complaints_page(std::slice::from_ref(&c), (t(5 * 86_400), closed), "t");
-        let shut = shut.expect("page");
-        assert!(!shut.contains("<textarea") && shut.contains("reply box closed"));
-        assert!(shut.contains("<title>Error: ") && !shut.contains("href=\"#reply-"));
-        assert!(shut.contains("box for this complaint is closed") && !shut.contains("1,000 char"));
-        assert!(!shut.contains("We came.") && !shut.contains("-error\""));
-        let long = "x".repeat(1_001);
-        let words = Some(refused(ComplaintError::BadReply, long.as_str()));
-        let bad = complaints_page(std::slice::from_ref(&c), (open_at, words), "t").expect("page");
-        let field = format!("reply-{}", c.id);
-        assert!(bad.contains(&format!(
-            "<a href=\"#{field}\">Write a reply of up to 1,000"
-        )));
-        assert!(bad.contains(&format!("<p id=\"{field}-error\">Error: Write a reply")));
-        assert!(bad.contains(&format!("hint-{} {field}-error\" aria-invalid", c.id)));
-        assert!(bad.contains(&format!(">{long}</textarea>")));
-        assert!(bad.contains(&format!("action=\"/b/complaints/{}/reply\"", c.id)));
-        let lost = Some(refused(ComplaintError::Database, "We came."));
-        let again = complaints_page(std::slice::from_ref(&c), (open_at, lost), "t");
-        assert!(again.expect("page").contains("Please send it again."));
-        let other = RefusedReply {
-            complaint: Uuid::from_u128(0xc2),
-            ..refused(ComplaintError::Unknown, "We came.")
-        };
-        let gone = complaints_page(std::slice::from_ref(&c), (open_at, Some(other)), "t");
-        let gone = gone.expect("page");
-        assert!(gone.contains("<p>Your reply was not sent because") && !gone.contains("We came."));
-        assert_eq!(
-            refusal_words(ComplaintError::BoxOpen),
-            refusal_words(ComplaintError::Closed)
-        );
-        assert_eq!(
-            refusal_words(ComplaintError::Audit),
-            refusal_words(ComplaintError::BadKind)
-        );
-    }
-
-    async fn owner(db: &mut Db) -> (Acting, BusinessPrincipal) {
-        let business = create(db, false, t(0)).await.expect("business");
-        let member = add_owner(db, business, Uuid::from_u128(0xd1), t(0)).await;
-        let member = member.expect("owner");
-        let me = BusinessPrincipal {
-            member,
-            business,
-            owner: true,
-            roles: (true, true),
-            session: Uuid::new_v4(),
-        };
-        (Acting { business, member }, me)
-    }
-
-    /// TD-SEC-17 billing cases (SEC-038, FEE-041, D-1913): the fee limit and the card change need
-    /// the role and a Verify code from the last 5 minutes: none is refused before `payments` is
-    /// called, at 4 minutes `payments` decides (a 0 limit is its refusal), at 5:01 it is refused.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
-    async fn td_sec_17_billing_changes_need_a_fresh_code(mut db: Db) {
-        let (who, me) = owner(&mut db).await;
-        let needs = Err(BillingChangeError::StepUp(StepUpError::NeedsCode));
-        let none = change_fee_limit(&mut db, &me, Some(0), t(10)).await;
-        assert_eq!(none, needs, "the gate refuses before payments sees the 0");
-        let card = SavedCard::new("pm_fake1", "card", "visa", "4242").expect("card");
-        assert_eq!(change_saved_card(&mut db, &me, &card, t(10)).await, needs);
-        let code = record_session_step_up(&mut db, who, me.session(), t(100));
-        code.await.expect("code");
-        let zero = change_fee_limit(&mut db, &me, Some(0), t(100 + 240)).await;
-        assert_eq!(zero, Err(BillingChangeError::Payments), "payments reached");
-        let ok = change_fee_limit(&mut db, &me, Some(9_000), t(100 + 240)).await;
-        assert_eq!(ok, Ok(()));
-        let late = change_fee_limit(&mut db, &me, Some(0), t(100 + 301)).await;
-        assert_eq!(late, needs);
-        let cards_only = BusinessPrincipal {
-            owner: false,
-            roles: (true, false),
-            ..me
-        };
-        let role = change_fee_limit(&mut db, &cards_only, None, t(120)).await;
-        assert_eq!(role, Err(BillingChangeError::Role));
-        let fresh = change_saved_card(&mut db, &me, &card, t(120)).await;
-        assert_eq!(
-            fresh,
-            Err(BillingChangeError::Payments),
-            "no Stripe customer"
-        );
-    }
-
-    /// TD-BIZ-09 In case (BIZ-029, D-200): through `businesses::api`, a reply at 4 days 23:59 is
-    /// accepted and shown; at exactly 5 days it is refused.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
-    async fn td_biz_09_reply_through_the_portal(mut db: Db) {
-        let (who, me) = owner(&mut db).await;
-        let mut ids = Vec::new();
-        for job in [0xa1, 0xa2] {
-            let new = NewComplaint {
-                business: who.business,
-                job: Uuid::from_u128(job),
-                kind: "no_show",
-                words: "Nobody came.",
-            };
-            ids.push(record_complaint(&mut db, &new, t(0)).await.expect("in").id);
-        }
-        let first = reply_to_complaint(&mut db, &me, (ids[0], "We came."), t(5 * 86_400 - 60));
-        assert_eq!(first.await, Ok(()));
-        let late = reply_to_complaint(&mut db, &me, (ids[1], "We came."), t(5 * 86_400));
-        assert_eq!(late.await, Err(ComplaintError::Closed));
-        let list = complaints(&mut db, who.business).await.expect("list");
-        let page = complaints_page(&list, (t(5 * 86_400), None), "t").expect("page");
-        assert!(page.contains("Your reply: We came.") && !page.contains("Nobody came."));
-    }
-}
+#[cfg(test)]
+mod tests;

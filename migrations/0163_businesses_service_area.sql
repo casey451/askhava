@@ -13,5 +13,5 @@ CREATE TABLE businesses.service_area (
   radius_miles smallint NOT NULL CHECK (radius_miles >= 1 AND radius_miles <= 100),
   changed_at timestamptz NOT NULL
 );
-GRANT SELECT, INSERT, UPDATE ON businesses.service_area TO askhava_app;
-REVOKE DELETE, TRUNCATE ON businesses.service_area FROM askhava_app;
+GRANT SELECT, INSERT, UPDATE ON businesses.service_area TO laftly_app;
+REVOKE DELETE, TRUNCATE ON businesses.service_area FROM laftly_app;

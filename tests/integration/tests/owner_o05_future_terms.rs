@@ -3,9 +3,9 @@
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
-use askhava_ai::api::{AiMode, ai_mode};
-use askhava_core::api::Environment;
-use askhava_portals::api::{
+use laftly_ai::api::{AiMode, ai_mode};
+use laftly_core::api::Environment;
+use laftly_portals::api::{
     CookieJar, OwnerAuth, SecondFactor, bootstrap_owner, csrf_token, owner_sign_in,
 };
 #[path = r"../../../app/server/src/lib.rs"]
@@ -28,7 +28,11 @@ use sqlx::PgPool;
 use totp_rs::Secret;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+#[path = "../../../app/server/tests/support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
+
+const HOST: &str = "laftly.test";
 const TOKEN: &str = "fake-t737-bootstrap-token-0123456789";
 const PASSWORD: &str = "fake t737 owner pass phrase";
 const TERMS: &str = "/owner/ai/terms";
@@ -44,11 +48,13 @@ struct World {
 
 /// Test fixture helper.
 async fn world(pool: &PgPool) -> World {
+    clear_of_the_hour().await;
     let mut db = pool.acquire().await.expect("db");
-    let enrolment = bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, Timestamp::now()).await;
+    let enrolment =
+        bootstrap_owner(&mut db, (Some(TOKEN), &vault()), PASSWORD, Timestamp::now()).await;
     let base32 = enrolment.expect("bootstrap").totp_secret;
     let secret = Secret::try_from_base32(base32.expose_secret()).expect("base32");
-    let parts = RouterParts::from((None, None, None, None));
+    let parts = RouterParts::from((None, None, None, None)).with_vault(Some(vault()));
     World {
         app: build_router(pool.clone(), Router::new(), parts),
         pool: pool.clone(),
@@ -71,7 +77,9 @@ fn totp_code(secret: &[u8], at: Timestamp) -> String {
 async fn owner_at(w: &World, at: Timestamp) -> Jar {
     let mut db = w.pool.acquire().await.expect("db");
     let code = totp_code(&w.secret, at);
-    let auth = OwnerAuth::new("askhava.test", "https://askhava.test").expect("party");
+    let auth = OwnerAuth::new("laftly.test", "https://laftly.test")
+        .expect("party")
+        .with_vault(Some(std::sync::Arc::new(vault())));
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     let jar = owner_sign_in(&mut db, CookieJar::new(), factor, &auth, at).await;
     let jar = jar.expect("owner signed in");
@@ -156,7 +164,7 @@ fn tomorrow() -> String {
 }
 
 /// Valid current terms and policy allow the normal switch.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o05_today_terms_allow_ai(pool: PgPool) {
     let w = world(&pool).await;
     let jar = owner_at(&w, Timestamp::now()).await;
@@ -168,7 +176,7 @@ async fn o05_today_terms_allow_ai(pool: PgPool) {
 }
 
 /// A future check cannot be recorded by the owner and cannot qualify the switch.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o05_future_terms_form_refused(pool: PgPool) {
     let w = world(&pool).await;
     let jar = owner_at(&w, Timestamp::now()).await;
@@ -185,7 +193,7 @@ async fn o05_future_terms_form_refused(pool: PgPool) {
 }
 
 /// Imported/preexisting future evidence must not enable live AI even if already switched on.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o05_readiness_rejects_future_stored_terms(pool: PgPool) {
     let w = world(&pool).await;
     let jar = owner_at(&w, Timestamp::now()).await;
@@ -198,7 +206,7 @@ async fn o05_readiness_rejects_future_stored_terms(pool: PgPool) {
 }
 
 /// Future-only privacy policy remains a refusal case.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o05_future_policy_is_refused(pool: PgPool) {
     let w = world(&pool).await;
     let jar = owner_at(&w, Timestamp::now()).await;
@@ -210,7 +218,7 @@ async fn o05_future_policy_is_refused(pool: PgPool) {
 }
 
 /// Current policy but no training exclusion remains a refusal case.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o05_missing_training_is_refused(pool: PgPool) {
     let w = world(&pool).await;
     let jar = owner_at(&w, Timestamp::now()).await;
@@ -232,9 +240,9 @@ async fn o05_missing_training_is_refused(pool: PgPool) {
 }
 
 /// A future write is rejected even when bypassing the served form (AI-008, SEC-006).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o05_direct_future_terms_leave_no_record_or_audit(pool: PgPool) {
-    use askhava_ai::api::{ChecklistError, ProviderTerms, record_provider_terms};
+    use laftly_ai::api::{ChecklistError, ProviderTerms, record_provider_terms};
     let _w = world(&pool).await;
     let mut db = pool.acquire().await.expect("db");
     let owner: sqlx::types::Uuid = sqlx::query_scalar("SELECT id FROM portals.owner")
@@ -268,7 +276,7 @@ async fn o05_direct_future_terms_leave_no_record_or_audit(pool: PgPool) {
 }
 
 /// A legacy future check date does not defeat a qualifying signed exception (AI-008).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o05_signed_exception_remains_independent(pool: PgPool) {
     let w = world(&pool).await;
     sqlx::query("INSERT INTO ai.provider_terms (terms_url, checked_on, inputs_not_used_for_training, retention_days, flagged_retention_days, spend_limit_cents, expected_monthly_cents, zero_retention_signed_on) VALUES ('https://provider.example/terms', (now() AT TIME ZONE 'America/Phoenix')::date + 1, true, 30, 730, 6000, 2000, (now() AT TIME ZONE 'America/Phoenix')::date)")
@@ -277,7 +285,7 @@ async fn o05_signed_exception_remains_independent(pool: PgPool) {
 }
 
 /// Served rejection is a checked_on field error with no terms or audit row (AI-008).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o05_future_form_leaves_no_record_or_audit(pool: PgPool) {
     let w = world(&pool).await;
     let jar = owner_at(&w, Timestamp::now()).await;
@@ -300,4 +308,93 @@ async fn o05_future_form_leaves_no_record_or_audit(pool: PgPool) {
     .await
     .expect("audit");
     assert_eq!(audit, 0);
+}
+
+/// L-0417: a missing or malformed destination cannot become evidence, even
+/// through a direct checklist call. A valid link still records normally.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn terms_require_a_destination_host(pool: PgPool) {
+    use laftly_ai::api::{ChecklistError, ProviderTerms, record_provider_terms};
+    let w = world(&pool).await;
+    let jar = owner_at(&w, Timestamp::now()).await;
+    for invalid in ["", "%2F", "%2Fterms", "%3Fterms", "provider.example%3Abad"] {
+        let form = good_terms().replace("provider.example%2Fterms", invalid);
+        let (status, body) = post(&w, TERMS, &jar, &form).await;
+        assert_eq!(status, 400);
+        assert!(body.contains("href=\"#url\""));
+    }
+    let owner = sqlx::query_scalar("SELECT id FROM portals.owner")
+        .fetch_one(&pool)
+        .await
+        .expect("owner");
+    let terms = ProviderTerms {
+        url: "https:///".to_owned(),
+        checked_on: today().parse().expect("today"),
+        training_free: true,
+        retention_days: 30,
+        flagged_retention_days: 730,
+        spend_limit_cents: 6000,
+        expected_monthly_cents: 2000,
+        zero_retention_signed_on: None,
+    };
+    let mut db = pool.acquire().await.expect("db");
+    let result = record_provider_terms(&mut db, &terms, owner).await;
+    assert_eq!(result, Err(ChecklistError::InvalidUrl));
+    let rows: (i64, i64) = sqlx::query_as(
+        "SELECT (SELECT count(*) FROM ai.provider_terms), \
+         (SELECT count(*) FROM ops.audit_log WHERE action = 'ai.provider_terms_recorded')",
+    )
+    .fetch_one(&mut *db)
+    .await
+    .expect("records");
+    assert_eq!(rows, (0, 0));
+    drop(db);
+    assert_eq!(post(&w, TERMS, &jar, &good_terms()).await.0, 200);
+}
+
+/// Fake vault keys; they seal the owner's authenticator secret (L-0393).
+fn vault() -> laftly_privacy::api::Vault {
+    use base64::Engine as _;
+    let key = |b: u8| {
+        let text = base64::engine::general_purpose::STANDARD.encode([b; 32]);
+        secrecy::SecretString::from(format!("1:{text}"))
+    };
+    let url = secrecy::SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    laftly_privacy::api::Vault::new(&key(0x39), &key(0x93), &url).expect("vault")
+}
+
+/// AI-008, SEC-006. Lose the response after commit, then replay the form.
+/// A separately opened review of the same terms still gets its own audit.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn terms_replay_records_each_submission_once(pool: PgPool) {
+    let w = world(&pool).await;
+    let jar = owner_at(&w, Timestamp::now()).await;
+    let form = || send(&w, ("GET", "/owner/ai"), &jar, String::new());
+    let submission = |html: &str| {
+        html.split_once("name=\"submission\" value=\"")
+            .expect("submission field")
+            .1
+            .split('"')
+            .next()
+            .expect("value")
+            .to_owned()
+    };
+    let first = submission(&form().await.1);
+    let fields = format!("{}&submission={first}", good_terms());
+    drop(post(&w, TERMS, &jar, &fields).await);
+    assert_eq!(post(&w, TERMS, &jar, &fields).await.0, 200);
+    let changed = fields.replace("retention_days=30", "retention_days=35");
+    assert_ne!(post(&w, TERMS, &jar, &changed).await.0, 200);
+    let next = submission(&form().await.1);
+    assert_ne!(first, next);
+    let review = format!("{}&submission={next}", good_terms());
+    assert_eq!(post(&w, TERMS, &jar, &review).await.0, 200);
+    let counts: (i64, i64) = sqlx::query_as(
+        "SELECT (SELECT count(*) FROM ai.provider_terms), \
+         (SELECT count(*) FROM ops.audit_log WHERE action = 'ai.provider_terms_recorded')",
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("counts");
+    assert_eq!(counts, (2, 2));
 }

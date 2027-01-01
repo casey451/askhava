@@ -1,16 +1,16 @@
 //! CR-OWNER O07; tests-first, no task ID assigned; OPS-030, OPS-033, SEC-005, PRIV-006; TD-OPS-09; D-5318, D-5319 (policy ruling required). Fake data only.
 
-use askhava_core::api::MIGRATOR;
-use askhava_portals::api::{
-    CookieJar, OwnerAuth, Realm, SecondFactor, bootstrap_owner, owner_sign_in, start_session,
-};
-use askhava_server::{RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
 use axum::http::{HeaderValue, Request, header};
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::MIGRATOR;
+use laftly_portals::api::{
+    CookieJar, OwnerAuth, Realm, SecondFactor, bootstrap_owner, owner_sign_in, start_session,
+};
+use laftly_server::{RouterParts, build_router};
 use secrecy::ExposeSecret;
 use sha1::Sha1;
 use sqlx::PgPool;
@@ -20,7 +20,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use totp_rs::Secret;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const TOKEN: &str = "fake-owner-regression-token-0123456789";
 const PASSWORD: &str = "fake owner regression pass phrase";
 type Jar = BTreeMap<String, String>;
@@ -38,12 +38,14 @@ struct Reply {
 async fn world(pool: &PgPool) -> World {
     let mut db = pool.acquire().await.expect("db");
     let now = Timestamp::now();
-    let enrollment = bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, now)
+    let enrollment = bootstrap_owner(&mut db, (Some(TOKEN), &vault()), PASSWORD, now)
         .await
         .expect("bootstrap");
     let secret = Secret::try_from_base32(enrollment.totp_secret.expose_secret()).expect("secret");
     let code = totp_code(secret.as_bytes(), now);
-    let auth = OwnerAuth::new(HOST, "https://askhava.test").expect("auth");
+    let auth = OwnerAuth::new(HOST, "https://laftly.test")
+        .expect("auth")
+        .with_vault(Some(std::sync::Arc::new(vault())));
     let jar = owner_sign_in(
         &mut db,
         CookieJar::new(),
@@ -58,7 +60,7 @@ async fn world(pool: &PgPool) -> World {
         app: build_router(
             pool.clone(),
             Router::new(),
-            RouterParts::from((None, None, None, None)),
+            RouterParts::from((None, None, None, None)).with_vault(Some(vault())),
         ),
         pool: pool.clone(),
         jar: own_jar(&jar),
@@ -132,14 +134,14 @@ async fn get(w: &World, path: &str, jar: &Jar) -> Reply {
     answer(w, request("GET", path, jar, String::new())).await
 }
 
-use askhava_ops::api::{digest_reminded, digest_sent, latest_digest};
+use laftly_ops::api::{digest_reminded, digest_sent, latest_digest};
 const DIGEST: &str = "/owner/digest";
 
 /// Seed an unopened digest old enough for reminder evaluation.
 async fn seeded(pool: &PgPool) -> World {
     let w = world(pool).await;
     let mut db = pool.acquire().await.expect("db");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     digest_sent(&mut db, Timestamp::now() - SignedDuration::from_hours(96))
@@ -261,4 +263,15 @@ async fn o07_nonqualifying_headers_never_ack(pool: PgPool) {
     assert_eq!(opened(&w).await, None);
     assert_eq!(get(&w, DIGEST, &w.jar).await.status, 200);
     assert!(opened(&w).await.is_some());
+}
+
+/// Fake vault keys; they seal the owner's authenticator secret (L-0393).
+fn vault() -> laftly_privacy::api::Vault {
+    use base64::Engine as _;
+    let key = |b: u8| {
+        let text = base64::engine::general_purpose::STANDARD.encode([b; 32]);
+        secrecy::SecretString::from(format!("1:{text}"))
+    };
+    let url = secrecy::SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    laftly_privacy::api::Vault::new(&key(0x39), &key(0x93), &url).expect("vault")
 }

@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO core.task (kind, payload, run_at, max_attempts, dedupe_key) SELECT t.kind, t.payload, t.run_at, t.max_attempts, t.dedupe_key FROM unnest($1::text[], $2::jsonb[], $3::timestamptz[], $4::integer[], $5::text[]) WITH ORDINALITY AS t (kind, payload, run_at, max_attempts, dedupe_key, at) ORDER BY t.at ON CONFLICT (dedupe_key) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "JsonbArray",
+        "TimestamptzArray",
+        "Int4Array",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ccf287e4447aaafb3f79d97c1046796bb15339f9326b2f8998d084daa00418e9"
+}

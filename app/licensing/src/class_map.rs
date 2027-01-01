@@ -1,14 +1,13 @@
-//! The license class map: which ROC classes and subclassifications receive which job types, read
-//! from `docs/catalog/license_map.yaml` under one set of inheritance rules, the commercial-only stop
-//! at sign-up, the R-61 and R-62 project limits and each category's `launch_open` flag (LIC-035,
-//! LIC-043 to LIC-046, D-392).
+//! Which state license classes cover which job types, read from the reviewed license map.
 //!
-//! Pure, no database. Both catalog files are compiled in; [`ClassMap::shipped`] reads them once and
-//! a map that does not load covers nothing (fail closed). `quotes` fills `Holder::roc_covers` from
-//! [`ClassMap::covers`]; `businesses` calls [`ClassMap::sign_up`] with the classes the state record
-//! shows; the quote form calls [`ClassMap::check_project_limit`]. The words a business reads on a
-//! stop or a refusal are the portal's. Class names are catalog data, never a person's detail.
+//! `docs/catalog/license_map.yaml` is compiled in; a map that does not load covers nothing. There
+//! is no database here. [`ClassMap::covers`] answers for a card, and [`ClassMap::sign_up`] stops a
+//! business with only a commercial license. The words a business reads are the portal's. Not
+//! connected yet: [`ClassMap::check_project_limit`], the limit on a quote's price.
+//!
+//! Requirements: LIC-035, LIC-043, LIC-044, LIC-045, LIC-046.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
@@ -24,7 +23,7 @@ const LICENSE_MAP: &str = include_str!("../../../docs/catalog/license_map.yaml")
 const CATEGORIES: &str = include_str!("../../../docs/catalog/categories.yaml");
 
 /// Structural job types a `no_structural` class (R-62) never receives, whatever the map grants
-/// (LIC-045, D-983): the handyman category's refused permit-type row and the structural work the
+/// (LIC-045): the handyman category's refused permit-type row and the structural work the
 /// handyman trade notes name (`docs/catalog/trade_kb/trades/handyman.yaml`).
 pub const STRUCTURAL_JOB_TYPES: [&str; 5] = [
     "wall removal",
@@ -77,7 +76,7 @@ pub enum SignUpOutcome {
     /// Every class is commercial-only: the LIC-044 message, not activated.
     CommercialOnly,
     /// No class is mapped to any home job type (an unmapped or unreadable subclassification,
-    /// LIC-035): not activated until the map lists it (D-984).
+    /// LIC-035): not activated until the map lists it.
     NothingMapped,
 }
 
@@ -119,7 +118,7 @@ pub enum RequestIntake {
 }
 
 /// LIC-046, OPS-006: a launch-open category takes requests only with at least `min_active` active
-/// businesses (the setting, default 1, D-4421); fewer is INT-017's case.
+/// businesses (the setting, default 1); fewer is INT-017's case.
 #[must_use]
 pub const fn request_intake(opening: Opening, active: u32, min_active: u32) -> RequestIntake {
     match opening {
@@ -135,7 +134,7 @@ struct MapFile {
     commercial_only: Vec<String>,
     classes: Vec<ClassRow>,
     #[serde(default)]
-    scope_tags: BTreeMap<String, BTreeMap<String, Vec<String>>>,
+    scope_tags: ScopeTags,
     #[serde(default)]
     unclear: Vec<UnclearRow>,
 }
@@ -201,8 +200,8 @@ struct Category {
     opening: Opening,
 }
 
-/// One class row after its own grants are read, before `includes` are followed.
-struct Direct {
+struct Direct<'a> {
+    scope: Option<Scope<'a>>,
     grants: BTreeSet<JobTypeKey>,
     includes: Vec<String>,
     no_structural: bool,
@@ -212,7 +211,8 @@ struct Direct {
 /// category's opening. Class names are compared upper case with single spaces.
 #[derive(Debug)]
 pub struct ClassMap {
-    covers: BTreeMap<String, BTreeSet<JobTypeKey>>,
+    /// Sorted by (category, job type) for borrowed binary searches.
+    covers: BTreeMap<String, Vec<JobTypeKey>>,
     limits: BTreeMap<String, u64>,
     commercial_only: Vec<String>,
     openings: BTreeMap<String, Opening>,
@@ -231,10 +231,10 @@ impl ClassMap {
         SHIPPED.as_ref().map_err(Clone::clone)
     }
 
-    /// LIC-043, LIC-035, LIC-045, LIC-046, D-392: reads a license map and a category catalog and
+    /// LIC-043, LIC-035, LIC-045, LIC-046: reads a license map and a category catalog and
     /// resolves every class: its own grants (`all` the listed job types, `also` refused ones,
-    /// `only` the named ones), kept to its `scope` tags for a subclassification, then the classes
-    /// it includes; a row marked unclear is removed from the class and so never inherited; a
+    /// `only` the named ones) plus the classes it includes, all kept to the receiving scope.
+    /// A row marked unclear is removed from the class and so never inherited. A
     /// `no_structural` class loses [`STRUCTURAL_JOB_TYPES`].
     ///
     /// # Errors
@@ -267,6 +267,7 @@ impl ClassMap {
         }
         let mut unclear: BTreeMap<String, BTreeSet<JobTypeKey>> = BTreeMap::new();
         for row in &file.unclear {
+            check_unclear(row, &cats)?;
             let key = (row.category.clone(), row.job_type.clone());
             unclear.entry(norm(&row.class)).or_default().insert(key);
         }
@@ -276,7 +277,10 @@ impl ClassMap {
         }
         let openings = cats.into_iter().map(|(id, c)| (id, c.opening)).collect();
         Ok(Self {
-            covers,
+            covers: covers
+                .into_iter()
+                .map(|(name, jobs)| (name, jobs.into_iter().collect()))
+                .collect(),
             limits,
             commercial_only,
             openings,
@@ -287,9 +291,16 @@ impl ClassMap {
     /// state record) receives the job type. An unmapped class receives nothing.
     #[must_use]
     pub fn class_covers(&self, class: &str, category: &str, job_type: &str) -> bool {
-        self.covers
-            .get(&norm(class))
-            .is_some_and(|set| set.contains(&(category.to_owned(), job_type.to_owned())))
+        self.covering_class(class, category, job_type).is_some()
+    }
+
+    /// Return the map's normalized name so a limit lookup can use it directly.
+    /// The set resolved at load time sorts its pairs in the same order as these strings.
+    fn covering_class(&self, class: &str, category: &str, job_type: &str) -> Option<&str> {
+        let (name, jobs) = self.covers.get_key_value(class_key(class).as_ref())?;
+        jobs.binary_search_by(|(cat, job)| (cat.as_str(), job.as_str()).cmp(&(category, job_type)))
+            .ok()?;
+        Some(name)
     }
 
     /// LIC-043, CARD-001: whether any of a business's classes receives the job type; this is
@@ -306,13 +317,13 @@ impl ClassMap {
     pub fn job_types(&self, classes: &[&str]) -> BTreeSet<JobTypeKey> {
         classes
             .iter()
-            .filter_map(|class| self.covers.get(&norm(class)))
+            .filter_map(|class| self.covers.get(class_key(class).as_ref()))
             .flatten()
             .cloned()
             .collect()
     }
 
-    /// LIC-044, LIC-035, D-392, D-984: a record whose classes are all commercial-only (A, the A-
+    /// LIC-044, LIC-035: a record whose classes are all commercial-only (A, the A-
     /// classes, B-1, B-2, every C- class) is stopped; one whose classes reach no home job type is
     /// not activated; any other activates with the job types its classes receive.
     #[must_use]
@@ -332,9 +343,11 @@ impl ClassMap {
         }
     }
 
-    /// LIC-045, D-392: a quote is refused when every class of the business that covers the job
-    /// type has an R4-9-103 project limit (R-61 $50,000, R-62 $5,000) and the top of the price is
-    /// above the highest of them; at the limit it is accepted. A trip-fee quote has no top.
+    /// Not connected yet: the quote form does not ask this (see `docs/status.md`).
+    ///
+    /// Refuses a quote when every class of the business that covers the job type has a project
+    /// limit (R-61 $50,000, R-62 $5,000, set by R4-9-103) and the top of the price is above the
+    /// highest of them. At the limit it is accepted. A trip-fee quote has no top (LIC-045).
     ///
     /// # Errors
     ///
@@ -347,24 +360,22 @@ impl ClassMap {
         job_type: &str,
         price: QuotePrice,
     ) -> Result<(), ProjectLimitRefusal> {
-        let qualifying: Vec<String> = classes
-            .iter()
-            .filter(|class| self.class_covers(class, category, job_type))
-            .map(|class| norm(class))
-            .collect();
-        if qualifying.is_empty() {
-            return Err(ProjectLimitRefusal::NotCovered);
+        let mut highest = None;
+        for class in classes {
+            let Some(name) = self.covering_class(class, category, job_type) else {
+                continue;
+            };
+            let Some(&limit) = self.limits.get(name) else {
+                // One covering class without a limit lifts the restriction.
+                return Ok(());
+            };
+            highest = Some(highest.unwrap_or(0).max(limit));
         }
-        let limits: Option<Vec<u64>> = qualifying
-            .iter()
-            .map(|class| self.limits.get(class).copied())
-            .collect();
-        let limit = limits.and_then(|all| all.into_iter().max());
-        match (limit, price.top()) {
-            (Some(limit_cents), Some(top)) if top > limit_cents => {
-                Err(ProjectLimitRefusal::OverProjectLimit { limit_cents })
-            }
-            _ => Ok(()),
+        let limit_cents = highest.ok_or(ProjectLimitRefusal::NotCovered)?;
+        if price.top().is_some_and(|top| top > limit_cents) {
+            Err(ProjectLimitRefusal::OverProjectLimit { limit_cents })
+        } else {
+            Ok(())
         }
     }
 
@@ -396,13 +407,29 @@ fn read_categories(text: &str) -> Result<BTreeMap<String, Category>, ClassMapErr
     Ok(cats)
 }
 
-/// LIC-043, LIC-035, D-504: a class row's own grants, each job type checked against its category
-/// and, for a subclassification, kept only when one of its scope tags is in the row's scope.
-fn read_direct(
-    row: &ClassRow,
+type ScopeTags = BTreeMap<String, BTreeMap<String, Vec<String>>>;
+
+/// LIC-035: check the receiving scope against the category and job together.
+struct Scope<'a> {
+    accepted: &'a [String],
+    tags: &'a ScopeTags,
+}
+
+impl Scope<'_> {
+    fn allows(&self, (category, job): &JobTypeKey) -> bool {
+        self.tags
+            .get(category)
+            .and_then(|by_job| by_job.get(job))
+            .is_some_and(|tags| tags.iter().any(|tag| self.accepted.contains(tag)))
+    }
+}
+
+/// LIC-043, LIC-035: validate the named jobs here. Apply scope after includes.
+fn read_direct<'a>(
+    row: &'a ClassRow,
     cats: &BTreeMap<String, Category>,
-    tags: &BTreeMap<String, BTreeMap<String, Vec<String>>>,
-) -> Result<Direct, ClassMapError> {
+    tags: &'a ScopeTags,
+) -> Result<Direct<'a>, ClassMapError> {
     let mut grants = BTreeSet::new();
     for (cat_id, grant) in &row.job_types {
         let cat = cats
@@ -417,28 +444,38 @@ fn read_direct(
         }
         let all = cat.listed.iter().filter(|_| grant.all);
         for job_type in all.chain(named) {
-            let in_scope = row.scope.as_ref().is_none_or(|scope| {
-                tags.get(cat_id)
-                    .and_then(|by_job| by_job.get(job_type))
-                    .is_some_and(|t| t.iter().any(|tag| scope.contains(tag)))
-            });
-            if in_scope {
-                grants.insert((cat_id.clone(), job_type.clone()));
-            }
+            grants.insert((cat_id.clone(), job_type.clone()));
         }
     }
     Ok(Direct {
+        scope: row
+            .scope
+            .as_deref()
+            .map(|accepted| Scope { accepted, tags }),
         grants,
         includes: row.includes.iter().map(|c| norm(c)).collect(),
         no_structural: row.no_structural,
     })
 }
 
+/// LIC-043: an unclear row names a real category and job type, so a misspelled one cannot
+/// leave the class with the work it was meant to lose.
+fn check_unclear(row: &UnclearRow, cats: &BTreeMap<String, Category>) -> Result<(), ClassMapError> {
+    let cat = cats
+        .get(&row.category)
+        .ok_or_else(|| ClassMapError::UnknownCategory(row.class.clone()))?;
+    if cat.listed.contains(&row.job_type) || cat.refused.contains(&row.job_type) {
+        Ok(())
+    } else {
+        Err(ClassMapError::UnknownJobType(row.class.clone()))
+    }
+}
+
 /// LIC-043, LIC-045: a class's job types: its own grants and those of every class it includes,
 /// less its unclear rows (so they are never inherited) and, for `no_structural`, structural work.
 fn resolve(
     name: &str,
-    direct: &BTreeMap<String, Direct>,
+    direct: &BTreeMap<String, Direct<'_>>,
     unclear: &BTreeMap<String, BTreeSet<JobTypeKey>>,
     done: &mut BTreeMap<String, BTreeSet<JobTypeKey>>,
     path: &mut Vec<String>,
@@ -458,6 +495,10 @@ fn resolve(
         set.extend(resolve(included, direct, unclear, done, path)?);
     }
     path.pop();
+    // Filter the local union, leaving each included class's cached grants intact.
+    if let Some(scope) = &row.scope {
+        set.retain(|key| scope.allows(key));
+    }
     if let Some(rows) = unclear.get(name) {
         set.retain(|key| !rows.contains(key));
     }
@@ -479,8 +520,23 @@ fn is_commercial(list: &[String], class: &str) -> bool {
     })
 }
 
+/// LIC-006. A single uppercase code already matches the stored spelling.
+fn class_key(class: &str) -> Cow<'_, str> {
+    let trimmed = class.trim();
+    if trimmed
+        .chars()
+        .any(|c| c.is_ascii_lowercase() || c.is_whitespace())
+    {
+        Cow::Owned(norm(trimmed))
+    } else {
+        Cow::Borrowed(trimmed)
+    }
+}
+
 /// A class name upper case with single spaces, as the ROC list writes classes (LIC-006).
 fn norm(class: &str) -> String {
+    #[cfg(test)]
+    NORMALIZATIONS.set(NORMALIZATIONS.get() + 1);
     class
         .split_whitespace()
         .collect::<Vec<_>>()
@@ -500,4 +556,59 @@ fn cents(amount: &str) -> Option<u64> {
         .ok()?
         .checked_mul(100)?
         .checked_add(cents.parse().ok()?)
+}
+
+/// LIC-035: report invalid includes in the shipped catalog even though
+/// the runtime strips such grants from the receiving class.
+#[test]
+fn shipped_scoped_includes_only_name_in_scope_jobs() {
+    let file: MapFile = serde_saphyr::from_str(LICENSE_MAP).expect("license map");
+    let map = ClassMap::shipped().expect("resolved license map");
+    for row in &file.classes {
+        let Some(accepted) = row.scope.as_deref() else {
+            continue;
+        };
+        let scope = Scope {
+            accepted,
+            tags: &file.scope_tags,
+        };
+        for included in std::iter::once(&row.class).chain(&row.includes) {
+            for job in map.job_types(&[included]) {
+                assert!(
+                    scope.allows(&job),
+                    "{} inherits {job:?} from {included}",
+                    row.class
+                );
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Normalizations on this test thread after the map loads.
+    static NORMALIZATIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Reuse each covering class's key, even with irregular whitespace.
+#[test]
+fn only_one_normalization_for_project_limit() {
+    let map = ClassMap::shipped().expect("resolved map");
+    NORMALIZATIONS.set(0);
+    let result = map.check_project_limit(
+        &[" r-62 "],
+        "handyman",
+        "drywall patch",
+        QuotePrice::Fixed(500_000),
+    );
+    assert_eq!(result, Ok(()));
+    assert_eq!(NORMALIZATIONS.get(), 1);
+    assert_eq!(class_key(" r-37r  \tPlumbing "), "R-37R PLUMBING");
+    assert!(matches!(class_key("  R-62 "), Cow::Borrowed("R-62")));
+    assert!(map.covers(
+        &["R-11", " r-37r  \tPlumbing "],
+        "plumbing_repair",
+        "leak repair"
+    ));
+    assert!(!map.class_covers("R-37", "handyman", "leak repair"));
 }

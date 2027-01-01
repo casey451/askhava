@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM intake.conversation c\n           WHERE c.id = $1 AND c.job_id IS NULL\n             AND NOT EXISTS (SELECT 1 FROM intake.request_job r WHERE r.conversation_id = c.id)\n             AND GREATEST(c.closed_at, c.opened_at, (SELECT max(a.answered_at)\n               FROM intake.intake_answer a WHERE a.conversation_id = c.id)) <= $2) AS \"due!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "due!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "7c6cb68e03ac2fec313cd6225a591cbcaafd6cdccf4b58e4ba717f35325f120d"
+}

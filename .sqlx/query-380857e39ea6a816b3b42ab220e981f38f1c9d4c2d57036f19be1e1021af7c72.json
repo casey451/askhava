@@ -1,0 +1,66 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.business_id, c.license_number,\n                  c.checked_at AS \"checked_at!: jiff_sqlx::Timestamp\",\n                  (SELECT EXTRACT(YEAR FROM MIN(r.issued_on))::int2 FROM licensing.agency_record r\n                   WHERE r.license_number = c.license_number) AS \"since_year\",\n                  c.status = 'active' AS \"active!\"\n           FROM (SELECT DISTINCT ON (business_id) business_id, license_number, checked_at, status\n                 FROM licensing.license_check WHERE business_id = ANY($1)\n                 ORDER BY business_id, checked_at DESC, id DESC) c",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "business_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "licensing.license_check",
+            "name": "business_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "license_number",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "licensing.license_check",
+            "name": "license_number"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "checked_at!: jiff_sqlx::Timestamp",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "licensing.license_check",
+            "name": "checked_at"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "since_year",
+        "type_info": "Int2",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "active!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "380857e39ea6a816b3b42ab220e981f38f1c9d4c2d57036f19be1e1021af7c72"
+}

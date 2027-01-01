@@ -1,13 +1,12 @@
-//! The guarded fetch of untrusted URLs, the AI stand-in-only client, and the
-//! other vendor clients against `stand_ins/server.py` (SEC-041, AI-009,
-//! SEC-018; TD-SEC-20, TD-AI-01).
+//! Tests the guarded fetch of strangers' links and the clients of the smaller vendors.
 //!
-//! A local server on 127.0.0.1 plays the remote host under the test-only
-//! loopback allowance; private, link-local and metadata addresses stay refused
-//! under it. The suppression removal runs against a one-request recording
-//! server, because the stand-in has no suppression route until T133 (D-492);
-//! the proxy case re-runs this test binary with proxy variables set (no
-//! `set_var`, R16). All data is fake.
+//! A local server plays the remote host under an allowance only tests have. Private, link-local and
+//! metadata addresses stay refused under it. The proxy case runs this test program again with proxy
+//! variables set. The stand-in has no suppression route, so that call meets a one-request server.
+//! All data is fake.
+//!
+//! Test design: TD-SEC-20, TD-AI-01.
+//! Requirements: AI-009, SEC-018, SEC-041.
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::{IpAddr, TcpListener, TcpStream};
@@ -20,8 +19,9 @@ use super::adapter_config::stand_in;
 
 use crate::api::{
     AdapterError, AiAdapter, Charge, Email, EmailAdapter, FetchError, FetchPolicy, IdempotencyKey,
-    LettersAdapter, LicenseLists, LicenseSource, LobLetters, LocalStorage, PaymentsAdapter,
-    ResendEmail, StandInAi, StorageAdapter, StripePayments, fetch_untrusted, is_public_address,
+    LettersAdapter, LicenseLists, LicenseRecords, LicenseSource, LobLetters, LocalStorage,
+    PaymentsAdapter, ResendEmail, StandInAi, StorageAdapter, StripePayments, fetch_untrusted,
+    is_public_address,
 };
 
 const MB: usize = 1024 * 1024;
@@ -228,7 +228,7 @@ async fn userinfo_and_other_ports_are_refused() {
     }
 }
 
-const PROXY_CHILD: &str = "ASKHAVA_TEST_PROXY_CHILD";
+const PROXY_CHILD: &str = "LAFTLY_TEST_PROXY_CHILD";
 
 /// SEC-041, SEC-032: proxy variables in the environment are ignored, so the pinned addresses are the ones dialled.
 #[tokio::test]
@@ -325,7 +325,7 @@ fn ai_client_reaches_only_the_stand_in() {
 /// SEC-018: storage is write-once by name and refuses names that climb out of its directory.
 #[tokio::test]
 async fn storage_writes_once_and_refuses_unsafe_names() {
-    let dir = std::env::temp_dir().join(format!("askhava-storage-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("laftly-storage-{}", std::process::id()));
     let store = LocalStorage::new(&format!("file://{}", dir.display())).unwrap();
     let k = key("storage.put", "obj-1");
     store
@@ -362,7 +362,7 @@ async fn storage_writes_once_and_refuses_unsafe_names() {
 /// SEC-032: license lists read fixture files under a `file://` base and the same paths over HTTP; unsafe names never reach either.
 #[tokio::test]
 async fn license_lists_read_files_and_http() {
-    let dir = std::env::temp_dir().join(format!("askhava-lists-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("laftly-lists-{}", std::process::id()));
     std::fs::create_dir_all(dir.join("lookup")).unwrap();
     std::fs::write(dir.join("daily.csv"), "ROC000001,Fake Plumbing LLC").unwrap();
     std::fs::write(dir.join("lookup/ROC000001"), "active").unwrap();
@@ -445,10 +445,59 @@ async fn remove_suppression_refuses_non_address_segments() {
     let resend =
         ResendEmail::new("http://127.0.0.1:9/resend", SecretString::from("re_fake")).unwrap();
     let k = key("email.unsuppress", "biz-1");
-    for address in ["", ".", "..", "owner", "@example.com", "owner@"] {
+    for address in [
+        "",
+        ".",
+        "..",
+        "@",
+        "owner",
+        "@example.com",
+        "owner@",
+        "owner@example.com@evil.test",
+        "owner@@example.com",
+    ] {
         let got = resend.remove_suppression(&k, address).await;
         assert_eq!(got, Err(AdapterError::InvalidId), "{address:?}");
     }
+}
+
+/// BIZ-056: a plus-addressed mailbox is accepted as one path segment.
+#[tokio::test]
+async fn remove_suppression_accepts_plus_addressing() {
+    let (port, heads) = recording_vendor();
+    let base = format!("http://127.0.0.1:{port}/resend");
+    let resend = ResendEmail::new(&base, SecretString::from("re_stand_in_fake")).unwrap();
+    let k = key("email.unsuppress", "biz-1");
+    resend
+        .remove_suppression(&k, "owner+tag@example.com")
+        .await
+        .unwrap();
+    let head = heads.recv().unwrap();
+    assert!(
+        head.starts_with("DELETE /resend/suppressions/owner+tag@example.com HTTP/1.1"),
+        "{head}"
+    );
+}
+
+/// LIC-008, L-2533: only a missing fixture is a 404 ("no such license"); a folder in its place, or
+/// a file where its folder should be, is an unknown outcome.
+#[tokio::test]
+async fn an_unreadable_license_fixture_is_never_a_missing_one() {
+    let dir = std::env::temp_dir().join(format!("laftly-lists-bad-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("lookup/ROC000001")).unwrap();
+    std::fs::create_dir_all(dir.join("roc")).unwrap();
+    std::fs::write(dir.join("record"), "not a folder").unwrap();
+    let files = LicenseLists::new(&format!("file://{}", dir.display())).unwrap();
+    let unknown = Err(AdapterError::OutcomeUnknown);
+    assert_eq!(files.fetch_daily_list("roc").await, unknown);
+    assert_eq!(files.lookup_license("ROC000001").await, unknown);
+    assert_eq!(files.lookup_record("roc", "ROC000001").await, unknown);
+    let missing = Err(AdapterError::Vendor {
+        status: 404,
+        code: None,
+    });
+    assert_eq!(files.lookup_license("ROC000002").await, missing);
+    let _ = std::fs::remove_dir_all(dir);
 }
 
 fn key(action: &str, id: &str) -> IdempotencyKey {
@@ -557,7 +606,7 @@ async fn letters_client_talks_to_the_stand_in() {
     let base = format!("http://127.0.0.1:{}/lob", server.1);
     let lob = LobLetters::new(&base, SecretString::from("test_fake")).unwrap();
     let address = |name: &str| serde_json::json!({"name": name, "address_line1": "100 Example St", "address_city": "Lake Havasu City", "address_state": "AZ", "address_zip": "86403"});
-    let letter = serde_json::json!({"to": address("Fake Plumbing LLC"), "from": address("Ask Hava"), "file": "<p>Fake code 000000</p>", "color": false});
+    let letter = serde_json::json!({"to": address("Fake Plumbing LLC"), "from": address("Laftly"), "file": "<p>Fake code 000000</p>", "color": false});
     let sent = lob
         .send_letter(&key("letter", "biz-1"), &letter)
         .await
@@ -578,10 +627,10 @@ async fn email_and_ai_clients_talk_to_the_stand_in() {
     let base = |vendor: &str| format!("http://127.0.0.1:{}/{vendor}", server.1);
     let resend = ResendEmail::new(&base("resend"), SecretString::from("re_stand_in_fake")).unwrap();
     let email = Email {
-        from: "Ask Hava <jobs@notify.askhava.com>",
+        from: "Laftly <jobs@notify.laftly.com>",
         to: "owner@example.com",
-        reply_to: "help@askhava.com",
-        subject: "Your Ask Hava account",
+        reply_to: "help@laftly.com",
+        subject: "Your Laftly account",
         html: "<p>Fake</p>",
         text: "Fake",
     };
@@ -599,4 +648,46 @@ async fn email_and_ai_clients_talk_to_the_stand_in() {
         .await
         .unwrap();
     assert_eq!(reply["stop_reason"], "end_turn");
+}
+
+/// TD-SEC-20; SEC-041, L-2521: the deprecated 6to4 relay anycast range 192.88.99.0/24 is not a
+/// public unicast address, directly or inside IPv4-mapped or NAT64 form; its neighbors pass.
+#[test]
+fn l2521_deprecated_6to4_relay_is_refused() {
+    let refused = [
+        "192.88.99.0",
+        "192.88.99.1",
+        "192.88.99.255",
+        "::ffff:192.88.99.1",
+        "64:ff9b::c058:6301",
+    ];
+    for ip in refused {
+        assert!(!is_public_address(ip.parse::<IpAddr>().unwrap()), "{ip}");
+    }
+    for ip in ["192.88.100.1", "8.8.8.8"] {
+        assert!(is_public_address(ip.parse::<IpAddr>().unwrap()), "{ip}");
+    }
+}
+
+/// TD-SEC-20; SEC-041, L-2520: the whole IETF protocol block 2001::/23 and the documentation block
+/// 3fff::/20 are refused to their last address, in any spelling; their neighbors pass.
+#[test]
+fn l2520_special_purpose_blocks_inside_global_unicast_are_refused() {
+    let refused = [
+        "2001:2::1",
+        "2001:0002:0:0:0:0:0:1",
+        "2001:3::1",
+        "2001:10::1",
+        "2001:20::1",
+        "2001:1ff:ffff:ffff:ffff:ffff:ffff:ffff",
+        "2001:2::198.18.0.1",
+        "3fff::1",
+        "3FFF:fff:ffff:ffff:ffff:ffff:ffff:ffff",
+    ];
+    for ip in refused {
+        assert!(!is_public_address(ip.parse::<IpAddr>().unwrap()), "{ip}");
+    }
+    for ip in ["2001:200::1", "3fff:1000::1", "3ffe:ffff::1"] {
+        assert!(is_public_address(ip.parse::<IpAddr>().unwrap()), "{ip}");
+    }
 }

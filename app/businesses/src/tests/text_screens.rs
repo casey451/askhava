@@ -1,11 +1,11 @@
-//! The business text screens read a line as a homeowner sees it.
-//! Requirements: BIZ-022, LIC-019, OPS-005, PICK-007, PICK-041. Decisions: D-7425, D-7426.
+//! Checks that the business text screens read a line as a homeowner sees it.
 //!
-//! Hermes: L-2671, L-2672, L-2674, L-2687, L-2688, L-2732, L-2809. Other-script and fullwidth
-//! digits, decomposed accents, punctuation-joined number words, invisible and bidi characters and
-//! the Spanish license words are all read. Fake text only.
+//! Digits of other scripts, accents built from two characters, number words joined by punctuation,
+//! invisible and direction-changing characters and the Spanish license words are all read. Fake
+//! text only.
+//! Requirements: BIZ-022, LIC-019, OPS-005, PICK-007, PICK-041.
 
-use askhava_core::api::{fold_text, text_disguises};
+use laftly_core::api::{fold_text, text_disguises};
 
 use crate::about_us::{
     AboutUsRefusal, CHANNELS, CLAIMS, CONTACT, LICENSED, NUMBER_WORDS, screen, screen_public_name,
@@ -146,5 +146,73 @@ fn every_word_list_entry_is_folded() {
     ];
     for entry in lists.iter().flat_map(|list| list.iter()) {
         assert_eq!(fold_text(entry), *entry, "{entry}");
+    }
+}
+
+/// L-2673: "o" between two Spanish numbers is "or" when the range ends there; in a longer run it is
+/// still a spoken zero.
+#[test]
+fn a_spanish_range_is_not_a_phone_number() {
+    for line in ["Limpiamos uno o dos pisos", "Casas de dos o tres cuartos"] {
+        assert_eq!(screen(line, false), Ok(()), "{line}");
+    }
+    for line in [
+        "nueve dos o cinco cinco cinco",
+        "nueve dos ocho o uno cuatro dos",
+        "nine two eight o one four two",
+    ] {
+        assert_eq!(screen(line, false), Err(AboutUsRefusal::Contact), "{line}");
+    }
+}
+
+/// L-2675: a direction to follow the business elsewhere is a channel, in the public name too.
+#[test]
+fn follow_us_is_a_direction_to_another_channel() {
+    for line in ["Follow us on Instagram", "Síguenos en Instagram"] {
+        assert_eq!(screen(line, false), Err(AboutUsRefusal::Channel), "{line}");
+        assert_eq!(screen_public_name(line), Err(AboutUsRefusal::Channel));
+    }
+    assert_eq!(screen("We follow the city code", false), Ok(()));
+}
+
+/// L-2680: a year that ends a sentence does not join the count that starts the next; dotted and
+/// spaced phone numbers are still refused.
+#[test]
+fn a_year_and_a_count_are_not_a_phone_number() {
+    assert_eq!(screen("Since 1998. 500 homes served", false), Ok(()));
+    for line in [
+        "Reach us: 928.555.0142",
+        "Reach us: 928. 555. 0142",
+        "Since 1998. 555 0142",
+    ] {
+        assert_eq!(screen(line, false), Err(AboutUsRefusal::Contact), "{line}");
+    }
+}
+
+/// L-2681, L-2682: a material's name holding "top" is no ranking, a ranking beside it still is, and
+/// a ranking in figures is refused like one in words.
+#[test]
+fn rankings_are_refused_and_top_coats_are_not() {
+    for line in ["We apply a clear top coat", "Counter top repair"] {
+        assert_eq!(screen(line, false), Ok(()), "{line}");
+    }
+    for line in [
+        "The top plumber in town",
+        "Top coat work by the top painter",
+        "Number 1 plumber",
+        "No. 1 in Havasu",
+        "El número uno en plomería",
+    ] {
+        assert_eq!(screen(line, false), Err(AboutUsRefusal::Claim), "{line}");
+    }
+    assert_eq!(screen("A crew of 12, 1 truck", false), Ok(()));
+}
+
+/// L-2684: a domain ending with no name before it is no link; a name with marks around it is.
+#[test]
+fn a_domain_needs_a_name() {
+    assert_eq!(screen("Domestic work only (.us)", false), Ok(()));
+    for line in ["Visit (acme.us)", "Visit acme(.us)"] {
+        assert_eq!(screen(line, false), Err(AboutUsRefusal::Contact), "{line}");
     }
 }

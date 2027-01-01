@@ -1,35 +1,28 @@
-//! The served owner AI page: the account checklist's AI records and the "AI on scrubbed text"
-//! switch (AI-008, AI-018, SEC-006, SEC-034, SEC-042, SEC-043, A11Y-030; T737, D-4727, D-5534).
+//! Serves the owner's page for turning AI on, with the records that must come first.
 //!
-//! [`routes`] serves `portals`' page: `GET` [`OWNER_AI_ROUTE`] (what the switch still needs, the
-//! forms and the switch; reads only) and the `POST`s [`OWNER_AI_TERMS_ROUTE`],
-//! [`OWNER_AI_POLICY_ROUTE`] and [`OWNER_AI_SWITCH_ROUTE`] (`portals::owner_ai_change`). The
-//! layers and their order are `owner_portal`'s: every response is `no-store`; every `POST` passes
-//! `refuse_cross_site` and the CSRF form check before the owner-session check, so a cross-site or
-//! wrong-token `POST` is a 403 that changes nothing; no owner session gets `owner_signed_out`.
-//! A change without a code from the last 5 minutes is a 401 with the step-up form and records
-//! nothing; a bad field, a repeated version or a refused on is a 400 with the page's error
-//! summary and the typed values; a change made is a 200 with its line. No AI call is made here.
+//! The switch stays off until the AI provider's terms and policy checks are on record. A change
+//! needs a code from the last 5 minutes, and a refused one changes nothing and says why. This page
+//! makes no AI call. The checks on each request, and their order, are those of `owner_portal`.
+//! Requirements: A11Y-030, AI-008, AI-018, SEC-006, SEC-034, SEC-042, SEC-043.
 
 use std::sync::Arc;
 
-use askhava_core::api::{Clock, SystemClock};
-use askhava_portals::api::{
-    AiChange, AiShown, CookieJar, CsrfField, CsrfForm, OWNER_AI_POLICY_ROUTE, OWNER_AI_ROUTE,
-    OWNER_AI_SWITCH_ROUTE, OWNER_AI_TERMS_ROUTE, OwnerToolError, PolicyForm, StepUpScreen,
-    TermsForm, WebSecurity, csrf_token, no_store, owner_ai_change, owner_ai_page,
-    owner_step_up_page, refuse_cross_site,
-};
 use axum::Router;
 use axum::extract::{Extension, FromRef, State};
 use axum::http::StatusCode;
 use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
+use laftly_core::api::{Clock, SystemClock};
+use laftly_portals::api::{
+    AiChange, AiShown, CookieJar, CsrfField, CsrfForm, OWNER_AI_POLICY_ROUTE, OWNER_AI_ROUTE,
+    OWNER_AI_SWITCH_ROUTE, OWNER_AI_TERMS_ROUTE, OwnerToolError, PolicyForm, TermsForm,
+    WebSecurity, csrf_token, no_store, owner_ai_change, owner_ai_page, refuse_cross_site,
+};
 use serde::Deserialize;
 use sqlx::{PgConnection, PgPool};
 
-use crate::owner_signin::{OwnerSite, note_owner_site, require_owner};
+use crate::owner_signin::{OwnerSite, note_owner_site, require_owner, stale_factor};
 
 #[derive(Clone)]
 struct Ai {
@@ -48,6 +41,8 @@ impl FromRef<Ai> for WebSecurity {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct TermsBody {
+    #[serde(default)]
+    submission: Option<sqlx::types::Uuid>,
     #[serde(default)]
     csrf: String,
     #[serde(default)]
@@ -130,14 +125,14 @@ pub fn routes(pool: PgPool) -> Router {
         .layer(from_fn(no_store))
 }
 
-/// A failed read or render: a bare 500, logged once here without values (R5).
+/// A failed read or render: a bare 500, logged once here without values.
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "owner ai page failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
 }
 
 /// The AI page showing `shown`, read on the caller's own connection `db` so a change never holds
-/// one connection while it waits for another (L-1519): 400 after a refusal, else 200
+/// one connection while it waits for another: 400 after a refusal, else 200
 /// (A11Y-030). Reads only.
 async fn answer(db: &mut PgConnection, jar: &CookieJar, shown: &AiShown) -> Response {
     let Some(csrf) = csrf_token(jar) else {
@@ -179,13 +174,8 @@ async fn change(ai: &Ai, jar: &CookieJar, site: &OwnerSite, change: AiChange) ->
     match owner_ai_change(&mut db, &principal, change, now).await {
         Ok(shown) => answer(&mut db, jar, &shown).await,
         Err(OwnerToolError::NeedsFreshFactor) => {
-            let Some(csrf) = csrf_token(jar) else {
-                return failed("csrf token");
-            };
-            match owner_step_up_page(&csrf, StepUpScreen::Ask) {
-                Ok(html) => (StatusCode::UNAUTHORIZED, Html(html)).into_response(),
-                Err(_) => failed("step-up render"),
-            }
+            drop(db);
+            stale_factor(&ai.pool, jar, now).await
         }
         Err(_) => failed("owner ai change"),
     }
@@ -199,6 +189,7 @@ async fn terms(
     CsrfForm(body): CsrfForm<TermsBody>,
 ) -> Response {
     let form = TermsForm {
+        submission: body.submission,
         url: body.url,
         checked_on: body.checked_on,
         training: body.training,
@@ -227,7 +218,7 @@ async fn policy(
 }
 
 /// `POST` [`OWNER_AI_SWITCH_ROUTE`]: `to=on` turns the switch on (refused naming the first missing
-/// record), anything else turns it off, which always works (AI-008, D-418, SEC-043).
+/// record), anything else turns it off, which always works (AI-008, SEC-043).
 async fn switch(
     State(ai): State<Ai>,
     Extension(site): Extension<OwnerSite>,

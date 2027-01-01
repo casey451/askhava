@@ -1,28 +1,22 @@
-//! The handler on `intake.opted_out_live_job` (CON-028, CON-029; D-129, D-372, D-2288; T330).
+//! What happens to a homeowner's open jobs after they opt out of texts.
 //!
-//! `service::on_opt_out` queues the event when a homeowner with a live job opts out (payload
-//! `conversation`, `jobs`, `paused`, `inbox`). [`run_opted_out_live`] then, for a sole-word CANCEL
-//! or CANCELAR (`paused`), withdraws through `picks::api::withdraw_paused` the waiting pick of each
-//! job that is still paused, under the homeowner lock in one transaction; `on_opt_out` already did
-//! so in its own transaction, so this repeat finds nothing unless a pick waits again, and a job
-//! whose pause has ended keeps its pick (CON-029). Then, only with an email on file, it stores one
-//! CON-028 email per job still live: "Your request <number> is still open. Close it on your quote
-//! page." (`messaging`'s `Notice::StillOpen`), keyed on the inbox row and the job, so a rerun stores
-//! nothing more. It never texts: the opt-out confirmation stays bare (CON-009). The quote page reads
-//! the stored state itself. The email read runs outside any transaction (the vault refuses one).
+//! A CANCEL also withdraws the waiting pick of each job it paused. If an email is on file, one
+//! email per open job says the request is still open. It never texts. A rerun stores nothing more.
+//! The email is read outside any transaction, because the vault refuses to read inside one.
+//! Requirements: CON-009, CON-028, CON-029.
 
 use std::sync::Arc;
 
-use askhava_core::api::{Claimed, HandlerError};
-use askhava_jobs::api::{current, job_number};
-use askhava_messaging::api::{
+use jiff::Timestamp;
+use laftly_core::api::{Claimed, HandlerError};
+use laftly_jobs::api::{current, job_number};
+use laftly_messaging::api::{
     Audience, EmailClass, EmailError, MailboxKind, NewEmail, Notice, OnDomain, PostalAddress,
     Recipient, homeowner_has_email, queue_email,
 };
-use askhava_ops::api::Actor;
-use askhava_picks::api::withdraw_paused;
-use askhava_privacy::api::Vault;
-use jiff::Timestamp;
+use laftly_ops::api::Actor;
+use laftly_picks::api::withdraw_paused;
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::types::Uuid;
@@ -32,7 +26,13 @@ use crate::job_texts::paused_under_lock;
 use crate::models;
 use crate::rules::language_from_code;
 
-/// The CON-028 email's template ID, part of its key (`email.send`).
+/// The CON-028 email's template ID, part of its key (`email.send`): "Your request <number> is still
+/// open. Close it on your quote page."
+///
+/// The key also holds the inbox row and the job, so a rerun of the task stores no second email.
+/// `service::on_opt_out` already withdrew the waiting picks of a CANCEL in its own transaction, so
+/// this task finds one only when a pick waits again. A job whose pause has ended keeps its pick
+/// (CON-028, CON-029).
 pub const STILL_OPEN_EMAIL: &str = "still_open_email";
 
 /// Her portal page, the email's "Manage email notices" link.
@@ -90,7 +90,7 @@ fn parse(p: &Value) -> Option<Event> {
     })
 }
 
-/// CON-028, CON-029, D-129, D-2288: the `intake.opted_out_live_job` handler. A CANCEL's waiting
+/// CON-028, CON-029: the `intake.opted_out_live_job` handler. A CANCEL's waiting
 /// picks are withdrawn first (each business told by `picks`), then the "still open" email goes
 /// by email only; `sender` is `None` until the footer postal setting and both vault keys exist,
 /// when no email is stored. Safe to run twice.

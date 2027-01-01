@@ -1,14 +1,12 @@
-//! The inbound reader: the only code that sees raw homeowner text (AI-004, INT-012, PRIV-026; D-093, D-801).
+//! The only code that sees a homeowner's raw words.
 //!
-//! `messaging` hands each deduplicated inbound text, with the keyword lists it reads from
-//! `catalog`, to [`read_inbound`]: it matches the emergency stems and the sole-word opt-out, HELP
-//! and START words on the raw text, remembers any name the person states (INT-012, AI-020), and
-//! returns the flags plus [`ScrubbedText`]; the raw text itself never leaves. Inbound email arrives
-//! only through the email provider's Svix-signed webhook into [`read_inbound_email`], which checks
-//! the signature and its age, reads SPF, DKIM and DMARC, limits a sender failing any of them to an
-//! opt-out (a missing auth block counts as failing; D-804), and gives the sender's per-purpose
-//! email blind index (PRIV-026). Storing the raw body
-//! in `privacy.message_body` waits for that table's migration, which no task owns yet (D-801).
+//! [`read_inbound`] looks for emergency words and for STOP, HELP and START in a text as it was
+//! typed, remembers a name the person gave, and hands on only the scrubbed text and those findings.
+//! Not connected yet: [`read_inbound_email`], which does the same for an email, because nothing
+//! receives email (see `docs/status.md`). It checks the signature and lets a sender that fails the
+//! usual email checks do nothing but opt out.
+//!
+//! Requirements: AI-004, AI-020, INT-012, PRIV-026.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -26,7 +24,7 @@ use crate::vault::Vault;
 /// How old a signed delivery may be, in seconds, before it is refused as a replay (PRIV-026).
 pub const WEBHOOK_TOLERANCE_SECS: i64 = 300;
 
-/// The keyword lists `messaging` passes in from `catalog` (D-093).
+/// The keyword lists `messaging` passes in from `catalog`.
 #[derive(Debug, Clone, Copy)]
 pub struct InboundWords<'a> {
     /// Emergency stems, matched at the start of a word (INT-002).
@@ -39,7 +37,7 @@ pub struct InboundWords<'a> {
     pub start: &'a [&'a str],
 }
 
-/// What the raw text matched (D-093).
+/// What the raw text matched.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Flags {
     /// An emergency stem appeared (INT-002).
@@ -61,7 +59,7 @@ pub struct Inbound {
     pub text: ScrubbedText,
 }
 
-/// Reads one inbound homeowner message (D-093, INT-012, AI-002, AI-003, AI-020): flags from the
+/// Reads one inbound homeowner message (INT-012, AI-002, AI-003, AI-020): flags from the
 /// raw text, then the scrub, remembering in `memory` any name stated for later turns.
 pub fn read_inbound(
     raw: &str,
@@ -138,7 +136,9 @@ pub enum InboundError {
     Payload,
 }
 
-/// What the sender may do, from SPF, DKIM and DMARC (PRIV-026).
+/// What the sender of an email may do, from SPF, DKIM and DMARC (PRIV-026).
+///
+/// Anyone can write any address into an email's From line; these three show whether it is real.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Standing {
     /// All three passed: the message may act on a job or change data.
@@ -207,9 +207,10 @@ struct Results {
     dmarc: String,
 }
 
-/// Reads one inbound email from the signed webhook (PRIV-026, D-480, D-801): refuses a bad or
-/// stale signature, then returns flags, scrubbed body, SPF/DKIM/DMARC, standing and sender index.
-/// It does not deduplicate: the caller drops a repeated `svix-id` before calling (D-804).
+/// Not connected yet: no route receives email (see `docs/status.md`). Reads one inbound email from
+/// the signed webhook: refuses a bad or stale signature, then returns the flags, the scrubbed body,
+/// the SPF, DKIM and DMARC results, what the sender may do and the sender's index (PRIV-026).
+/// It does not deduplicate: the caller drops a repeated `svix-id` before calling.
 ///
 /// # Errors
 ///
@@ -273,7 +274,7 @@ fn email_flags(raw: Flags, text: &str, words: &InboundWords<'_>, standing: Stand
 
 /// Svix: HMAC-SHA256 under the decoded `whsec_` key over `<id>.<timestamp>.<body>`, compared in
 /// constant time with every `v1,` entry, and the timestamp within [`WEBHOOK_TOLERANCE_SECS`];
-/// a gap that overflows `i64` is stale, never a panic or a wrapped pass (PRIV-026, SEC-016, D-4196).
+/// a gap that overflows `i64` is stale, never a panic or a wrapped pass (PRIV-026, SEC-016).
 pub(crate) fn verify(
     d: &SignedDelivery<'_>,
     secret: &SecretString,
@@ -304,6 +305,7 @@ pub(crate) fn verify(
 /// The sender address, lower-cased, from `Name <a@b>` or `a@b`, hashed under the email index key
 /// with a purpose prefix for each match target (PRIV-024, PRIV-026).
 fn sender_index(vault: &Vault, from: &str) -> SenderIndex {
+    let from = from.trim();
     let address = from
         .rsplit_once('<')
         .map_or(from, |(_, rest)| rest.trim_end_matches('>'))

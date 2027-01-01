@@ -1,17 +1,11 @@
-//! The local challenge that binds every homeowner Verify code to its purpose and subject, with
-//! its try cap (SEC-055, SEC-008, PRIV-031; T346, D-2348, D-2349, pentest PT-03).
+//! Ties each texted code to what it is for, so a sign-in code can't delete data.
 //!
-//! One Twilio Verify service serves every purpose and a check names only the number, so Verify
-//! alone cannot tell a sign-in code from a delete code. Each send records or reuses a row of
-//! `portals.code_challenge` (migration 0176) before Verify is called ([`open_challenge`]); each
-//! check first reserves a try against the newest unused, unexpired challenge of its purpose and
-//! subject ([`reserve_try`]), or reaches no Verify at all; a right code then uses the challenge,
-//! once, in the transaction of the action it confirms ([`use_challenge`]). Each step is one short
-//! committed statement on the pool, so nothing is held across a Verify call (PT-04).
-//!
-//! The two Confirm purposes (`confirm_press`, `confirm_link`; T936, D-6435) also bind the person
-//! (`actor_id`, migration 0224): [`open_confirm_challenge`], [`reserve_confirm_try`] and the
-//! one-use [`ConfirmCodeProof`] a right check returns.
+//! Twilio's check names only a phone number, so it can't tell one purpose from another. Every send
+//! records a row in `portals.code_challenge`; every check first takes one of its few tries; and a
+//! right code uses it up in the transaction of the action it confirms.
+//! Never break: with no live row or no try left, Twilio is not asked at all. The Confirm codes also
+//! name the person ([`ConfirmCodeProof`]). No connection is held while Twilio is asked.
+//! Requirements: SEC-008, SEC-055, PRIV-031.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
@@ -164,6 +158,7 @@ pub struct ConfirmCodeProof {
 
 /// SEC-055: serialize sends for exactly this purpose, pick and actor; reuse the newest
 /// live challenge with its original time and tries, otherwise insert a fresh challenge.
+/// False means the current challenge is out of tries and must not be sent again.
 ///
 /// # Errors
 /// [`sqlx::Error`] if the challenge store fails.
@@ -172,7 +167,7 @@ pub(crate) async fn open_confirm_challenge(
     purpose: Purpose,
     (pick, actor): (Uuid, Uuid),
     now: Timestamp,
-) -> Result<(), sqlx::Error> {
+) -> Result<bool, sqlx::Error> {
     let mut tx = pool.begin().await?;
     sqlx::query!(
         r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(hashtextextended('portals.code_challenge:' || $1::text || ':' || $2::uuid::text || ':' || $3::uuid::text, 0))) AS lock"#,
@@ -182,11 +177,11 @@ pub(crate) async fn open_confirm_challenge(
     )
     .fetch_one(&mut *tx)
     .await?;
-    let live = sqlx::query_scalar!(
-        r#"SELECT id FROM portals.code_challenge
+    let tries = sqlx::query_scalar!(
+        r#"SELECT tries FROM portals.code_challenge
            WHERE id = (SELECT max(id) FROM portals.code_challenge
                        WHERE purpose = $1 AND subject_id = $2 AND actor_id = $3)
-             AND used_at IS NULL AND sent_at > $4"#,
+             AND used_at IS NULL AND sent_at > $4 FOR UPDATE"#,
         purpose.as_str(),
         pick,
         actor,
@@ -194,7 +189,7 @@ pub(crate) async fn open_confirm_challenge(
     )
     .fetch_optional(&mut *tx)
     .await?;
-    if live.is_none() {
+    if tries.is_none() {
         sqlx::query!(
             r#"INSERT INTO portals.code_challenge (purpose, subject_id, actor_id, sent_at)
                VALUES ($1, $2, $3, $4)"#,
@@ -206,7 +201,8 @@ pub(crate) async fn open_confirm_challenge(
         .execute(&mut *tx)
         .await?;
     }
-    tx.commit().await
+    tx.commit().await?;
+    Ok(tries.is_none_or(|spent| i64::from(spent) < CODE_TRIES))
 }
 
 /// SEC-055: one atomic, committed reservation, before Verify; no live row means no check.

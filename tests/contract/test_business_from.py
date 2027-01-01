@@ -1,6 +1,6 @@
 """The fake Twilio accepts the fake business sending number as a second From (D-6694, D-6317).
 
-Fake numbers only: `+12025550199` is the e2e keyed binary's `ASKHAVA_BUSINESS_NUMBER`; every other
+Fake numbers only: `+12025550199` is the e2e keyed binary's `LAFTLY_BUSINESS_NUMBER`; every other
 From, the near misses included, still answers 21606.
 """
 

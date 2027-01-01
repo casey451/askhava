@@ -1,15 +1,15 @@
 {% extends "business_layout.html" %}
-{#- The business's Confirm review step (T224; PICK-021, FEE-014, FEE-015, FEE-045, CON-029,
-    TD-FEE-25, TD-FEE-37, TD-FEE-40, D-1479). Fee, tier, basis, refund line, terms version, "Go
+{#- The business's Confirm review step (PICK-021, FEE-014, FEE-015, FEE-045, CON-029,
+    TD-FEE-25, TD-FEE-37, TD-FEE-40). Fee, tier, basis, refund line, terms version, "Go
     back" and "Can't take it" are plain HTML around the one Stripe Elements iframe (accessibility
     brain section 6). The save box is never ticked by default. Only this page loads Stripe.js
     (TD-SEC-04). A paused job shows the refusal and no form. No homeowner name, phone or address.
-    T232 (SEC-027, A11Y-011, A11Y-012, D-3069): with the code step, "Text me a code" is its own
+    SEC-027, A11Y-011, A11Y-012: with the code step, "Text me a code" is its own
     form before the Confirm form, and the code field (label, hint, error, kept as the pick code
     form's) sits in the Confirm form, so the press posts it; a failed code puts "Error: " in the
     title and a focused summary linking to the field first. "Can't take it" (PICK-050) stays on
     every page with a form. A tiers quote's pick shows the package chosen and its price before the
-    fee line (PICK-021, PICK-053, T440). T261 (D-3700, D-3813): the shared form stylesheet first;
+    fee line (PICK-021, PICK-053). The shared form stylesheet first;
     `card_off` (no card form can be taken, or the fee terms changed) replaces the card section and
     drops both scripts, keeping the button. -#}
 {% block title %}{% if let Some(step) = code %}{% if step.error.is_some() %}Error: {% endif %}{% endif %}Confirm job {{ job_number }}{% endblock %}
@@ -26,12 +26,12 @@
 </div>
 {% endif %}{% endif %}<h2>Before you confirm</h2>
 <ul>
-{% if let Some(line) = package %}<li id="package-line">{{ line }}</li>
-{% endif %}{% if paid %}<li id="fee-line">Introduction fee by job size: ${{ fee_dollars }}. {{ basis }}</li>
+{% if let Some(line) = words.package %}<li id="package-line">{{ line }}</li>
+{% endif %}{% if paid %}<li id="fee-line">Introduction fee by job size: {{ fee }}.{% if let Some(line) = words.set_by %} {{ line }}{% endif %}</li>
 {% else %}<li id="fee-line">{{ no_fee_line }}</li>
 {% endif %}<li id="refund-line">{{ refund }}</li>
-<li id="terms-version">You're agreeing to business terms version {{ terms_version }}. <a href="/terms/business">Read the business terms</a></li>
-<li>{{ askhava_core::api::brand().display_name() }} is not a contractor and does not perform, bid on or supervise work.</li>
+<li id="terms-version">You're agreeing to business terms version {{ terms.version }}. <a href="/terms#business-terms">Read the business terms</a></li>
+<li>{{ laftly_core::api::brand().display_name() }} is not a contractor and does not perform, bid on or supervise work.</li>
 </ul>
 {% if !answers.is_empty() %}<h2>What the homeowner told us</h2>
 <dl id="job-answers">{% for pair in answers %}<dt>{{ pair.0 }}</dt><dd>{{ pair.1 }}</dd>{% endfor %}</dl>
@@ -46,14 +46,14 @@
 {% endif %}<form method="post" action="/b/picks/{{ pick }}/confirm" id="confirm-form" data-stripe-key="{{ stripe_key }}" data-paid="{% if paid %}yes{% else %}no{% endif %}" novalidate>
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <input type="hidden" name="press" value="{{ press }}">
-<input type="hidden" name="payment_method" value="">
+<input type="hidden" name="payment_method" value=""><input type="hidden" name="terms_hash" value="{{ terms.digest }}">{% if !paid %}<input type="hidden" name="free_preview" value="true">{% endif %}
 {% if let Some(step) = code %}<p><label for="code">6-digit code</label></p>
 <p id="code-hint">Type the code from our text. Your phone may fill it in for you. It's good for 10 minutes.</p>
 {% if let Some(message) = step.error %}<p id="code-error">Error: {{ message }}</p>
 {% endif %}<p><input type="text" id="code" name="code" value="" inputmode="numeric" autocomplete="one-time-code" aria-describedby="code-why code-hint{% if step.error.is_some() %} code-error{% endif %}"{% if step.error.is_some() %} aria-invalid="true"{% endif %}></p>
 {% endif %}{% if let Some(line) = card_off %}<p id="card-off">{{ line }}</p>
 {% else %}<h2>Card</h2>
-<p id="card-hint">{% if paid %}Enter a card. Your card number goes straight to Stripe. {{ askhava_core::api::brand().display_name() }} never sees it.{% else %}You don't need a card for this one. You can save one here for next time.{% endif %}</p>
+<p id="card-hint">{% if paid %}Enter a card. Your card number goes straight to Stripe. {{ laftly_core::api::brand().display_name() }} never sees it.{% else %}You don't need a card for this one. You can save one here for next time.{% endif %}</p>
 <div id="card-element" aria-describedby="card-hint"></div>
 <noscript><p>Turn on JavaScript to enter a card. Stripe's card form needs it.</p></noscript>
 <p><input type="checkbox" id="save-card" name="save_card" value="yes" aria-describedby="save-card-text">

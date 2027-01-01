@@ -154,63 +154,22 @@ import plan_health
 import progress
 import stage_exit
 
-STARTERS = ("actions", "routine", "manual")
+from runner.cli_settings import (
+    STARTERS, TASK_EFFORTS, CLI_EFFORTS, parse_args, starter_name, RunnerConfig, hermes_switch, KIT_KEYS,
+    main_kit, plan_health_checker, lane_hint, locked_path, owner_review, lanes, claim_first,
+    claim_order_setting, prefer_disjoint_crates, exclusive_crates, crate_cap, crate_doc_full, crate_doc_text,
+    smoke_ancestry, delta_review, effort_tasks, handoff_effort, effort_applied, owner_paths, buried_commits,
+    branch_note, HAND_IN_MARGIN, hand_in_by, handoff_smoke, DELTA_REVIEW_AREAS, delta_review_allowed,
+)
+from runner.cli_operations import (
+    now_utc, api_outcome, budget_outcome, budget_latched, NOTE_SHAPES, clean_note, record_proof, requeue_task,
+    plan_fix_requeue, reserve_decision, restore_lanes, model_refused, window_ended_note, keeper_armed,
+    LOST_RACE_RETRIES, lost_race_retries, cycle_with_retries, state_refs, raced, refill, REFILL_STOP, tells,
+    job_rows, job_row, job_sent, refill_starts, lane_report, start_refill,
+)
+
+
 HANDOFF = ".git/runner_handoff.json"  # local only: the session that claimed, for --after and --renew
-# The task efforts kit/tasks.json allows (scripts/validate_tasks.py) and the levels the CLI takes: `claude --effort`
-# and the Agent tool's `effort` parameter, Claude Code 2.1.322 (D-6168).
-TASK_EFFORTS = ("low", "medium", "high")
-CLI_EFFORTS = ("low", "medium", "high", "xhigh", "max")
-
-
-def now_utc() -> datetime:
-    return datetime.now(timezone.utc)
-
-
-def parse_args(argv: list[str] | None) -> argparse.Namespace:
-    ap = argparse.ArgumentParser(prog="python3 -m runner", description="One Ask Hava runner cycle.")
-    ap.add_argument("--session")
-    ap.add_argument("--after", action="store_true")
-    ap.add_argument("--renew", action="store_true")
-    ap.add_argument("--suites", action="store_true", help="run the runner's E2e and Ally on the hand-in head before review (D-6028)")
-    ap.add_argument("--note", help="with --renew: one short progress line kept on the task's kit-state entry (D-5988)")
-    ap.add_argument("--role", choices=("reviewer",), help="with --renew: the reviewer's renew, never counted as a worker (D-6035)")
-    ap.add_argument("--dry-run", action="store_true")
-    ap.add_argument("--state-ref", default="claude/kit-state")
-    ap.add_argument("--lease-ref", default="claude/lease")
-    ap.add_argument("--outcome", default="submitted")
-    ap.add_argument("--log", default="")
-    ap.add_argument("--transcript", action="append", default=[])
-    ap.add_argument("--worker-agent", action="append", default=[])
-    ap.add_argument("--reviewer-transcript", action="append", default=[])
-    ap.add_argument("--reviewer-agent", action="append", default=[])
-    ap.add_argument("--record-proof")
-    ap.add_argument("--evidence", default="")
-    ap.add_argument("--requeue")
-    ap.add_argument("--plan-fix", default="")
-    ap.add_argument("--reason", default="")
-    ap.add_argument("--restore-lanes", action="store_true")
-    ap.add_argument("--reserve-decision", action="store_true")
-    ap.add_argument("--usage-reading", type=Path)
-    ap.add_argument("--keeper-armed", type=int, help="minutes until the keeper just dispatched wakes (D-1451)")
-    ap.add_argument("--warm-smoke", action="store_true", help="build the smoke's cargo artifacts before the session (D-2007)")
-    ap.add_argument("--pre-smoke", action="store_true", help="run the start routine's smoke before the session (D-2028)")
-    ap.add_argument("--resolve-merges", action="store_true", help="close already-merged MERGE_PENDING tasks before the smoke (D-3141)")
-    ap.add_argument("--model-fallback", default="", help="with --after: the window's model was refused; the error line (D-2225)")
-    ap.add_argument("--effort-applied", help="with --after, when the hand-off carries `effort`: the effort step 3's worker "
-                    "ran at; anything but a level the CLI takes is recorded as `unknown` (D-6060, D-6101)")
-    ap.add_argument("--session-model", nargs="?", const="", default=None, metavar="STATE_FILE",
-                    help="print the orchestrating session's model; STATE_FILE: kit/state.json as read from claude/kit-state (D-2225)")
-    ap.add_argument("--model-refused", type=Path, help="the session's execution file: record a refused window model (D-2225)")
-    args = ap.parse_args(argv)
-    if args.note is not None and not args.renew:
-        ap.error("--note needs --renew (D-5988)")
-    if args.role is not None and not args.renew:
-        ap.error("--role needs --renew (D-6035)")
-    if args.effort_applied is not None and not args.after:
-        ap.error("--effort-applied needs --after (D-6060)")
-    if args.suites and (args.after or args.renew):
-        ap.error("--suites runs alone, before --after (D-6028)")
-    return args
 
 
 def git_out(*args: str) -> str:
@@ -223,12 +182,6 @@ def repo_name() -> str:
         return os.environ["GITHUB_REPOSITORY"]
     url = git_out("remote", "get-url", "origin").removesuffix(".git")
     return "/".join(url.replace(":", "/").split("/")[-2:])
-
-
-def starter_name() -> str:
-    """RUNNER_STARTER: 'actions' (backup-runner.yml) or 'routine' (Appendix A); anything else is 'manual'."""
-    name = os.environ.get("RUNNER_STARTER", "manual")
-    return name if name in STARTERS else "manual"
 
 
 def read_handoff() -> dict[str, Any]:
@@ -295,15 +248,6 @@ def build(args: argparse.Namespace, outbox_dir: Path) -> tuple[cycle.Config, Git
     return with_hermes(cfg, ROOT / "kit" / "runner.json"), env
 
 
-@dataclass
-class RunnerConfig(cycle.Config):
-    """`cycle.Config` plus the Hermes intake (D-7427): kit/runner.json "hermes_intake" and the git interface of
-    runner/hermes_intake.py. A `None` interface disables the intake, whatever the switch says."""
-
-    hermes_intake: bool = False
-    hermes_git: hermes_intake.HermesGit | None = None
-
-
 def with_hermes(cfg: cycle.Config, settings: Path) -> RunnerConfig:
     """`cfg` with the intake switch read from `settings`; the real git interface only while the switch is on."""
     on = hermes_switch(settings)
@@ -311,38 +255,7 @@ def with_hermes(cfg: cycle.Config, settings: Path) -> RunnerConfig:
                         hermes_git=hermes_intake.CliGit(ROOT) if on else None)
 
 
-def hermes_switch(settings: Path) -> bool:
-    """kit/runner.json "hermes_intake" (D-7427): True only when the value is JSON `true`; false when the file or key
-    is missing or unreadable, so the intake stays off."""
-    try:
-        return json.loads(settings.read_text(encoding="utf-8")).get("hermes_intake") is True
-    except (OSError, ValueError, AttributeError):
-        return False
-
-
 KIT_FILE = ROOT / "kit" / "tasks.json"
-KIT_KEYS = ("tasks", "models", "protected_paths", "shared_paths")  # what `build` reads from kit/tasks.json
-
-
-def main_kit(local: str, head: str, show: Callable[[str, str], str | None]) -> tuple[dict[str, Any], str | None]:
-    """The parsed kit every claim reads, and why nothing may be claimed (None when claims may go on): main's
-    kit/tasks.json at `head` when it differs from the checkout's `local` text, the checkout's when they are
-    the same (D-3619, D-3797). Main's file unreadable or not a kit (no head, no file, bad JSON): the
-    checkout's kit and a reason, which `claim_health` turns into a refusal of every claim this cycle."""
-    kit = json.loads(local)
-    remote = show(head, "kit/tasks.json") if head else None
-    if remote is None:
-        return kit, f"main's kit/tasks.json is unreadable at {head[:12] or 'no fetched head'}; no claim this cycle (D-3797)"
-    if remote == local:
-        return kit, None
-    try:
-        main = json.loads(remote)
-        if not all(isinstance(main.get(key), (list, dict)) for key in KIT_KEYS):
-            raise ValueError(f"lacks one of {', '.join(KIT_KEYS)}")
-    except (ValueError, AttributeError) as exc:
-        return kit, f"main's kit/tasks.json at {head[:12]} is not a kit ({str(exc)[:120]}); no claim this cycle (D-3797)"
-    print(f"runner: kit/tasks.json differs from main's at {head[:12]}; main's plan is used (D-3797)")
-    return main, None
 
 
 def claim_health(kit: dict[str, Any], refusal: str | None) -> Callable[[st.State, str], list[str]] | None:
@@ -362,211 +275,10 @@ def run_to_limit_now() -> Callable[[datetime, st.State], bool]:
     return lambda now, state: model_window.run_to_limit(window, now, state)
 
 
-def plan_health_checker(root: Path, kit: dict[str, Any]) -> Callable[[st.State, str], list[str]] | None:
-    """scripts/plan_health.py's checker, or None (no check, claims as before) when it cannot be built: a
-    plan-health problem must never stop the runner (D-1350). Eligibility already judged the dependencies'
-    status (a proof-waiting cleanup dependency counts, D-551), so the check looks only at the plan itself
-    and the DONE dependencies' files (`pending_ok`)."""
-    try:
-        return plan_health.checker(root, kit, pending_ok=True)
-    except Exception as exc:  # noqa: BLE001  # reason: an unreadable spec or test design must not stop the build (D-1350)
-        print(f"runner: plan health unavailable: {str(exc)[:200]}")
-        return None
-
-
-def lane_hint(raw: str) -> str | None:
-    """RUNNER_LANE from backup-runner.yml's gate: the lane this run serves (D-620); None when unset or not a lane."""
-    value = raw.strip()
-    return value if value.isdigit() and int(value) >= 1 else None
-
-
-def locked_path(path: str) -> bool:
-    """Whether an owned path (a file, or a folder ending "/") holds a locked blueprint file
-    (scripts/check_plan_lock.py's lists), so its task also rewrites kit/plan.lock (D-620)."""
-    pure = PurePosixPath(path.rstrip("/"))
-    if path.endswith("/"):
-        return any(name.startswith(path) for name in (*check_plan_lock.LOCKED_FILES, *check_plan_lock.LOCKED_GLOBS))
-    if path in check_plan_lock.LOCKED_FILES:
-        return True
-    return any(pure.parent == PurePosixPath(glob).parent and fnmatch.fnmatch(pure.name, PurePosixPath(glob).name)
-               for glob in check_plan_lock.LOCKED_GLOBS)
-
-
 def git_file(sha: str, path: str) -> str | None:
     """The file's text in that commit (`git show sha:path`), None when absent, for runner/proof.py (D-551)."""
     done = subprocess.run(["git", "show", f"{sha}:{path}"], cwd=ROOT, capture_output=True, text=True, check=False)
     return done.stdout if done.returncode == 0 else None
-
-
-def owner_review(settings: Path) -> bool:
-    """False once Casey turned code-owner review off on the ruleset (D-512); true when unset."""
-    if not settings.is_file():
-        return True
-    return bool(json.loads(settings.read_text(encoding="utf-8")).get("owner_review", True))
-
-
-def lanes(settings: Path) -> int:
-    """How many tasks may be in flight at once (D-515, D-620): kit/runner.json "lanes", 1 when unset or not
-    a whole number of at least 1. Changing it is the whole switch to more lanes (D-620)."""
-    if not settings.is_file():
-        return 1
-    value = json.loads(settings.read_text(encoding="utf-8")).get("lanes", 1)
-    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 1 else 1
-
-
-def claim_first(settings: Path) -> tuple[str, ...]:
-    """The task ids kit/runner.json "claim_first" lists, tried before every other claimable task, in this
-    order (D-2540: Casey's "make these the next claims"). Ordering only (`cycle.claim_order`): eligibility,
-    lanes, plan health, pacing and gates are unchanged. () when the file or key is missing, unreadable or
-    not a list; an entry that is not a string is dropped."""
-    try:
-        value = json.loads(settings.read_text(encoding="utf-8")).get("claim_first", [])
-    except (OSError, ValueError, AttributeError):
-        return ()
-    return tuple(v for v in value if isinstance(v, str)) if isinstance(value, list) else ()
-
-
-def claim_order_setting(settings: Path) -> str:
-    """kit/runner.json "order" (D-2591): "critical_path" when the file says exactly that, so the cycle
-    tries the claimable task with the longest chain of open dependents first (`cycle.chain_lengths`);
-    "state" (the kit-state order, as before D-2591) when the file or key is missing, unreadable or any
-    other value. Ordering only, after a resync and `claim_first`."""
-    try:
-        value = json.loads(settings.read_text(encoding="utf-8")).get("order")
-    except (OSError, ValueError, AttributeError):
-        return "state"
-    return cycle.CRITICAL_PATH if value == cycle.CRITICAL_PATH else "state"
-
-
-def prefer_disjoint_crates(settings: Path) -> bool:
-    """kit/runner.json "prefer_disjoint_crates" (D-3082): True only when the file says exactly `true`, so
-    among claimable tasks of equal priority the cycle first tries one whose `app/` crates no task in flight
-    shares (`lanes.crowded`); False (the order before D-3082) when the file or key is missing, unreadable
-    or any other value. Ordering only, after a resync, `claim_first` and the critical path."""
-    try:
-        value = json.loads(settings.read_text(encoding="utf-8")).get("prefer_disjoint_crates")
-    except (OSError, ValueError, AttributeError):
-        return False
-    return value is True
-
-
-def exclusive_crates(settings: Path) -> bool:
-    """kit/runner.json "exclusive_crates" (D-3269): True only when the file says exactly `true`, so the cycle
-    never claims a task that writes an `app/` crate a task in flight also writes (`lanes.crate_clash`); False
-    (claims as before D-3269) when the file or key is missing, unreadable or any other value."""
-    try:
-        value = json.loads(settings.read_text(encoding="utf-8")).get("exclusive_crates")
-    except (OSError, ValueError, AttributeError):
-        return False
-    return value is True
-
-
-def crate_cap(settings: Path) -> int:
-    """kit/runner.json "crate_cap" (D-3303): with "exclusive_crates", the most tasks in flight one `app/` crate may
-    hold; a whole number of at least 1, else 1 (D-3269's hard exclusion, the safer reading) when the file or key is
-    missing, unreadable or any other value."""
-    try:
-        value = json.loads(settings.read_text(encoding="utf-8")).get("crate_cap")
-    except (OSError, ValueError, AttributeError):
-        return 1
-    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 1 else 1
-
-
-def crate_doc_full(root: Path) -> Callable[[str, int], bool]:
-    """Whether `app/<crate>/CLAUDE.md` on origin's `main` (`crate_doc_text`), with `held` tasks in flight in the
-    crate, would reach scripts/check_code_docs.py's limits, read at each claim. Line rule (D-3303): each task in
-    flight adds at least a line, so the line count plus `held` at `MAX_CRATE_DOC_LINES` leaves no room for
-    another. Byte rule (D-3474, T437): the UTF-8 bytes plus `(held + 1) * CRATE_DOC_TASK_BYTES` (one Never-break
-    bullet for each task in flight and for the next one) over `MAX_CRATE_DOC_BYTES` is full too, since two such
-    tasks would merge into a file the check refuses; a runner copy of the check without those two constants
-    uses the line rule alone. A file that is missing or unreadable counts as full, the safer reading."""
-    max_bytes = getattr(check_code_docs, "MAX_CRATE_DOC_BYTES", None)
-    task_bytes = getattr(check_code_docs, "CRATE_DOC_TASK_BYTES", None)
-
-    def full(crate: str, held: int) -> bool:
-        text = crate_doc_text(root, crate)
-        if text is None:
-            return True
-        if len(text.splitlines()) + held >= check_code_docs.MAX_CRATE_DOC_LINES:
-            return True
-        if max_bytes is None or task_bytes is None:
-            return False
-        return len(text.encode("utf-8")) + (held + 1) * task_bytes > max_bytes
-    return full
-
-
-def crate_doc_text(root: Path, crate: str) -> str | None:
-    """A crate's `CLAUDE.md` as origin's `main` has it (`git show origin/main:app/<crate>/CLAUDE.md`), so claim
-    and the end-of-run refill read the same text even when a task branch is checked out in `root` (review
-    round 1, D-3303); the file in `root` when git cannot show it; None when neither can be read."""
-    try:
-        shown = subprocess.run(["git", "-C", str(root), "show", f"origin/main:app/{crate}/CLAUDE.md"],
-                               capture_output=True, text=True, encoding="utf-8", timeout=30, check=False)
-        if shown.returncode == 0:
-            return shown.stdout
-    except (OSError, subprocess.SubprocessError, UnicodeDecodeError):
-        pass
-    try:
-        return (root / "app" / crate / "CLAUDE.md").read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        return None
-
-
-def smoke_ancestry(settings: Path) -> int:
-    """kit/runner.json "smoke_ancestry_reuse" (D-3058): how many first-parent commits of `main` back the start
-    routine may stand on a real green smoke when every commit since is a DONE task's squash merge
-    (`cycle._ancestry_reuse`). 0 (off) when the file or key is missing or unreadable, or the value is not a whole
-    number of at least 0."""
-    try:
-        value = json.loads(settings.read_text(encoding="utf-8")).get("smoke_ancestry_reuse", 0)
-    except (OSError, ValueError, AttributeError):
-        return 0
-    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
-
-
-def delta_review(settings: Path) -> bool:
-    """kit/runner.json "delta_review" (D-6060, D-6061, D-6101): on only when the value is JSON `true`; off when
-    the file or key is missing or unreadable or the value is anything else. On, the hand-off carries
-    `"delta_review": true` and the NEW reviewer after a findings round reviews the delta (backup-runner.yml 4c)."""
-    try:
-        value = json.loads(settings.read_text(encoding="utf-8")).get("delta_review")
-    except (OSError, ValueError, AttributeError):
-        return False
-    return value is True
-
-
-def effort_tasks(settings: Path) -> list[str]:
-    """kit/runner.json "effort_tasks" (D-6060, D-6061): the task IDs whose first attempt's hand-off carries the
-    task's `effort`. `[]` when the file or key is missing or unreadable, or the value is not a list whose every
-    item is a string (one bad item rejects the whole list)."""
-    try:
-        value = json.loads(settings.read_text(encoding="utf-8")).get("effort_tasks", [])
-    except (OSError, ValueError, AttributeError):
-        return []
-    return value if isinstance(value, list) and all(isinstance(item, str) for item in value) else []
-
-
-def handoff_effort(tid: str, task: dict[str, Any], resync: bool, listed: list[str]) -> str | None:
-    """The task's `effort` for the hand-off (D-6060, D-6061): only for a listed task on `attempts` 0 (a free
-    requeue keeps 0, so it keeps it) that is not a resync, and only a level kit/tasks.json allows; else None."""
-    if tid not in listed or resync or int(task.get("attempts", 0)) != 0:
-        return None
-    effort = task.get("effort")
-    return effort if effort in TASK_EFFORTS else None
-
-
-def effort_applied(value: str | None) -> str:
-    """The `effort_applied` an `--after` row records when the hand-off carries `effort` (D-6060, D-6101): the
-    passed level when the CLI takes it (`claude --effort` and the Agent tool's `effort`), else `unknown`."""
-    return value if value in CLI_EFFORTS else "unknown"
-
-
-def owner_paths(codeowners: Path) -> tuple[str, ...]:
-    """The paths in CODEOWNERS, without the leading "/" (D-511); none when the file is missing."""
-    if not codeowners.is_file():
-        return ()
-    lines = codeowners.read_text(encoding="utf-8").splitlines()
-    return tuple(line.split()[0].lstrip("/") for line in lines if line.strip() and not line.lstrip().startswith("#"))
 
 
 PREHANDIN_HOLDS = 2  # fix rounds a session gets for a red pre-hand-in gate before the hand-in fails (D-1300)
@@ -717,38 +429,6 @@ def keep_after_smoke(smoke: dict[str, Any]) -> None:
         (ROOT / HANDOFF).write_text(json.dumps(found), encoding="utf-8")
 
 
-def api_outcome(outcome: str, log: str, handoff: dict[str, Any], env: Any) -> tuple[str, str]:
-    """The outcome and log `--after` hands on for `--outcome api_error` (backup-runner.yml's safety step, when
-    `python3 -m runner.api_death` found an API-error death in the execution file, D-3443): kept only when the
-    hand-off shows no hand-in and origin's task branch (the hand-off's `branch_prepared`) is where the claim
-    left it (`api_death.unpushed`); otherwise `tests_failed`, which counts as today. Other outcomes unchanged."""
-    if outcome != api_death.API_ERROR:
-        return outcome, log
-    branch = str(handoff.get("branch_prepared") or "")
-    tip = env.remote_tip_now(branch) if branch and hasattr(env, "remote_tip_now") else None
-    if api_death.unpushed(handoff, tip):
-        return outcome, log
-    print("runner: API-error death counts: a hand-in was tried or the task branch moved since the claim (D-3443)")
-    return "tests_failed", f"{log}; the attempt counts: a hand-in was tried or the task branch moved (D-3443)"
-
-
-def budget_outcome(outcome: str, log: str, handoff: dict[str, Any]) -> tuple[str, str]:
-    """`over_budget` for the safety hand-in (cycle.SAFETY_HAND_IN, alone or followed by `; `) of a session whose
-    `--renew` read `budget: stop` this attempt (the hand-off's latch, budget_latched; D-6103): the worker stopped at
-    the cap and the session never ran its `--after`. Precedence `usage_limit` > `api_error` > latched stop >
-    `tests_failed`: any other outcome or log, or no latch, is handed on unchanged."""
-    safety = log == cycle.SAFETY_HAND_IN or log.startswith(f"{cycle.SAFETY_HAND_IN}; ")
-    if outcome != "tests_failed" or not safety or not budget_latched(handoff):
-        return outcome, log
-    return cycle.OVER_BUDGET, f"the worker budget read stop at {handoff['budget_stop'].get('reading')} tokens/turns; {log}"
-
-
-def budget_latched(handoff: dict[str, Any]) -> bool:
-    """Whether the hand-off's `budget_stop` latch is set for this attempt (the claim's `budget` record, D-6103)."""
-    stop, record = handoff.get("budget_stop"), handoff.get("budget")
-    return isinstance(stop, dict) and isinstance(record, dict) and stop.get("attempt") == record.get("attempt")
-
-
 def budget_report(cfg: cycle.Config, env: GitHubEnv) -> str | None:
     """The `budget:` line of a renew by the claiming session (None for any other session or no hand-off, D-6028).
 
@@ -833,18 +513,6 @@ def hold_review(res: cycle.WorkerResult) -> str:
     return REVIEW_HELD
 
 
-def buried_commits(log: str) -> list[str]:
-    """The 12-hex commits a `review_missing` log names under rule (b) that are not its head (the
-    `review_missing on <head>` first line): an unproven commit below a later one, which only a new worker's
-    fresh history can replace unless an omitted `--worker-agent` id hid its line, so `hold_review` names it in
-    its one hold (D-4796, D-4908)."""
-    first = re.match(rf"{review_proof.REVIEW_MISSING} on ([0-9a-f]{{12}}) ", log)
-    if not first:
-        return []
-    named = re.findall(r"^\(b\) ([0-9a-f]{12})\b", log, re.M)
-    return [sha for sha in named if sha != first.group(1)]
-
-
 def hold_red_gate(res: cycle.WorkerResult) -> str:
     """PREHANDIN_HELD when the pre-hand-in gate failed the hand-in and the session has used fewer than
     PREHANDIN_HOLDS fix rounds (counted in the local hand-off file), else '' so `finish` records the
@@ -863,18 +531,6 @@ def hold_red_gate(res: cycle.WorkerResult) -> str:
           "model, commit the fix on the same branch, then run --after again. If a check names a script the branch "
           "lacks, merge origin/main into the branch (a plain merge, never a reset or rebase) (D-1300):\n" + res.log)
     return PREHANDIN_HELD
-
-
-NOTE_SHAPES = (pii_scan.EMAIL, pii_scan.PHONE_PLUS, pii_scan.PHONE)  # redacted from a progress note (D-5988)
-
-
-def clean_note(text: str) -> str:
-    """A progress note safe to keep in kit-state (D-5988): control characters become spaces, every phone- or
-    email-shaped string (pii_scan's patterns) becomes "[redacted]", and the line is cut to st.NOTE_CHARS."""
-    line = "".join(" " if unicodedata.category(c).startswith("C") else c for c in text)
-    for shape in NOTE_SHAPES:
-        line = shape.sub("[redacted]", line)
-    return " ".join(line.split())[: st.NOTE_CHARS]
 
 
 def renew(cfg: cycle.Config, env: GitHubEnv, note: str | None = None) -> str:
@@ -904,141 +560,10 @@ def renew(cfg: cycle.Config, env: GitHubEnv, note: str | None = None) -> str:
     return "renewed"
 
 
-def record_proof(args: argparse.Namespace, env: GitHubEnv) -> str:
-    """Record stage N's named proof (docs/build-readiness.md section 3) with its evidence and main's head."""
-    if not args.evidence.strip():
-        return "proof_refused: --evidence is empty"
-    state = env.read_state()
-    proofs = dict(state.get("stage_proofs") or {})
-    proofs[str(args.record_proof)] = {"evidence": args.evidence.strip(), "main_sha": env.main_head(), "at": st.iso(now_utc())}
-    return "proof_recorded" if env.push_state(dict(state, stage_proofs=proofs), state) else "lost_race"
-
-
-def requeue_task(args: argparse.Namespace, cfg: cycle.Config, env: GitHubEnv) -> str:
-    """`--requeue T### --reason TEXT`: BLOCKED to QUEUED through update_state, which re-reads and
-    re-checks on a lost race, so nobody edits claude/kit-state by hand (D-583)."""
-    tid, reason = str(args.requeue), args.reason.strip()
-    if not reason:
-        return "requeue_refused: --reason is empty"
-    if args.plan_fix:
-        return plan_fix_requeue(tid, args.plan_fix.strip(), reason, cfg, env)
-    why = cycle.requeue_refusal(env.read_state(), tid, now_utc(), cfg)
-    if why:
-        return f"requeue_refused: {why}"
-    done = env.update_state(lambda fresh: cycle.requeue(fresh, tid, reason, now_utc(), cfg.session, cfg))
-    if done is None:
-        later = cycle.requeue_refusal(env.read_state(), tid, now_utc(), cfg)
-        return f"requeue_refused: {later}" if later else "lost_race"
-    return "requeued"
-
-
-def plan_fix_requeue(tid: str, decision: str, reason: str, cfg: cycle.Config, env: GitHubEnv) -> str:
-    """`--requeue T### --plan-fix D-### --reason TEXT`: one more attempt for a task that used all its
-    attempts, after a plan fix on main (D-677). The state-only checks run first; then main is read for
-    the start of the task's last attempt (cycle.plan_since, GitHubEnv.plan_evidence), and the move goes
-    through update_state, which re-checks everything against the fresh state."""
-    state = env.read_state()
-    why = cycle.plan_fix_precheck(state, tid, decision, now_utc(), cfg)
-    if why:
-        return f"requeue_refused: {why}"
-    task = {**st.entry(state, tid), **next((t for t in cfg.graph if t["id"] == tid), {})}
-    since = str(cycle.plan_since(st.entry(state, tid)))
-    evidence = env.plan_evidence(tid, str(task.get("prompt") or f"kit/prompts/{tid}.md"), since)
-    why = cycle.plan_fix_refusal(state, tid, decision, evidence, now_utc(), cfg)
-    if why:
-        return f"requeue_refused: {why}"
-    done = env.update_state(lambda fresh: cycle.requeue_plan_fix(fresh, tid, reason, decision, evidence, now_utc(), cfg.session, cfg))
-    if done is None:
-        later = cycle.plan_fix_refusal(env.read_state(), tid, decision, evidence, now_utc(), cfg)
-        return f"requeue_refused: {later}" if later else "lost_race"
-    return "requeued_after_plan_fix"
-
-
-def reserve_decision(args: argparse.Namespace, cfg: cycle.Config, env: GitHubEnv) -> str:
-    """`--reserve-decision --reason TEXT`: one D-number for a plan change from the live counter (D-1058).
-
-    Main's docs/decisions.md is read fresh (GitHubEnv.decision_numbers); the reservation goes through
-    update_state, which re-reads claude/kit-state and takes the number again from the fresh state after
-    a lost race, so two sessions never get the same number. Refused with an empty reason or when main's
-    file cannot be read (a bad read would otherwise hand out a number main already has)."""
-    reason = args.reason.strip()
-    if not reason:
-        return "reserve_refused: --reason is empty"
-    taken = env.decision_numbers()
-    if taken is None:
-        return "reserve_refused: main's docs/decisions.md could not be read"
-    got: dict[str, int] = {}
-
-    def take(fresh: st.State) -> st.State:
-        out, got["number"] = st.reserve_plan_number(fresh, taken, reason, cfg.session, now_utc())
-        return out
-
-    if env.update_state(take) is None:
-        return "lost_race"
-    return f"reserved D-{got['number']:03d}"
-
-
-def restore_lanes(env: GitHubEnv) -> str:
-    """`--restore-lanes`: end a fall back to one lane through update_state, so every lane in
-    kit/runner.json is used again (D-620); the fall back is kept in `lanes_fallback_history`."""
-    if not env.read_state().get("lanes_fallback"):
-        return "restore_refused: no lane fall back is set"
-    return "lanes_restored" if env.update_state(lane_policy.restore) is not None else "lost_race"
-
-
-def branch_note(prep: dict[str, Any]) -> str:
-    """What the session must do with the branch prepare_branch made (D-583), '' when it made none."""
-    if not prep.get("branch_ready"):
-        return ""
-    name = prep["branch"]
-    if prep.get("resync"):
-        return (f"The runner made the local branch {name} at origin/{name}, the reviewed work, WITHOUT main merged in: this is "
-                f"a resync (D-891). Run `git switch {name}`, then `git merge {str(prep.get('main') or 'origin/main')}` (a normal "
-                "merge commit), resolve the conflicts keeping both sides, and commit there; never create, reset or rebase "
-                "the branch, whatever step 3 of the prompt's start routine says (D-583, D-1317).")
-    if prep.get("continued_from"):
-        return (f"The runner made the local branch {name} from {prep['continued_from']}: an earlier attempt's unmerged work "
-                "with the latest main merged in (D-4720). Its failure record is this hand-off's `last_failure`: keep what is "
-                "sound and undo the rest with new commits or `git revert`, never reset, rebase or force. Run "
-                f"`git switch {name}` and commit there; never create, reset or rebase it, whatever step 3 of the prompt's "
-                "start routine says (D-583, D-1317).")
-    where = "the latest main" if prep.get("base") == "main" else f"origin/{name} (the earlier attempt's work) with the latest main merged in"
-    moved = f" The old branch {prep['renamed_from']} is kept for evidence: {prep.get('why')}." if prep.get("renamed_from") else ""
-    return (f"The runner made the local branch {name} from {where}.{moved} Run `git switch {name}` and commit there; "
-            "never create, reset or rebase it, whatever step 3 of the prompt's start routine says (D-583, D-1317).")
-
-
 def _prompt_for(task: dict[str, Any], tid: str) -> str:
     """The prompt file, or for FIX-MAIN (which has no file under kit/prompts) its goal text itself (D-501)."""
     path = str(task.get("prompt", f"kit/prompts/{tid}.md"))
     return path if (ROOT / path).is_file() or not task.get("goal") else str(task["goal"])
-
-
-HAND_IN_MARGIN = timedelta(minutes=30)  # a worker hands in this long before the lease ends (D-1440)
-
-
-def hand_in_by(lease: dict[str, Any] | None) -> str | None:
-    """The lease's expiry less HAND_IN_MARGIN as an ISO time, None without a lease (D-1440).
-
-    T154's attempts that "ended without handing in" and D-503's safety hand-in both mean a session ran
-    out of time with the work unhanded: the worker is told the time by which `--after` must have run, so
-    it commits, runs the gate and hands in with room to spare. A `--renew` moves the lease, not this
-    time: the hand-off states the budget the worker was given."""
-    if not lease or not lease.get("expires"):
-        return None
-    return st.iso(st.parse(str(lease["expires"])) - HAND_IN_MARGIN)
-
-
-def handoff_smoke(state: dict[str, Any], env: Any) -> dict[str, str]:
-    """The hand-off's `smoke` (D-6021): `sha` the head of the last `smoke_runs` entry (main's head the claim was
-    judged on), `source` the env's `smoke_source`, and `log` this job's pre-session or background smoke log beside
-    `smoke_target_dir` when its result (`_pre_result`) is for that very sha, else "". Each env field is read with
-    getattr and a default, since the tests' stand-in envs carry none; no log path outside a real GitHubEnv."""
-    runs = [run for run in state.get("smoke_runs") or [] if isinstance(run, dict)]
-    sha = str(runs[-1].get("sha") or "") if runs else ""
-    out = smoke_target_dir().parent / SMOKE_PRE_LOG
-    own = isinstance(env, GitHubEnv) and bool(sha) and _pre_result(sha)[0] is not None and out.is_file()
-    return {"sha": sha, "source": str(getattr(env, "smoke_source", "") or ""), "log": str(out) if own else ""}
 
 
 def write_handoff(cfg: cycle.Config, env: GitHubEnv) -> dict[str, Any]:
@@ -1088,22 +613,6 @@ def write_handoff(cfg: cycle.Config, env: GitHubEnv) -> dict[str, Any]:
     if not env.dry_run:
         (ROOT / HANDOFF).write_text(json.dumps(info), encoding="utf-8")
     return info
-
-
-# The review areas a delta re-review may serve (D-6175 item 1, D-6188): every other area of
-# scripts/validate_tasks.py AREAS (money, privacy, security, recovery, licensing, compliance, the consent alias)
-# and every unknown spelling keeps the full review.
-DELTA_REVIEW_AREAS = frozenset({"accessibility", "docs", "harness"})
-
-
-def delta_review_allowed(graph: list[dict[str, Any]], tid: str) -> bool:
-    """Whether task `tid` may get the delta re-review (D-6175 item 1, D-6188): only when its record in the task
-    graph (never state-only metadata) has `review_areas`, a nonempty list of strings each in DELTA_REVIEW_AREAS,
-    exactly as spelled. A missing record (non-plan work), a missing, empty or malformed list, any non-string,
-    excluded, unknown or differently spelled area is False, so the hand-off has no `delta_review` key."""
-    record = next((t for t in graph if isinstance(t, dict) and t.get("id") == tid), None)
-    areas = record.get("review_areas") if record else None
-    return isinstance(areas, list) and bool(areas) and all(isinstance(a, str) and a in DELTA_REVIEW_AREAS for a in areas)
 
 
 def run(args: argparse.Namespace, cfg: cycle.Config, env: GitHubEnv) -> str:
@@ -1162,30 +671,6 @@ def usage_reading(path: Path, env: GitHubEnv) -> str:
     return f"usage_reading_recorded: {windows}"
 
 
-def model_refused(path: Path, cfg: cycle.Config, env: GitHubEnv) -> str:
-    """`--model-refused FILE` (backup-runner.yml, after the session, inside a model window): when the session's
-    execution file shows a session that never used a tool and whose model was refused, the window is recorded
-    as refused (`model_window_refused`) with an outbox item, so the next run's session and claims use the plan's
-    models (D-2225). Anything else changes nothing; nothing was claimed by such a session, so no attempt is spent."""
-    from runner import usage_reading as reading_mod
-
-    now = now_utc()
-    window = model_window.switched(cfg.model_window, now, env.read_state())
-    if window is None:
-        return "model_window_inactive"
-    try:
-        why = model_window.session_refusal(reading_mod.messages(path.read_text(encoding="utf-8")))
-    except OSError:
-        return "model_window_unread"
-    if not why:
-        return "model_window_ok"
-    title, body = model_window.refusal_note(window, why, "orchestrating session")
-    outbox_mod.write_outbox(cfg.outbox_dir, model_window.OUTBOX_ID, title, "info", body)
-    if env.update_state(lambda fresh: model_window.record_refusal(fresh, window, why, now)) is None:
-        return "lost_race"
-    return f"model_window_refused: {window['model']}"
-
-
 # `--model-refused` results that change nothing: no kit/runner_log.jsonl row, so the session's own row stays the
 # last one the keeper and the chain step read (D-2225).
 MODEL_WINDOW_SILENT = ("model_window_inactive", "model_window_ok", "model_window_unread")
@@ -1211,186 +696,6 @@ def session_model(args: argparse.Namespace) -> int:
     print(f"model={model}")
     print(f"windowed={'true' if model != model_window.SESSION_MODEL else 'false'}")
     return 0
-
-
-def window_ended_note(window: model_window.Window | None, why: str, env: GitHubEnv) -> Path | None:
-    """When `--usage-reading`'s reading closes the model window at the limit (D-2225): the outbox item
-    `model-window-ended`, written before the state write so that write carries it; None otherwise."""
-    if not why or window is None:
-        return None
-    title, body = model_window.ended_note(window, why)
-    print(f"runner: model window: {window['model']} ended at the usage limit ({why})")
-    return outbox_mod.write_outbox(env.outbox_dir, model_window.ENDED_OUTBOX_ID, title, "info", body)
-
-
-def keeper_armed(minutes: int, env: GitHubEnv) -> str:
-    """`--keeper-armed N`: record `keeper` {last_run_at: now, next_wake_at: now + N minutes} in the state
-    once backup-runner.yml's arm step has dispatched a keeper (D-1451), for STATUS.md's keeper line (D-1462)."""
-    now = now_utc()
-    if env.update_state(lambda fresh: keeper_mod.record(fresh, minutes, now)) is None:
-        return "lost_race"
-    return f"keeper_armed: {keeper_mod.clamp(str(minutes))} minutes"
-
-
-LOST_RACE_RETRIES = 2  # the fewest extra cycles after a lost race, with two lanes and a handed-off worker (D-620)
-
-
-def lost_race_retries(lanes: int) -> int:
-    """Extra cycles after a lost race (D-3269): one per other lane that could have written first, at least
-    LOST_RACE_RETRIES, so seven lanes started together still each get a turn at the state."""
-    return max(LOST_RACE_RETRIES, lanes - 1)
-
-
-def cycle_with_retries(cfg: cycle.Config, env: GitHubEnv) -> str:
-    """One cycle; with two or more lanes a lost race (another lane's run wrote first, the usual way two
-    runs started together collide) is tried again from a fresh read, up to `lost_race_retries` times after
-    a random wait that widens with the lane count, so the other lanes still claim. Only when the worker is
-    handed off (RUNNER_WORKER_CMD unset, as in backup-runner.yml), where a cycle never runs a worker, so a
-    retry can never start a second task in one session. A storm that outlasts the retries is a strike on
-    this run's lane (D-620) only when origin's state and lease refs did not move during it (`raced`): then
-    every push failed for some other reason (a token, a rule, the network), which no retry fixes. When they
-    moved, the storm was contention, not a harness failure, and is not a strike (D-3269): on November 12 at
-    five lanes one such storm alone dropped the runner to one lane. The run ends `lost_race` either way."""
-    result = cycle.run_cycle(cfg, env, now_utc())
-    if cfg.lanes < 2 or os.environ.get("RUNNER_WORKER_CMD") or result != "lost_race":
-        return result
-    before = state_refs(env)
-    for _ in range(lost_race_retries(cfg.lanes)):
-        env.sleep(random.uniform(1.0, 1.0 + 2.0 * cfg.lanes))
-        result = cycle.run_cycle(cfg, env, now_utc())
-        if result != "lost_race":
-            return result
-    tries = lost_race_retries(cfg.lanes) + 1
-    if raced(before, state_refs(env)):
-        print(f"runner: lane {cfg.lane_hint}: {tries} lost races in a row in one run, origin's state moved meanwhile; not a strike (D-3269)")
-    else:
-        cycle.record_strike(cfg, env, cfg.lane_hint, f"lane {cfg.lane_hint}: {tries} lost races in a row in one run and origin's state never moved")
-    return result
-
-
-def state_refs(env: GitHubEnv) -> tuple[str | None, str | None] | None:
-    """origin's state and lease heads (`GitHubEnv.state_refs`); None when they cannot be read (D-3269)."""
-    try:
-        return env.state_refs()
-    except Exception as exc:  # noqa: BLE001  # reason: an unread ref only means the storm is judged a strike, as before D-3269
-        print(f"runner: state refs not read: {str(exc)[:200]}")
-        return None
-
-
-def raced(before: tuple[str | None, str | None] | None, after: tuple[str | None, str | None] | None) -> bool:
-    """Whether a lost-race storm met real contention (D-3269): both readings complete and different, so another
-    writer (or this run's own successful write, which shows pushing works) moved origin's state or lease."""
-    if before is None or after is None or None in before or None in after:
-        return False
-    return before != after
-
-
-def refill(cfg: cycle.Config, env: GitHubEnv, own: str | None = None) -> list[str]:
-    """The lanes the backup-runner chain step should start a run for (D-620), from the last state this
-    run saw; [] with one lane (the chain then works exactly as before) or when it cannot be worked out.
-    `own` is left out (`cycle.refill_lanes`, D-3141)."""
-    if cfg.lanes < 2 or not env.last_state:
-        return []
-    try:
-        return cycle.refill_lanes(cfg, env.last_state, now_utc(), own)
-    except Exception as exc:  # noqa: BLE001  # reason: a failed outlook must never change the cycle's result (D-620)
-        print(f"runner: refill lanes not worked out: {str(exc)[:200]}")
-        return []
-
-
-# Results after which a new run would find what this one found: nothing it could claim now (no lane,
-# the pacer, the smoke, a red main, a lost race) or nothing changed (a refused requeue). A run ending
-# with one starts no refill run, and neither do the rows its job writes after it (D-3140).
-REFILL_STOP = frozenset({"idle", "paced", cycle.NO_FREE_LANE, "lease_live", "lost_race", "state_invalid",
-                         cycle.SMOKE_PENDING, "smoke_timeout", "smoke_env", "main_red", "fix_main",
-                         cycle.FIX_MAIN_BLOCKED, "requeue_refused"})
-
-
-def tells(result: str) -> bool:
-    """Whether a result says something of the cycle (keeper.last_result's test): not a renewal, a usage
-    reading, a keeper record, a model-window note or an `--after` status answer ("T057 is MERGE_PENDING")."""
-    return bool(result) and not result.startswith(keeper_mod.QUIET) and not keeper_mod.STATUS_ONLY.fullmatch(result)
-
-
-def job_rows(env: GitHubEnv, session: str) -> list[dict[str, Any]]:
-    """This job's kit/runner_log.jsonl rows (its own session); [] when the log cannot be read (D-3140, D-3141)."""
-    try:
-        rows = env.read_cycle_log()
-    except Exception as exc:  # noqa: BLE001  # reason: an unread log only means no refill run from a bookkeeping row (D-3140)
-        print(f"runner: cycle log not read: {str(exc)[:200]}")
-        return []
-    return [r for r in rows if r.get("session") == session]
-
-
-def job_row(env: GitHubEnv, session: str) -> dict[str, Any]:
-    """This job's last kit/runner_log.jsonl row that `tells` (its own session); {} when there is none or the
-    log cannot be read, which starts nothing (D-3140)."""
-    mine = [r for r in job_rows(env, session) if tells(str(r.get("result", "")))]
-    return mine[-1] if mine else {}
-
-
-def job_sent(env: GitHubEnv, session: str) -> set[str]:
-    """Every lane this job's earlier rows started a run for (`dispatched`), such as the refill runs of its
-    `--resolve-merges` row at the job's start, which its later cycle must not start again (D-3141)."""
-    return {str(lane) for row in job_rows(env, session) for lane in row.get("dispatched") or []}
-
-
-def refill_starts(result: str, refill_lanes: list[str], prior: Callable[[], dict[str, Any]]) -> list[str] | None:
-    """The refill lanes this run starts now (D-3140); None to start none and record no `dispatched`.
-
-    Every result starts them, not only a hand-off (D-723): a run whose own lane waits on its merge, a
-    hand-in, a requeue or a plan-fix requeue each leave the other free lanes to fill, and on November 11
-    lane 4 sat free from 22:34 to 22:49 behind such rows. A result in REFILL_STOP starts none, so a run
-    that claims nothing never starts another and this cannot loop. A bookkeeping row (a usage reading, the
-    keeper's record) follows `prior`, this job's last row that tells: none after a REFILL_STOP result or
-    when there is no such row, else only the lanes that row did not start already."""
-    if tells(result):
-        return None if result.split(":", 1)[0] in REFILL_STOP else list(refill_lanes)
-    row = prior()
-    told = str(row.get("result", ""))
-    if not tells(told) or told.split(":", 1)[0] in REFILL_STOP:
-        return None
-    sent = {str(n) for n in row.get("dispatched") or []}
-    return [n for n in refill_lanes if n not in sent] or None
-
-
-def lane_report(args: argparse.Namespace, cfg: cycle.Config, env: GitHubEnv, result: str, report: dict[str, Any]) -> None:
-    """With two or more lanes: the run's lane, its `refill` and the refill runs it started (`dispatched`).
-
-    No lane this job already started a run for in an earlier row (`job_sent`) is started again: the run that
-    start began is still on its way through the warm-up and the smoke (D-3141). `--resolve-merges` (D-3141),
-    whose job goes on to a session, leaves its own lane out of `refill` (that session claims on it) and keeps
-    in `refill` only the lanes it did not start, for the chain step should the session leave no row."""
-    early = result == cycle.MERGES_RESOLVED
-    report["lane"], report["refill"] = cfg.lane_hint, refill(cfg, env, cfg.lane_hint) if early else refill(cfg, env)
-    if args.dry_run:
-        return
-    start = refill_starts(result, report["refill"], lambda: job_row(env, cfg.session))
-    if start is None:
-        return
-    sent = job_sent(env, cfg.session)
-    report["dispatched"] = start_refill([lane for lane in start if lane not in sent], env)
-    if early:
-        report["refill"] = [lane for lane in report["refill"] if lane not in report["dispatched"]]
-
-
-def start_refill(lanes: list[str], env: GitHubEnv) -> list[str]:
-    """Start one backup-runner run per lane now (D-723, D-3140): `refill_starts` names them.
-
-    The chain step starts refill runs only when its job ends, and only after a row that moved a task, so
-    a lane that was free while a run's own lane waited on its merge, or that a hand-in or requeue freed,
-    sat idle until an event, the keeper or the hourly tick. A run's own lane is in its refill only once
-    its task has left it; a second start for a lane whose run is still on its way adds at most one
-    waiting job in that lane's concurrency group, whose run then claims or reports `no_free_lane`. Returns
-    the lanes started; a failed start never changes the result."""
-    started = []
-    for lane in lanes:
-        try:
-            if env.dispatch_lane(lane):
-                started.append(lane)
-        except Exception as exc:  # noqa: BLE001  # reason: a refill that could not start must never change the cycle's result (D-723)
-            print(f"runner: refill run for lane {lane} not started: {str(exc)[:200]}")
-    return started
 
 
 def warm_smoke(args: argparse.Namespace) -> int:

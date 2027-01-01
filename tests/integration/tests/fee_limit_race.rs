@@ -14,14 +14,14 @@ use std::collections::VecDeque;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use askhava_adapters::api::{
+use jiff::Timestamp;
+use laftly_adapters::api::{
     AdapterError, Charge, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
 };
-use askhava_core::api::arizona;
-use askhava_payments::api::{
+use laftly_core::api::arizona;
+use laftly_payments::api::{
     BusinessId, ChargeOutcome, IntentStripe, PickNow, Press, confirm_and_pay, set_fee_limit,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -234,7 +234,7 @@ fn paid(outcome: &ChargeOutcome) -> bool {
 /// picks start one attempt, which reaches Stripe while the other press ends over the limit; its
 /// decline frees the $25, so a later press on another pick charges exactly at the limit, and that
 /// success keeps it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_46_two_presses_at_once_start_one_attempt(pool: PgPool) {
     with_limit(&pool, 10_000).await;
     let first = Fake::new(&pool, vec![intent("succeeded")], vec![]);
@@ -276,7 +276,7 @@ async fn td_fee_46_two_presses_at_once_start_one_attempt(pool: PgPool) {
 /// TD-FEE-46 (FEE-041, D-1758, D-2083): a $25 attempt waiting on the bank's approval
 /// (`needs_action`) can still succeed, so while its card-fix window runs it reserves its fee and a
 /// $25 press on another pick stops before Stripe; once its pick ends, the fee is free again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_46_a_bank_approval_reserves_its_fee(pool: PgPool) {
     with_limit(&pool, 10_000).await;
     let bank = Fake::new(
@@ -312,7 +312,7 @@ async fn td_fee_46_a_bank_approval_reserves_its_fee(pool: PgPool) {
 /// TD-FEE-46 (FEE-041, FEE-037, D-1758): an attempt left undecided at 11:55 p.m. on October 31
 /// reserves its $75, so a $50 press stops; decided as a success at 12:10 a.m. on November 1, it
 /// counts in October, not November, where a $100 press is charged exactly at the limit.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_46_a_success_counts_in_the_month_its_press_started(pool: PgPool) {
     with_limit(&pool, 10_000).await;
     let late = Fake::new(
@@ -342,7 +342,7 @@ async fn td_fee_46_a_success_counts_in_the_month_its_press_started(pool: PgPool)
 
 /// TD-FEE-46 (FEE-041, D-1758): a limit change that fails part way (a trigger refuses the new
 /// value) keeps the old limit, because `set_fee_limit` is one statement; `None` removes it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_46_set_fee_limit_is_one_statement(pool: PgPool) {
     with_limit(&pool, 10_000).await;
     sqlx::raw_sql(

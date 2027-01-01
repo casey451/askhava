@@ -1,21 +1,21 @@
 //! T870; TD-PRIV-15, PRIV-031, SEC-046; D-5972, D-5399, D-6145. Fake data only.
 //! Real signed-in download and verified copy through the composition root, PostgreSQL and vault.
 //! T862 provides the sealed conversation address and the audited own-record read.
-use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_core::api::{Settings, TestControl};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, close_from_page, receive_text};
-use askhava_portals::api::{CookieJar, HeldItem, Realm, Section, csrf_token, start_session};
-use askhava_privacy::api::{
-    InboundWords, NewContact, UpdateAddress, Vault, read_inbound_for, store_contact,
-    store_shared_email, store_update_address,
-};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, header};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_core::api::{Settings, TestControl};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, close_from_page, receive_text};
+use laftly_portals::api::{CookieJar, HeldItem, Realm, Section, csrf_token, start_session};
+use laftly_privacy::api::{
+    InboundWords, NewContact, UpdateAddress, Vault, read_inbound_for, store_contact,
+    store_shared_email, store_update_address,
+};
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::types::Uuid;
@@ -66,7 +66,7 @@ fn vault_key(byte: u8) -> String {
 /// The vault the router's webhooks build from [`pairs`].
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(vault_key(b));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x51), &key(0x52), &url).expect("vault")
 }
 
@@ -78,23 +78,23 @@ fn secret() -> SecretString {
 /// Dev settings with the Twilio webhooks configured from fake values.
 fn pairs() -> Vec<(String, String)> {
     let fixed = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
-        ("ASKHAVA_PUBLIC_BASE_URL", "https://askhava.example"),
-        ("ASKHAVA_ID_SECRET", SECRET),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("LAFTLY_PUBLIC_BASE_URL", "https://laftly.example"),
+        ("LAFTLY_ID_SECRET", SECRET),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
-        ("ASKHAVA_TWILIO_BASE_URL", "http://127.0.0.1:1"),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_TWILIO_BASE_URL", "http://127.0.0.1:1"),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
         ("VAULT_KEY", &vault_key(0x51)),
         ("VAULT_INDEX_KEY", &vault_key(0x52)),
     ];
@@ -199,7 +199,7 @@ async fn call(app: &Router, jar: &CookieJar, path: &str, form: Option<&str>) -> 
         .collect();
     let builder = Request::builder()
         .uri(path)
-        .header(header::HOST, "askhava.example")
+        .header(header::HOST, "laftly.example")
         .header(header::COOKIE, cookie.join("; "))
         .header("sec-fetch-site", "same-origin");
     let sent = match form {
@@ -250,7 +250,7 @@ fn own_once(json: &Value, own: &str, other: &str) {
 }
 
 /// TD-PRIV-15: two request histories, two homeowners, reciprocal isolation.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn own_conversation_address_once_in_requests(pool: PgPool) {
     let app = app(&pool, &FakeVerify);
     let mut db = pool.acquire().await.expect("db");
@@ -280,7 +280,7 @@ async fn own_conversation_address_once_in_requests(pool: PgPool) {
 }
 
 /// TD-PRIV-15: absence means no item; quote and pick sources cannot fill it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn no_conversation_address_or_fallback_item(pool: PgPool) {
     let app = app(&pool, &FakeVerify);
     let mut db = pool.acquire().await.expect("db");
@@ -308,7 +308,7 @@ async fn no_conversation_address_or_fallback_item(pool: PgPool) {
 }
 
 /// TD-PRIV-15: wrong and used code reveal no address; correct copy returns the same own file.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn copy_code_uses_same_own_address(pool: PgPool) {
     let app = app(&pool, &FakeVerify);
     let mut db = pool.acquire().await.expect("db");
@@ -335,7 +335,7 @@ async fn copy_code_uses_same_own_address(pool: PgPool) {
 }
 
 /// SEC-046: unauthenticated or wrong-realm sessions never get the file.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn signed_out_and_business_realm_reveal_nothing(pool: PgPool) {
     let app = app(&pool, &FakeVerify);
     let mut db = pool.acquire().await.expect("db");
@@ -351,7 +351,7 @@ async fn signed_out_and_business_realm_reveal_nothing(pool: PgPool) {
 }
 
 /// Replacement exposes only the latest conversation address; HeldItem Debug stays redacted.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn replacement_and_debug_safe(pool: PgPool) {
     let app = app(&pool, &FakeVerify);
     let mut db = pool.acquire().await.expect("db");
@@ -375,7 +375,7 @@ async fn replacement_and_debug_safe(pool: PgPool) {
 }
 
 /// A corrupt conversation ciphertext must fail the export, not silently omit the record.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn own_read_error_is_not_partial_export(pool: PgPool) {
     let app = app(&pool, &FakeVerify);
     let mut db = pool.acquire().await.expect("db");

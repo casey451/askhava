@@ -6,30 +6,28 @@
 //! the first-quote text record nothing, so a "1 YES" after either still gets the Terms-first
 //! reply. Fake IDs, numbers and wording only.
 
-use askhava_businesses::api::create as create_business;
-use askhava_core::api::IdSecret;
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
-    JobStart, JobTextKeys, JobTextStep, Opened, PublishedTerms, TextIn, answer_list,
-    answer_text_pick, begin_job, job_text_step, parse_job_text, receive_text, terms_acceptances,
-};
-use askhava_jobs::api::{JobStatus, job_number, move_to, record_job_facts};
-use askhava_licensing::api::LicenseKind;
-use askhava_messaging::api::{
-    Language, SpanishRecords, spanish_template_versions, turn_spanish_on,
-};
-use askhava_ops::api::Actor;
-use askhava_picks::api::rules::Plan;
-use askhava_picks::api::{TextPickIn, template_version, terms_line, text_pick};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
-    DayPart, Format, Price, Quote, QuoteForm, QuoteRules, Submitted, parse_quote, submit_quote,
-};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use jiff::civil::date;
 use jiff_sqlx::ToSqlx;
+use laftly_businesses::api::create as create_business;
+use laftly_core::api::IdSecret;
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
+    JobStart, JobTextKeys, JobTextStep, Opened, PublishedTerms, TextIn, answer_list,
+    answer_text_pick, begin_job, job_text_step, parse_job_text, receive_text, terms_acceptances,
+};
+use laftly_jobs::api::{JobStatus, job_number, move_to, record_job_facts};
+use laftly_licensing::api::LicenseKind;
+use laftly_messaging::api::{Language, SpanishRecords, spanish_template_versions, turn_spanish_on};
+use laftly_ops::api::Actor;
+use laftly_picks::api::rules::Plan;
+use laftly_picks::api::{TextPickIn, template_version, terms_line, text_pick};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
+    DayPart, Format, Price, Quote, QuoteForm, QuoteRules, Submitted, parse_quote, submit_quote,
+};
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
@@ -53,7 +51,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x56), &key(0x64), &url).expect("vault")
 }
 
@@ -123,7 +121,7 @@ async fn open_job(db: &mut Db) -> (Uuid, Uuid, Uuid) {
     let Ok(Opened::Created(job)) = begin_job(db, &start).await else {
         panic!("a new job");
     };
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let types = ["leak repair".to_owned()];
@@ -242,7 +240,7 @@ async fn lapse(db: &mut Db, job: Uuid, business: Uuid) -> JobTextStep {
 
 /// TD-PICK-40, TD-PICK-27 (PICK-016, PICK-015, D-6916): LIST records its page's Terms line with the
 /// page's outbox row and version, and "1 YES" then picks at once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_40_list_then_one_yes_picks_at_once(mut db: Db) {
     let (her, conversation, job, businesses) = quoted(&mut db, 2).await;
     let names: Vec<(Uuid, String)> = businesses
@@ -264,7 +262,7 @@ async fn td_pick_40_list_then_one_yes_picks_at_once(mut db: Db) {
 
 /// TD-PICK-27 (PICK-046, PICK-016, D-6916): B's lapse text listing A ends with the Terms line and
 /// records it once; "1 YES" then picks A at once, and a repeat run records nothing more.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_27_lapse_with_other_quotes_then_one_yes_picks_at_once(mut db: Db) {
     let (her, _, job, businesses) = quoted(&mut db, 2).await;
     let values = json!({"job": job, "pick": Uuid::new_v4(), "business": businesses[1]});
@@ -310,7 +308,7 @@ async fn spanish_request(db: &mut Db) {
 /// TD-PICK-27 (PICK-046, PICK-016, TERMS-033, D-6916, D-6980): the Spanish lapse text listing A
 /// ends with `terms_line(Language::Es)` and records it with a `pick_lapsed:es:` version, so "1 SÍ"
 /// then picks A at once and the acceptance stores that same line as its assent line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_27_spanish_lapse_with_other_quotes_then_one_si_picks_at_once(mut db: Db) {
     let (her, conversation, job, businesses) = quoted(&mut db, 2).await;
     spanish_request(&mut db).await;
@@ -351,7 +349,7 @@ async fn td_pick_27_spanish_lapse_with_other_quotes_then_one_si_picks_at_once(mu
 
 /// PICK-046, PICK-016, D-6916: the no-quote lapse text has no Terms line and records nothing, so
 /// "1 YES" still gets the Terms-first reply.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_27_no_quote_lapse_then_one_yes_is_terms_first(mut db: Db) {
     let (her, _, job, businesses) = quoted(&mut db, 1).await;
     let step = lapse(&mut db, job, businesses[0]).await;
@@ -365,7 +363,7 @@ async fn td_pick_27_no_quote_lapse_then_one_yes_is_terms_first(mut db: Db) {
 
 /// TD-PICK-40 (PICK-016, D-6916): the first-quote text has no Terms line and records nothing, so
 /// "1 YES" still gets the Terms-first reply.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_40_first_quote_then_one_yes_is_terms_first(mut db: Db) {
     let (her, _, job, _) = quoted(&mut db, 1).await;
     let number = job_number(&mut db, job).await.expect("number");
@@ -375,4 +373,52 @@ async fn td_pick_40_first_quote_then_one_yes_is_terms_first(mut db: Db) {
     assert!(!body.contains(terms_line(Language::En)), "{body}");
     assert_eq!(recorded(&mut db, job).await, Vec::new());
     assert_eq!(one_yes(&mut db, (her, job)).await, Plan::Terms(job));
+}
+
+/// At night, check the actual outbox rows for both the Terms line and the pick receipt.
+async fn night_pick(db: &mut Db, emergency: bool) {
+    let (her, _, job, _) = quoted(db, 1).await;
+    sqlx::query("UPDATE jobs.job SET emergency = $2 WHERE id = $1")
+        .bind(job)
+        .bind(emergency)
+        .execute(&mut **db)
+        .await
+        .expect("set the job's emergency choice");
+    for (minute, plan) in [(10, Plan::Terms(job)), (11, Plan::Pick(job))] {
+        let input = TextPickIn {
+            contact: her,
+            inbox: Uuid::new_v4(),
+            words: "1 YES",
+            jobs: &[(job, false)],
+            language: (Language::En, false),
+            actor: Actor::System,
+            at: at(&format!("03T23:{minute}:00")),
+        };
+        let done = text_pick(db, &secret(), &input)
+            .await
+            .expect("reply")
+            .expect("pick");
+        assert_eq!(done.plan, plan);
+        assert_eq!(done.texts.len(), 1);
+        let exempt: Option<bool> = sqlx::query_scalar(
+            "SELECT quiet_exempt_until = 'infinity'::timestamptz FROM messaging.outbox WHERE id = $1",
+        )
+        .bind(done.texts[0])
+        .fetch_one(&mut **db)
+        .await
+        .expect("outbox row");
+        assert_eq!(exempt, emergency.then_some(true));
+    }
+}
+
+/// Only a job the homeowner marked as an emergency permits these texts overnight.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn emergency_pick_replies_go_at_once(mut db: Db) {
+    night_pick(&mut db, true).await;
+}
+
+/// An ordinary job keeps the sender's normal quiet hours.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn regular_pick_replies_keep_quiet_hours(mut db: Db) {
+    night_pick(&mut db, false).await;
 }

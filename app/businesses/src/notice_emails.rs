@@ -1,48 +1,32 @@
-//! The business account event emails (SEC-024, BIZ-033, BIZ-040, BIZ-042, BIZ-007, BIZ-050;
-//! T329, D-2287, D-2706, D-3112, D-3687).
+//! Sends a business its account emails, such as a changed address or a linked phone.
 //!
-//! [`run_notice_email`] handles every kind in [`NOTICE_KINDS`]: it reads only the payload fields
-//! that kind needs (any other field, such as T398's `number_set_at`, is ignored), picks the people
-//! its spec line names, renders that kind's words in the person's language (BIZ-018) and queues
-//! one email per recipient through `messaging`'s account email outbox (the SEC-028 footer and the
-//! one sender), keyed by the template, the mailbox, the business and the task, so a retried or
-//! repeated task stores and sends each email once. Recipients: `backup_changed`, `sample_card` and
-//! `sample_pick` go to the payload's `to` mailboxes;
-//! `notice_address_changed` to the `old` address (SEC-024); `notice_address_returned` to the
-//! owner's main and backup addresses that may still get notices, never the returned one (BIZ-040,
-//! D-3682); `phone_linked`, `after_hours_off`, `license_change` and `license_unknown` (LIC-008,
-//! T655, stored under `license_change`'s template, D-5184) to the owner's account address
-//! while it may get notices, else the owner's other addresses that may (`phone_linked` only while
-//! its member is on the team and the phone still waits, JOB-006); `emergency_test` to a member's
-//! main address only while it may get notices, with no fallback (BIZ-040, BIZ-055, D-4052 B30).
-//! With no address left nothing is sent. The rows are stored in one transaction rolled back when
-//! none is new, so a repeat keeps no second Approve link. Every recipient's address, and
-//! `notice_address_returned`'s gone address, is read through [`NoticeParts::address`] on the bare
-//! connection before that transaction opens (a vault read refuses inside one, D-752, D-4293).
-//! Addresses, the person's language, the linking member's name, the phone's last 4 digits and
-//! every link come through [`NoticeParts`], which the composition implements (`businesses` may not
-//! call `privacy` or `portals`; the Approve link is `portals::api::mint_action_link`'s, D-3112).
-//! The words of the four kinds that had none live here ([`address_changed_words`],
-//! [`after_hours_off_words`], [`returned_words`], [`phone_linked_words`], D-3687; cold read and
-//! copy panel, WORD-028, WORD-029). No address,
-//! name, number or link is stored or logged here.
+//! [`run_notice_email`] handles every kind in [`NOTICE_KINDS`]. It picks who gets it, writes it in
+//! that person's language and stores one email each, so a retried task sends nothing twice. A
+//! changed address goes to the old one. News of a bounced address goes to the owner's other
+//! addresses, but nothing reports a bounce yet (see `docs/status.md`). If nobody can get it,
+//! nothing is sent.
+//! Each address is read before the transaction opens, because the vault refuses a read inside one.
+//! [`NoticeParts`] supplies addresses, languages and links from `server`; no address or link is
+//! logged.
+//! Requirements: BIZ-007, BIZ-018, BIZ-033, BIZ-040, BIZ-042, BIZ-050, BIZ-055, JOB-006, LIC-008,
+//! SEC-024, SEC-028.
 
 use std::future::Future;
 use std::sync::Arc;
 
-use askhava_adapters::api::EmailAdapter;
-use askhava_core::api::{Claimed, HandlerError, Ran, arizona_time, brand};
-use askhava_messaging::api::{EmailError, EmailSent, EmailTo, queue_account_email, send_email};
 use jiff::Timestamp;
+use laftly_adapters::api::EmailAdapter;
+use laftly_core::api::{Claimed, HandlerError, Ran, arizona_time, brand};
+use laftly_messaging::api::{
+    EmailError, EmailSent, EmailTo, Language, queue_account_email_in, send_email,
+};
 use secrecy::{ExposeSecret, SecretString};
-use serde_json::Value;
-use sqlx::types::Uuid;
-use sqlx::{Connection, PgConnection, PgPool};
+use sqlx::{Connection, PgConnection, PgPool, types::Uuid};
 
 use crate::account_emails::{AccountMailer, NO_ACCOUNT_SENDER};
 use crate::backup_address::{BACKUP_CHANGED_KIND, backup_changed_words};
 use crate::capability::{LICENSE_CHANGE_KIND, Reapplied, license_change_words};
-use crate::complaints::{PHONE_LINKED_KIND, phone_linked_line};
+use crate::complaints::PHONE_LINKED_KIND;
 use crate::deliverability_check::{
     SAMPLE_CARD_KIND, SAMPLE_PICK_KIND, sample_card_words, sample_pick_words,
 };
@@ -53,7 +37,8 @@ use crate::emergency_switch::{
     AFTER_HOURS_OFF_KIND, EMERGENCY_TEST_KIND, OFF_REMOVED, OFF_SUSPENDED, emergency_test_words,
 };
 use crate::license_standing::LICENSE_UNKNOWN_KIND;
-use crate::phone_approval::phone_standing;
+use crate::links::business_names;
+use crate::phone_approval::waiting_phones;
 use crate::rules::JobTypeChoice;
 use crate::team::{NoticePurpose, TeamMember, members};
 
@@ -73,8 +58,7 @@ pub const NOTICE_KINDS: [&str; 10] = [
 const FAILED: HandlerError = HandlerError("business event email failed");
 const MALFORMED: HandlerError = HandlerError("business event email payload is malformed");
 
-/// What the composition supplies for these emails: vault reads, the person's language and the
-/// links `portals` makes. No value is stored or logged here.
+/// The composition supplies vault reads, retention, language and links.
 pub trait NoticeParts: Send + Sync + 'static {
     /// The address of mailbox `mailbox`, if one is on file.
     fn address(
@@ -88,17 +72,12 @@ pub trait NoticeParts: Send + Sync + 'static {
         db: &mut PgConnection,
         member: Uuid,
     ) -> impl Future<Output = Result<bool, HandlerError>> + Send;
-    /// The name of team member `member`, if known (BIZ-033).
+    /// What the owner knows the team member with the sign-in mailbox `mailbox` by, if it can be
+    /// read (BIZ-033): their name, or their sign-in address as on the owner's phones page.
     fn member_name(
         &self,
         db: &mut PgConnection,
-        member: Uuid,
-    ) -> impl Future<Output = Result<Option<String>, HandlerError>> + Send;
-    /// The last 4 digits of phone line `business_line.1` of business `business_line.0`, if known.
-    fn line_last4(
-        &self,
-        db: &mut PgConnection,
-        business_line: (Uuid, Uuid),
+        mailbox: Uuid,
     ) -> impl Future<Output = Result<Option<String>, HandlerError>> + Send;
     /// BIZ-033, BIZ-038, SEC-025: the owner `target.1`'s Approve action link for phone line
     /// `target.2` of business `target.0`, made at `now`.
@@ -110,10 +89,19 @@ pub trait NoticeParts: Send + Sync + 'static {
     ) -> impl Future<Output = Result<SecretString, HandlerError>> + Send;
     /// BIZ-007, BIZ-042: the link to the page that sends the test emergency email.
     fn retest_link(&self) -> String;
+    /// SEC-024: retain the old mailbox when a new change notice is queued.
+    /// Directories without expiring mailboxes have no retention step.
+    fn retain_old_mailbox(
+        &self,
+        _db: &mut PgConnection,
+        _mailbox: Uuid,
+        _now: Timestamp,
+    ) -> impl Future<Output = Result<(), HandlerError>> + Send {
+        std::future::ready(Ok(()))
+    }
 }
 
-/// SEC-024, D-3687: the email telling the old address that the notice address changed, in English
-/// or Spanish.
+/// SEC-024: the change notice to the old address, in English or Spanish.
 #[must_use]
 pub fn address_changed_words(spanish: bool) -> [String; 2] {
     if spanish {
@@ -134,7 +122,7 @@ pub fn address_changed_words(spanish: bool) -> [String; 2] {
     ]
 }
 
-/// BIZ-007, D-3687: the owner's email when after-hours emergency requests stop: `suspended`
+/// BIZ-007: the owner's email when after-hours emergency requests stop: `suspended`
 /// (unopened night EMERGENCY emails), or the tick removed because nobody who can confirm has a
 /// tested "Emergency emails at any hour". Both end with `retest`, the page that sends the test.
 #[must_use]
@@ -177,7 +165,7 @@ pub fn after_hours_off_words(spanish: bool, suspended: bool, retest: &str) -> [S
     [format!("{b}: {subject}"), format!("{body} {retest}")]
 }
 
-/// BIZ-040, D-3687: the email to the owner's other addresses when `address` is returned: the
+/// BIZ-040: the email to the owner's other addresses when `address` is returned: the
 /// portal banner's sentence ([`returned_line`] in English) and the account link.
 #[must_use]
 pub fn returned_words(spanish: bool, address: &str) -> [String; 2] {
@@ -206,37 +194,42 @@ pub fn returned_words(spanish: bool, address: &str) -> [String; 2] {
     ]
 }
 
-/// BIZ-033, CALL-012, D-3687: the owner's email after team member `member` linked the phone
-/// ending `last4`: [`phone_linked_line`], then the Approve step with `approve`, the only action.
+/// BIZ-033, BIZ-018, CALL-012: the owner's email after team member
+/// `member` linked a phone to `business` or changed its number, each `None` when not known. It
+/// names no digit of the number (PRIV-002); the Approve link `approve` is the only action.
 #[must_use]
 pub fn phone_linked_words(
     spanish: bool,
-    (member, last4): (&str, &str),
+    (member, business): (Option<&str>, Option<&str>),
     approve: &str,
 ) -> [String; 2] {
-    let line = phone_linked_line(member, last4, spanish);
     if spanish {
+        let b = brand().es();
+        let member = member.unwrap_or("Alguien de su equipo");
+        let business = business.unwrap_or("su negocio");
         return [
+            format!("{}: Un teléfono espera su aprobación", b.short_name()),
             format!(
-                "{}: Un teléfono espera su aprobación",
-                brand().es().short_name()
-            ),
-            format!(
-                "{line}\n\nEse teléfono no funcionará con su cuenta hasta que usted lo apruebe. Para aprobarlo, toque aquí: {approve}"
+                "{member} vinculó un teléfono nuevo a {business} en {}. Solo funcionará cuando usted lo apruebe: {approve}",
+                b.display_name()
             ),
         ];
     }
+    let member = member.unwrap_or("Someone on your team");
+    let business = business.unwrap_or("your business");
     [
         format!("{}: A phone needs your approval", brand().short_name()),
         format!(
-            "{line}\n\nThat phone won't work with your account until you approve it. To approve it, tap here: {approve}"
+            "{member} linked a new phone to {business} on {}. It works only after you approve it: {approve}",
+            brand().display_name()
         ),
     ]
 }
 
 /// One email to send: its template ID, the person whose language it uses, the mailboxes it goes
-/// to, and its words once rendered.
+/// to, and its words once rendered, in Spanish when `spanish` (BIZ-018).
 struct Planned {
+    spanish: bool,
     template: &'static str,
     to: Vec<Uuid>,
     words: [String; 2],
@@ -257,15 +250,13 @@ fn ids(task: &Claimed, field: &str) -> Result<Vec<Uuid>, HandlerError> {
         .ok_or(MALFORMED)
 }
 
-/// SEC-024, BIZ-040, BIZ-033, BIZ-042, BIZ-007, BIZ-050, SEC-018: sends `task`'s email to each of
-/// its recipients once; a kind not in [`NOTICE_KINDS`] or a malformed payload is an error. Every
-/// recipient is tried even when an earlier one fails, and the first failure is returned after the
-/// loop, so a held or failed main address never keeps the backup from its email (D-7412, L-2839).
-/// While the provider holds one, the task waits until the latest hold ends (D-7418).
+/// SEC-024, BIZ-040, BIZ-033, BIZ-042, BIZ-007, BIZ-050, SEC-018: send once per recipient.
+/// Try every address before returning the first error so a failed main never prevents a
+/// backup delivery. Wait for the latest provider hold.
 ///
 /// # Errors
 /// [`NO_ACCOUNT_SENDER`] without a sender; a fixed sentence for a malformed payload, a missing
-/// address, name or digits, or a failed read, store or send (the queue tries again).
+/// address, or a failed read, store or send (the queue tries again).
 pub async fn run_notice_email<E: EmailAdapter + Send + Sync, P: NoticeParts>(
     pool: PgPool,
     mailer: Option<Arc<AccountMailer<E, P>>>,
@@ -290,13 +281,16 @@ pub async fn run_notice_email<E: EmailAdapter + Send + Sync, P: NoticeParts>(
     first_failure.map(|()| ran)
 }
 
-/// A mailbox and its address, read before the transaction (D-4293).
+/// A mailbox and its address, read before the transaction.
 type OnFile = [(Uuid, SecretString)];
 
-/// The linking member's name and the linked phone's last 4 digits (`phone_linked` only).
-type Named = (String, String);
+/// How the email names the linking member and the business (`phone_linked` only).
+struct Named {
+    member: Option<String>,
+    business: Option<String>,
+}
 
-/// D-752, D-4293, D-4587: the address of each mailbox `task`'s email goes to, and `returned`'s
+/// The address of each mailbox `task`'s email goes to, and `returned`'s
 /// gone one, read on the bare connection `db` before [`store`] opens its transaction, and only
 /// after [`ready`] found the email can go; `None` (no address read) when it cannot. A mailbox with
 /// no address is left out, so [`queue`] or [`returned_plan`] then refuses it.
@@ -311,12 +305,13 @@ async fn addresses<E, P: NoticeParts>(
         return Err(HandlerError("the business has no owner"));
     };
     let (to, gone) = recipients(db, task, &team, owner).await?;
-    let Some(named) = ready(db, mailer, task, (&team, owner)).await? else {
-        return Ok(None);
-    };
-    if to.is_empty() {
+    if !ready(db, mailer, task, &team).await? || to.is_empty() {
         return Ok(None);
     }
+    let named = match task.kind.as_str() {
+        PHONE_LINKED_KIND => Some(named(db, mailer, (task, &team, owner)).await?),
+        _ => None,
+    };
     let mut found = Vec::new();
     for mailbox in to.into_iter().chain(gone) {
         if let Some(address) = mailer.directory.address(db, mailbox).await? {
@@ -326,27 +321,27 @@ async fn addresses<E, P: NoticeParts>(
     Ok(Some((found, named)))
 }
 
-/// SEC-024, BIZ-033, D-4587: the checks that can stop `task`'s email, run before any address is
-/// read: the payload is whole and, for `phone_linked`, the phone still waits on a current member
-/// whose name and digits are known (`Some(Some(..))`). `None` when nothing is to be sent.
+/// SEC-024, BIZ-033: the checks that can stop `task`'s email, run before any address is
+/// read: the payload is whole and, for `phone_linked`, the phone is still [`waiting`]. False when
+/// nothing is to be sent.
 async fn ready<E, P: NoticeParts>(
     db: &mut PgConnection,
     mailer: &AccountMailer<E, P>,
     task: &Claimed,
-    (team, owner): (&[TeamMember], TeamMember),
-) -> Result<Option<Option<Named>>, HandlerError> {
+    team: &[TeamMember],
+) -> Result<bool, HandlerError> {
     match task.kind.as_str() {
         AFTER_HOURS_OFF_KIND => after_hours(task, &mailer.directory, false).map(|_| ())?,
         LICENSE_CHANGE_KIND => license(task, false).map(|_| ())?,
         LICENSE_UNKNOWN_KIND => unknown(task, false).map(|_| ())?,
-        PHONE_LINKED_KIND => return Ok(named(db, mailer, (task, team, owner)).await?.map(Some)),
+        PHONE_LINKED_KIND => return waiting(db, task, team).await,
         BACKUP_CHANGED_KIND | SAMPLE_CARD_KIND | SAMPLE_PICK_KIND | CHANGED_KIND => {
             id(task, "member")?;
             listed(task, false).map(|_| ())?;
         }
         _ => {}
     }
-    Ok(Some(None))
+    Ok(true)
 }
 
 /// The address of `mailbox` among those read before the transaction.
@@ -358,8 +353,8 @@ fn on_file(addresses: &OnFile, mailbox: Uuid) -> Option<SecretString> {
 }
 
 /// SEC-018, BIZ-033: plans `task`'s email and stores one row per recipient in one transaction on
-/// the task's own connection `db` (the addresses were read before it, D-4293), so a task never
-/// holds one connection while it waits for another (L-2829); returns each row with its address.
+/// the task's own connection `db` (the addresses were read before it), so a task never
+/// holds one connection while it waits for another; returns each row with its address.
 /// When every row was already stored (a retry or repeat), the transaction is rolled back, so
 /// whatever the words needed (the Approve link) is not kept.
 async fn store<E, P: NoticeParts>(
@@ -383,7 +378,7 @@ async fn store<E, P: NoticeParts>(
         let email = (planned.template, [business, task_id], &planned.words);
         let to = on_file(addresses, *mailbox);
         let to = to.ok_or(HandlerError("a recipient's address is not on file"))?;
-        let (row, made) = queue(&mut tx, mailer, *mailbox, email).await?;
+        let (row, made) = queue(&mut tx, mailer, (*mailbox, planned.spanish), email).await?;
         new |= made;
         rows.push((row, to));
     }
@@ -420,8 +415,9 @@ async fn plan<E, P: NoticeParts>(
             after_hours(task, parts, spanish)?,
         ),
         PHONE_LINKED_KIND => {
-            let Some(words) = linked(db, mailer, (task, team, owner), (spanish, named)).await?
-            else {
+            let named = named.ok_or(FAILED)?;
+            let words = linked(db, mailer, (task, team, owner), (spanish, named)).await?;
+            let Some(words) = words else {
                 return Ok(None);
             };
             ("business_phone_linked", words)
@@ -434,270 +430,17 @@ async fn plan<E, P: NoticeParts>(
         return Ok(None);
     }
     Ok(Some(Planned {
+        spanish,
         template,
         to,
         words,
     }))
 }
 
-/// The mailboxes `task`'s email goes to, with `returned`'s gone mailbox: the payload's `to` or
-/// `old`, the member's main address, or the owner's (BIZ-040, BIZ-055, SEC-024).
-async fn recipients(
-    db: &mut PgConnection,
-    task: &Claimed,
-    team: &[TeamMember],
-    owner: TeamMember,
-) -> Result<(Vec<Uuid>, Option<Uuid>), HandlerError> {
-    let kind = task.kind.as_str();
-    let to = match kind {
-        EMERGENCY_TEST_KIND => {
-            let person = id(task, "member")?;
-            let mine = team.iter().filter(|m| m.id == person);
-            mine.map(|m| m.mailbox).collect()
-        }
-        RETURNED_KIND => return returned(db, task, owner).await,
-        AFTER_HOURS_OFF_KIND | PHONE_LINKED_KIND | LICENSE_CHANGE_KIND | LICENSE_UNKNOWN_KIND => {
-            vec![owner.mailbox]
-        }
-        BACKUP_CHANGED_KIND | SAMPLE_CARD_KIND | SAMPLE_PICK_KIND => ids(task, "to")?,
-        CHANGED_KIND => vec![id(task, "old")?],
-        _ => return Err(HandlerError("not a business event email kind")),
-    };
-    Ok((reachable(db, kind, owner, to).await?, None))
-}
+mod recipients;
+use recipients::{after_hours, license, linked, listed, named, recipients, returned_plan, waiting};
 
-/// The kinds whose payload names their mailboxes (`to`, or the `old` address, SEC-024).
-fn listed(task: &Claimed, spanish: bool) -> Result<(&'static str, [String; 2]), HandlerError> {
-    Ok(match task.kind.as_str() {
-        BACKUP_CHANGED_KIND => ("business_backup_changed", backup_changed_words(spanish)),
-        SAMPLE_CARD_KIND => ("business_sample_card", sample_card_words(spanish)),
-        SAMPLE_PICK_KIND => ("business_sample_pick", sample_pick(task, spanish)?),
-        CHANGED_KIND => ("business_address_changed", address_changed_words(spanish)),
-        _ => return Err(HandlerError("not a business event email kind")),
-    })
-}
-
-/// BIZ-042: the sample pick's words with its `confirm_by` (Unix seconds) as Arizona clock time.
-fn sample_pick(task: &Claimed, spanish: bool) -> Result<[String; 2], HandlerError> {
-    let at = task.payload["confirm_by"].as_i64().ok_or(MALFORMED)?;
-    let at = Timestamp::from_second(at).map_err(|_| MALFORMED)?;
-    let time = arizona_time(at).strftime("%-I:%M %p").to_string();
-    Ok(sample_pick_words(&time, spanish))
-}
-
-/// BIZ-007: the after-hours words for the payload's `reason`.
-fn after_hours<P: NoticeParts>(
-    task: &Claimed,
-    parts: &P,
-    spanish: bool,
-) -> Result<[String; 2], HandlerError> {
-    match task.payload["reason"].as_str() {
-        Some(OFF_REMOVED) => Ok(after_hours_off_words(spanish, false, &parts.retest_link())),
-        Some(OFF_SUSPENDED) => Ok(after_hours_off_words(spanish, true, &parts.retest_link())),
-        _ => Err(MALFORMED),
-    }
-}
-
-/// BIZ-040, D-3682: the returned-address email goes to the owner's main address (while it may
-/// get notices) and the owner's verified backup, never to the returned (gone) mailbox.
-async fn returned(
-    db: &mut PgConnection,
-    task: &Claimed,
-    owner: TeamMember,
-) -> Result<(Vec<Uuid>, Option<Uuid>), HandlerError> {
-    let gone = id(task, "mailbox")?;
-    let mut to = owner_reachable(db, owner).await?;
-    to.retain(|m| *m != gone);
-    Ok((to, Some(gone)))
-}
-
-/// BIZ-040: the returned-address email naming the gone address read before the transaction;
-/// `None` when no address is left to tell.
-fn returned_plan(
-    to: Vec<Uuid>,
-    gone: Option<Uuid>,
-    addresses: &OnFile,
-    spanish: bool,
-) -> Result<Option<Planned>, HandlerError> {
-    if to.is_empty() {
-        return Ok(None);
-    }
-    let address = gone.and_then(|g| on_file(addresses, g));
-    let address = address.ok_or(HandlerError("the returned address is not on file"))?;
-    let words = returned_words(spanish, address.expose_secret());
-    Ok(Some(Planned {
-        template: "business_address_returned",
-        to,
-        words,
-    }))
-}
-
-/// BIZ-040, BIZ-055, D-4052 B30: the mailboxes `kind` may go to. `emergency_test` keeps the
-/// member's main address only while it may get notices (no fallback: a backup does not get it,
-/// BIZ-043); `after_hours_off`, `phone_linked` and `license_change` go to the owner's main address
-/// while it may get notices, else to the rest of [`owner_reachable`]; every other kind keeps `to`.
-async fn reachable(
-    db: &mut PgConnection,
-    kind: &str,
-    owner: TeamMember,
-    to: Vec<Uuid>,
-) -> Result<Vec<Uuid>, HandlerError> {
-    match kind {
-        EMERGENCY_TEST_KIND => {
-            let mut kept = Vec::new();
-            for mailbox in to {
-                if may_get_notices(db, owner.business, mailbox)
-                    .await
-                    .map_err(|_| FAILED)?
-                {
-                    kept.push(mailbox);
-                }
-            }
-            Ok(kept)
-        }
-        AFTER_HOURS_OFF_KIND | PHONE_LINKED_KIND | LICENSE_CHANGE_KIND | LICENSE_UNKNOWN_KIND => {
-            let all = owner_reachable(db, owner).await?;
-            Ok(if all.contains(&owner.mailbox) {
-                vec![owner.mailbox]
-            } else {
-                all
-            })
-        }
-        _ => Ok(to),
-    }
-}
-
-/// BIZ-040, BIZ-055, D-3682: the owner's addresses an account email may reach: the main one
-/// while it may get notices and the verified backup, never a returned mailbox; empty when none is
-/// left (the returned-address banner and the weekly digest still tell the owner).
-async fn owner_reachable(
-    db: &mut PgConnection,
-    owner: TeamMember,
-) -> Result<Vec<Uuid>, HandlerError> {
-    let business = owner.business;
-    let bad = returned_mailboxes(db, business).await.map_err(|_| FAILED)?;
-    let mut to = Vec::new();
-    for mailbox in owner_addresses(db, owner).await? {
-        let main_ok = mailbox != owner.mailbox
-            || may_get_notices(db, business, mailbox)
-                .await
-                .map_err(|_| FAILED)?;
-        if !bad.contains(&mailbox) && main_ok {
-            to.push(mailbox);
-        }
-    }
-    Ok(to)
-}
-
-/// The owner's main mailbox and, when verified, the owner's backup: the backup follows its main
-/// in [`crate::backup_address::notice_addresses`], before any other member's main mailbox.
-async fn owner_addresses(
-    db: &mut PgConnection,
-    owner: TeamMember,
-) -> Result<Vec<Uuid>, HandlerError> {
-    let business = owner.business;
-    let all = crate::backup_address::notice_addresses(db, business, NoticePurpose::Cards)
-        .await
-        .map_err(|_| FAILED)?;
-    let mains: Vec<Uuid> = members(db, business)
-        .await
-        .map_err(|_| FAILED)?
-        .iter()
-        .map(|m| m.mailbox)
-        .collect();
-    let from = all
-        .iter()
-        .position(|m| *m == owner.mailbox)
-        .unwrap_or(all.len());
-    let backups = all.iter().skip(from + 1).take_while(|m| !mains.contains(m));
-    Ok(std::iter::once(owner.mailbox)
-        .chain(backups.copied())
-        .collect())
-}
-
-/// BIZ-033, JOB-006, D-3640: whether phone `line` still waits and its linking `member` is still on
-/// the team (not approved, declined, or dropped with its member).
-async fn waiting(
-    db: &mut PgConnection,
-    team: &[TeamMember],
-    (member, line): (Uuid, Uuid),
-) -> Result<bool, HandlerError> {
-    let standing = phone_standing(db, line).await.map_err(|_| FAILED)?;
-    Ok(team.iter().any(|m| m.id == member) && standing == Some(false))
-}
-
-/// BIZ-033, D-4587: the linking member's name and the phone's last 4 digits, read before any
-/// address; `None` (nothing to send) when the phone no longer [`waiting`].
-async fn named<E, P: NoticeParts>(
-    db: &mut PgConnection,
-    mailer: &AccountMailer<E, P>,
-    (task, team, owner): (&Claimed, &[TeamMember], TeamMember),
-) -> Result<Option<Named>, HandlerError> {
-    let parts = &mailer.directory;
-    let (member, line) = (id(task, "member")?, id(task, "line")?);
-    if !waiting(db, team, (member, line)).await? {
-        return Ok(None);
-    }
-    let name = parts.member_name(db, member).await?;
-    let name = name.ok_or(HandlerError("the linking member's name is not known"))?;
-    let last4 = parts.line_last4(db, (owner.business, line)).await?;
-    let last4 = last4
-        .filter(|d| d.len() == 4 && d.bytes().all(|b| b.is_ascii_digit()))
-        .ok_or(HandlerError(
-            "the linked phone's last 4 digits are not known",
-        ))?;
-    Ok(Some((name, last4)))
-}
-
-/// BIZ-033, JOB-006: the phone-linked words with the `named` member's name and phone digits and
-/// the owner's Approve link; `None` (nothing to send) when the phone is no longer [`waiting`].
-async fn linked<E, P: NoticeParts>(
-    db: &mut PgConnection,
-    mailer: &AccountMailer<E, P>,
-    (task, team, owner): (&Claimed, &[TeamMember], TeamMember),
-    (spanish, named): (bool, Option<&Named>),
-) -> Result<Option<[String; 2]>, HandlerError> {
-    let parts = &mailer.directory;
-    let (member, line) = (id(task, "member")?, id(task, "line")?);
-    if !waiting(db, team, (member, line)).await? {
-        return Ok(None);
-    }
-    let (name, last4) = named.ok_or(HandlerError("the linking member's name is not known"))?;
-    let now = mailer.clock.now();
-    let link = parts
-        .approve_link(db, (owner.business, owner.id, line), now)
-        .await?;
-    Ok(Some(phone_linked_words(
-        spanish,
-        (name.as_str(), last4.as_str()),
-        link.expose_secret(),
-    )))
-}
-
-/// BIZ-050, D-2596: the license-change words from the payload's job type pairs, reason and pause.
-fn license(task: &Claimed, spanish: bool) -> Result<[String; 2], HandlerError> {
-    let pairs = |field: &str| -> Result<Vec<JobTypeChoice>, HandlerError> {
-        let list = task.payload[field].as_array().ok_or(MALFORMED)?;
-        list.iter()
-            .map(|p| match (p[0].as_str(), p[1].as_str()) {
-                (Some(c), Some(t)) => Ok(JobTypeChoice::new(c, t)),
-                _ => Err(MALFORMED),
-            })
-            .collect()
-    };
-    let dropped = task.payload["dropped_classes"]
-        .as_array()
-        .ok_or(MALFORMED)?;
-    let dropped: Vec<&str> = dropped.iter().filter_map(Value::as_str).collect();
-    let change = Reapplied {
-        removed: pairs("removed")?,
-        offered: pairs("offered")?,
-        paused: task.payload["paused"].as_bool().ok_or(MALFORMED)?,
-    };
-    Ok(license_change_words(spanish, &change, &dropped))
-}
-
-/// LIC-008, D-4310: the license-unknown words from the payload's `since` and `pause_at` (Unix
+/// LIC-008: the license-unknown words from the payload's `since` and `pause_at` (Unix
 /// seconds) and `paused`.
 fn unknown(task: &Claimed, spanish: bool) -> Result<[String; 2], HandlerError> {
     let at = |field: &str| -> Result<Timestamp, HandlerError> {
@@ -728,7 +471,7 @@ const MESES: [&str; 12] = [
     "diciembre",
 ];
 
-/// LIC-008, BIZ-018, D-4310: the owner's email for [`LICENSE_UNKNOWN_KIND`] as `[subject, body]`,
+/// LIC-008, BIZ-018: the owner's email for [`LICENSE_UNKNOWN_KIND`] as `[subject, body]`,
 /// in Spanish when `spanish`: the ROC license could not be checked on the state list since the
 /// Arizona day of `since` because the list did not load, which says nothing about the license;
 /// job cards pause at `pause_at` (Arizona time) until it can be, or are paused already when
@@ -780,34 +523,45 @@ pub fn license_unknown_words(
     [format!("{b}: We couldn't check your ROC license"), body]
 }
 
+const ADDRESS_CHANGED: &str = "business_address_changed";
+
 /// Stores `words` to `mailbox` (SEC-018: one row and one provider key per template, mailbox,
 /// business and task): the row and whether it is new.
 async fn queue<E, P: NoticeParts>(
     db: &mut PgConnection,
     mailer: &AccountMailer<E, P>,
-    mailbox: Uuid,
+    (mailbox, spanish): (Uuid, bool),
     (template, subject_ids, [subject, body]): (&str, [Uuid; 2], &[String; 2]),
 ) -> Result<(Uuid, bool), HandlerError> {
     let (postal, kind) = (mailer.postal.0.as_str(), mailer.postal.1);
     let lines: Vec<String> = body.split("\n\n").map(str::to_owned).collect();
     let ids = (template, mailbox, subject_ids.as_slice());
-    let (row, new) = queue_account_email(
+    let now = mailer.clock.now();
+    let language = if spanish { Language::Es } else { Language::En };
+    let (row, new) = queue_account_email_in(
         db,
+        language,
         (&mailer.secret, (postal, kind)),
         ids,
         (subject, &lines),
-        mailer.clock.now(),
+        now,
     )
     .await
     .map_err(|_| FAILED)?;
+    if new && template == ADDRESS_CHANGED {
+        mailer
+            .directory
+            .retain_old_mailbox(db, mailbox, now)
+            .await?;
+    }
     Ok((row, new))
 }
 
 /// Sends stored email `row` to `to`; [`Ran::Done`] once the provider took it now or earlier
-/// (SEC-018), or once the row is closed unsent for good (D-7412): refused now (`send_email` dropped
-/// it with its alert, D-4327), or found closed on a retry ([`EmailError::RecipientKind`] on a
+/// (SEC-018), or once the row is closed unsent for good: refused now (`send_email` dropped
+/// it with its alert), or found closed on a retry ([`EmailError::RecipientKind`] on a
 /// business row means it was dropped or expired before). [`Ran::WaitUntil`] while the provider
-/// holds it (D-7418, L-2837).
+/// holds it.
 async fn send<E: EmailAdapter + Send + Sync, P: NoticeParts>(
     db: &mut PgConnection,
     mailer: &AccountMailer<E, P>,
@@ -821,5 +575,33 @@ async fn send<E: EmailAdapter + Send + Sync, P: NoticeParts>(
         | Err(EmailError::Refused | EmailError::RecipientKind) => Ok(Ran::Done),
         Ok(EmailSent::Waiting(until)) => Ok(Ran::WaitUntil(until)),
         Err(_) => Err(FAILED),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! A license-change task naming a class of the wrong type is refused, never sent short.
+
+    use laftly_core::api::Claimed;
+    use serde_json::{Value, json};
+
+    use super::{LICENSE_CHANGE_KIND, license};
+
+    fn words(dropped: Value) -> bool {
+        let payload =
+            json!({"removed": [], "offered": [], "paused": false, "dropped_classes": dropped});
+        let task = Claimed {
+            id: 1,
+            kind: LICENSE_CHANGE_KIND.to_owned(),
+            payload,
+            attempts: 1,
+        };
+        license(&task, false).is_ok()
+    }
+
+    #[test]
+    fn every_dropped_class_must_be_a_word() {
+        assert!(words(json!([])) && words(json!(["R-37"])));
+        assert!(!words(json!(["R-37", 11])) && !words(json!([null])));
     }
 }

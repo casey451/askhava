@@ -8,31 +8,31 @@
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::{AccountStatus, create as create_business};
-use askhava_core::api::{Settings, TestControl};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{
-    Answer, RawReply, Reply, TextIn, jobs_of_contact, receive_raw_reply, record_answer,
-};
-use askhava_jobs::api::{JobStatus, feedback, move_to};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_messaging::api::{
-    InboundText, ProviderKeyword, Relation, RevokeChannel, on_inbound_text, suppress,
-};
-use askhava_ops::api::{Actor, record_help_keyword};
-use askhava_portals::api::{CookieJar, Realm, start_session};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
-    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, Submitted, Withdrawal,
-    confirm_quote, parse_quote, send_cards, submit_quote, withdraw_quote,
-};
-use askhava_server::{RouterParts, build_router, webhooks};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, header};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::{AccountStatus, create as create_business};
+use laftly_core::api::{Settings, TestControl};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{
+    Answer, RawReply, Reply, TextIn, jobs_of_contact, receive_raw_reply, record_answer,
+};
+use laftly_jobs::api::{JobStatus, feedback, move_to};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_messaging::api::{
+    InboundText, ProviderKeyword, Relation, RevokeChannel, on_inbound_text, suppress,
+};
+use laftly_ops::api::{Actor, record_help_keyword};
+use laftly_portals::api::{CookieJar, Realm, start_session};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
+    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, Submitted, Withdrawal,
+    confirm_quote, parse_quote, send_cards, submit_quote, withdraw_quote,
+};
+use laftly_server::{RouterParts, build_router, webhooks};
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::types::Uuid;
@@ -60,7 +60,7 @@ fn vault_key(byte: u8) -> String {
 /// The vault the router's webhooks build from [`pairs`].
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(vault_key(b));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x51), &key(0x52), &url).expect("vault")
 }
 
@@ -71,23 +71,23 @@ fn secret() -> SecretString {
 /// Dev settings with the Twilio webhooks configured from fake values.
 fn pairs() -> Vec<(String, String)> {
     let fixed = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
-        ("ASKHAVA_PUBLIC_BASE_URL", "https://askhava.example"),
-        ("ASKHAVA_ID_SECRET", SECRET),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("LAFTLY_PUBLIC_BASE_URL", "https://laftly.example"),
+        ("LAFTLY_ID_SECRET", SECRET),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
-        ("ASKHAVA_TWILIO_BASE_URL", "http://127.0.0.1:1"),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_TWILIO_BASE_URL", "http://127.0.0.1:1"),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
         ("VAULT_KEY", &vault_key(0x51)),
         ("VAULT_INDEX_KEY", &vault_key(0x52)),
     ];
@@ -122,7 +122,7 @@ async fn download(app: &Router, pool: &PgPool, contact: Uuid) -> Value {
         .collect();
     let sent = Request::builder()
         .uri("/h/my-data")
-        .header(header::HOST, "askhava.example")
+        .header(header::HOST, "laftly.example")
         .header(header::COOKIE, cookie.join("; "))
         .header("sec-fetch-site", "same-origin")
         .body(Body::empty())
@@ -372,7 +372,7 @@ async fn files(pool: &PgPool) -> (Value, Value) {
 /// TD-PRIV-15 (PRIV-031, D-5399, D-5526): her file keeps one section per kind; it holds her
 /// withdrawn quote marked "Withdrawn: ", her job's scrubbed description, her trade answer but not
 /// her address answer, and her feedback with its share tick.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_15_her_file_holds_her_jobs_answers_feedback_and_withdrawn_quote(pool: PgPool) {
     let (file, _) = files(&pool).await;
     let keys: Vec<&str> = (file.as_object().expect("an object").keys())
@@ -410,7 +410,7 @@ async fn td_priv_15_her_file_holds_her_jobs_answers_feedback_and_withdrawn_quote
 /// TD-PRIV-15, TD-PRIV-21 (PRIV-031, CON-022, D-5399): her consent section holds her STOP, START,
 /// portal opt-out and HELP records after her consent, not the STOP under her number from before
 /// her contact was created; his file holds none of her items and hers none of his.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_21_her_records_are_hers_alone_and_start_at_her_contact(pool: PgPool) {
     let (file, his) = files(&pool).await;
     let consent = words(&file, "consent");
@@ -444,4 +444,86 @@ async fn td_priv_21_her_records_are_hers_alone_and_start_at_her_contact(pool: Pg
         assert!(!his.contains(item), "{item} is not in his file");
     }
     assert!(his.contains("OTHER-ONLY") && his.contains("You texted HELP"));
+}
+
+/// Submit a range for read-back. It stays hidden until this business confirms it.
+async fn pending_range(db: &mut PgConnection, job: Uuid, low: u64, original: &str) -> Uuid {
+    let now = Timestamp::now();
+    let business = create_business(db, false, now).await.expect("business");
+    let (to, card) = plumber(business);
+    let map = ClassMap::shipped().expect("the shipped license map");
+    send_cards(db, map, job, &card, &[to], now)
+        .await
+        .expect("cards");
+    let form = QuoteForm {
+        price: Price::Range {
+            low,
+            high: 200_050,
+            on_site: true,
+        },
+        notes: "Parts and labor included.".to_owned(),
+        original: original.to_owned(),
+        ai_read: true,
+        earliest_visit: None,
+    };
+    let rules = QuoteRules {
+        format: Format::Range,
+        construction_type: true,
+        license: LicenseKind::Roc,
+        handyman: false,
+        certified: false,
+    };
+    let quote = parse_quote(form, &rules).expect("range");
+    let saved = submit_quote(db, (job, business), &quote, now).await;
+    assert_eq!(saved.expect("quoted"), Submitted::Saved);
+    business
+}
+
+/// PRIV-031, L-0262: the download gets both endpoints only from her confirmed quotes.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn download_keeps_confirmed_price_ranges_without_unmasking_words(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (her, _, job) = homeowner(&mut db, HER).await;
+    let (_, _, other) = homeowner(&mut db, OTHER).await;
+    for id in [job, other] {
+        let open = (JobStatus::Intake, JobStatus::Open);
+        let moved = move_to(&mut db, id, open, Timestamp::now(), Actor::System).await;
+        assert!(moved.expect("open").applied().is_some());
+    }
+    let active = pending_range(&mut db, job, 150_000, "Fix the leak").await;
+    let withdrawn = pending_range(&mut db, job, 160_000, "Replace the valve").await;
+    // L-0116. Only the active quote has a public name. The other stays unnamed.
+    laftly_businesses::api::save_business_name(
+        &mut db,
+        active,
+        ("Sample Valley Plumbing", None),
+        None,
+    )
+    .await
+    .expect("save public name");
+    pending_range(&mut db, job, 170_000, "Pending estimate").await;
+    let unrelated = pending_range(&mut db, other, 180_000, "Other estimate").await;
+    for (id, business) in [(job, active), (job, withdrawn), (other, unrelated)] {
+        let confirmed = confirm_quote(&mut db, id, business)
+            .await
+            .expect("confirmed");
+        assert!(confirmed.applied().is_some());
+    }
+    let removed = withdraw_quote(&mut db, (job, withdrawn), Timestamp::now()).await;
+    assert_eq!(removed.expect("withdrawn"), Withdrawal::Withdrawn);
+    drop(db);
+    let file = download(&app(&pool), &pool, her).await;
+    let quotes = words(&file, "quotes");
+    assert_eq!(quotes.len(), 2);
+    assert!(quotes[0].starts_with("Quote from Sample Valley Plumbing:"));
+    assert!(quotes[1].starts_with("Withdrawn: Quote from No business name given:"));
+    assert!(quotes[0].contains("Price range: $1,500.00 to $2,000.50."));
+    assert!(quotes[1].starts_with("Withdrawn: Quote from "));
+    assert!(quotes[1].contains("Price range: $1,600.00 to $2,000.50."));
+    assert!(quotes.iter().all(|q| !q.contains("0142")));
+    assert!(
+        !quotes
+            .iter()
+            .any(|q| q.contains("Pending estimate") || q.contains("Other estimate"))
+    );
 }

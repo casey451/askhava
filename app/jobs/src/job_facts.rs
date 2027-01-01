@@ -1,15 +1,14 @@
-//! A job's catalog category code and remaining candidate job type codes, as append-only narrowing
-//! rows in `jobs.job_facts` (INT-018, FEE-005, FEE-045; D-2330, D-3157).
+//! Stores a job's trade and the job types it may be.
 //!
-//! The first row is written at card send; a later row may only narrow (the same category, a strict
-//! subset of the latest set). The latest row is what the pick reads to fix the introduction fee by
-//! job size (T340). Codes only: every fact derived from them is resolved from the catalog then.
-//! [`categories_of`] reads many jobs' latest categories in one statement for the home page's trade
-//! count (WEB-028, D-4098, T592).
+//! The first row is written when the cards go out; a later one may only narrow the list. The newest
+//! row decides the introduction fee at the pick. Only codes are stored; their meaning comes from
+//! the catalog.
+//! Requirements: FEE-005, FEE-045, INT-018, WEB-028.
 
 use std::collections::BTreeSet;
 
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 use thiserror::Error;
@@ -56,7 +55,7 @@ pub enum FactsError {
     Database,
 }
 
-/// The pure narrowing rule (INT-018, D-2330): `Ok(None)` when `next` equals the latest row,
+/// The pure narrowing rule (INT-018): `Ok(None)` when `next` equals the latest row,
 /// `Ok(Some(set))` (sorted, deduplicated) when it may be appended, otherwise the refusal.
 fn narrow(
     latest: Option<&JobFacts>,
@@ -81,7 +80,7 @@ fn narrow(
 }
 
 /// Records job `job`'s category and candidate job types in the caller's transaction `tx` (INT-018,
-/// FEE-005, D-2330): locks the `jobs.job` row first, so concurrent calls apply one after the
+/// FEE-005): locks the `jobs.job` row first, so concurrent calls apply one after the
 /// other, then appends a row when it is the first or narrows the latest; the same set again writes
 /// nothing; anything else is refused and writes nothing.
 ///
@@ -98,7 +97,7 @@ pub async fn record_job_facts(
     sqlx::query_scalar!("SELECT id FROM jobs.job WHERE id = $1 FOR UPDATE", job)
         .fetch_optional(&mut *tx)
         .await
-        .map_err(|_| FactsError::Database)?
+        .map_err(database_failure(FactsError::Database))?
         .ok_or(FactsError::NotFound)?;
     let latest = job_facts(tx, job).await?;
     let Some(next) = narrow(latest.as_ref(), category, job_types)? else {
@@ -115,7 +114,7 @@ pub async fn record_job_facts(
     )
     .execute(tx)
     .await
-    .map_err(|_| FactsError::Database)?;
+    .map_err(database_failure(FactsError::Database))?;
     Ok(Recorded::Written)
 }
 
@@ -132,7 +131,7 @@ pub async fn job_facts(conn: &mut PgConnection, job: Uuid) -> Result<Option<JobF
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| FactsError::Database)?;
+    .map_err(database_failure(FactsError::Database))?;
     Ok(row.map(|r| JobFacts {
         seq: r.seq,
         category: r.category,
@@ -141,7 +140,7 @@ pub async fn job_facts(conn: &mut PgConnection, job: Uuid) -> Result<Option<JobF
     }))
 }
 
-/// WEB-028, INT-018, D-4098: the distinct categories of the latest facts row of each job in `jobs`,
+/// WEB-028, INT-018: the distinct categories of the latest facts row of each job in `jobs`,
 /// in one statement however many jobs are listed; a job with no row adds nothing (as
 /// [`job_facts`]' `None`), and an empty list answers an empty set.
 ///
@@ -159,6 +158,6 @@ pub async fn categories_of(
     )
     .fetch_all(conn)
     .await
-    .map_err(|_| FactsError::Database)?;
+    .map_err(database_failure(FactsError::Database))?;
     Ok(rows.into_iter().collect())
 }

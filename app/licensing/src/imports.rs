@@ -1,13 +1,11 @@
-//! Reading the daily ROC and city license lists (CARD-015, LIC-006, LIC-007, LIC-010).
+//! Reads the text of the daily state and city license lists into rows. No database.
 //!
-//! Pure: text in, rows out; `service` stores them. A list is comma-separated with a fixed header
-//! line (fields may be double-quoted); a wrong header rejects the whole list, so a changed file
-//! layout never changes a status (LIC-008), while a malformed row is skipped and counted. A list with
-//! no usable row, or with more malformed rows than good ones, is refused whole (a truncated download
-//! must never become the latest list); `service` also refuses a list under half the size of the
-//! previous one (`shrank_too_far`, D-905). ROC license numbers are normalised (upper case, no spaces)
-//! here and at every lookup. Only the columns verification needs are read; any other column (an
-//! address or a phone) is dropped here and never stored (LIC-010).
+//! A wrong header line refuses the whole list, so a changed layout never changes a business's
+//! standing. A bad row is skipped and counted. A list with no good row, or more bad than good, is
+//! refused, because a cut-off download must never become the latest list. Only the columns a check
+//! needs are read; addresses and phones are dropped here and never stored.
+//!
+//! Requirements: CARD-015, LIC-006, LIC-007, LIC-008, LIC-010.
 
 use jiff::civil::Date;
 use thiserror::Error;
@@ -26,7 +24,7 @@ pub enum ImportError {
     #[error("the list header is not the expected one")]
     BadHeader,
     /// The list has no good row, more malformed rows than good ones, or fewer than half the rows
-    /// the previous list of its source recorded (D-905): it looks truncated or misread, so nothing
+    /// the previous list of its source recorded: it looks truncated or misread, so nothing
     /// is recorded and the previous list stays the latest (LIC-008).
     #[error("the list has too few good rows")]
     TooFewRows,
@@ -66,7 +64,7 @@ impl RocStatus {
     }
 
     fn parse(text: &str) -> Option<Self> {
-        match text.to_ascii_lowercase().as_str() {
+        match text.trim().to_ascii_lowercase().as_str() {
             "active" => Some(Self::Active),
             "inactive" | "suspended" | "expired" | "revoked" | "cancelled" => Some(Self::Inactive),
             _ => None,
@@ -190,7 +188,7 @@ fn parse<T>(
 }
 
 /// Whether a list recording `recorded` rows shrank to under half of the previous list's
-/// `previous` recorded rows, so it is refused as a clean truncation (LIC-008, D-905).
+/// `previous` recorded rows, so it is refused as a clean truncation (LIC-008).
 pub(crate) fn shrank_too_far(recorded: u32, previous: Option<u32>) -> bool {
     previous.is_some_and(|before| u64::from(recorded) * 2 < u64::from(before))
 }
@@ -201,7 +199,7 @@ pub(crate) fn split(line: &str) -> Option<Vec<String>> {
     split_fields(line, false)
 }
 
-/// Splits one line like [`split`]; when `strict` (the ROC list, LIC-035, D-6333) a NUL byte,
+/// Splits one line like [`split`]; when `strict` (the ROC list, LIC-035) a NUL byte,
 /// a quote opening mid-field or text after a closing quote makes the row unreadable (`None`),
 /// so a malformed subclass name is never rebuilt into a recognised one.
 fn split_fields(line: &str, strict: bool) -> Option<Vec<String>> {
@@ -239,9 +237,12 @@ fn split_fields(line: &str, strict: bool) -> Option<Vec<String>> {
     (!quoted).then_some(fields)
 }
 
+/// `text` trimmed; `None` when it is empty, over `max` characters or holds a NUL byte, which
+/// PostgreSQL refuses, so one bad row never fails the whole import.
 fn field(text: &str, max: usize) -> Option<String> {
     let text = text.trim();
-    (!text.is_empty() && text.chars().count() <= max).then(|| text.to_owned())
+    let readable = !text.is_empty() && !text.contains('\0') && text.chars().count() <= max;
+    readable.then(|| text.to_owned())
 }
 
 fn optional(text: &str, max: usize) -> Option<Option<String>> {

@@ -1,32 +1,20 @@
-//! The homeowner's card approval step: she sees the job card before it goes out (INT-041,
-//! CARD-007; D-395, D-419, D-434, D-460, D-1274 to D-1277).
+//! Shows the homeowner the job card, and waits for approval before it goes out.
 //!
-//! After matching and the card gate (`quotes::api::build_card`), [`show_card`] texts her the card
-//! itself when the whole text fits in [`MAX_CARD_SEGMENTS`], else the link text to her page, and
-//! queues one [`CARD_TIMER_KIND`] task that watches the text until it is sent, then waits the
-//! wait from there (default [`AUTO_SEND_AFTER`], a setting read into the text), so the wait never
-//! starts before she has the card (D-1278). An emergency job skips the step. [`answer_card`]
-//! reads her reply: SEND, OK, YES or ENVIAR approves the card at once; EDIT or CAMBIAR asks what
-//! to change (the caller then builds the new card and calls [`show_card`] again). With no reply
-//! the timer approves the card she was shown. Nothing waits on a reply (D-419).
-//!
-//! State is `intake_answer` rows under `card.<job>`: `shown.<digest>.<show>`, `edit`,
-//! `sent.<digest>`, the digest being 32 hex digits of the SHA256 of the card text, so no homeowner
-//! text is stored here (PRIV-001), and `<show>` the row's own time in microseconds: each show is
-//! its own text and its own timer, so a timer of an earlier show never approves a later one. Rows
-//! are written in time order (`next_time`), so the latest row is the state. Approval enqueues one
-//! [`CARDS_APPROVED_KIND`] event per job for the card sender, which sends only a card for which
-//! [`approved_card`] holds: the card the businesses get equals, character for character, the card
-//! she was shown (TD-INT-23, TD-AI-17).
+//! Businesses may get only the card the homeowner saw, letter for letter, so approval is tied to a
+//! digest of that text. With no reply the card goes out by itself, 30 minutes (a setting) after the
+//! text was sent.
+//! Each showing has its own timer: a timer for an older card must never approve a newer one.
+//! Requirements: CARD-007, INT-041, PRIV-001.
 
-use askhava_core::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::database_failure as db_err;
+use laftly_core::api::{
     Claimed, Clock, HandlerError, NewTask, SystemClock, enqueue as enqueue_task, sha256_hex,
 };
-use askhava_jobs::api::job_number;
-use askhava_messaging::api::{Language, count_segments, delivery_status, render};
-use askhava_ops::api::Actor;
-use askhava_quotes::api::JobCard;
-use jiff::{SignedDuration, Timestamp};
+use laftly_jobs::api::job_number;
+use laftly_messaging::api::{Language, count_segments, delivery_status, render};
+use laftly_ops::api::Actor;
+use laftly_quotes::api::JobCard;
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
@@ -46,17 +34,22 @@ pub const CARD_LINK_TEMPLATE: &str = "card_link";
 pub const CARD_EDIT_TEMPLATE: &str = "card_edit";
 /// Where [`CARD_SHOWN_TEMPLATE`] holds the card; the card is outside the template (TXT-004).
 pub const CARD_SLOT: &str = "[card]";
-/// The `core.task` kind of the no-reply auto-send (INT-041).
+/// The `core.task` kind of the no-reply auto-send (INT-041). The task first watches the card text
+/// until it is sent and only then starts the wait, so the time never runs before the homeowner
+/// has the card.
 pub const CARD_TIMER_KIND: &str = "intake.card_timer";
 /// INT-041: page auto-send runs from successful render, never an outbox status.
 pub const PAGE_CARD_TIMER_KIND: &str = "intake.page_card_timer";
-/// The event the card sender handles once a job's card is approved (INT-041, CARD-007).
+/// The event the card sender handles once a job's card is approved (INT-041, CARD-007). There is
+/// one per job, and the sender sends only a card for which [`approved_card`] holds.
 pub const CARDS_APPROVED_KIND: &str = "intake.cards_approved";
-/// INT-041's default wait before the cards go out as shown (a setting, D-460).
+/// INT-041's default wait before the cards go out as shown (a setting).
 pub const AUTO_SEND_AFTER: SignedDuration = SignedDuration::from_mins(30);
 /// The card is texted in full only when the whole text fits in this many segments (INT-041).
 pub const MAX_CARD_SEGMENTS: usize = 2;
-/// How often a card timer looks again for the card text to be sent (D-1278).
+/// How often a card timer looks again for the card text to be sent. The outbox may hold the text
+/// for quiet hours or a retry. A text that failed or was not delivered ends the timer without an
+/// approval, since the homeowner never saw the card.
 pub const RECHECK_AFTER: SignedDuration = SignedDuration::from_mins(1);
 /// The audit action of a SEND, OK, YES or ENVIAR reply (the homeowner approved).
 pub const APPROVED_ACTION: &str = "intake.card_approved";
@@ -65,7 +58,9 @@ pub const AUTO_SENT_ACTION: &str = "intake.card_auto_sent";
 const BAD_PAYLOAD: &str = "bad intake card timer payload";
 const FAILED: &str = "the intake card timer failed";
 
-/// A reply to the card text (INT-041).
+/// A reply to the card text (INT-041). Any other reply sends nothing, and the timer goes on. After
+/// [`CardReply::Edit`] the caller builds a new card from what the homeowner wants changed and shows
+/// it with [`show_card`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CardReply {
     /// SEND, OK, YES or ENVIAR: the cards go now.
@@ -86,6 +81,12 @@ pub fn card_reply(words: &str) -> Option<CardReply> {
 }
 
 /// 32 hex digits of the SHA256 of a card text: what approval stores and checks (CARD-007).
+///
+/// The state of a job's card is kept as `intake_answer` rows named `card.<job>`, whose choice is
+/// `shown.<digest>.<show>`, `edit` or `sent.<digest>`. The digest stands in for the card, so no
+/// word of the homeowner's is stored here (PRIV-001). `<show>` is the row's own time in
+/// microseconds, so the timer of an earlier show can never approve a later one. Rows are written in
+/// time order, and the newest row is the state.
 #[must_use]
 pub fn card_digest(card: &str) -> String {
     sha256_hex(card)[..32].to_owned()
@@ -154,6 +155,7 @@ pub enum Shown {
 ///
 /// [`IntakeError::UnknownRequest`], [`IntakeError::Job`], [`IntakeError::Template`],
 /// [`IntakeError::Outbox`], [`IntakeError::Audit`] or [`IntakeError::Database`].
+/// An unrepresentable wait returns [`IntakeError::InvalidCardWait`].
 pub async fn show_card(
     db: &mut PgConnection,
     secret: &SecretString,
@@ -174,7 +176,7 @@ pub async fn show_card(
     let shown = (number.to_string(), p.card.text());
     let (template, body) = preview_text((&shown.0, shown.1), p.link, p.wait, language)?;
     let digest = card_digest(p.card.text());
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(db_err(IntakeError::Database))?;
     if state(&mut tx, p.conversation, p.job)
         .await?
         .1
@@ -183,6 +185,7 @@ pub async fn show_card(
         return Ok(Shown::AlreadySent);
     }
     let show = next_time(&mut tx, (p.conversation, p.job), p.at).await?;
+    timer_due(show, p.wait)?;
     let choice = shown_choice(&digest, show);
     models::insert_plain(&mut tx, p.conversation, (&question(p.job), &choice), show).await?;
     let subject = [p.job, card_id(&digest), show_id(show)];
@@ -198,7 +201,7 @@ pub async fn show_card(
         watch: true,
     };
     queue_timer(&mut tx, &timer).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(db_err(IntakeError::Database))?;
     Ok(Shown::Texted(queued))
 }
 
@@ -231,7 +234,7 @@ pub async fn answer_card(
     let Some(reply) = reply.filter(|_| !msg.inbound.opt_out && !msg.inbound.help) else {
         return Ok(CardStep::Nothing);
     };
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(db_err(IntakeError::Database))?;
     let (homeowner, now) = state(&mut tx, conversation, job).await?;
     let Some(digest) = shown_digest(&now) else {
         return Ok(CardStep::Nothing);
@@ -247,7 +250,7 @@ pub async fn answer_card(
         models::insert_answer(&mut tx, row, (&question(job), "edit"), at).await?;
         CardStep::Edit(ask_edit(&mut tx, secret, ids, msg.inbox_id).await?)
     };
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(db_err(IntakeError::Database))?;
     Ok(step)
 }
 
@@ -276,23 +279,25 @@ pub struct CardTimer {
 /// SEND, an EDIT or a newer show), it does nothing. A watching timer reads the text's delivery
 /// status: not yet sent (held by quiet hours, say), it looks again after [`RECHECK_AFTER`]; sent,
 /// it queues the end of the wait at `now + wait`, so she has the card for the whole wait; failed
-/// or undelivered, it stops (D-1278). A waiting timer approves the card as shown. Returns whether
+/// or undelivered, it stops. A waiting timer approves the card as shown. Returns whether
 /// it approved. Safe to run twice.
 ///
 /// # Errors
 ///
 /// [`IntakeError::UnknownRequest`], [`IntakeError::Outbox`], [`IntakeError::Audit`] or
 /// [`IntakeError::Database`].
+/// An unrepresentable wait returns [`IntakeError::InvalidCardWait`].
 pub async fn card_timer_step(
     db: &mut PgConnection,
     t: &CardTimer,
     now: Timestamp,
 ) -> Result<bool, IntakeError> {
+    timer_due(t.show, t.wait)?;
     if now < t.due {
         return Ok(false);
     }
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
-    if state(&mut tx, t.conversation, t.job).await?.1 != shown_choice(&t.card, t.show) {
+    let mut tx = db.begin().await.map_err(db_err(IntakeError::Database))?;
+    if !waiting_show(&mut tx, t.conversation, t.job, &t.card, t.show).await? {
         return Ok(false);
     }
     let approved = if t.watch {
@@ -303,11 +308,22 @@ pub async fn card_timer_step(
         approve(&mut tx, (t.conversation, t.job), (&t.card, by), now).await?;
         true
     };
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(db_err(IntakeError::Database))?;
     Ok(approved)
 }
 
-/// A watching timer's next step: look again, start the wait, or stop (D-1278).
+/// INT-041. The queue stores whole seconds. Reject waits that would be
+/// shortened by serialization and check that the deadline fits the clock.
+fn timer_due(start: Timestamp, wait: SignedDuration) -> Result<Timestamp, IntakeError> {
+    if wait.as_secs() <= 0 || wait.subsec_nanos() != 0 {
+        return Err(IntakeError::InvalidCardWait);
+    }
+    start
+        .checked_add(wait)
+        .map_err(|_| IntakeError::InvalidCardWait)
+}
+
+/// A watching timer's next step: look again, start the wait, or stop.
 async fn watch(tx: &mut PgConnection, t: &CardTimer, now: Timestamp) -> Result<(), IntakeError> {
     let status = delivery_status(tx, t.outbox)
         .await
@@ -315,7 +331,7 @@ async fn watch(tx: &mut PgConnection, t: &CardTimer, now: Timestamp) -> Result<(
     let Some(watch) = card_text_watch(status) else {
         return Ok(());
     };
-    let due = now + if watch { RECHECK_AFTER } else { t.wait };
+    let due = timer_due(now, if watch { RECHECK_AFTER } else { t.wait })?;
     let next = CardTimer {
         due,
         watch,
@@ -333,7 +349,7 @@ pub async fn run_card_timer(pool: PgPool, task: Claimed) -> Result<(), HandlerEr
     run_card_timer_at(pool, task, SystemClock.now()).await
 }
 
-/// The [`CARD_TIMER_KIND`] handler `server` registers on the worker clock (INT-041, D-4310):
+/// The [`CARD_TIMER_KIND`] handler `server` registers on the worker clock (INT-041):
 /// [`card_timer_step`] on the payload at `now`, so a run at or after its due time sends the card.
 ///
 /// # Errors
@@ -352,8 +368,8 @@ pub async fn run_card_timer_at(
         .map_err(|_| HandlerError(FAILED))
 }
 
-/// CARD-007, TD-AI-17: true only when `card` is, character for character, the card approved for
-/// `job`. The card sender checks it before any business gets the card.
+/// CARD-007 (TD-AI-17, TD-INT-23): true only when `card` is, letter for letter, the card approved
+/// for `job`. The card sender checks it before any business gets the card.
 ///
 /// # Errors
 ///
@@ -367,7 +383,7 @@ pub async fn approved_card(
     Ok(now == Some(format!("sent.{}", card_digest(card.text()))))
 }
 
-fn question(job: Uuid) -> String {
+pub(crate) fn question(job: Uuid) -> String {
     format!("card.{}", job.simple())
 }
 
@@ -457,13 +473,16 @@ async fn queue_timer(tx: &mut PgConnection, t: &CardTimer) -> Result<(), IntakeE
 /// A [`CardTimer`] from its task payload; `None` when a field is missing or malformed.
 pub(crate) fn parse(p: &Value) -> Option<CardTimer> {
     let id = |key: &str| p[key].as_str().and_then(|s| Uuid::parse_str(s).ok());
+    let show = Timestamp::from_microsecond(p["show"].as_i64()?).ok()?;
+    let wait = SignedDuration::from_secs(p["wait"].as_i64()?);
+    timer_due(show, wait).ok()?;
     Some(CardTimer {
         job: id("job")?,
         conversation: id("conversation")?,
         card: p["card"].as_str()?.to_owned(),
-        show: Timestamp::from_microsecond(p["show"].as_i64()?).ok()?,
+        show,
         outbox: id("outbox")?,
-        wait: SignedDuration::from_secs(p["wait"].as_i64()?),
+        wait,
         due: Timestamp::from_microsecond(p["due"].as_i64()?).ok()?,
         watch: p["watch"].as_bool()?,
     })
@@ -537,7 +556,7 @@ pub(crate) async fn mark_page_rendered(
         return Ok(());
     }
     let release = models::release_state(tx, conversation).await?;
-    let cards = askhava_quotes::api::unsent_cards(tx, conversation)
+    let cards = laftly_quotes::api::unsent_cards(tx, conversation)
         .await
         .map_err(|_| IntakeError::Quotes)?;
     if release.waiting_safe
@@ -591,18 +610,15 @@ pub async fn page_card_timer_step(
     if now < t.due {
         return Ok(false);
     }
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
-    if state(&mut tx, t.conversation, t.job).await?.1 != shown_choice(&t.card, t.show) {
-        return Ok(false);
-    }
-    if !models::lock_conversation(&mut tx, t.conversation).await? {
+    let mut tx = db.begin().await.map_err(db_err(IntakeError::Database))?;
+    if !waiting_show(&mut tx, t.conversation, t.job, &t.card, t.show).await? {
         return Ok(false);
     }
     let release = models::release_state(&mut tx, t.conversation).await?;
     if !release.consented || release.emergency || !card_allowed(&mut tx, t.conversation).await? {
         return Ok(false);
     }
-    let cards = askhava_quotes::api::unsent_cards(&mut tx, t.conversation)
+    let cards = laftly_quotes::api::unsent_cards(&mut tx, t.conversation)
         .await
         .map_err(|_| IntakeError::Quotes)?;
     if !cards
@@ -618,7 +634,7 @@ pub async fn page_card_timer_step(
         now,
     )
     .await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(db_err(IntakeError::Database))?;
     Ok(true)
 }
 
@@ -691,7 +707,15 @@ pub(crate) async fn answer_page_card(
         )
         .await?;
         let request = (msg, conversation);
-        return crate::order_dispatch::page_steps(tx, session, request, settings, true).await;
+        let mut next =
+            crate::order_dispatch::page_steps(tx, session, request, settings, true).await?;
+        if next.is_empty() {
+            next.push(
+                crate::web_dispatch::approval_receipt(tx, (conversation, session), settings)
+                    .await?,
+            );
+        }
+        return Ok(next);
     }
     let spanish_on = settings.spanish_conversations_on;
     let edited = edit_page_card(tx, (session, conversation, job), msg, spanish_on).await?;
@@ -704,7 +728,7 @@ async fn check_page_card(
     (conversation, job): (Uuid, Uuid),
     digest: &str,
 ) -> Result<(), IntakeError> {
-    let cards = askhava_quotes::api::unsent_cards(tx, conversation)
+    let cards = laftly_quotes::api::unsent_cards(tx, conversation)
         .await
         .map_err(|_| IntakeError::Quotes)?;
     if !cards
@@ -748,4 +772,21 @@ async fn edit_page_card(
         crate::handlers::page_reply(tx, (conversation, session), (CARD_EDIT_TEMPLATE, body))
             .await?,
     ))
+}
+
+/// INT-041: both timer kinds lock the homeowner and then the request before
+/// reading the latest show. Closure retains card answers, so the show alone cannot
+/// authorize a new watch, a wait or an approval.
+async fn waiting_show(
+    tx: &mut PgConnection,
+    conversation: Uuid,
+    job: Uuid,
+    card: &str,
+    show: Timestamp,
+) -> Result<bool, IntakeError> {
+    if !models::lock_homeowner_request(tx, conversation).await? {
+        return Ok(false);
+    }
+    let current = models::latest_answer(tx, conversation, &question(job)).await?;
+    Ok(current == Some(shown_choice(card, show)))
 }

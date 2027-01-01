@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COALESCE(sum(b.tries), 0) AS \"tries!\" FROM businesses.backup_address b WHERE b.business_id = $1 AND b.mailbox_id = $2 AND b.sent_at >= $3 AND NOT EXISTS (SELECT 1 FROM businesses.backup_address v WHERE v.business_id = $1 AND v.mailbox_id = $2 AND v.member_id = b.member_id AND v.verified_at >= b.sent_at)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "tries!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "c4aac1428e70ebf3236a02100bd3e6275c048c2d464d286bbbb634e75832db35"
+}

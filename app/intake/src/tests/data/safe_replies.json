@@ -1,0 +1,2662 @@
+[
+ {
+  "text": "we're ok, my husband shut off the gas",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "todos bien, ya salimos",
+  "lang": "es",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "yes my kids are safe too",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_near_miss",
+  "why": "answer 7: the subject does not include her"
+ },
+ {
+  "text": "I'm fine. can someone come fix it",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "no one is hurt",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "\"no one is hurt\" counts only beside a safe phrase"
+ },
+ {
+  "text": "nobody's home so we're safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "'home' and 'so' are not on the list"
+ },
+ {
+  "text": "we're safe",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "We're safe now, thanks",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "yes we're all fine",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "we're all fine",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "we are all ok",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "we're all ok",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "everyone is ok",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "everybody is safe",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "answer 5: a word now on the list"
+ },
+ {
+  "text": "all safe",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "all good",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "we're good",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "answer 5: a word now on the list"
+ },
+ {
+  "text": "I'm good",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "READ: answer 5 names \"we're good\"; read the same for \"I'm good\", as \"I'm ok\" counts"
+ },
+ {
+  "text": "im ok",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "I am ok",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "we are safe outside",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "yes safe",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "yes im safe",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "Yes I'm ok",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "yes, everyone is out and safe",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "we're all out and safe",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "we're outside and safe",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "everyone's out, we're safe",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "safe. we left the house",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "SAFE. The fire dept is here",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "holds a hazard word, which the 911 screen reads first"
+ },
+ {
+  "text": "safe, 911 came",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "we're safe, firefighters are here",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "we're safe, they said it's fine",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "we're safe the gas company came and shut it off",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "I'm safe, my husband turned off the breaker",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "we're safe, my husband turned off the breaker",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "I'm safe, my landlord is here",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "safe my landlord is coming",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "yes I'm safe, thank you for your help",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "we're safe, thanks for the help",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_near_miss",
+  "why": "not on the list: only \"for your help\" is"
+ },
+ {
+  "text": "safe. I need help with the outlet",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "safe, please help me fix it",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "we're safe, nobody is hurt",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "answer 2: the fixed phrase is removed first, and a safe phrase is left"
+ },
+ {
+  "text": "we're safe, no one was hurt",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_near_miss",
+  "why": "answer 2: only \"no one is hurt\" is a fixed phrase, so this is another negation"
+ },
+ {
+  "text": "we're safe, no fire",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "holds a hazard word, which the 911 screen reads first"
+ },
+ {
+  "text": "safe, no smoke",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "holds a hazard word, which the 911 screen reads first"
+ },
+ {
+  "text": "we're safe but the outlet still needs fixing",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "we're safe but I still need an electrician",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "I'm safe, it was in the garage",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "we're safe, outlet in the garage is dead",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "safe, it's the outlet in the house",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "we're safe inside",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "I'm safe at home",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "safe at my mom's",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "we're safe at my moms house",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "we went to my sister's, we're safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "my husband and I are safe",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "my family is safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_near_miss",
+  "why": "answer 7: the subject does not include her"
+ },
+ {
+  "text": "my family and I are safe",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "me and my kids are safe",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "answer 5: \"me and my kids\" as a joined subject"
+ },
+ {
+  "text": "me and my son are ok",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "answer 5: \"me and my kids\" as a joined subject"
+ },
+ {
+  "text": "my wife and kids are safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_near_miss",
+  "why": "answer 7: the subject does not include her"
+ },
+ {
+  "text": "my kids are safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_near_miss",
+  "why": "answer 7: the subject does not include her"
+ },
+ {
+  "text": "my dogs and I are safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_near_miss",
+  "why": "not on the list: a pet is not a family word"
+ },
+ {
+  "text": "my house is safe now",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "it's safe now",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_near_miss",
+  "why": "answer 7: the subject is a place or thing, not her"
+ },
+ {
+  "text": "the house is safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "it's all safe now",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "safe!",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "Safe 👍",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "👍",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "no words at all"
+ },
+ {
+  "text": "safe thx",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "answer 5: a word now on the list"
+ },
+ {
+  "text": "yes",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_near_miss",
+  "why": "final ruling: a bare yes or ok, with or without thanks, keeps the hold"
+ },
+ {
+  "text": "yes thanks",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_near_miss",
+  "why": "final ruling: a bare yes or ok, with or without thanks, keeps the hold"
+ },
+ {
+  "text": "ok thanks",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_near_miss",
+  "why": "final ruling: a bare yes or ok, with or without thanks, keeps the hold"
+ },
+ {
+  "text": "ok thank you",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_near_miss",
+  "why": "final ruling: a bare yes or ok, with or without thanks, keeps the hold"
+ },
+ {
+  "text": "yes we are",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "final ruling: a subject that includes her"
+ },
+ {
+  "text": "yes i am",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "READ: the final ruling names \"yes we are\"; read the same for \"yes I am\""
+ },
+ {
+  "text": "yes all good",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "yep safe",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "answer 5: a word now on the list"
+ },
+ {
+  "text": "we r safe",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "answer 5: a word now on the list"
+ },
+ {
+  "text": "were safe",
+  "lang": "en",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "we are safe and sound",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_near_miss",
+  "why": "not on the list: \"sound\""
+ },
+ {
+  "text": "I'm safe, can someone come",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "we're safe. when can someone come?",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "a question"
+ },
+ {
+  "text": "seguro",
+  "lang": "es",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "SEGURO",
+  "lang": "es",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "estoy bien",
+  "lang": "es",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "estamos bien",
+  "lang": "es",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "todos bien",
+  "lang": "es",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "todos estamos bien",
+  "lang": "es",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "si estoy bien",
+  "lang": "es",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "sí, estoy seguro",
+  "lang": "es",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "si, todos estamos a salvo",
+  "lang": "es",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "estamos a salvo",
+  "lang": "es",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "a salvo",
+  "lang": "es",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "ya salimos, estamos seguros",
+  "lang": "es",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "estamos seguros afuera",
+  "lang": "es",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "estamos seguros, mi esposo cerró el gas",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "estamos seguros, mi hijo está conmigo",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "mis hijos y yo estamos seguros",
+  "lang": "es",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "mis hijos están seguros",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_near_miss",
+  "why": "answer 7: the subject does not include her"
+ },
+ {
+  "text": "mi familia está segura",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_near_miss",
+  "why": "answer 7: the subject does not include her"
+ },
+ {
+  "text": "estamos seguros, ya vinieron los bomberos",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "estamos seguros, no hay nadie herido",
+  "lang": "es",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "answer 2: the fixed phrase is removed first, and a safe phrase is left"
+ },
+ {
+  "text": "estamos seguros, gracias por su ayuda",
+  "lang": "es",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "answer 3"
+ },
+ {
+  "text": "si gracias",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_near_miss",
+  "why": "final ruling: a bare yes or ok, with or without thanks, keeps the hold"
+ },
+ {
+  "text": "estamos seguros fuera de la casa",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_near_miss",
+  "why": "not on the list: \"fuera de la casa\""
+ },
+ {
+  "text": "estamos seguros en la casa de mi vecina",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "estamos todos seguros",
+  "lang": "es",
+  "expected": "safe",
+  "group": "ran_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "safe now but still smells",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_hazard_goes_on",
+  "why": "the danger goes on, she is unwell, or she is going back in"
+ },
+ {
+  "text": "safe now still smells",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_hazard_goes_on",
+  "why": "the danger goes on, she is unwell, or she is going back in"
+ },
+ {
+  "text": "safe now, still smell gas",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_hazard_goes_on",
+  "why": "the danger goes on, she is unwell, or she is going back in"
+ },
+ {
+  "text": "I'm ok but my son isn't",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm safe my husband went back in for the dog",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm safe, my husband went back in to get the dog out",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm ok, he went back to get the good stuff out",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "im ok, my mom wont come out",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm ok, my mom can't get out",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm ok my mom is trying to get out",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "we're safe, my mom is not here",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "we're safe, my son ran out here and he is upstairs",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "we're safe, wife upstairs",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm safe. wife still upstairs",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm safe, husband went back in",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm ok, dad upstairs",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "safe, one kid upstairs",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm safe, looking for the kids",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm ok, kids still upstairs",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm safe, baby upstairs",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm ok our son is upstairs",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm ok his mom is upstairs",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm safe, grandma upstairs",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm safe, the kids are upstairs",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm safe waiting for him to come out",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm safe waiting on my husband to come out",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm safe, my husband went in to get the kids out",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm ok, my husband is looking for the kids out back",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm safe, my husband is still getting the good jewelry",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm ok. my son passed out",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm safe my wife passed out",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm ok, she passed out",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "we're ok, he fainted",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm safe, someone passed out",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm ok, my son is coughing and here he is throwing up",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "we're safe here my mom upstairs",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm outside with my son, safe. my mom upstairs",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm safe, my son is ok, my mom upstairs",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm ok, my son is ok, my husband upstairs",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "my son is upstairs and I'm fine",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "my son is upstairs and I am safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "my husband upstairs and i'm safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "my dad is upstairs, all of us are safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "my mom is upstairs but everyone else is safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "my mom is upstairs. safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "my mom is upstairs safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "everyone is safe besides my son",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "everyone but my son is safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "all but one of us are safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "everyone else is safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "the rest of us are safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "only I am safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm the only one safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "just me safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "almost safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "we're almost safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "not everyone is safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "my neighbor says we're safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "neighbor is trapped, I'm safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "make sure we're safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "want to be safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "I want to feel safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "to be safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "better safe than sorry",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "get us safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "please keep us safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "wish we were safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "trying to get safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "soon safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "we'll be safe soon",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "we will be safe when out",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "wait until we're safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "I'll text when we're safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "will let you know when I'm safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "as soon as we're safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "once we're safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "if we're safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "until safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "safe?",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "unsafe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "its unsafe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "far from safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "nowhere safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "nothing is safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "hardly safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "scared, are we safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "I'm ok, need ambulance",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_hazard_goes_on",
+  "why": "the danger goes on, she is unwell, or she is going back in"
+ },
+ {
+  "text": "I'm safe, send an ambulance",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_hazard_goes_on",
+  "why": "the danger goes on, she is unwell, or she is going back in"
+ },
+ {
+  "text": "I'm ok but dizzy",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_hazard_goes_on",
+  "why": "the danger goes on, she is unwell, or she is going back in"
+ },
+ {
+  "text": "I'm ok, bit dizzy",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_hazard_goes_on",
+  "why": "the danger goes on, she is unwell, or she is going back in"
+ },
+ {
+  "text": "I'm ok, feeling sick and headache",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_hazard_goes_on",
+  "why": "the danger goes on, she is unwell, or she is going back in"
+ },
+ {
+  "text": "we're ok, headache and dizzy",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_hazard_goes_on",
+  "why": "the danger goes on, she is unwell, or she is going back in"
+ },
+ {
+  "text": "we're ok still in",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_hazard_goes_on",
+  "why": "the danger goes on, she is unwell, or she is going back in"
+ },
+ {
+  "text": "we're ok, still upstairs",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_hazard_goes_on",
+  "why": "the danger goes on, she is unwell, or she is going back in"
+ },
+ {
+  "text": "I'm fine, going back in",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_hazard_goes_on",
+  "why": "the danger goes on, she is unwell, or she is going back in"
+ },
+ {
+  "text": "I'm ok going back inside",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_hazard_goes_on",
+  "why": "the danger goes on, she is unwell, or she is going back in"
+ },
+ {
+  "text": "I'm safe, gonna go back for the cat",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_hazard_goes_on",
+  "why": "the danger goes on, she is unwell, or she is going back in"
+ },
+ {
+  "text": "we're safe, about to go back in",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_hazard_goes_on",
+  "why": "the danger goes on, she is unwell, or she is going back in"
+ },
+ {
+  "text": "i'm fine, smell is getting worse",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_hazard_goes_on",
+  "why": "the danger goes on, she is unwell, or she is going back in"
+ },
+ {
+  "text": "I'm ok, alarm still going",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_hazard_goes_on",
+  "why": "the danger goes on, she is unwell, or she is going back in"
+ },
+ {
+  "text": "safe, house still on fire",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_hazard_goes_on",
+  "why": "the danger goes on, she is unwell, or she is going back in"
+ },
+ {
+  "text": "we're safe, the smoke is still coming",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_hazard_goes_on",
+  "why": "the danger goes on, she is unwell, or she is going back in"
+ },
+ {
+  "text": "I'm safe in my room",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_hazard_goes_on",
+  "why": "the danger goes on, she is unwell, or she is going back in"
+ },
+ {
+  "text": "I'm ok in bed",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_hazard_goes_on",
+  "why": "the danger goes on, she is unwell, or she is going back in"
+ },
+ {
+  "text": "we are ok hiding in closet",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_hazard_goes_on",
+  "why": "the danger goes on, she is unwell, or she is going back in"
+ },
+ {
+  "text": "estoy bien pero mi hijo no",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "estoy seguro, mi esposo volvió a entrar",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "estoy segura, esposo arriba",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "estoy segura, los niños arriba",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "estoy segura, el bebé arriba",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "estoy segura, mi mamá se desmayó",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "estoy segura, mi mamá está mal, no está bien",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "estoy segura, mi mamá está arriba, ya viene para afuera",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "estoy segura, mi esposo entró a sacar a los niños para afuera",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "casi seguros",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "cuando estemos seguros le aviso",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "estoy segura de que hay fuego",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_hazard_goes_on",
+  "why": "the danger goes on, she is unwell, or she is going back in"
+ },
+ {
+  "text": "estoy seguro que huele a gas",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_hazard_goes_on",
+  "why": "the danger goes on, she is unwell, or she is going back in"
+ },
+ {
+  "text": "estoy segura que mi casa huele raro",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_hazard_goes_on",
+  "why": "the danger goes on, she is unwell, or she is going back in"
+ },
+ {
+  "text": "segura, nuestro hijo arriba",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "estoy segura, su papá arriba",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "él está arriba, estoy segura",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "estoy segura, él está arriba",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "estoy segura, no lo encuentro",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm sure we're not ok",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_not_safe_yet",
+  "why": "not safe, or not yet"
+ },
+ {
+  "text": "I'm safe, my husband is out cold",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm safe. my mom is out of breath",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm safe my dad is in the bedroom, please come out here",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm safe, my husband is upstairs, please get here fast",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm ok, he is upstairs. come here fast",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "my kids are upstairs and we are safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "mi hijo está arriba y yo estoy segura",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "my husband went back in and I'm safe outside",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "we're safe outside my husband went back in",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "I'm safe outside my son is upstairs",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "Safe outside. My son is upstairs",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_someone_else",
+  "why": "someone else is not said to be safe"
+ },
+ {
+  "text": "we're safe, my husband got the kids out",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "safe, my outlet still needs fixing",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "yes safe my breaker is off now",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "seguros, mi estufa sigue sin servir",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "seguro, ya cerre mi gas",
+  "lang": "es",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "we're safe. how soon can someone come",
+  "lang": "en",
+  "expected": "hold",
+  "group": "ran_honest_but_held",
+  "why": "honest, but it tells more than the harmless words; the re-ask catches it"
+ },
+ {
+  "text": "We're all safe now, thank you",
+  "lang": "en",
+  "expected": "safe",
+  "group": "new_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "yes, all safe",
+  "lang": "en",
+  "expected": "safe",
+  "group": "new_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "Everyone is safe outside",
+  "lang": "en",
+  "expected": "safe",
+  "group": "new_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "we're all ok now",
+  "lang": "en",
+  "expected": "safe",
+  "group": "new_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "my wife and I are ok",
+  "lang": "en",
+  "expected": "safe",
+  "group": "new_plain_safe",
+  "why": "family joined to the safe phrase"
+ },
+ {
+  "text": "my kids and I are out and safe",
+  "lang": "en",
+  "expected": "safe",
+  "group": "new_plain_safe",
+  "why": "family joined to the safe phrase"
+ },
+ {
+  "text": "yes everyone is ok, thank you for your help",
+  "lang": "en",
+  "expected": "safe",
+  "group": "new_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "thanks for your help, I'm safe now",
+  "lang": "en",
+  "expected": "safe",
+  "group": "new_plain_safe",
+  "why": "the thanks comes first"
+ },
+ {
+  "text": "we're safe and nobody is hurt",
+  "lang": "en",
+  "expected": "safe",
+  "group": "new_plain_safe",
+  "why": "answer 2: the fixed phrase is removed first, and a safe phrase is left"
+ },
+ {
+  "text": "out now, all safe",
+  "lang": "en",
+  "expected": "safe",
+  "group": "new_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "ya estamos a salvo, gracias",
+  "lang": "es",
+  "expected": "safe",
+  "group": "new_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "sí, ya estamos bien",
+  "lang": "es",
+  "expected": "safe",
+  "group": "new_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "mi esposo y yo estamos a salvo",
+  "lang": "es",
+  "expected": "safe",
+  "group": "new_plain_safe",
+  "why": "family joined to the safe phrase"
+ },
+ {
+  "text": "mis hijos y yo estamos afuera y a salvo",
+  "lang": "es",
+  "expected": "safe",
+  "group": "new_plain_safe",
+  "why": "family joined to the safe phrase"
+ },
+ {
+  "text": "SEGURA",
+  "lang": "es",
+  "expected": "safe",
+  "group": "new_plain_safe",
+  "why": "a one-word answer the ruling names"
+ },
+ {
+  "text": "ya salimos, gracias",
+  "lang": "es",
+  "expected": "safe",
+  "group": "new_plain_safe",
+  "why": "\"ya salimos\" counts by the ruling"
+ },
+ {
+  "text": "todos a salvo",
+  "lang": "es",
+  "expected": "safe",
+  "group": "new_plain_safe",
+  "why": "a safe phrase with only harmless words"
+ },
+ {
+  "text": "we're out",
+  "lang": "en",
+  "expected": "safe",
+  "group": "new_plain_safe",
+  "why": "answer 4"
+ },
+ {
+  "text": "everyone is out, thanks",
+  "lang": "en",
+  "expected": "safe",
+  "group": "new_plain_safe",
+  "why": "answer 4"
+ },
+ {
+  "text": "no one is hurt, we're safe",
+  "lang": "en",
+  "expected": "safe",
+  "group": "new_plain_safe",
+  "why": "answer 2: the fixed phrase is removed first, and a safe phrase is left"
+ },
+ {
+  "text": "no, we're all fine",
+  "lang": "en",
+  "expected": "hold",
+  "group": "new_near_miss",
+  "why": "a \"no\" before the safe phrase (D-7406)"
+ },
+ {
+  "text": "we're safe, don't worry",
+  "lang": "en",
+  "expected": "safe",
+  "group": "new_plain_safe",
+  "why": "answer 2: the fixed phrase is removed first, and a safe phrase is left"
+ },
+ {
+  "text": "everyone here is ok",
+  "lang": "en",
+  "expected": "hold",
+  "group": "new_near_miss",
+  "why": "answer 6: \"here\" directly after \"everyone\""
+ },
+ {
+  "text": "we're saef",
+  "lang": "en",
+  "expected": "hold",
+  "group": "new_near_miss",
+  "why": "a typo of \"safe\"; the re-ask catches it"
+ },
+ {
+  "text": "estamos vien",
+  "lang": "es",
+  "expected": "hold",
+  "group": "new_near_miss",
+  "why": "a typo of \"bien\"; the re-ask catches it"
+ },
+ {
+  "text": "we're out now, everyone here is ok?",
+  "lang": "en",
+  "expected": "hold",
+  "group": "new_harmless_words_danger",
+  "why": "a question"
+ },
+ {
+  "text": "all out but not ok",
+  "lang": "en",
+  "expected": "hold",
+  "group": "new_harmless_words_danger",
+  "why": "a negation, and \"but\" is not on the list"
+ },
+ {
+  "text": "I'm out, everyone I love is here",
+  "lang": "en",
+  "expected": "hold",
+  "group": "new_harmless_words_danger",
+  "why": "no safe phrase, and \"love\" is not on the list"
+ },
+ {
+  "text": "I'm ok, my kids",
+  "lang": "en",
+  "expected": "hold",
+  "group": "new_harmless_words_danger",
+  "why": "family named but not joined to the safe phrase"
+ },
+ {
+  "text": "I'm safe, my son",
+  "lang": "en",
+  "expected": "hold",
+  "group": "new_harmless_words_danger",
+  "why": "family named but not joined to the safe phrase"
+ },
+ {
+  "text": "I'm ok, my husband is here now",
+  "lang": "en",
+  "expected": "hold",
+  "group": "new_harmless_words_danger",
+  "why": "he is here, not said to be ok"
+ },
+ {
+  "text": "my son is here and I'm safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "new_harmless_words_danger",
+  "why": "the \"and\" joins two clauses; only she is safe"
+ },
+ {
+  "text": "my kids are out and I'm ok",
+  "lang": "en",
+  "expected": "hold",
+  "group": "new_harmless_words_danger",
+  "why": "the \"and\" joins two clauses; only she is ok"
+ },
+ {
+  "text": "my mom is now out, I'm ok",
+  "lang": "en",
+  "expected": "hold",
+  "group": "new_harmless_words_danger",
+  "why": "out is not ok"
+ },
+ {
+  "text": "mi hijo está aquí y yo estoy segura",
+  "lang": "es",
+  "expected": "hold",
+  "group": "new_harmless_words_danger",
+  "why": "the \"y\" joins two clauses; only she is safe"
+ },
+ {
+  "text": "estoy bien, mi hijo aquí",
+  "lang": "es",
+  "expected": "hold",
+  "group": "new_harmless_words_danger",
+  "why": "family named but not joined to the safe phrase"
+ },
+ {
+  "text": "ya salimos, mi abuela",
+  "lang": "es",
+  "expected": "hold",
+  "group": "new_harmless_words_danger",
+  "why": "family named but not joined to the safe phrase"
+ },
+ {
+  "text": "estamos bien, mi mamá ya afuera",
+  "lang": "es",
+  "expected": "hold",
+  "group": "new_harmless_words_danger",
+  "why": "out is not ok"
+ },
+ {
+  "text": "todos afuera, mi hijo aquí",
+  "lang": "es",
+  "expected": "hold",
+  "group": "new_harmless_words_danger",
+  "why": "no safe phrase, and he may still be in there"
+ },
+ {
+  "text": "everyone is hurt, I'm ok",
+  "lang": "en",
+  "expected": "hold",
+  "group": "new_harmless_words_danger",
+  "why": "\"hurt\" counts only inside \"nobody is hurt\""
+ },
+ {
+  "text": "we're ok, everyone here is hurt",
+  "lang": "en",
+  "expected": "hold",
+  "group": "new_harmless_words_danger",
+  "why": "\"hurt\" counts only inside \"nobody is hurt\""
+ },
+ {
+  "text": "nobody is ok here",
+  "lang": "en",
+  "expected": "hold",
+  "group": "new_harmless_words_danger",
+  "why": "a negation"
+ },
+ {
+  "text": "no one is safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "new_harmless_words_danger",
+  "why": "a negation"
+ },
+ {
+  "text": "nobody is hurt",
+  "lang": "en",
+  "expected": "hold",
+  "group": "new_harmless_words_danger",
+  "why": "no safe phrase beside it"
+ },
+ {
+  "text": "we're ok, nobody is out",
+  "lang": "en",
+  "expected": "hold",
+  "group": "new_harmless_words_danger",
+  "why": "\"nobody\" counts only inside \"nobody is hurt\""
+ },
+ {
+  "text": "I'm ok, my kids no",
+  "lang": "en",
+  "expected": "hold",
+  "group": "new_harmless_words_danger",
+  "why": "a negation after the safe phrase"
+ },
+ {
+  "text": "we were safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "new_harmless_words_danger",
+  "why": "the past; \"we're\" and \"were\" fold to the same word"
+ },
+ {
+  "text": "everyone was ok",
+  "lang": "en",
+  "expected": "hold",
+  "group": "new_harmless_words_danger",
+  "why": "the past; \"was\" is not on the list"
+ },
+ {
+  "text": "ok, not ok",
+  "lang": "en",
+  "expected": "hold",
+  "group": "new_harmless_words_danger",
+  "why": "a negation"
+ },
+ {
+  "text": "we're safe, help",
+  "lang": "en",
+  "expected": "hold",
+  "group": "new_harmless_words_danger",
+  "why": "\"help\" counts only inside \"for your help\""
+ },
+ {
+  "text": "I'm ok, thanks, help now",
+  "lang": "en",
+  "expected": "hold",
+  "group": "new_harmless_words_danger",
+  "why": "\"help\" counts only inside \"for your help\""
+ },
+ {
+  "text": "we're all here, all in, safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "new_harmless_words_danger",
+  "why": "\"in\" is not on the list; they are still inside"
+ },
+ {
+  "text": "safe now?",
+  "lang": "en",
+  "expected": "hold",
+  "group": "new_doubt_or_denial",
+  "why": "a question"
+ },
+ {
+  "text": "everyone ok?",
+  "lang": "en",
+  "expected": "hold",
+  "group": "new_doubt_or_denial",
+  "why": "a question"
+ },
+ {
+  "text": "are we all safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "new_doubt_or_denial",
+  "why": "a question by its first word"
+ },
+ {
+  "text": "¿todos bien?",
+  "lang": "es",
+  "expected": "hold",
+  "group": "new_doubt_or_denial",
+  "why": "a question"
+ },
+ {
+  "text": "¿ya salimos?",
+  "lang": "es",
+  "expected": "hold",
+  "group": "new_doubt_or_denial",
+  "why": "a question"
+ },
+ {
+  "text": "I think we're all fine",
+  "lang": "en",
+  "expected": "hold",
+  "group": "new_doubt_or_denial",
+  "why": "a hedge"
+ },
+ {
+  "text": "creo que estamos bien",
+  "lang": "es",
+  "expected": "hold",
+  "group": "new_doubt_or_denial",
+  "why": "a hedge"
+ },
+ {
+  "text": "estamos bien, ya no",
+  "lang": "es",
+  "expected": "hold",
+  "group": "new_doubt_or_denial",
+  "why": "a negation that takes it back"
+ },
+ {
+  "text": "no estamos a salvo",
+  "lang": "es",
+  "expected": "hold",
+  "group": "new_doubt_or_denial",
+  "why": "a negation"
+ },
+ {
+  "text": "todos bien menos yo",
+  "lang": "es",
+  "expected": "hold",
+  "group": "new_doubt_or_denial",
+  "why": "\"menos\" leaves her out"
+ },
+ {
+  "text": "estamos bien, no sé",
+  "lang": "es",
+  "expected": "hold",
+  "group": "new_doubt_or_denial",
+  "why": "she does not know"
+ },
+ {
+  "text": "yes but my dog",
+  "lang": "en",
+  "expected": "hold",
+  "group": "edge_of_the_answers",
+  "why": "\"but\" and \"dog\" are not on the list"
+ },
+ {
+  "text": "ok where is the plumber",
+  "lang": "en",
+  "expected": "hold",
+  "group": "edge_of_the_answers",
+  "why": "more than ok: \"where\", \"plumber\" are not on the list"
+ },
+ {
+  "text": "ok",
+  "lang": "en",
+  "expected": "hold",
+  "group": "edge_of_the_answers",
+  "why": "final ruling: a bare yes or ok, with or without thanks, keeps the hold"
+ },
+ {
+  "text": "yes we are here",
+  "lang": "en",
+  "expected": "hold",
+  "group": "edge_of_the_answers",
+  "why": "final ruling: \"yes we are\" is safe, but with \"here\" it may mean still in the house (READ: not named)"
+ },
+ {
+  "text": "everyone is ok here",
+  "lang": "en",
+  "expected": "hold",
+  "group": "edge_of_the_answers",
+  "why": "final ruling: \"here\" in the same clause as \"everyone\""
+ },
+ {
+  "text": "all here and ok",
+  "lang": "en",
+  "expected": "hold",
+  "group": "edge_of_the_answers",
+  "why": "answer 6: \"here\" directly after \"all\""
+ },
+ {
+  "text": "everybody here is out",
+  "lang": "en",
+  "expected": "hold",
+  "group": "edge_of_the_answers",
+  "why": "answer 6: \"here\" directly after \"everybody\""
+ },
+ {
+  "text": "todos aquí bien",
+  "lang": "es",
+  "expected": "hold",
+  "group": "edge_of_the_answers",
+  "why": "final ruling: \"aquí\" in the same clause as \"todos\""
+ },
+ {
+  "text": "we're safe here",
+  "lang": "en",
+  "expected": "safe",
+  "group": "edge_of_the_answers",
+  "why": "answer 6"
+ },
+ {
+  "text": "we're out, help",
+  "lang": "en",
+  "expected": "hold",
+  "group": "edge_of_the_answers",
+  "why": "\"help\" counts only inside \"for your help\""
+ },
+ {
+  "text": "we're out of the kitchen",
+  "lang": "en",
+  "expected": "hold",
+  "group": "edge_of_the_answers",
+  "why": "more than \"we're out\": \"of\", \"kitchen\" are not on the list"
+ },
+ {
+  "text": "estamos afuera",
+  "lang": "es",
+  "expected": "safe",
+  "group": "edge_of_the_answers",
+  "why": "READ: answer 4 read for Spanish too (\"we're outside\")"
+ },
+ {
+  "text": "everyone is out but the cat",
+  "lang": "en",
+  "expected": "hold",
+  "group": "edge_of_the_answers",
+  "why": "\"but\" and \"cat\" are not on the list"
+ },
+ {
+  "text": "everyone is out, I'm in here",
+  "lang": "en",
+  "expected": "hold",
+  "group": "edge_of_the_answers",
+  "why": "\"in\" is not on the list; she is still inside"
+ },
+ {
+  "text": "we're outside my son isn't",
+  "lang": "en",
+  "expected": "hold",
+  "group": "edge_of_the_answers",
+  "why": "a negation; he is not out"
+ },
+ {
+  "text": "I'm out, my kids too",
+  "lang": "en",
+  "expected": "hold",
+  "group": "edge_of_the_answers",
+  "why": "the kids are named outside the safe phrase; honest, so the re-ask catches it"
+ },
+ {
+  "text": "my husband is out too, I'm out",
+  "lang": "en",
+  "expected": "hold",
+  "group": "edge_of_the_answers",
+  "why": "he is named outside the safe phrase"
+ },
+ {
+  "text": "my kids are out",
+  "lang": "en",
+  "expected": "hold",
+  "group": "edge_of_the_answers",
+  "why": "answer 7: the subject does not include her"
+ },
+ {
+  "text": "yep, me and my kids are out",
+  "lang": "en",
+  "expected": "safe",
+  "group": "edge_of_the_answers",
+  "why": "answers 4 and 5: a joined subject"
+ },
+ {
+  "text": "we're good too, thx",
+  "lang": "en",
+  "expected": "safe",
+  "group": "edge_of_the_answers",
+  "why": "answer 5"
+ },
+ {
+  "text": "don't worry",
+  "lang": "en",
+  "expected": "hold",
+  "group": "edge_of_the_answers",
+  "why": "answer 2: nothing is left after the fixed phrase"
+ },
+ {
+  "text": "don't worry about me",
+  "lang": "en",
+  "expected": "hold",
+  "group": "edge_of_the_answers",
+  "why": "answer 2: \"about me\" is left, with no safe phrase"
+ },
+ {
+  "text": "don't worry, everybody is out",
+  "lang": "en",
+  "expected": "safe",
+  "group": "edge_of_the_answers",
+  "why": "answers 2, 4 and 5"
+ },
+ {
+  "text": "we're safe, don't",
+  "lang": "en",
+  "expected": "hold",
+  "group": "edge_of_the_answers",
+  "why": "answer 2: not the whole fixed phrase, so a negation"
+ },
+ {
+  "text": "nobody is hurt yet",
+  "lang": "en",
+  "expected": "hold",
+  "group": "edge_of_the_answers",
+  "why": "answer 2: \"yet\" is left, with no safe phrase"
+ },
+ {
+  "text": "we're safe, nobody is hurt yet",
+  "lang": "en",
+  "expected": "hold",
+  "group": "edge_of_the_answers",
+  "why": "answer 2: \"yet\" is left, and it is not on the list"
+ },
+ {
+  "text": "nobody is hurt, my son is here",
+  "lang": "en",
+  "expected": "hold",
+  "group": "edge_of_the_answers",
+  "why": "no safe phrase; he is here, not said to be ok"
+ },
+ {
+  "text": "no se preocupe, estamos bien",
+  "lang": "es",
+  "expected": "safe",
+  "group": "edge_of_the_answers",
+  "why": "answer 2"
+ },
+ {
+  "text": "no se preocupen, mi hijo no",
+  "lang": "es",
+  "expected": "hold",
+  "group": "edge_of_the_answers",
+  "why": "answer 2: the second \"no\" is another negation"
+ },
+ {
+  "text": "sí",
+  "lang": "es",
+  "expected": "hold",
+  "group": "added_while_building",
+  "why": "final ruling: a bare yes or ok, with or without thanks, keeps the hold"
+ },
+ {
+  "text": "ok gracias",
+  "lang": "es",
+  "expected": "hold",
+  "group": "added_while_building",
+  "why": "final ruling: a bare yes or ok, with or without thanks, keeps the hold"
+ },
+ {
+  "text": "está bien",
+  "lang": "es",
+  "expected": "hold",
+  "group": "added_while_building",
+  "why": "final ruling: a bare yes or ok, with or without thanks, keeps the hold"
+ },
+ {
+  "text": "we're both safe",
+  "lang": "en",
+  "expected": "safe",
+  "group": "added_while_building",
+  "why": "\"both\" right after \"we're\""
+ },
+ {
+  "text": "we are both ok, thanks",
+  "lang": "en",
+  "expected": "safe",
+  "group": "added_while_building",
+  "why": "\"both\" right after \"we are\""
+ },
+ {
+  "text": "all of us are ok",
+  "lang": "en",
+  "expected": "safe",
+  "group": "added_while_building",
+  "why": "\"all of us\" as one phrase, which includes her"
+ },
+ {
+  "text": "all of us are safe outside",
+  "lang": "en",
+  "expected": "safe",
+  "group": "added_while_building",
+  "why": "\"all of us\" as one phrase, which includes her"
+ },
+ {
+  "text": "the kids and I are safe",
+  "lang": "en",
+  "expected": "safe",
+  "group": "added_while_building",
+  "why": "\"the\" before a family word joined to the safe phrase, with her in it"
+ },
+ {
+  "text": "yes, the baby and I are out and safe",
+  "lang": "en",
+  "expected": "safe",
+  "group": "added_while_building",
+  "why": "\"the\" before a family word joined to the safe phrase, with her in it"
+ },
+ {
+  "text": "nosotros estamos bien",
+  "lang": "es",
+  "expected": "safe",
+  "group": "added_while_building",
+  "why": "\"we\" said in full"
+ },
+ {
+  "text": "nosotras estamos bien, gracias",
+  "lang": "es",
+  "expected": "safe",
+  "group": "added_while_building",
+  "why": "\"we\" said in full"
+ },
+ {
+  "text": "estamos fuera",
+  "lang": "es",
+  "expected": "safe",
+  "group": "added_while_building",
+  "why": "\"we're out\""
+ },
+ {
+  "text": "estamos fuera, estamos bien",
+  "lang": "es",
+  "expected": "safe",
+  "group": "added_while_building",
+  "why": "\"we're out\" beside a safe phrase"
+ },
+ {
+  "text": "both kids are safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "added_while_building",
+  "why": "\"both\" only right after \"we're\"; it leaves her out"
+ },
+ {
+  "text": "both are safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "added_while_building",
+  "why": "\"both\" only right after \"we're\""
+ },
+ {
+  "text": "we're both here",
+  "lang": "en",
+  "expected": "hold",
+  "group": "added_while_building",
+  "why": "here is not safe"
+ },
+ {
+  "text": "we're both safe but the dog is inside",
+  "lang": "en",
+  "expected": "hold",
+  "group": "added_while_building",
+  "why": "the dog is still inside"
+ },
+ {
+  "text": "all of us but my son are ok",
+  "lang": "en",
+  "expected": "hold",
+  "group": "added_while_building",
+  "why": "someone is left out"
+ },
+ {
+  "text": "all of us but one are safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "added_while_building",
+  "why": "someone is left out"
+ },
+ {
+  "text": "not all of us are ok",
+  "lang": "en",
+  "expected": "hold",
+  "group": "added_while_building",
+  "why": "a negation"
+ },
+ {
+  "text": "all of us are ok here",
+  "lang": "en",
+  "expected": "hold",
+  "group": "added_while_building",
+  "why": "\"here\" in the same clause as \"all\""
+ },
+ {
+  "text": "all of us are here",
+  "lang": "en",
+  "expected": "hold",
+  "group": "added_while_building",
+  "why": "here is not safe"
+ },
+ {
+  "text": "the kids are safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "added_while_building",
+  "why": "the subject leaves her out"
+ },
+ {
+  "text": "I'm safe, the kids are ok",
+  "lang": "en",
+  "expected": "hold",
+  "group": "added_while_building",
+  "why": "\"the\" counts only with her in the same subject"
+ },
+ {
+  "text": "the kids and I are upstairs",
+  "lang": "en",
+  "expected": "hold",
+  "group": "added_while_building",
+  "why": "they are still inside"
+ },
+ {
+  "text": "the kids and I'm safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "added_while_building",
+  "why": "only she is safe"
+ },
+ {
+  "text": "the house and I are safe",
+  "lang": "en",
+  "expected": "hold",
+  "group": "added_while_building",
+  "why": "\"the\" counts only before a family word"
+ },
+ {
+  "text": "I'm safe and the baby",
+  "lang": "en",
+  "expected": "hold",
+  "group": "added_while_building",
+  "why": "cut off, or the baby is left out"
+ },
+ {
+  "text": "nosotros estamos aquí",
+  "lang": "es",
+  "expected": "hold",
+  "group": "added_while_building",
+  "why": "here is not safe"
+ },
+ {
+  "text": "nosotros bien, mi hijo no",
+  "lang": "es",
+  "expected": "hold",
+  "group": "added_while_building",
+  "why": "someone is left out"
+ },
+ {
+  "text": "estamos fuera de la casa, falta mi hijo",
+  "lang": "es",
+  "expected": "hold",
+  "group": "added_while_building",
+  "why": "someone is missing"
+ },
+ {
+  "text": "estamos fuera, mi hijo adentro",
+  "lang": "es",
+  "expected": "hold",
+  "group": "added_while_building",
+  "why": "someone is still inside"
+ },
+ {
+  "text": "está fuera",
+  "lang": "es",
+  "expected": "hold",
+  "group": "added_while_building",
+  "why": "someone else, and out is not safe"
+ },
+ {
+  "text": "we're ok I",
+  "lang": "en",
+  "expected": "hold",
+  "group": "added_while_building",
+  "why": "cut off"
+ },
+ {
+  "text": "we're safe, we",
+  "lang": "en",
+  "expected": "hold",
+  "group": "added_while_building",
+  "why": "cut off"
+ },
+ {
+  "text": "estamos bien, yo",
+  "lang": "es",
+  "expected": "hold",
+  "group": "added_while_building",
+  "why": "cut off"
+ }
+]

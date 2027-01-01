@@ -1,9 +1,9 @@
-//! The just-under-a-tier flag for Casey's monthly review (FEE-033, D-070, D-221).
+//! Flags a business whose prices often sit just under a fee step.
 //!
-//! Pure rule: [`tier_edge_flag`] takes a business's fee bases (the newest first, as `payments`
-//! fixed them at each pick, FEE-005) and a [`TierEdgeRule`], and answers a [`TierEdgeFlag`]. A
-//! flag is only shown to Casey: nothing here changes a fee, a pick or a business, and nothing is
-//! sent to the business. The bases never come from `quotes` tables (D-491).
+//! The owner review uses [`tier_edge_flag`], a pure rule over the business's
+//! recent fee bases, newest first, and a [`TierEdgeRule`]. A flag is for the owner's eyes only: it
+//! must never change a fee, a pick or a business, or be sent to the business.
+//! Requirements: FEE-005, FEE-033.
 
 use thiserror::Error;
 
@@ -32,7 +32,7 @@ pub struct TierEdgeRule {
 }
 
 impl TierEdgeRule {
-    /// D-070: within 5% under an edge, at least 3 of the last 10.
+    /// Within 5% under an edge, at least 3 of the last 10.
     pub const DEFAULT: Self = Self {
         under_percent: 5,
         at_least: 3,
@@ -71,15 +71,16 @@ impl TierEdgeRule {
 pub enum TierEdgeFlag {
     /// Fewer than the rule's count of the last 10 bases sit just under an edge.
     Clear,
-    /// Flagged for Casey's monthly review; `near` of the last 10 bases sit just under an edge.
+    /// Flagged for the owner's monthly review; `near` of the last 10 bases sit just under an edge.
     Flagged {
         /// How many of the last 10 bases sit just under an edge.
         near: usize,
     },
 }
 
-/// FEE-033, D-070: the flag for a business whose bases, newest first, are `bases`; only the first
-/// [`LAST_BASES`] count. A flag only: no automatic action and nothing sent to the business.
+/// The flag for a business whose bases, newest first, are
+/// `bases`; only the first [`LAST_BASES`] count. A flag only: no automatic action and nothing sent
+/// to the business (FEE-033).
 #[must_use]
 pub fn tier_edge_flag(rule: TierEdgeRule, bases: &[u64]) -> TierEdgeFlag {
     let near = bases

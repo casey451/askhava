@@ -1,22 +1,21 @@
-//! FEE-027, FEE-052, SEC-017 (D-2289, D-7410): a money event about a pick that holds the
-//! PaymentIntent but has no FEE-042 evidence row yet is never acknowledged and dropped. A
-//! `charge.dispute.created` then answers 500 with one High [`DISPUTE_EARLY_ALERT`] for the pick
-//! however often Stripe resends it, stores no dispute and no event row, and is recorded once its
-//! evidence row exists (L-0755); a dispute naming a PaymentIntent no pick holds still answers 200.
-//! The class guard runs every intent-keyed money event for such a pick through the real route.
+//! Checks that a money event is never dropped because the charge's evidence isn't stored yet.
 //!
-//! Signed fake Stripe events on PostgreSQL; Stripe itself is never asked. All IDs are fake.
+//! A dispute that comes too early answers 500 and raises one alert, however often Stripe sends it,
+//! and is recorded once the evidence is there ([`DISPUTE_EARLY_ALERT`]). A dispute on a payment no
+//! pick made answers 200. One test runs every such event through the real route.
+//! Signed fake Stripe events on PostgreSQL. All IDs are fake.
+//! Requirements: FEE-027, FEE-042, FEE-052, SEC-017.
 
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 
-use askhava_adapters::api::{AdapterMode, StripePayments};
-use askhava_core::api::{ClientIpPolicy, ManualClock};
 use axum::body::Body;
 use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode};
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::Timestamp;
+use laftly_adapters::api::{AdapterMode, StripePayments};
+use laftly_core::api::{ClientIpPolicy, ManualClock};
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sha2::Sha256;
@@ -160,7 +159,7 @@ async fn stored(pool: &PgPool) -> (i64, i64, i64) {
 
 /// L-0755: a dispute before its pick's evidence row answers 500 with one alert however often it is
 /// resent, then is recorded once when resent after the row exists.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_dispute_before_its_evidence_is_resent_not_dropped(pool: PgPool) {
     opened(&pool).await;
     let hooks = hooks(pool.clone());
@@ -178,7 +177,7 @@ async fn a_dispute_before_its_evidence_is_resent_not_dropped(pool: PgPool) {
 
 /// Control (D-1543): a dispute naming a PaymentIntent no pick holds changes nothing and is
 /// acknowledged.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_dispute_on_a_charge_no_pick_made_is_acknowledged(pool: PgPool) {
     let hooks = hooks(pool.clone());
     let object = dispute_object("pi_FakeNoPick");
@@ -189,7 +188,7 @@ async fn a_dispute_on_a_charge_no_pick_made_is_acknowledged(pool: PgPool) {
 
 /// Class guard (D-2289): every money event that names the pick's PaymentIntent, or its dispute,
 /// before the pick's evidence row answers 500 and commits no event row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn every_money_event_before_the_evidence_row_is_resent(pool: PgPool) {
     opened(&pool).await;
     let hooks = hooks(pool.clone());
@@ -219,4 +218,98 @@ async fn every_money_event_before_the_evidence_row_is_resent(pool: PgPool) {
         .await
         .expect("rows");
     assert_eq!(rows, 0);
+}
+
+/// FEE-027: an inquiry is neither an opening nor a chargeback reversal. Replayed
+/// deliveries and a second update in the same state must leave refunds available.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn inquiry_updates_only_record_the_event_for_a_known_payment(pool: PgPool) {
+    let hooks = hooks(pool.clone());
+    let mut object = dispute_object(INTENT);
+    object["status"] = json!("warning_needs_response");
+    let created = "charge.dispute.created";
+    let answer = send(&hooks, "evt_FirstInquiry", created, object).await;
+    assert_eq!(answer, StatusCode::OK);
+    assert_eq!(stored(&pool).await, (0, 0, 0));
+
+    opened(&pool).await;
+    evidenced(&pool).await;
+    let updated = "charge.dispute.updated";
+    for (index, (kind, status)) in [
+        (created, "warning_needs_response"),
+        (updated, "warning_under_review"),
+        (updated, "warning_closed"),
+        ("charge.dispute.closed", "warning_closed"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let event = format!("evt_Inquiry{index}");
+        let mut object = dispute_object(INTENT);
+        object["status"] = json!(status);
+        for _ in 0..2 {
+            assert_eq!(
+                send(&hooks, &event, kind, object.clone()).await,
+                StatusCode::OK
+            );
+        }
+    }
+    assert_eq!(stored(&pool).await, (0, 4, 0));
+    let mut db = pool.acquire().await.expect("db");
+    assert!(
+        !crate::disputes::charge_disputed(&mut db, PICK)
+            .await
+            .expect("refund check")
+    );
+}
+
+/// FEE-027, FEE-050: a missing or unusable deadline blocks the refund but never
+/// authorizes submission. The first usable deadline wins, even across a replay.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn escalation_gets_its_first_real_deadline_only_once(pool: PgPool) {
+    use crate::disputes::{charge_disputed, disputes_of, list_disputes, mark_auto_submit};
+
+    opened(&pool).await;
+    evidenced(&pool).await;
+    let hooks = hooks(pool.clone());
+    let now = Timestamp::from_second(NOW).expect("clock");
+    let mut db = pool.acquire().await.expect("db");
+    let number = "dp_FakeL755";
+    for (index, due) in [None, Some(0), Some(NOW - 1), Some(NOW)]
+        .into_iter()
+        .enumerate()
+    {
+        let mut object = dispute_object(INTENT);
+        object["evidence_details"] = json!({"due_by": due});
+        object["status"] = json!("needs_response");
+        let event = format!("evt_Undated{index}");
+        let answer = send(&hooks, &event, "charge.dispute.funds_withdrawn", object).await;
+        assert_eq!(answer, StatusCode::OK);
+        assert!(charge_disputed(&mut db, PICK).await.expect("refund check"));
+        assert!(!mark_auto_submit(&mut db, number, now).await.expect("mark"));
+        let open = list_disputes(&mut db, now).await.expect("open");
+        assert_eq!(open.len(), 1);
+        assert_eq!(open[0].due_at, None);
+        assert!(!open[0].auto_submit);
+    }
+    for (index, days) in [7, 9].into_iter().enumerate() {
+        let mut object = dispute_object(INTENT);
+        object["status"] = json!("under_review");
+        object["evidence_details"] = json!({"due_by": NOW + days*86_400});
+        let event = format!("evt_Dated{index}");
+        let answer = send(&hooks, &event, "charge.dispute.updated", object).await;
+        assert_eq!(answer, StatusCode::OK);
+        let rows = disputes_of(&mut db, PICK).await.expect("disputes");
+        assert_eq!(rows.len(), 1);
+        assert_eq!(
+            rows[0].due_at,
+            Timestamp::from_second(NOW + 7 * 86_400).ok()
+        );
+        assert_eq!(rows[0].amount_cents, 7500);
+        assert_eq!(
+            mark_auto_submit(&mut db, number, now).await.expect("mark"),
+            index == 0
+        );
+    }
+    assert_eq!(stored(&pool).await, (1, 6, 0));
 }

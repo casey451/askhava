@@ -2,11 +2,11 @@
 -- early fraud warning found no picks.release row under the pick's row lock; it commits before the
 -- refund is asked for, and the release claim, under the same lock, refuses a pick that has one,
 -- so a refunded charge is never also released. The pick by ID and the time only, no contact
--- value (PRIV-002). Append-only for askhava_app; the table is new and empty.
+-- value (PRIV-002). Append-only for laftly_app; the table is new and empty.
 
 CREATE TABLE picks.fraud_hold (
   pick_id uuid PRIMARY KEY REFERENCES picks.pick (id),
   held_at timestamptz NOT NULL
 );
-GRANT SELECT, INSERT ON picks.fraud_hold TO askhava_app;
-REVOKE UPDATE, DELETE, TRUNCATE ON picks.fraud_hold FROM askhava_app;
+GRANT SELECT, INSERT ON picks.fraud_hold TO laftly_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON picks.fraud_hold FROM laftly_app;

@@ -1,41 +1,29 @@
-//! The business portal's Get help form and the site help page's message form (T200; BIZ-047,
-//! OPS-036, CON-034, CON-035, PRIV-031, SEC-014, D-3155, D-4293, D-4372 to D-4375).
+//! Asking for help: the business portal's form, and the message form on the public help page.
 //!
-//! Get help ([`GET_HELP_ROUTE`]): a signed-in business picks a [`Topic`], may give a job number and
-//! writes a short message. [`GetHelpForm::parse`] checks it once at the edge; [`send_get_help`]
-//! opens or joins the business's help request through `intake::api::business_help` (the owner is
-//! notified at once, OPS-036) with the topic and job number in the scrubbed words, and queues the
-//! answer email: the topic's own template (the help answer first, then BIZ-047's "Got it" line) or,
-//! for "Something else", `business_get_help_answer` alone. [`get_help_page`] shows the form, its
-//! error summary or the same answer on screen. Every page a signed-in business sees extends
-//! `business_layout.html`, which puts the "Get help" link in the shared header (D-3155).
-//!
-//! The site help form ([`HELP_FORM_ROUTE`], `POST`): [`admit_help_form`] runs first, 5 posts per
-//! client IP (an IPv6 address by its /64) per hour and 200 for everyone per Arizona day; a refused
-//! post shows [`HelpFormScreen::TooMany`] and does nothing else. [`send_help_form`] then runs the
-//! opt-out detector (CON-035): an opt-out with a mobile number calls `messaging::api::suppress`
-//! with `RevokeChannel::HelpForm`, deferring a failed write by blind index. The same receipt is shown;
-//! without a number the screen asks for one or says to reply STOP. Every message opens one help
-//! request as a help email does, and a delete or copy request deletes or copies nothing: the answer
-//! always links the homeowner sign-in, where the code to the number on file leads to the portal's
-//! own request (PRIV-031, D-4293). The number is never stored with the request, logged or shown.
-//! T309 serves both routes; this module holds the page functions and route constants only.
+//! Each message opens one help request and tells the owner at once. The business gets the matching
+//! help answer straight away, on screen and by email.
+//! On the public form an opt-out with a mobile number stops our texts to it at once. A delete
+//! request deletes nothing here: the answer links to the homeowner's sign-in, where a code proves
+//! who is asking.
+//! Never break: the public form's limits run before anything else, and the number is never stored
+//! with the request, logged or shown. `server` serves both forms.
+//! Requirements: BIZ-047, OPS-036, CON-034, CON-035, PRIV-031, SEC-014.
 
 use std::net::IpAddr;
 
 use askama::Template;
-use askhava_core::api::brand;
-use askhava_intake::api::{Admission, Key, Limit, admit, business_help, receive_help_email};
-use askhava_messaging::api::{
+use jiff::Timestamp;
+use laftly_core::api::brand;
+use laftly_intake::api::{Admission, Key, Limit, admit, business_help, receive_help_email};
+use laftly_messaging::api::{
     Language, MailboxKind, OutboxError, RevokeChannel, defer_suppression, detect_opt_out,
     queue_account_email, render, suppress,
 };
-use askhava_ops::api::{Severity, raise_kind_once};
-use askhava_privacy::api::{
+use laftly_ops::api::{Severity, raise_kind_once};
+use laftly_privacy::api::{
     CommonWords, EmailAuth, Flags, InboundEmail, Known, NameMemory, ScrubbedText, SenderIndex,
     Standing, Vault, scrub,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -46,13 +34,13 @@ use crate::homeowner_portal::HOMEOWNER_SIGNIN_ROUTE;
 
 /// The Get help form: `GET` shows it to a signed-in business, `POST` sends it (BIZ-047).
 pub const GET_HELP_ROUTE: &str = "/b/help";
-/// The site help page's message form posts here (OPS-036, CON-035, D-491).
+/// The site help page's message form posts here (OPS-036, CON-035).
 pub const HELP_FORM_ROUTE: &str = "/help";
 /// The longest Get help message, in characters (BIZ-047's "short message").
 pub const GET_HELP_MESSAGE_MAX: usize = 500;
-/// SEC-014, D-4293: help-form posts one client IP (an IPv6 /64) may send per hour.
+/// SEC-014: help-form posts one client IP (an IPv6 /64) may send per hour.
 pub const HELP_FORM_PER_IP: Limit = Limit::hourly("portals.help_form_per_ip", 5);
-/// SEC-014, SEC-015, D-4293: help-form posts everyone together may send per Arizona day; the
+/// SEC-014, SEC-015: help-form posts everyone together may send per Arizona day; the
 /// first refusal raises one High alert.
 pub const HELP_FORM_ALL: Limit = Limit::daily("portals.help_form_all", 200);
 /// The template the Get help answer email and screen use for "Something else" (BIZ-047).
@@ -149,6 +137,30 @@ pub struct GetHelpInput {
     pub message: String,
 }
 
+impl GetHelpInput {
+    /// The form's first values from a link another page gave (BIZ-032, BIZ-047): a topic the form
+    /// lists and a job number in digits. Anything else is left empty, never shown back.
+    #[must_use]
+    pub fn asked(topic: &str, job: &str) -> Self {
+        let topic = Topic::parse(topic).map_or("", Topic::code);
+        let job = job
+            .parse::<u32>()
+            .map_or_else(|_| String::new(), |n| n.to_string());
+        Self {
+            topic: topic.to_owned(),
+            job,
+            message: String::new(),
+        }
+    }
+}
+
+/// The address of the Get help form with `topic`, and `job`'s number if any, filled in (BIZ-047).
+#[must_use]
+pub fn get_help_about(topic: Topic, job: Option<i64>) -> String {
+    let job = job.map_or_else(String::new, |n| format!("&job={n}"));
+    format!("{GET_HELP_ROUTE}?topic={}{job}", topic.code())
+}
+
 /// A checked Get help message (R1, R2): a topic, an optional job number and 1 to
 /// [`GET_HELP_MESSAGE_MAX`] characters of message.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -223,7 +235,7 @@ pub struct GetHelpSent {
     pub email: Uuid,
 }
 
-/// BIZ-047, OPS-036, D-4375: opens or joins `who`'s business help request with the topic, job
+/// BIZ-047, OPS-036: opens or joins `who`'s business help request with the topic, job
 /// number and message (scrubbed, the CARD-008 gate before the owner sees it), then queues the
 /// answer email to the person signed in, keyed by the request so a joined message mails nothing new.
 ///
@@ -237,14 +249,14 @@ pub async fn send_get_help(
     form: &GetHelpForm,
     now: Timestamp,
 ) -> Result<GetHelpSent, HelpError> {
-    // The job goes last: a number before a word reads to `scrub` as a street address (D-4376).
+    // The job goes last: a number before a word reads to `scrub` as a street address.
     let job = form.job.map_or_else(String::new, |n| format!(" Job {n}."));
     let said = format!("Get help: {}. {}{job}", form.topic.label(), form.message);
     let words = scrubbed(&said);
     let opened = business_help(db, (Uuid::new_v4(), who.business()), &words, now)
         .await
         .map_err(|_| HelpError::Request)?;
-    let answer = get_help_answer(form.topic)?;
+    let answer = crate::receipts_page::help_answer(db, who, form.topic, form.job).await?;
     let subject = format!("{}: Got it", brand().short_name());
     let ids = (form.topic.template(), who.member(), &[opened.request()][..]);
     let (email, _) = queue_account_email(db, mail, ids, (&subject, &answer), now)
@@ -284,6 +296,8 @@ impl GetHelpView<'_> {
 pub enum GetHelpScreen<'a> {
     /// The empty form.
     Ask,
+    /// The form with what a link from another page filled in ([`GetHelpInput::asked`]).
+    AskAbout(&'a GetHelpInput),
     /// The form again with the values kept and its problems (A11Y-030).
     Problems(&'a GetHelpInput, &'a [Problem]),
     /// The answer after a send (BIZ-047).
@@ -299,6 +313,7 @@ pub fn get_help_page(csrf: &str, screen: GetHelpScreen<'_>) -> Result<String, as
     let empty = GetHelpInput::default();
     let (kept, problems, answer) = match screen {
         GetHelpScreen::Ask => (&empty, &[][..], None),
+        GetHelpScreen::AskAbout(kept) => (kept, &[][..], None),
         GetHelpScreen::Problems(kept, problems) => (kept, problems, None),
         GetHelpScreen::Sent(lines) => (&empty, &[][..], lines.split_last()),
     };
@@ -313,16 +328,17 @@ pub fn get_help_page(csrf: &str, screen: GetHelpScreen<'_>) -> Result<String, as
     .render()
 }
 
-/// The client IP a limit counts: an IPv4 address as is, an IPv6 address by its /64 (D-4293).
+/// The client IP a limit counts: an IPv4 address as is, also when it comes written as an IPv6 one
+/// (`::ffff:192.0.2.7`), and an IPv6 address by its /64.
 #[must_use]
 pub fn help_form_client(ip: IpAddr) -> IpAddr {
-    match ip {
-        IpAddr::V4(_) => ip,
+    match ip.to_canonical() {
+        v4 @ IpAddr::V4(_) => v4,
         IpAddr::V6(v6) => IpAddr::V6((u128::from(v6) & !((1u128 << 64) - 1)).into()),
     }
 }
 
-/// SEC-014, SEC-015, D-4293: admits one help-form post from `ip` (as
+/// SEC-014, SEC-015: admits one help-form post from `ip` (as
 /// `portals::api::security_event_client` reads it) before anything else runs.
 ///
 /// # Errors
@@ -355,7 +371,7 @@ pub enum HelpFormScreen {
     TooMany,
 }
 
-/// OPS-036, CON-035, PRIV-031, D-4293: an admitted help-form post: an opt-out with a `mobile`
+/// OPS-036, CON-035, PRIV-031: an admitted help-form post: an opt-out with a `mobile`
 /// number suppresses it (`RevokeChannel::HelpForm`, the result never shown), and the message
 /// opens one help request with no record tied to it; it deletes or copies nothing.
 ///
@@ -397,7 +413,7 @@ pub async fn send_help_form(
     Ok(screen)
 }
 
-/// D-4373: `message` as the help email `intake::api::receive_help_email` takes: scrubbed, with
+/// `message` as the help email `intake::api::receive_help_email` takes: scrubbed, with
 /// no sender, so it ties to no record.
 pub(crate) fn site_email(message: &str) -> InboundEmail {
     InboundEmail {
@@ -434,7 +450,7 @@ struct HelpFormView<'a> {
     sign_in: &'a str,
 }
 
-/// OPS-036, CON-035, PRIV-031, SEC-014, WORD-029, D-4293, D-4748: the page the site help form
+/// OPS-036, CON-035, PRIV-031, SEC-014, WORD-029: the page the site help form
 /// answers with; every screen but [`HelpFormScreen::TooMany`] links the homeowner sign-in, and
 /// none promises a reply, since the form keeps no sender address.
 ///
@@ -472,353 +488,7 @@ pub fn help_form_page(screen: HelpFormScreen) -> Result<String, askama::Error> {
 }
 
 #[cfg(test)]
-mod tests {
-    //! The Get help form's checks, pages and answers, and the help-form screens (BIZ-047,
-    //! CON-035, PRIV-031, D-4293).
-
-    use super::*;
-
-    fn input(topic: &str, job: &str, message: &str) -> GetHelpInput {
-        GetHelpInput {
-            topic: topic.to_owned(),
-            job: job.to_owned(),
-            message: message.to_owned(),
-        }
-    }
-
-    /// TD-BIZ-23, TD-CON-22: "emails not arriving" answers with its help answer first and the
-    /// fixed "Got it ... within 2 days" line last, on screen with data-fixed="BIZ-047".
-    #[test]
-    fn td_biz_23_the_answer_puts_the_topic_answer_first() {
-        let lines = get_help_answer(Topic::Emails).expect("answer");
-        let short = brand().short_name();
-        let got = format!(
-            "{short}: Got it. The {} owner has your message and usually replies within 2 days, \
-             or within 24 hours when a pick or an emergency job is waiting.",
-            brand().display_name()
-        );
-        assert_eq!(lines.len(), 2, "{lines:?}");
-        assert!(lines[0].contains("spam"), "{lines:?}");
-        assert_eq!(lines[1], got);
-        let page = get_help_page("t", GetHelpScreen::Sent(&lines)).expect("page");
-        assert!(
-            page.find("spam").expect("answer")
-                < page.find("data-fixed=\"BIZ-047\"").expect("fixed")
-        );
-        assert!(page.contains(&got.replace('\'', "&#39;")) || page.contains(&got));
-        let other = get_help_answer(Topic::Other).expect("answer");
-        assert_eq!(other, vec![got]);
-    }
-
-    #[test]
-    fn every_topic_has_an_answer_ending_in_got_it() {
-        for topic in Topic::ALL {
-            let lines = get_help_answer(topic).expect("answer");
-            assert!(lines.last().expect("line").contains("Got it."), "{topic:?}");
-        }
-    }
-
-    #[test]
-    fn the_form_checks_each_field_once() {
-        let ok =
-            GetHelpForm::parse(&input("emails", " 1042 ", "No emails since Monday.")).expect("ok");
-        assert_eq!((ok.topic(), ok.job), (Topic::Emails, Some(1042)));
-        assert!(GetHelpForm::parse(&input("other", "", "Hi")).is_ok());
-        let bad = GetHelpForm::parse(&input("", "10a", " ")).expect_err("bad");
-        assert_eq!(
-            bad.iter().map(|p| p.0).collect::<Vec<_>>(),
-            ["topic", "job", "message"]
-        );
-        let long = "x".repeat(GET_HELP_MESSAGE_MAX + 1);
-        assert!(GetHelpForm::parse(&input("job", "", &long)).is_err());
-    }
-
-    #[test]
-    fn a_failed_submit_keeps_values_and_links_the_summary() {
-        let kept = input("charge", "10a", "Fake question.");
-        let problems = GetHelpForm::parse(&kept).expect_err("bad");
-        let page = get_help_page("tok", GetHelpScreen::Problems(&kept, &problems)).expect("page");
-        assert!(page.contains("<title>Error: Get help"));
-        assert!(page.contains("href=\"#job\"") && page.contains("aria-invalid=\"true\""));
-        assert!(page.contains("value=\"10a\"") && page.contains("Fake question."));
-        assert!(page.contains("value=\"charge\" checked") && page.contains("value=\"tok\""));
-    }
-
-    /// TD-BIZ-23 (D-3155): the Get help page, a business page, carries the header link; the
-    /// business help page links the form by [`GET_HELP_ROUTE`].
-    #[test]
-    fn td_biz_23_business_pages_link_get_help() {
-        let page = get_help_page("t", GetHelpScreen::Ask).expect("page");
-        let link = format!("<a href=\"{GET_HELP_ROUTE}\" data-get-help>Get help</a>");
-        assert!(page.contains(&link), "{page}");
-        let site = include_str!("../../site/templates/business_help.html");
-        assert!(site.contains(&format!("href=\"{GET_HELP_ROUTE}\"")));
-        let form = help_form_page(HelpFormScreen::Sent).expect("page");
-        assert!(!form.contains("data-get-help"));
-    }
-
-    /// TD-PRIV-16, TD-CON-17 (D-4293): every help-form answer but the refusal links the sign-in;
-    /// the opt-out screen acknowledges receipt; the refusal says what to do.
-    #[test]
-    fn td_priv_16_help_form_screens() {
-        let link = format!("href=\"{HOMEOWNER_SIGNIN_ROUTE}\"");
-        for screen in [
-            HelpFormScreen::Sent,
-            HelpFormScreen::OptedOut,
-            HelpFormScreen::NeedsNumber,
-        ] {
-            assert!(
-                help_form_page(screen).expect("page").contains(&link),
-                "{screen:?}"
-            );
-        }
-        assert!(
-            help_form_page(HelpFormScreen::OptedOut)
-                .expect("page")
-                .contains("reply STOP")
-        );
-        let refused = help_form_page(HelpFormScreen::TooMany).expect("page");
-        assert!(refused.contains("Too many messages. Try again later, or email help@"));
-        assert!(!refused.contains(&link));
-    }
-
-    #[test]
-    fn an_ipv6_client_counts_by_its_64() {
-        let a: IpAddr = "2001:db8:1:2:aaaa::1".parse().expect("ip");
-        let b: IpAddr = "2001:db8:1:2:bbbb::9".parse().expect("ip");
-        assert_eq!(help_form_client(a), help_form_client(b));
-        let v4: IpAddr = "192.0.2.7".parse().expect("ip");
-        assert_eq!(help_form_client(v4), v4);
-    }
-}
+mod tests;
 
 #[cfg(test)]
-mod db_tests {
-    //! The help form's and Get help's database paths (T200; TD-PRIV-16, TD-BIZ-23, CON-035, SEC-014,
-    //! D-4293, D-4372 to D-4374, D-4376): the request each opens, what it leaves untouched, the
-    //! opt-out it records and the limits that refuse a post. The page halves are `help::tests`. Every
-    //! read goes through the owning module's API (TD-SEC-10: no other schema named here). Fake data.
-
-    use std::net::IpAddr;
-    use std::sync::Mutex;
-
-    use askhava_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
-    use askhava_core::api::{Claimed, WorkerId, claim};
-    use askhava_intake::api::{Admission, receive_help_email};
-    use askhava_messaging::api::{
-        DailyLimit, EmailTo, HELP_NOTICE_KIND, MailboxKind, RevokeChannel, send_email, suppress,
-    };
-    use askhava_ops::api::{Severity, digest_alerts, export_audit, open_help_requests};
-    use askhava_privacy::api::Vault;
-    use jiff::{SignedDuration, Timestamp};
-    use secrecy::SecretString;
-    use sqlx::types::Uuid;
-    use sqlx::{PgConnection, PgPool};
-
-    use super::{
-        GetHelpForm, GetHelpInput, HELP_FORM_ALL, HELP_FORM_PER_IP, HelpFormScreen, Topic,
-        admit_help_form, get_help_answer, help_form_page, send_get_help, send_help_form,
-        site_email,
-    };
-    use crate::business_auth::BusinessPrincipal;
-
-    const PHONE: &str = "+19285550142";
-
-    fn at() -> Timestamp {
-        "2026-11-10T17:15:00Z".parse().expect("time")
-    }
-
-    fn vault() -> Vault {
-        let key = |k: &str| SecretString::from(format!("1:{k}"));
-        let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
-        let (seal, index) = ("UlJS".repeat(10) + "UlI=", "YmJi".repeat(10) + "YmI=");
-        Vault::new(&key(&seal), &key(&index), &url).expect("vault")
-    }
-
-    /// Every queued task, claimed through `core`'s queue.
-    async fn tasks(pool: &PgPool) -> Vec<Claimed> {
-        let owner = WorkerId::new(pool).await.expect("worker");
-        let later = at() + SignedDuration::from_mins(1);
-        claim(pool, owner, later, SignedDuration::from_mins(5), 100)
-            .await
-            .expect("claim")
-    }
-
-    /// Open help requests and audit rows (a delete or copy request, received or done, is an audit
-    /// row, `data_download`): what a delete or copy ask may and may not leave.
-    async fn left_behind(db: &mut PgConnection) -> (usize, usize) {
-        let requests = open_help_requests(db).await.expect("requests").len();
-        let audit = export_audit(db, 0, 100).await.expect("audit").len();
-        (requests, audit)
-    }
-
-    /// TD-PRIV-16: "please delete my data" through the help form opens exactly one help request
-    /// and deletes, copies and audits nothing; the only task is its owner notification.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
-    async fn td_priv_16_a_help_form_delete_ask_acts_on_nothing(pool: PgPool) {
-        let mut db = pool.acquire().await.expect("conn");
-        let said = ("Please delete my data.", None);
-        let screen = send_help_form(&mut db, &vault(), said, at()).await;
-        assert_eq!(screen, Ok(HelpFormScreen::Sent));
-        assert_eq!(left_behind(&mut db).await, (1, 0));
-        let kinds: Vec<String> = tasks(&pool).await.into_iter().map(|t| t.kind).collect();
-        assert_eq!(kinds, [HELP_NOTICE_KIND]);
-        let page = help_form_page(HelpFormScreen::Sent).expect("page");
-        assert!(page.contains("href=\"/h/sign-in\""));
-    }
-
-    /// TD-PRIV-16: the same ask by email to the help address opens one request and acts on nothing.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
-    async fn td_priv_16_a_help_email_delete_ask_acts_on_nothing(pool: PgPool) {
-        let mut db = pool.acquire().await.expect("conn");
-        let email = site_email("Please delete my data.");
-        let opened = receive_help_email(&mut db, &email, at()).await;
-        assert!(opened.expect("help").is_some());
-        assert_eq!(left_behind(&mut db).await, (1, 0));
-    }
-
-    /// The fake email provider: keeps the plain part of each email it took.
-    #[derive(Default)]
-    struct FakeMail(Mutex<Vec<String>>);
-
-    impl EmailAdapter for FakeMail {
-        async fn send_email(
-            &self,
-            _: &IdempotencyKey,
-            e: &Email<'_>,
-        ) -> Result<String, AdapterError> {
-            self.0.lock().expect("lock").push(e.text.to_owned());
-            Ok("re_fake".to_owned())
-        }
-        async fn remove_suppression(
-            &self,
-            _: &IdempotencyKey,
-            _: &str,
-        ) -> Result<(), AdapterError> {
-            Ok(())
-        }
-    }
-
-    fn get_help_form() -> GetHelpForm {
-        let input = GetHelpInput {
-            topic: "emails".to_owned(),
-            job: "1042".to_owned(),
-            message: "No card emails since Monday.".to_owned(),
-        };
-        GetHelpForm::parse(&input).expect("form")
-    }
-
-    /// TD-BIZ-23, OPS-036: "emails not arriving" about job 1042 notifies the owner once with the
-    /// business number and the job, and queues an email whose body starts with the topic's answer.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
-    async fn td_biz_23_get_help_notifies_and_answers(pool: PgPool) {
-        let mut db = pool.acquire().await.expect("conn");
-        let who = BusinessPrincipal {
-            member: Uuid::from_u128(0xb0),
-            business: Uuid::from_u128(0x5ca1_ab1e_0000_4000_8000_0000_0000_00b1),
-            owner: true,
-            roles: (true, true),
-            session: Uuid::new_v4(),
-        };
-        let key = SecretString::from("fake-key-for-tests".to_owned());
-        let postal = ("PO Box 1234, Faketown, AZ 00000", MailboxKind::PoBox);
-        let sent = send_get_help(&mut db, (&key, postal), &who, &get_help_form(), at()).await;
-        let sent = sent.expect("sent");
-        let notices = tasks(&pool).await;
-        assert_eq!(notices.len(), 1, "{notices:?}");
-        assert_eq!(notices[0].kind, HELP_NOTICE_KIND);
-        let number = format!("B-{}", &who.business.simple().to_string()[..8]);
-        assert_eq!(notices[0].payload["number"], number.as_str());
-        let message = notices[0].payload["message"].as_str().expect("message");
-        assert!(
-            message.contains("Job 1042.") && message.contains("since Monday"),
-            "{message}"
-        );
-        assert_eq!(sent.answer, get_help_answer(Topic::Emails).expect("answer"));
-        let (mail, limit) = (
-            FakeMail::default(),
-            DailyLimit::new(100, 90).expect("limit"),
-        );
-        let to = EmailTo::Business("fake.owner@example.com");
-        send_email(&mut db, (&key, &mail, limit), sent.email, to, at())
-            .await
-            .expect("email");
-        let plain = mail.0.lock().expect("lock").clone();
-        assert_eq!(plain.len(), 1);
-        assert!(plain[0].starts_with(&sent.answer[0]) && sent.answer[0].contains("spam"));
-    }
-
-    /// CON-035, D-4293: an opt-out with a number lists it; a new, an already listed and a bad number
-    /// get the same screen, and the number is in no queued task. The `help_form` channel is stored in
-    /// `messaging.optout_event`, which no `messaging` API reads back, so it is not checked here.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
-    async fn con_035_a_help_form_opt_out_lists_the_number_alone(pool: PgPool) {
-        let mut db = pool.acquire().await.expect("conn");
-        let vault = vault();
-        let mut screens = Vec::new();
-        for phone in [PHONE, PHONE, "12"] {
-            let said = ("No more texts please.", Some(phone));
-            let screen = send_help_form(&mut db, &vault, said, at()).await;
-            screens.push(screen.expect("sent"));
-        }
-        assert_eq!(screens, [HelpFormScreen::OptedOut; 3]);
-        let how = (RevokeChannel::HelpForm, "word:stop");
-        let again = suppress(&mut db, &vault, PHONE, how, at()).await;
-        assert_eq!(again, Ok(false), "the form listed the number");
-        let other = suppress(&mut db, &vault, "+19285550143", how, at()).await;
-        assert_eq!(other, Ok(true), "an unlisted number is newly listed");
-        let queued: Vec<String> = tasks(&pool)
-            .await
-            .iter()
-            .map(|t| t.payload.to_string())
-            .collect();
-        assert!(
-            queued.iter().any(|p| p.contains("No more texts")),
-            "{queued:?}"
-        );
-        assert!(
-            queued
-                .iter()
-                .all(|p| !p.contains("5550142") && !p.contains("555-0142"))
-        );
-    }
-
-    fn v6(net: u32, host: u16) -> IpAddr {
-        format!("2001:db8:{:x}:{:x}::{host:x}", net >> 16, net & 0xffff)
-            .parse()
-            .expect("ip")
-    }
-
-    /// SEC-014, D-4374: the 6th post from one IPv6 /64 within an hour is refused; another /64 is not.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
-    async fn sec_014_the_sixth_post_from_one_64_is_refused(pool: PgPool) {
-        for host in 1..=5 {
-            let admitted = admit_help_form(&pool, v6(1, host), at()).await;
-            assert_eq!(admitted, Ok(Admission::Admitted), "post {host}");
-        }
-        let sixth = admit_help_form(&pool, v6(1, 6), at()).await;
-        assert_eq!(sixth, Ok(Admission::Refused(HELP_FORM_PER_IP)));
-        let other = admit_help_form(&pool, v6(2, 1), at()).await;
-        assert_eq!(other, Ok(Admission::Admitted));
-    }
-
-    /// SEC-014, SEC-015, D-4374: past 200 posts in an Arizona day every post is refused, and one
-    /// High alert is raised, once.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
-    async fn sec_014_past_200_a_day_one_high_alert(pool: PgPool) {
-        for net in 1..=200 {
-            let admitted = admit_help_form(&pool, v6(net, 1), at()).await;
-            assert_eq!(admitted, Ok(Admission::Admitted), "post {net}");
-        }
-        for net in 201..=203 {
-            let refused = admit_help_form(&pool, v6(net, 1), at()).await;
-            assert_eq!(refused, Ok(Admission::Refused(HELP_FORM_ALL)), "post {net}");
-        }
-        assert_eq!(HELP_FORM_ALL.alert, Severity::High);
-        let mut db = pool.acquire().await.expect("conn");
-        let day = SignedDuration::from_hours(24);
-        let (from, to) = (Timestamp::now() - day, Timestamp::now() + day);
-        let alerts = digest_alerts(&mut db, &[HELP_FORM_ALL.scope], from, to).await;
-        assert_eq!(alerts.expect("alerts").len(), 1);
-    }
-}
+mod db_tests;

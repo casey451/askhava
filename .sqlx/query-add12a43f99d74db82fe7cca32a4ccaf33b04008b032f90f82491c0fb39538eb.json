@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "REVOKE INSERT ON payments.ledger_entry FROM laftly_app",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "add12a43f99d74db82fe7cca32a4ccaf33b04008b032f90f82491c0fb39538eb"
+}

@@ -13,37 +13,6 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{
-    AdapterError, AdapterMode, Charge, IdempotencyKey, IntentMetadata, MaskedPool, PaymentIntent,
-    PaymentsAdapter, TwilioConfig,
-};
-use askhava_businesses::api::{
-    AccountStatus, Checks, Event, SignUpForm, add_owner, apply, sign_up,
-};
-use askhava_core::api::{ClientIpPolicy, Guarded, MIGRATOR, ManualClock, Settings, SystemClock};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
-use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
-use askhava_licensing::api::{
-    ClassMap, DailyCheck, Holder, Job, LicenseKind, arizona_day, check_license, import_roc_list,
-};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
-    AUTHORIZATION_TEXT, FeeMode, IntentStripe, StripeAccount, StripeWebhook, fee_terms_in_force,
-    switch_fee_mode,
-};
-use askhava_picks::api::{PagePick, page_pick};
-use askhava_portals::api::{
-    ApprovalSecret, ConfirmRoute, ConfirmSettings, CookieJar, PortalsError, SIGNIN_LINK_ROUTE,
-    SIGNIN_ROUTE, SecretAnswer, SignIn, SignInAddress, SignInMail, confirm_routes, csrf_token,
-    ensure_pre_session, security_headers, signin_post, signin_request,
-};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
-    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, Submitted, parse_quote,
-    send_cards, submit_quote,
-};
-use askhava_server::release_sink::PickReleaser;
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -53,12 +22,41 @@ use axum::routing::post;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{
+    AdapterError, AdapterMode, Charge, IdempotencyKey, IntentMetadata, MaskedPool, PaymentIntent,
+    PaymentsAdapter, TwilioConfig,
+};
+use laftly_businesses::api::{AccountStatus, Checks, Event, SignUpForm, add_owner, apply, sign_up};
+use laftly_core::api::{ClientIpPolicy, Guarded, MIGRATOR, ManualClock, Settings, SystemClock};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
+use laftly_jobs::api::{JobStatus, move_to, record_job_facts};
+use laftly_licensing::api::{
+    ClassMap, DailyCheck, Holder, Job, LicenseKind, arizona_day, check_license, import_roc_list,
+};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
+    AUTHORIZATION_TEXT, FeeMode, IntentStripe, StripeAccount, StripeWebhook, fee_terms_in_force,
+    switch_fee_mode,
+};
+use laftly_picks::api::{PagePick, page_pick};
+use laftly_portals::api::{
+    ApprovalSecret, ConfirmRoute, ConfirmSettings, CookieJar, PortalsError, SIGNIN_LINK_ROUTE,
+    SIGNIN_ROUTE, SecretAnswer, SignIn, SignInAddress, SignInMail, confirm_routes, csrf_token,
+    ensure_pre_session, security_headers, signin_post, signin_request,
+};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
+    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, Submitted, parse_quote,
+    send_cards, submit_quote,
+};
+use laftly_server::release_sink::PickReleaser;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const ID_SECRET: &str = "test-only-id-secret-not-a-real-key-t567";
 
 fn now() -> Timestamp {
@@ -67,25 +65,25 @@ fn now() -> Timestamp {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x71), &key(0x72), &url).expect("vault")
 }
 
 fn masked() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -299,7 +297,8 @@ async fn signed_in(pool: &PgPool, to: SignInAddress) -> CookieJar {
         .route(SIGNIN_ROUTE, post(signin_request::<OneMail>))
         .route(SIGNIN_LINK_ROUTE, post(signin_post::<OneMail>));
     let app =
-        SignIn::new(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail)).into_router(routes);
+        SignIn::new_link_only_for_tests(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail))
+            .into_router(routes);
     let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
     let asked = request(
         (&Method::POST, SIGNIN_ROUTE),
@@ -324,14 +323,18 @@ async fn signed_in(pool: &PgPool, to: SignInAddress) -> CookieJar {
     CookieJar::from_headers(&headers)
 }
 
+/// A fake phone no earlier call in this program gave: a random one can come twice in one test.
+fn next_phone() -> SecretString {
+    static LAST: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = LAST.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % 10_000;
+    SecretString::from(format!("+1928555{n:04}"))
+}
+
 /// Her fake contact and AC request, its job opened by `begin_job`.
 async fn her_job(db: &mut PgConnection) -> Uuid {
     let new = NewContact {
         name: Some(SecretString::from("Dana Testperson")),
-        phone: Some(SecretString::from(format!(
-            "+1928555{:04}",
-            Uuid::new_v4().as_u128() % 10_000
-        ))),
+        phone: Some(next_phone()),
         email: None,
         address: Some(SecretString::from("100 Example Way, Lake Havasu City")),
         onsite_contact: None,
@@ -400,7 +403,7 @@ fn card(business: Uuid) -> (CardJob, CardBusiness) {
 async fn pick_of(pool: &PgPool, business: Uuid) -> Uuid {
     let mut db = pool.acquire().await.expect("db");
     let job = her_job(&mut db).await;
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let types = ["AC not cooling".to_owned()];
@@ -469,7 +472,7 @@ async fn business(pool: &PgPool, signup: bool) -> (Uuid, CookieJar) {
         up.expect("signed up").business
     } else {
         let mut db = pool.acquire().await.expect("db");
-        askhava_businesses::api::create(&mut db, false, now())
+        laftly_businesses::api::create(&mut db, false, now())
             .await
             .expect("business")
     };
@@ -527,7 +530,7 @@ fn path(pick: Uuid) -> String {
 }
 
 fn press(card: &str) -> String {
-    format!("&press={}&payment_method={card}", Uuid::new_v4())
+    with_terms(format!("&press={}&payment_method={card}", Uuid::new_v4()))
 }
 
 /// The page shows the text the press stores; the template escapes `'`.
@@ -656,3 +659,7 @@ async fn a_stripe_customer_failure_records_and_charges_nothing(pool: PgPool) {
     assert!(free.contains("\"try_later\""), "{free}");
     assert!(rows(&pool, business).await.is_empty());
 }
+
+#[path = "support/confirm_post.rs"]
+mod confirm_post;
+use confirm_post::with_terms;

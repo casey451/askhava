@@ -8,9 +8,9 @@
 
 use std::time::Duration;
 
-use askhava_adapters::api::ListedCharge;
-use askhava_payments::api::{Rebuilt, rebuild_charge};
 use jiff::Timestamp;
+use laftly_adapters::api::ListedCharge;
+use laftly_payments::api::{Rebuilt, rebuild_charge};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -71,7 +71,7 @@ async fn lock(conn: &mut PgConnection, sql: &'static str, pick: Uuid) {
 async fn rebuild_blocked(
     pool: &PgPool,
     pick: Uuid,
-) -> tokio::task::JoinHandle<Result<Rebuilt, askhava_payments::api::ChargeError>> {
+) -> tokio::task::JoinHandle<Result<Rebuilt, laftly_payments::api::ChargeError>> {
     let mut other = pool.acquire().await.expect("connection");
     let pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
         .fetch_one(&mut *other)
@@ -99,7 +99,7 @@ async fn rebuild_blocked(
 
 /// TD-OPS-45, OPS-016, D-4292: inside a caller's open transaction the first call books the held
 /// charge and answers `Booked`, the second `AlreadyBooked`; one evidence row, one `charge` entry.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_45_inside_a_callers_transaction_booked_then_already_booked(pool: PgPool) {
     let pick = Uuid::from_u128(0x647_0001);
     hold(&pool, pick).await;
@@ -112,10 +112,37 @@ async fn td_ops_45_inside_a_callers_transaction_booked_then_already_booked(pool:
     assert_eq!(booked(&pool, pick).await, (1, Some(1), 1));
 }
 
+/// L-0634, OPS-016: a changed amount never overrides a refund or existing evidence.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_conflicting_amount_preserves_refunded_and_already_booked(pool: PgPool) {
+    let pick = Uuid::from_u128(0x647_0005);
+    hold(&pool, pick).await;
+    let mut conn = pool.acquire().await.expect("connection");
+    let now = Timestamp::now();
+    let mut charge = listed(pick);
+    charge.amount = 7499;
+    charge.amount_refunded = 1;
+    let refunded = rebuild_charge(&mut conn, &charge, now)
+        .await
+        .expect("refund");
+    assert_eq!(refunded, Rebuilt::Refunded(charge.id.clone()));
+    assert_eq!(booked(&pool, pick).await, (0, None, 0));
+    let booked_now = rebuild_charge(&mut conn, &listed(pick), now)
+        .await
+        .expect("book");
+    assert_eq!(booked_now, Rebuilt::Booked);
+    charge.amount_refunded = 0;
+    let replay = rebuild_charge(&mut conn, &charge, now)
+        .await
+        .expect("repeat");
+    assert_eq!(replay, Rebuilt::AlreadyBooked);
+    assert_eq!(booked(&pool, pick).await, (1, Some(1), 1));
+}
+
 /// TD-OPS-45, FEE-019, FEE-021, D-4292: with `record`'s locks held (the newest attempt row
 /// `FOR UPDATE`, then `pick_intent` `FOR SHARE`) `rebuild_charge` waits, no deadlock (40P01) is
 /// raised, and one evidence row and one `charge` entry are booked.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_45_record_and_rebuild_on_one_pick_never_deadlock(pool: PgPool) {
     let pick = Uuid::from_u128(0x647_0002);
     hold(&pool, pick).await;
@@ -144,7 +171,7 @@ async fn record_books(record: &mut PgConnection, pick: Uuid) {
 /// `pick_intent`, books the charge and commits while `rebuild_charge` waits; `rebuild_charge`
 /// then sees the evidence under the lock and answers `AlreadyBooked`, never `Booked`, and the
 /// pick keeps exactly one evidence row and one `charge` entry.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_45_record_books_while_rebuild_waits_already_booked(pool: PgPool) {
     let pick = Uuid::from_u128(0x647_0004);
     hold(&pool, pick).await;
@@ -164,7 +191,7 @@ async fn td_ops_45_record_books_while_rebuild_waits_already_booked(pool: PgPool)
 /// TD-OPS-45, D-4292: an attempt made while `rebuild_charge` waits on the `pick_intent` lock
 /// (as `confirm_and_pay`'s `begin_attempt` holds it) is seen under that lock; the call starts
 /// over and books on the newer attempt.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_45_a_newer_attempt_made_while_waiting_is_booked_on(pool: PgPool) {
     let pick = Uuid::from_u128(0x647_0003);
     hold(&pool, pick).await;
@@ -177,4 +204,50 @@ async fn td_ops_45_a_newer_attempt_made_while_waiting_is_booked_on(pool: PgPool)
     let answer = run.await.expect("joined").expect("rebuild");
     assert_eq!(answer, Rebuilt::Booked);
     assert_eq!(booked(&pool, pick).await, (1, Some(2), 1));
+}
+
+/// L-0629. Probe both rows in separate statements while the recovery
+/// connection remains checked out and idle between provider pages.
+async fn assert_recovery_locks_released(other: &mut PgConnection, pick: Uuid) {
+    let attempt = sqlx::query(
+        "SELECT try_no FROM payments.charge_attempt WHERE pick_id = $1 FOR UPDATE NOWAIT",
+    )
+    .bind(pick)
+    .fetch_one(&mut *other)
+    .await;
+    let intent = sqlx::query(
+        "SELECT pick_id FROM payments.pick_intent WHERE pick_id = $1 FOR UPDATE NOWAIT",
+    )
+    .bind(pick)
+    .fetch_one(other)
+    .await;
+    attempt.expect("attempt available without reusing recovery connection");
+    intent.expect("intent available without reusing recovery connection");
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn recovery_releases_locks_on_amount_conflict(pool: PgPool) {
+    let pick = Uuid::from_u128(0x647_0006);
+    hold(&pool, pick).await;
+    let mut recovery = pool.acquire().await.expect("recovery");
+    let mut other = pool.acquire().await.expect("independent connection");
+    let mut charge = listed(pick);
+    charge.amount = 7499;
+    let answer = rebuild_charge(&mut recovery, &charge, Timestamp::now()).await;
+    assert_eq!(answer.expect("conflict"), Rebuilt::Unmatched(charge.id));
+    assert_recovery_locks_released(&mut other, pick).await;
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn recovery_releases_locks_on_already_booked(pool: PgPool) {
+    let pick = Uuid::from_u128(0x647_0007);
+    hold(&pool, pick).await;
+    let mut recovery = pool.acquire().await.expect("recovery");
+    let mut other = pool.acquire().await.expect("independent connection");
+    let charge = listed(pick);
+    let first = rebuild_charge(&mut recovery, &charge, Timestamp::now()).await;
+    assert_eq!(first.expect("first"), Rebuilt::Booked);
+    let again = rebuild_charge(&mut recovery, &charge, Timestamp::now()).await;
+    assert_eq!(again.expect("replay"), Rebuilt::AlreadyBooked);
+    assert_recovery_locks_released(&mut other, pick).await;
 }

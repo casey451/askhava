@@ -1,23 +1,23 @@
 //! T718 / TD-INT-55 (D-4441, D-5553, D-6037): two-job intake, approvals and per-job state.
 //! Fake data only. Real raw reply, persisted tasks and production worker composition.
-use askhava_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
-use askhava_businesses::api::{
+use jiff::civil::date;
+use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
+use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
     set_job_types, set_towns, welcome_sent,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::Claimed;
-use askhava_intake::api::rules::NAME_ADDRESS_TEMPLATE;
-use askhava_intake::api::{
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::Claimed;
+use laftly_intake::api::rules::NAME_ADDRESS_TEMPLATE;
+use laftly_intake::api::{
     CARD_LINK_TEMPLATE, CARD_SHOWN_TEMPLATE, CARD_TIMER_KIND, CARDS_APPROVED_KIND, CardsOutKeys,
     HOW_SOON_TEMPLATE, LOOK_ASK_TEMPLATE, LOOK_DESCRIBE_TEMPLATE, NOT_COVERED_TEMPLATE,
     PHOTO_ASK_TEMPLATE, TRADE_QUESTION_TEMPLATE, restart_after_start, run_cards_approved_at,
 };
-use askhava_integration::set_app_role;
-use askhava_licensing::api::{ROC_HEADER, import_city_list, import_roc_list};
-use askhava_messaging::api::{OutboxSender, SendingNumber, run_send_due};
-use askhava_ops::api::Actor;
-use jiff::civil::date;
+use laftly_integration::set_app_role;
+use laftly_licensing::api::{ROC_HEADER, import_city_list, import_roc_list};
+use laftly_messaging::api::{OutboxSender, SendingNumber, run_send_due};
+use laftly_ops::api::Actor;
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::sync::Mutex;
@@ -34,13 +34,13 @@ const CARDS: &str = "SELECT count(*) FROM quotes.job_card WHERE job_id = $1";
 fn at(minute: i64) -> Timestamp {
     az("2026-11-02T11:00:00-07:00") + SignedDuration::from_mins(minute)
 }
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{Handled, RawReply, Reply, TextIn, receive_raw_reply};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{Handled, RawReply, Reply, TextIn, receive_raw_reply};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -51,7 +51,7 @@ fn secret() -> SecretString {
 /// Fake vault keys matching the worker fixture.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0), &key(4), &url).expect("vault")
 }
 /// A fixed Arizona instant.
@@ -123,10 +123,10 @@ async fn count(db: &mut PgConnection, sql: &'static str, id: Uuid) -> i64 {
         .await
         .expect("count")
 }
-use askhava_core::api::{
+use laftly_core::api::{
     Clock, Lease, ManualClock, Outcome, Registry, Settings as CoreSettings, WorkerId, claim,
 };
-use askhava_picks::api::ConfirmSettings;
+use laftly_picks::api::ConfirmSettings;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -143,29 +143,29 @@ const NUMBERS: &str = "+19285550100,+19285550101,+19285550102,+19285550103,+1928
 fn stand_in_pairs(storage: &Path) -> Vec<(String, String)> {
     let base = format!("file://{}", storage.display());
     let pairs = [
-        ("ASKHAVA_APP_ENV", "dev".to_owned()),
+        ("LAFTLY_APP_ENV", "dev".to_owned()),
         (
-            "ASKHAVA_DATABASE_URL",
+            "LAFTLY_DATABASE_URL",
             "postgres://fake@localhost/fake".into(),
         ),
-        ("ASKHAVA_STORAGE_BASE_URL", base),
+        ("LAFTLY_STORAGE_BASE_URL", base),
         (
-            "ASKHAVA_ID_SECRET",
+            "LAFTLY_ID_SECRET",
             "test-only-id-secret-not-a-real-key-000".into(),
         ),
         ("VAULT_KEY", format!("1:{}=", "A".repeat(43))),
         ("VAULT_INDEX_KEY", format!("1:{}BAQ=", "BAQE".repeat(10))),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000".into(),
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token".into()),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token".into()),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001".into(),
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "10".into()),
-        ("ASKHAVA_MASKED_NUMBERS", NUMBERS.into()),
+        ("LAFTLY_MASKED_POOL_SIZE", "10".into()),
+        ("LAFTLY_MASKED_NUMBERS", NUMBERS.into()),
     ];
     pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
 }
@@ -241,7 +241,7 @@ async fn setup(db: &mut PgConnection, businesses: &[(bool, (&str, &str))]) -> Ve
     for (n, (handyman, ticked)) in businesses.iter().enumerate() {
         ids.push(business(db, n, *handyman, *ticked).await);
     }
-    set_app_role(db).await.expect("SET ROLE askhava_app");
+    set_app_role(db).await.expect("SET ROLE laftly_app");
     ids
 }
 
@@ -370,6 +370,10 @@ async fn second_card(db: &mut PgConnection, her: Uuid) {
 }
 /// Run the real cards-out handler for every persisted approval event.
 async fn release(pool: &PgPool) {
+    release_with(pool, vault).await;
+}
+
+async fn release_with(pool: &PgPool, keys: fn() -> Vault) {
     let rows: Vec<(i64, Value)> =
         sqlx::query_as("SELECT id,payload FROM core.task WHERE kind=$1 ORDER BY id")
             .bind(CARDS_APPROVED_KIND)
@@ -385,7 +389,7 @@ async fn release(pool: &PgPool) {
         };
         run_cards_approved_at(
             pool.clone(),
-            Arc::new(CardsOutKeys::new(secret(), vault())),
+            Arc::new(CardsOutKeys::new(secret(), keys())),
             task,
             at(30),
         )
@@ -404,7 +408,7 @@ async fn holders(db: &mut PgConnection, job: Uuid) -> Vec<Uuid> {
     .expect("holders")
 }
 /// ALSO: request-wide steps once, bank answers and release order isolated by job.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_55_also_independent_questions_photos_and_cards(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let businesses = setup(&mut db, &[DOOR, TOILET]).await;
@@ -455,7 +459,7 @@ async fn photo_markers(db: &mut PgConnection, req: Uuid, second: Uuid) {
 }
 
 /// SPLIT: approving the first card begins the second, never an implicit second approval.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_55_split_starts_second_only_after_first_send(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     setup(&mut db, &[DOOR, TOILET]).await;
@@ -484,22 +488,22 @@ async fn approval(pool: PgPool, word: &str) {
     assert_eq!(bank(&mut db, req, &key).await, 0);
 }
 /// OK approval.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_55_ok(pool: PgPool) {
     approval(pool, "OK").await;
 }
 /// YES approval.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_55_yes(pool: PgPool) {
     approval(pool, "YES").await;
 }
 /// ENVIAR approval.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_55_enviar(pool: PgPool) {
     approval(pool, "ENVIAR").await;
 }
 /// A second trade without coverage is skipped instead of asked or approved.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_55_not_covered_second_is_skipped(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     setup(&mut db, &[DOOR]).await;
@@ -511,8 +515,65 @@ async fn td_int_55_not_covered_second_is_skipped(pool: PgPool) {
     assert!(holders(&mut db, second).await.is_empty());
     assert_eq!(texts(&mut db, her, PHOTO_ASK_TEMPLATE).await, 1);
 }
+/// INT-032: the second job takes over without waiting for an impossible first approval.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn uncovered_first_continues_second(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    setup(&mut db, &[TOILET]).await;
+    let (her, req, first, second, zip) = open(&mut db, false).await;
+    assert!(zip.contains(&NOT_COVERED_TEMPLATE));
+    assert!(zip.contains(&HOW_SOON_TEMPLATE));
+    assert!(sent(&mut db, her, "2", 3).await.contains(&Q));
+    assert!(sent(&mut db, her, "2", 4).await.contains(&Q));
+    let key = format!("bank.{}.fixture", second.simple());
+    assert_eq!(bank(&mut db, req, &key).await, 1);
+    assert_eq!(bank(&mut db, req, "bank.what").await, 0);
+    assert!(holders(&mut db, first).await.is_empty());
+}
+/// INT-032: a category switched off between ALSO and ZIP must not absorb a live job.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn disabled_first_continues_second(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    setup(&mut db, &[DOOR, TOILET]).await;
+    let her = contact(&mut db, 171).await;
+    sent(&mut db, her, TWO, 0).await;
+    let req = request(&mut db, her).await;
+    sent(&mut db, her, "ALSO", 1).await;
+    let second = linked(&mut db, req, "job.plumbing_repair.none").await;
+    sqlx::query("RESET ROLE")
+        .execute(&mut *db)
+        .await
+        .expect("owner role");
+    let owner = Actor::Owner(Uuid::from_u128(0x0e1));
+    laftly_catalog::api::set_category_enabled(&mut db, "handyman", false, owner)
+        .await
+        .expect("off");
+    set_app_role(&mut db).await.expect("app role");
+    let zip = sent(&mut db, her, "86403", 2).await;
+    assert!(zip.contains(&NOT_COVERED_TEMPLATE));
+    assert!(zip.contains(&HOW_SOON_TEMPLATE));
+    assert!(sent(&mut db, her, "2", 3).await.contains(&Q));
+    second_card_after_refusal(&mut db, her).await;
+    assert_eq!(texts(&mut db, her, NAME_ADDRESS_TEMPLATE).await, 1);
+    let card = laftly_intake::api::pending_card(&mut db, second)
+        .await
+        .expect("second job")
+        .expect("shown");
+    assert!(card.contains("Toilet") && !card.contains("Door repair"));
+    sent(&mut db, her, "SEND", 20).await;
+    release(&pool).await;
+    assert_eq!(holders(&mut db, second).await.len(), 1);
+}
+
+async fn second_card_after_refusal(db: &mut PgConnection, her: Uuid) {
+    let steps = ["2", "5", "1", "1", "the tank keeps filling", "no", ADDRESS];
+    for (minute, words) in (4..).zip(steps) {
+        sent(db, her, words, minute).await;
+    }
+}
+
 /// START re-asks the open question without recording a bank answer for the second job.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_55_start_reasks_the_second_job(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     setup(&mut db, &[DOOR, TOILET]).await;
@@ -540,7 +601,7 @@ async fn timer(db: &mut PgConnection, first: Uuid, watch: bool) -> (i64, Value) 
         .bind(CARD_TIMER_KIND).bind(first.to_string()).bind(watch).fetch_one(db).await.expect("timer")
 }
 /// A night approval uses the real registered handler; replay cannot duplicate the second question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_55_timer_continuation_held_and_idempotent(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     setup(&mut db, &[DOOR, TOILET]).await;
@@ -563,10 +624,10 @@ async fn td_int_55_timer_continuation_held_and_idempotent(pool: PgPool) {
         .bind(her).bind(Q).fetch_one(&mut *db).await.expect("nonexempt");
     assert_eq!(nonexempt, before_nonexempt + 1);
     assert_eq!(
-        askhava_messaging::api::send_window(&mut db, &vault(), her, at(600))
+        laftly_messaging::api::send_window(&mut db, &vault(), her, at(600))
             .await
             .expect("window"),
-        askhava_messaging::api::SendWindow::Hold {
+        laftly_messaging::api::SendWindow::Hold {
             until: az("2026-11-03T08:00:00-07:00")
         }
     );
@@ -675,7 +736,7 @@ async fn deliver(pool: &PgPool, carrier: &Carrier, now: Timestamp) {
         .expect("send due");
 }
 /// Emergency choice: step 11 advances directly, not through a regular card review.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_55_emergency_address_advances_to_second(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     setup(&mut db, &[DOOR, TOILET]).await;
@@ -740,7 +801,7 @@ async fn marker(db: &mut PgConnection, req: Uuid, key: &str) -> i64 {
 }
 /// INT-044, INT-045 (D-6037, D-6605): two jobs of the same design trade each get their own photo,
 /// look and describe steps, the second only after the first job's card is approved.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_55_same_design_trade_jobs_each_get_their_steps(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     setup(&mut db, &[DOOR, TOILET]).await;
@@ -807,12 +868,12 @@ async fn run_pictures(kit: &fixture::Kit, minute: i64) {
     for (id, payload) in fixture::due(kit, minute).await {
         let task = Claimed {
             id,
-            kind: askhava_intake::api::PICTURE_TEXT_KIND.to_owned(),
+            kind: laftly_intake::api::PICTURE_TEXT_KIND.to_owned(),
             payload,
             attempts: 1,
         };
         let keys = Arc::clone(&kit.keys);
-        askhava_intake::api::run_picture_text_at(kit.pool.clone(), keys, task, fixture::at(minute))
+        laftly_intake::api::run_picture_text_at(kit.pool.clone(), keys, task, fixture::at(minute))
             .await
             .expect("picture task");
     }
@@ -827,7 +888,7 @@ async fn route_texts(kit: &fixture::Kit, words: &[&str], minute: i64) {
 }
 /// INT-044 (D-6605): a carrier picture sent at the second job's photo step is stored on the
 /// second job, never the first (`intake.conversation.job_id`).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_55_second_job_picture_binds_to_the_second_job(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("db").detach();
     setup(&mut conn, &[DOOR, TOILET]).await;
@@ -866,4 +927,51 @@ async fn td_int_55_second_job_picture_binds_to_the_second_job(pool: PgPool) {
         .expect("photos");
     assert_eq!(jobs, [second], "stored on job two");
     assert_ne!(first, second);
+}
+
+#[path = "intake_order_second_job/no_quotes.rs"]
+mod no_quotes;
+
+/// TD-CON-11: the raw SMS reply repeats the question once, with the disclosure
+/// in front. It leaves the ZIP open and the next answer does not repeat the line.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn who_is_this_precedes_the_open_question(pool: PgPool) {
+    use laftly_intake::api::{ZIP_QUESTION_TEMPLATE, disclosure};
+    use laftly_messaging::api::Language;
+    let mut db = pool.acquire().await.expect("connection");
+    setup(&mut db, &[DOOR, DOOR]).await;
+    let her = contact(&mut db, 178).await;
+    let first = sent(&mut db, her, "my front door is sticking badly", 0).await;
+    assert!(first.contains(&ZIP_QUESTION_TEMPLATE));
+    let line = disclosure(Language::En, false).expect("disclosure");
+    let again = sent(&mut db, her, "Who is this?", 1).await;
+    assert_eq!(again, [ZIP_QUESTION_TEMPLATE]);
+    let texts: Vec<String> = sqlx::query_scalar(
+        "SELECT body FROM messaging.outbox WHERE recipient_id=$1 AND template_id=$2",
+    )
+    .bind(her)
+    .bind(ZIP_QUESTION_TEMPLATE)
+    .fetch_all(&mut *db)
+    .await
+    .expect("ZIP texts");
+    assert_eq!(texts.len(), 2);
+    let zip = texts
+        .iter()
+        .find(|s| !s.starts_with(&line))
+        .expect("original question");
+    assert!(texts.contains(&format!("{line}\n{zip}")));
+    assert!(
+        sent(&mut db, her, "86403", 2)
+            .await
+            .contains(&HOW_SOON_TEMPLATE)
+    );
+    assert_eq!(
+        count(
+            &mut db,
+            "SELECT count(*) FROM messaging.outbox WHERE recipient_id=$1 AND template_id='consent'",
+            her
+        )
+        .await,
+        1
+    );
 }

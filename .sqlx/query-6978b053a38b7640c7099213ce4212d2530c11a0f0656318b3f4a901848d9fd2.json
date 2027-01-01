@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE intake.web_chat_session SET key_digest = NULL, browser_digest = NULL WHERE id IN (SELECT s.id FROM intake.web_chat_session s WHERE s.started_at < $1::timestamptz - interval '7 days' AND (s.key_digest IS NOT NULL OR s.browser_digest IS NOT NULL) LIMIT $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6978b053a38b7640c7099213ce4212d2530c11a0f0656318b3f4a901848d9fd2"
+}

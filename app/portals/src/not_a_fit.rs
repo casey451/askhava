@@ -1,26 +1,20 @@
-//! "Not a fit for us" on the business job page (T479; PICK-057, OPS-039, A11Y-007, A11Y-009,
-//! D-3753, D-3883).
+//! "Not a fit for us" on the business's job page: one tap per reason.
 //!
-//! Every job card page offers the business one tap per reason: not my trade, not my town, too big
-//! or too small, and other ([`NotAFitChoice`], shown by `business_actions::job_details_page_choice`
-//! as one form whose four buttons each send their reason). The `POST` goes to
-//! [`NOT_A_FIT_ROUTE`] (`{object}` the job, `{token}` the card's Quote link token, so the door
-//! probe can fill it; T306 serves it, checks the link and passes the proven business and job).
-//! [`answer_not_a_fit`] stores the answer through `ops::api::record_not_a_fit` under the job's
-//! trade from `quotes::api::job_trade`, only for a business that holds a card for the job, and
-//! changes nothing else: no routing, no fee. A second answer by the same business for the same job
-//! adds nothing. [`not_a_fit_page`] renders `not_a_fit.html`: the thanks, the "already told us"
-//! line, or a refused submit's error with the four reasons again. IDs and codes only.
+//! The answers tell the owner why jobs get no quote.
+//! Never break: an answer changes nothing else, neither which jobs the business is sent nor what it
+//! pays. Only a business that was sent the job can answer, and a second answer adds nothing. The
+//! server checks the link and passes in the business and job.
+//! Requirements: PICK-057, OPS-039, A11Y-007, A11Y-009.
 
 use askama::Template;
-use askhava_ops::api::{NotAFit, NotAFitReason, record_not_a_fit};
-use askhava_quotes::api::job_trade;
 use jiff::Timestamp;
+use laftly_ops::api::{NotAFit, NotAFitReason, record_not_a_fit};
+use laftly_quotes::api::job_trade;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
-/// PICK-057, D-3883: the answer's `POST` route; `{object}` is the job's ID and `{token}` the
-/// card's Quote link token. T306 serves it.
+/// Where the answer posts: `{object}` is the job's ID and `{token}` the card's Quote link token
+/// (PICK-057).
 pub const NOT_A_FIT_ROUTE: &str = "/b/not-a-fit/{object}/{token}";
 
 /// The form field holding the reason code.

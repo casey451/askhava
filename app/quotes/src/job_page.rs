@@ -1,38 +1,30 @@
-//! The business job page's data: one page per job, opened from a card's Quote link (BIZ-038),
-//! holding the approved card, every intake answer, the details the homeowner adds later
-//! (JOB-010) and the number of businesses sent and quotes so far (CARD-019, CARD-023, D-434).
+//! Gathers what a business sees on the page of one job.
 //!
-//! This module supplies the data only; the portals route renders it (T148's business actions
-//! page, D-491). The card's screened photos and any concept image travel inside the approved
-//! [`JobCard`]; T212's [`JobPage::with_design`] adds the design category's project file (gated)
-//! and may name which card image is the concept image, so the page shows the photos, the project
-//! file and the concept image with its INT-046 label apart (INT-045, INT-046, D-491). Fail-safe:
-//! [`job_page`] itself names the concept image when the card carries `build_card`'s
-//! "Example picture:" line (the concept ID is the card's last image), so a caller that never
-//! calls `with_design` still gets the concept image labeled, never as her photo (D-2874).
+//! The approved card, every answer, what the homeowner added later, and how many businesses and
+//! quotes there are. The card has no place for a contact detail, and every answer passes the same
+//! final check as the card, so a phone typed into an answer is cut before a business sees it. A
+//! picture made by AI is always named as one, never shown as the homeowner's photo.
 //!
-//! No homeowner contact detail is on the page: the card has no slot for one (CARD-005, PRIV-006),
-//! and every answer and later detail passes the same final gate as the card (CARD-008, CARD-010),
-//! so a phone or address she typed is cut before a business sees it. Her contact reaches only the
-//! business she picks, through `picks` and `portals` after the PICK-022 share, never this page.
-//! T479: [`job_trade`] gives the trade a card holder's "Not a fit for us" answer is counted under
-//! (PICK-057); the answer itself is stored by `ops` and changes nothing here.
+//! Requirements: BIZ-038, CARD-005, CARD-008, CARD-010, CARD-019, CARD-023, INT-045, INT-046,
+//! JOB-010, PICK-022, PICK-057, PRIV-006.
 
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
-use askhava_privacy::api::CONCEPT_LABEL;
+use laftly_privacy::api::CONCEPT_LABEL;
 
 use crate::cards::JobCard;
 use crate::gate::final_gate;
 use crate::models::{self, QuotesError};
 
-/// What the caller brings to a job page: the card she approved (INT-041), every intake answer as
-/// (question, answer) wording and her later details (JOB-010), all already scrubbed. Its `Debug`
-/// hides the answers and details, so a log never holds her words (R6).
+/// What the caller brings to a job page, all of it already scrubbed.
+///
+/// Its `Debug` hides the answers and details, so a log never holds the homeowner's words
+/// (INT-041, JOB-010).
 #[derive(Clone)]
 pub struct PageParts {
-    /// The card she approved, as businesses received it (INT-041, D-434).
+    /// The card she approved, as businesses received it (INT-041).
     pub card: JobCard,
     /// Every intake answer, card-field or not, as (question label, answer) wording (CARD-023).
     /// The caller leaves out the contact questions (her name, street address and any on-site
@@ -52,13 +44,23 @@ impl std::fmt::Debug for PageParts {
     }
 }
 
-/// One business job page (CARD-023). Its fields are private and [`job_page`] is the only way to
-/// make one, so every answer and later detail has passed the final gate (CARD-008).
+/// One business's page of a job (CARD-023).
+///
+/// Its fields are private and [`job_page`] is the only way to make one, so every answer and later
+/// detail has passed the final gate (CARD-008).
+///
+/// The homeowner's contact is never here. It reaches only the business that was picked, and only
+/// after payment, through `picks` and `portals` (PICK-022).
+///
+/// The photos, the project file and the AI's example picture are kept apart. [`job_page`] itself
+/// finds the example picture when the card says it has one, so a caller that forgets
+/// [`JobPage::with_design`] still can't show it as the homeowner's own photo (INT-045, INT-046).
 #[derive(Clone, PartialEq, Eq)]
 pub struct JobPage {
     card: JobCard,
     answers: Vec<(String, String)>,
     later: Vec<String>,
+    later_photos: Vec<Uuid>,
     sent: u32,
     quoted: u32,
     project_file: Option<String>,
@@ -111,8 +113,15 @@ impl JobPage {
     #[must_use]
     pub fn photos(&self) -> Vec<Uuid> {
         let concept = self.concept;
-        let photos = self.card.photos().iter().copied();
+        let photos = self.card.photos().iter().chain(&self.later_photos).copied();
         photos.filter(|id| Some(*id) != concept).collect()
+    }
+
+    /// JOB-010: attach separately confirmed additions without changing the approved card.
+    #[must_use]
+    pub fn with_later_photos(mut self, photos: Vec<Uuid>) -> Self {
+        self.later_photos = photos;
+        self
     }
 
     /// The project file of a design category, through the final gate (INT-045).
@@ -140,7 +149,7 @@ impl JobPage {
     }
 }
 
-/// CARD-023, CARD-019, D-434: `job`'s page for `business`, or none when the business holds no card
+/// CARD-023, CARD-019: `job`'s page for `business`, or none when the business holds no card
 /// for the job (the page opens only from its own card's Quote link). The answers and later details
 /// pass [`final_gate`] (CARD-008, CARD-010); the counts are read now, so the page shows the current
 /// number sent and quotes so far.
@@ -165,6 +174,7 @@ pub async fn job_page(
     Ok(Some(JobPage {
         card: parts.card.clone(),
         answers,
+        later_photos: Vec::new(),
         later: parts.later.iter().map(|d| final_gate(d)).collect(),
         sent: counts.sent,
         quoted: counts.quoted,
@@ -173,7 +183,7 @@ pub async fn job_page(
     }))
 }
 
-/// PICK-057, OPS-039, D-3920: the trade of `job` (its first sent card's category, as
+/// PICK-057, OPS-039: the trade of `job` (its first sent card's category, as
 /// `scorecard_inputs::jobs_by_trade` counts it) for `business`'s "Not a fit for us" answer, or
 /// none when the business holds no card for the job, so only a business sent the card can answer.
 ///
@@ -193,10 +203,10 @@ pub async fn job_trade(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| QuotesError::Database)
+    .map_err(database_failure(QuotesError::Database))
 }
 
-/// INT-046, D-2874: the card's concept image, read from the card itself: when the card's last
+/// INT-046: the card's concept image, read from the card itself: when the card's last
 /// line is `build_card`'s "Example picture: <label>" line (written last, CARD-007), its concept
 /// ID is the card's last image.
 fn card_concept(card: &JobCard) -> Option<Uuid> {

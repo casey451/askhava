@@ -45,6 +45,6 @@ CREATE TABLE ai.reading (
 );
 CREATE INDEX reading_at_idx ON ai.reading (at);
 
-GRANT SELECT, INSERT ON ai.provider_terms, ai.privacy_policy_version, ai.switch_history, ai.reading TO askhava_app;
+GRANT SELECT, INSERT ON ai.provider_terms, ai.privacy_policy_version, ai.switch_history, ai.reading TO laftly_app;
 REVOKE UPDATE, DELETE, TRUNCATE ON ai.provider_terms, ai.privacy_policy_version, ai.switch_history, ai.reading
-  FROM askhava_app;
+  FROM laftly_app;

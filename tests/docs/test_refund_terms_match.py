@@ -143,9 +143,10 @@ def default_tier(type_name: str) -> int:
 
 
 def visit_dollars(accepted: bool) -> list[int]:
-    """The dollar arms `VisitTier::from_dollars` accepts (`Ok`) or refuses (`Err`)."""
+    """The fees in dollars of the tiers `VisitTier::from_dollars` accepts (`Ok`) or refuses (`Err`)."""
     body = find(r"fn from_dollars\(.*?\n    \}", read(PAY), re.S).group(0)
-    return [int(d) for d in re.findall(r"(\d+) => " + ("Ok" if accepted else "Err"), body)]
+    arms = re.findall(r"^\s*(.+) => " + ("Ok" if accepted else "Err"), body, re.M)
+    return [tier_cents()[name] // 100 for arm in arms for name in re.findall(r"Tier::(\w+)", arm)]
 
 
 def tier_for_basis(cents: int) -> str:
@@ -382,10 +383,17 @@ def code_lines(text: str) -> list[str]:
     return kept
 
 
+def adapter_files() -> list[Path]:
+    """The Stripe adapter and its production modules in a stable order."""
+    root = ROOT / "app/adapters/src/payments"
+    parts = sorted(p for p in root.rglob("*.rs") if "tests" not in p.relative_to(root).parts and p.name != "tests.rs")
+    return [root.with_suffix(".rs"), *parts]
+
+
 def code_files() -> list[Path]:
     files = [p for crate in ("payments", "picks") for p in (ROOT / "app" / crate / "src").rglob("*.rs")
              if "tests" not in p.relative_to(ROOT / "app" / crate / "src").parts]
-    return [*files, ROOT / "app/adapters/src/payments.rs"]
+    return [*files, *adapter_files()]
 
 
 def code_partial_hits(text: str) -> list[str]:
@@ -435,15 +443,16 @@ def refund_forms(text: str) -> list[str]:
     return forms
 
 
+ADAPTER = "\n".join(p.read_text(encoding="utf-8") for p in adapter_files())
 AMOUNT = '[("payment_intent", payment_intent), ("amount", amount)]'
 
 
 @pytest.mark.parametrize(("text", "full"), [
-    (read("app/adapters/src/payments.rs"), True),
+    (ADAPTER, True),
     (f'let form = {AMOUNT};\nself.post("refunds", &form, k)', False),
     (f'self.post("refunds", &{AMOUNT}, idempotency).await', False),
     (f'let params = {AMOUNT};\nlet created: Created = self.post("refunds", &params, k).await?;', False),
-    (read("app/adapters/src/payments.rs") + f'\nself.post("refunds", &{AMOUNT}, k).await', False)],
+    (ADAPTER + f'\nself.post("refunds", &{AMOUNT}, k).await', False)],
     ids=["adapter-as-is", "named-form-amount", "inline-amount", "params-amount", "third-post-amount"])
 def test_refund_posts_send_only_the_payment_intent(text: str, full: bool) -> None:
     """TD-FEE-19, REC-007, FEE-026, D-4258 (5): every refund post, however its form is written, sends

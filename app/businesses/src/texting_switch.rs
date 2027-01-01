@@ -1,31 +1,34 @@
-//! The texting switches as the layers above `messaging`'s callers read them (T526, T725; TXT-035,
-//! BIZ-036, WEB-017, WEB-024, CON-005, D-3881, D-3882, D-4709).
+//! Tells other crates whether texting is really on, for businesses and for homeowners.
 //!
-//! `site` may not call `messaging` (`kit/layers.json`), so its pages ask here. Both answers fail
-//! closed. Business texting counts as on only while the stored switch (`messaging.mode_state`,
-//! `messaging::api::load_lines`) is on and the business line's own sending number
-//! (`ASKHAVA_BUSINESS_NUMBER`) is configured. The home page's texting number
-//! ([`homeowner_texting_number`]) is answered only from the Gate C launch instant
-//! (`ASKHAVA_LAUNCH_DATE`) on, while the homeowner line has an open sender (switch on, number
-//! configured, not paused). The switch off, no number, no date or a failed read is off (the
-//! caller logs the read error), so a page never offers a channel nothing can send on.
+//! `site` can't call `messaging`, so its pages ask here. Business texting is on only
+//! when the stored switch is on and a number is set. [`homeowner_texting_number`] also
+//! needs the launch date to have come, and the homeowner line to be neither off nor
+//! paused.
+//!
+//! A missing number, a missing date or a failed read counts as off, so a page never
+//! offers a channel that can't send.
+//!
+//! Requirements: BIZ-036, CON-005, TXT-035, WEB-017, WEB-024.
 
-use askhava_messaging::api::{ModeStateError, SendingNumber, load_lines};
 use jiff::Timestamp;
+use laftly_messaging::api::{ModeStateError, SendingNumber, load_lines};
 use sqlx::PgConnection;
 
-/// TXT-035, BIZ-036, WEB-024, D-3881: whether business texting is on: the stored switch is on
+/// TXT-035, BIZ-036, WEB-024: whether business texting is on: the stored switch is on
 /// and `business_number` is configured. The switch off, no number or a failed read is `false`.
 pub async fn business_texting_on(
     db: &mut PgConnection,
     business_number: Option<SendingNumber>,
 ) -> bool {
+    if business_number.is_none() {
+        return false;
+    }
     load_lines(db, (None, business_number))
         .await
         .is_ok_and(|lines| lines.business.texting_on && lines.business.number.is_some())
 }
 
-/// WEB-017, CON-005, D-4709, D-5279: the homeowner texting number the home page shows, as
+/// WEB-017, CON-005: the homeowner texting number the home page shows, as
 /// configured (`+1` and ten digits): `Some` only when `launch` (the Gate C instant) is set and not
 /// after `now`, and the homeowner line's `sender()` is open (switch on, `number` configured, not
 /// paused). No date, a later date, no number, the switch off or a paused number is `None`; no

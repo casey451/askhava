@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH k AS (SELECT e.id, e.index_version AS v, e.digest AS d FROM messaging.optout_event e UNION ALL SELECT l.event_id, l.index_version, l.digest FROM messaging.optout_event_digest l) INSERT INTO messaging.optout_event_digest (event_id, index_version, digest) SELECT DISTINCT k.id, $1::smallint, $2::bytea FROM k WHERE k.v = $3 AND k.d = $4 AND NOT EXISTS (SELECT 1 FROM k a WHERE a.id = k.id AND a.v = $1) ON CONFLICT (event_id, index_version) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int2",
+        "Bytea",
+        "Int2",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bf53ddf4e4a2e0e740d370539b5f625643da41271109899729c997d751864492"
+}

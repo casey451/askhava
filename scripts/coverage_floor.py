@@ -6,7 +6,8 @@ cannot judge a measurement differently (D-1440; tests/test_prehandin.py keeps th
   python3 scripts/coverage_floor.py compare REPORT [--only PREFIX ...] [--base REF]
       REPORT is `cargo llvm-cov --branch --json --summary-only` output. Every floor in
       tests/coverage_floor.json is compared with it (branch coverage; a part with no branches yet by its
-      lines), and a floor lowered or removed against REF (default origin/main) without a docs/decisions.md
+      lines). A Rust file must meet its floor both alone and with its production submodules. A
+      floor lowered or removed against REF (default origin/main) without a docs/decisions.md
       entry is refused. With --only (the gate's per-crate run) only those floors are judged and the workspace
       total is not, because a run over some crates has no workspace total and measures other floored parts
       only in part. A missing measurement is red, never a pass (D-1759, T264): a report with no files or zero
@@ -39,7 +40,7 @@ from typing import Any
 
 FLOOR_FILE = "tests/coverage_floor.json"
 # `Ci`'s --exclude list: the two trybuild drivers, whose .stderr files are tied to the stable rustc (D-488).
-EXCLUDED = ("askhava-security", "askhava-recovery-tests")
+EXCLUDED = ("laftly-security", "laftly-recovery-tests")
 SECTIONS = ("dependencies", "dev-dependencies", "build-dependencies")
 SLACK = 0.005  # rounding slack: a part 0.005 points under its floor still passes, as in Ci since D-694
 
@@ -58,17 +59,26 @@ def add(parts: dict[str, Any], key: str, summary: dict[str, Any]) -> None:
         slot[kind]["covered"] += summary[kind]["covered"]
 
 
-def measured(data: dict[str, Any], floors: dict[str, Any], root: str) -> tuple[dict[str, Any], dict[str, Any]]:
-    """The report's files summed per crate folder (`app/<crate>`) and per floored prefix."""
+def measured(data: dict[str, Any], floors: dict[str, Any], root: str) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """Counts per crate, per original floor and per split Rust module including its parent."""
     crates: dict[str, Any] = {}
     floored: dict[str, Any] = {}
+    modules = {p[:-3] + "/": p for p in floors["floors"] if p.endswith(".rs")}
+    children: dict[str, Any] = {}
     for f in data["files"]:
         rel = f["filename"].removeprefix(root)
         add(crates, "/".join(rel.split("/")[:2]), f["summary"])
         for prefix in floors["floors"]:
-            if rel.startswith(prefix):
+            if rel == prefix or (prefix.endswith("/") and rel.startswith(prefix)):
                 add(floored, prefix, f["summary"])
-    return crates, floored
+        if rel.endswith(".rs") and not rel.endswith("/tests.rs") and "/tests/" not in rel:
+            for folder, parent in modules.items():
+                if rel.startswith(folder):
+                    add(children, parent, f["summary"])
+    for parent in children:
+        if parent in floored:
+            add(children, parent, floored[parent])
+    return crates, floored, children
 
 
 def judge(floors: dict[str, Any], data: dict[str, Any], root: str, only: list[str] | None = None) -> list[str]:
@@ -78,7 +88,7 @@ def judge(floors: dict[str, Any], data: dict[str, Any], root: str, only: list[st
     `only` selects) but which the report leaves unmeasured or measures with zero lines. A floor with no file
     on disk is left to `future` (FEE-034, PRIV-022, LIC-033).
     """
-    crates, floored = measured(data, floors, root)
+    crates, floored, modules = measured(data, floors, root)
     failures = []
     for name, part in sorted(crates.items()):
         print(f"{name}: {percent(part)}")
@@ -100,6 +110,11 @@ def judge(floors: dict[str, Any], data: dict[str, Any], root: str, only: list[st
             failures.append(f"{prefix} is not measured by the report (no lines under {root}{prefix})")
         elif got is not None and got + SLACK < floor:
             failures.append(f"{prefix} {got:.2f} is below the floor {floor}")
+        elif got is not None and prefix in modules:
+            combined = percent(modules[prefix])
+            print(f"{prefix} including submodules: {combined} (floor {floor})")
+            if combined is not None and combined + SLACK < floor:
+                failures.append(f"{prefix} including submodules {combined:.2f} is below the floor {floor}")
     return failures
 
 

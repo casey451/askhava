@@ -1,29 +1,21 @@
-//! The stored owner-portal "Spanish conversations" switch and the records it rests on (TXT-039,
-//! TXT-043; D-427, D-490, D-3753, D-3844, T480).
+//! Stores the owner's switch for Spanish conversations, and what it needs before it can be on.
 //!
-//! `messaging.spanish_switch` is append-only: each change is a new row and the newest is in force;
-//! no row reads off, the launch state (TXT-039). [`spanish_switch`] gives the stored
-//! [`SpanishSwitch`]: an "on" row reads on only while its recorded professional review still
-//! covers every Spanish template at its current version, so a template added or changed after the
-//! review turns Spanish conversations off until a new review is recorded (D-427). A template's
-//! version is the lowercase hex SHA256 of its Spanish text from `Registry::template(id,
-//! Language::Es)` ([`template_version`], D-3844): a changed Spanish text is a new version.
-//! [`turn_spanish_on`] stores an "on" row only when [`SpanishRecords`] hold the review's date, its
-//! reviewer and versions covering every Spanish template, the campaign note's date and reference
-//! and a non-empty Spanish sample (TXT-043); otherwise it stores nothing and answers
-//! [`SpanishChange::Refused`] naming each [`Missing`] item. [`turn_spanish_off`] always succeeds.
-//! Each stored change writes one `ops` audit row in the same transaction holding the owner's ID,
-//! the row's ID and the from and to states only, never the reviewer, reference or sample
-//! (PRIV-028). The inbound text route and its retry (`server`) read the switch per message; the
-//! owner portal (`portals`) asks for the SEC-043 fresh factor before either change.
+//! [`turn_spanish_on`] needs a professional review that covers every Spanish template as it reads
+//! today, a note from the texting campaign and a sample. Without them it stores nothing and says
+//! what is [`Missing`]. If a template changes later, its [`template_version`] no longer matches and
+//! the switch reads off until a new review is recorded.
+//! Rows are only ever added, and the newest counts; with none, Spanish is off. The audit row holds
+//! IDs and states, never the reviewer or the sample.
+//! Requirements: PRIV-028, SEC-043, TXT-039, TXT-043.
 
 use std::collections::BTreeMap;
 
-use askhava_core::api::sha256_hex;
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
+use laftly_core::api::sha256_hex;
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
@@ -46,7 +38,7 @@ pub enum SpanishSwitchError {
     Ops,
 }
 
-/// What the owner records to turn Spanish conversations on (TXT-039, TXT-043, D-427).
+/// What the owner records to turn Spanish conversations on (TXT-039, TXT-043).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SpanishRecords {
     /// The date of the paid professional translation review.
@@ -70,7 +62,7 @@ pub enum Missing {
     ReviewDate,
     /// No reviewer, or one over 200 characters (TXT-039).
     Reviewer,
-    /// The review misses a Spanish template or names an older version of one (TXT-039, D-427).
+    /// The review misses a Spanish template or names an older version of one (TXT-039).
     ReviewedTemplates,
     /// No campaign note date (TXT-043).
     NoteDate,
@@ -139,14 +131,14 @@ impl SpanishSwitch {
     }
 }
 
-/// D-3844: a Spanish template's version, the lowercase hex SHA256 of its Spanish text
-/// (`core::api::sha256_hex`, T971).
+/// A Spanish template's version, the lowercase hex SHA256 of its Spanish text
+/// (`core::api::sha256_hex`).
 #[must_use]
 pub fn template_version(text: &str) -> String {
     sha256_hex(text)
 }
 
-/// TXT-039, D-3844: every Spanish template ID in the embedded registry with its current version.
+/// TXT-039: every Spanish template ID in the embedded registry with its current version.
 ///
 /// # Errors
 ///
@@ -164,9 +156,15 @@ pub fn spanish_template_versions() -> Result<BTreeMap<String, String>, SpanishSw
         .collect())
 }
 
-/// D-427: whether `reviewed` names every template of `current` at its current version.
+/// Whether `reviewed` names every template of `current` at its current version.
 fn covers(reviewed: &BTreeMap<String, String>, current: &BTreeMap<String, String>) -> bool {
     current.iter().all(|(id, v)| reviewed.get(id) == Some(v))
+}
+
+/// TXT-039: whether `reviewed` names exactly the templates of `current`, each at its current
+/// version and nothing else, so a stored review is never larger than the registry.
+fn names_exactly(reviewed: &BTreeMap<String, String>, current: &BTreeMap<String, String>) -> bool {
+    reviewed.len() == current.len() && covers(reviewed, current)
 }
 
 /// Whether `text`, trimmed, is 1 to `max` characters.
@@ -174,7 +172,7 @@ fn within(text: &str, max: usize) -> bool {
     (1..=max).contains(&text.trim().chars().count())
 }
 
-/// TXT-039, TXT-043, D-427: what `records` lack against the `current` template versions, in
+/// TXT-039, TXT-043: what `records` lack against the `current` template versions, in
 /// [`Missing`]'s order; empty when a turn-on may be stored.
 #[must_use]
 pub fn missing(records: &SpanishRecords, current: &BTreeMap<String, String>) -> Vec<Missing> {
@@ -183,7 +181,7 @@ pub fn missing(records: &SpanishRecords, current: &BTreeMap<String, String>) -> 
         (Missing::Reviewer, within(&records.reviewer, 200)),
         (
             Missing::ReviewedTemplates,
-            covers(&records.reviewed, current),
+            names_exactly(&records.reviewed, current),
         ),
         (Missing::NoteDate, records.note_on.is_some()),
         (Missing::NoteReference, within(&records.note_reference, 200)),
@@ -206,7 +204,7 @@ async fn latest(
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| SpanishSwitchError::Database)?;
+    .map_err(database_failure(SpanishSwitchError::Database))?;
     let Some(row) = row.filter(|r| r.is_on) else {
         return Ok(None);
     };
@@ -232,7 +230,7 @@ async fn latest(
     }
 }
 
-/// TXT-039, D-427: the stored switch; off with no row, after an "off" row, or when the stored
+/// TXT-039: the stored switch; off with no row, after an "off" row, or when the stored
 /// review no longer covers every Spanish template at its current version.
 ///
 /// # Errors
@@ -248,7 +246,7 @@ pub async fn spanish_switch(conn: &mut PgConnection) -> Result<SpanishSwitch, Sp
     })
 }
 
-/// TXT-039, TXT-043, D-427: turns Spanish conversations on for `owner` at `now`, storing
+/// TXT-039, TXT-043: turns Spanish conversations on for `owner` at `now`, storing
 /// `records`, only when [`missing`] finds nothing against the current template versions;
 /// otherwise stores nothing and names each missing item. Already on: a new row records the newer
 /// review.
@@ -293,14 +291,14 @@ async fn store(
     let mut tx = conn
         .begin()
         .await
-        .map_err(|_| SpanishSwitchError::Database)?;
+        .map_err(database_failure(SpanishSwitchError::Database))?;
     sqlx::query_scalar!(
         r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(
              hashtextextended('messaging.spanish_switch', 480))) AS lock"#
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| SpanishSwitchError::Database)?;
+    .map_err(database_failure(SpanishSwitchError::Database))?;
     let was_on = latest(&mut tx).await?.is_some();
     if !was_on && records.is_none() {
         return Ok(SpanishChange::Unchanged);
@@ -320,7 +318,7 @@ async fn store(
         .map_err(|_| SpanishSwitchError::Ops)?;
     tx.commit()
         .await
-        .map_err(|_| SpanishSwitchError::Database)?;
+        .map_err(database_failure(SpanishSwitchError::Database))?;
     Ok(SpanishChange::Changed)
 }
 
@@ -354,5 +352,50 @@ async fn insert(
     )
     .fetch_one(tx)
     .await
-    .map_err(|_| SpanishSwitchError::Database)
+    .map_err(database_failure(SpanishSwitchError::Database))
+}
+
+#[cfg(test)]
+mod tests {
+    //! TXT-039: a turn-on's reviewed map names exactly the current Spanish templates.
+
+    use std::collections::BTreeMap;
+
+    use jiff::civil::date;
+
+    use super::{Missing, SpanishRecords, missing};
+
+    /// Complete fake records whose review names `reviewed`.
+    fn records(reviewed: BTreeMap<String, String>) -> SpanishRecords {
+        SpanishRecords {
+            reviewed_on: Some(date(2026, 1, 5)),
+            reviewer: "Fake Reviewer".to_owned(),
+            reviewed,
+            note_on: Some(date(2026, 1, 6)),
+            note_reference: "fake-note-1".to_owned(),
+            sample: "Hola, esto es una muestra.".to_owned(),
+        }
+    }
+
+    #[test]
+    fn l2317_extra_reviewed_entries_are_refused() {
+        let current: BTreeMap<String, String> = [("t_a", "v1"), ("t_b", "v2")]
+            .into_iter()
+            .map(|(k, v)| (k.to_owned(), v.to_owned()))
+            .collect();
+        assert!(missing(&records(current.clone()), &current).is_empty());
+
+        let mut extra = current.clone();
+        extra.extend((0..1000).map(|n| (format!("extra_{n}"), "x".to_owned())));
+        let refused = vec![Missing::ReviewedTemplates];
+        assert_eq!(missing(&records(extra), &current), refused);
+
+        let mut stale = current.clone();
+        stale.insert("t_a".to_owned(), "old".to_owned());
+        assert_eq!(missing(&records(stale), &current), refused);
+
+        let mut short = current.clone();
+        short.remove("t_b");
+        assert_eq!(missing(&records(short), &current), refused);
+    }
 }

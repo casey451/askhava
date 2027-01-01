@@ -1,20 +1,20 @@
-//! The sender-directory steps of a "LINK <PIN>" reply (CALL-011, CALL-012; D-492, D-3079, T391).
+//! Handles the two directory steps of a business's "LINK <PIN>" text.
 //!
-//! [`sender_line`] answers which linked phone wrote, its business and its line ID (the
-//! `businesses.staff_phone` ID), so `calls::api::link_reply` can check the reply came from the
-//! business's main phone. [`sender_put_pending`] files a blocked phone's already-keyed `sender-dir`
-//! digests (the pending link's, never a number) under a new staff phone line, in a savepoint of
-//! the caller's transaction: a digest another phone holds rolls back only the savepoint and is
-//! [`OutboxError::SenderTaken`], so the caller's transaction stays usable (PRIV-002).
+//! [`sender_line`] says which linked phone wrote, so `calls` can check that it was the business's
+//! main phone. [`sender_put_pending`] then files the new phone's digests under its own line. If
+//! another phone holds one, nothing is filed ([`OutboxError::SenderTaken`]) and the caller's
+//! transaction stays usable.
+//! Requirements: CALL-011, CALL-012, PRIV-002.
 
-use askhava_privacy::api::{IndexPurpose, Vault, normalize_phone};
+use laftly_core::api::database_failure;
+use laftly_privacy::api::{IndexPurpose, Vault, normalize_phone};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
 use crate::models::{self, OutboxError};
 
 /// The business and line ID of linked phone `phone`, if it is a linked main or staff phone
-/// (D-492, CALL-012). Matches any `sender-dir` key version (PRIV-024).
+/// (CALL-012). Matches any `sender-dir` key version (PRIV-024).
 ///
 /// # Errors
 ///
@@ -39,12 +39,12 @@ pub async fn sender_line(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     Ok(row.map(|r| (r.business_id, r.line_id)))
 }
 
 /// Files `digests` (one per `sender-dir` key version, already keyed) as phone `line` of
-/// `business`, in a savepoint of the caller's transaction (CALL-011, D-3079). A digest another
+/// `business`, in a savepoint of the caller's transaction (CALL-011). A digest another
 /// phone holds rolls back the savepoint only and is [`OutboxError::SenderTaken`].
 ///
 /// # Errors
@@ -55,7 +55,13 @@ pub async fn sender_put_pending(
     (business, line): (Uuid, Uuid),
     digests: &[(u16, [u8; 32])],
 ) -> Result<(), OutboxError> {
-    let mut savepoint = db.begin().await.map_err(|_| OutboxError::Database)?;
+    let mut savepoint = db
+        .begin()
+        .await
+        .map_err(database_failure(OutboxError::Database))?;
     models::put_sender(&mut savepoint, (business, line), digests).await?;
-    savepoint.commit().await.map_err(|_| OutboxError::Database)
+    savepoint
+        .commit()
+        .await
+        .map_err(database_failure(OutboxError::Database))
 }

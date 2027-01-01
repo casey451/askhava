@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT max(w.answered_at) FROM intake.intake_answer w\n            WHERE w.conversation_id = $1 AND w.question_id LIKE 'ai_turn.%' AND w.choice = $2\n              AND NOT EXISTS (SELECT 1 FROM intake.intake_answer t\n                WHERE t.conversation_id = $1 AND t.question_id = w.question_id\n                  AND t.choice = $3)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "max",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "cd0d35f7db75d504113331ee67a12774b18b564148086c04b5fee830af242b32"
+}

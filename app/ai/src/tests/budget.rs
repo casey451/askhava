@@ -1,19 +1,22 @@
-//! AI-028's per-step budgets and backstops on the reservations, and the 1,600-character cut
-//! (TD-AI-18; AI-021, AI-028, D-1154, D-7244). Steps with no AI call yet (reword, follow-up,
-//! EDIT card, concept prompt, photo screening) are proven on [`admit`]: the last reservation is
-//! admitted, the next refused with a `budget` row; their AI-off paths are their builders' (T394).
-//! Fake data only.
+//! Tests the AI call budgets and the cut at 1,600 characters.
+//!
+//! Each step's last allowed call is admitted and the next is refused with a `budget` row. Fake data
+//! only.
+//! Test design: TD-AI-18.
+//! Requirements: AI-021, AI-028.
 
 use std::sync::Mutex;
 
-use askhava_core::api::Environment;
-use askhava_privacy::api::ScrubbedText;
+use jiff::Timestamp;
+use laftly_core::api::Environment;
+use laftly_privacy::api::ScrubbedText;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 
 use super::schemas::{open, reply_fields, scrubbed};
 use crate::budget::{Admission, CallScope, Step, admit, read_scoped};
+use crate::budget_purge::purge_budgets;
 use crate::models::{AiConfig, DAILY_CAP_KEY, Endpoint, Fault, Reply, Transport, calls_today};
 use crate::service::{AiOff, Intake, IntakeCall, Origin};
 
@@ -75,7 +78,7 @@ async fn today(pool: &PgPool) -> i64 {
 /// with a `budget` row: a 3rd reading of one message, a 2nd reword of one question and a 9th
 /// reword, a 2nd follow-up, a 4th EDIT's card call, a 5th concept prompt, a 7th photo-screening
 /// call and a 4th photo; refused calls take no daily-cap slot.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_18_each_step_admits_its_last_call_and_refuses_the_next(pool: PgPool) {
     let config = AiConfig::from_pairs([]).unwrap();
     last_then_refused(&pool, &config, &scope(reading(1)), 2).await;
@@ -109,7 +112,7 @@ async fn td_ai_18_each_step_admits_its_last_call_and_refuses_the_next(pool: PgPo
 
 /// TD-AI-18 (AI-028): at 40 calls in her Arizona day the next non-card call is refused, while
 /// the card and an EDIT's card call are still admitted; a new day resets hers.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_18_the_day_backstop_spares_the_card_and_resets_next_day(pool: PgPool) {
     let config = AiConfig::from_pairs([]).unwrap();
     for n in 0..40 {
@@ -136,7 +139,7 @@ async fn td_ai_18_the_day_backstop_spares_the_card_and_resets_next_day(pool: PgP
 
 /// TD-AI-18 (AI-028, AI-021): a verified web chat and her texts share one contact's budget; an
 /// unverified session makes zero calls.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_18_a_verified_web_chat_shares_her_budget(pool: PgPool) {
     let config = AiConfig::from_pairs([]).unwrap();
     for n in 0..40 {
@@ -162,9 +165,77 @@ async fn td_ai_18_a_verified_web_chat_shares_her_budget(pool: PgPool) {
     assert_eq!(transport.bodies().len(), 0);
 }
 
+/// Makes every budget row `days` days older, as if its last use were that long ago.
+async fn age(pool: &PgPool, days: i32) {
+    sqlx::query!(
+        "UPDATE ai.call_budget SET last_used_at = last_used_at - make_interval(days => $1)",
+        days
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+/// PRIV-010, AI-028 (D-7658; Hermes L-3301): a budget used again within the week keeps its count
+/// through the daily purge, however long ago it was first used; one no call used for 7 days goes.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_budget_in_use_is_never_purged(pool: PgPool) {
+    let config = AiConfig::from_pairs([]).unwrap();
+    let edit = scope(Step::Card);
+    for _ in 0..3 {
+        assert_eq!(admits(&pool, &config, &edit).await, Admission::Admitted);
+        age(&pool, 6).await;
+        assert_eq!(purge_budgets(&pool, Timestamp::now(), 10).await.unwrap(), 0);
+    }
+    last_then_refused(&pool, &config, &edit, 1).await;
+    age(&pool, 8).await;
+    let gone = purge_budgets(&pool, Timestamp::now(), 1).await.unwrap();
+    assert_eq!(gone, 2, "the card's budget and that day's cap");
+    assert_eq!(admits(&pool, &config, &edit).await, Admission::Admitted);
+}
+
+/// The request's follow-up and job budgets: key, count and the time of the last use noted.
+async fn follow_up_and_job(pool: &PgPool) -> Vec<(String, i32, String)> {
+    let rows = sqlx::query!(
+        r#"SELECT key, used, last_used_at::text AS "at!" FROM ai.call_budget
+           WHERE key LIKE 'follow_up:%' OR key LIKE 'job:%' ORDER BY key"#
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap();
+    rows.into_iter().map(|r| (r.key, r.used, r.at)).collect()
+}
+
+/// PRIV-010, AI-028 (D-7658; Hermes L-3301): a refused call counts as a use. A spent budget asked
+/// for every 6 days stays spent through every purge, with the other budgets the call asked for; more
+/// refusals the same day write nothing; once nothing asks for 7 days it goes and starts again.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_spent_budget_still_asked_for_is_never_purged(pool: PgPool) {
+    let config = AiConfig::from_pairs([]).unwrap();
+    let follow_up = scope(Step::FollowUp);
+    last_then_refused(&pool, &config, &follow_up, 1).await;
+    for week in 0..3 {
+        age(&pool, 6).await;
+        assert_eq!(admits(&pool, &config, &follow_up).await, Admission::Budget);
+        let noted = follow_up_and_job(&pool).await;
+        assert_eq!(admits(&pool, &config, &follow_up).await, Admission::Budget);
+        assert_eq!(follow_up_and_job(&pool).await, noted, "one write a day");
+        purge_budgets(&pool, Timestamp::now(), 10).await.unwrap();
+        assert_eq!(noted.len(), 2);
+        assert_eq!(follow_up_and_job(&pool).await, noted, "round {week}");
+    }
+    age(&pool, 8).await;
+    purge_budgets(&pool, Timestamp::now(), 10).await.unwrap();
+    assert_eq!(follow_up_and_job(&pool).await, []);
+    assert_eq!(
+        admits(&pool, &config, &follow_up).await,
+        Admission::Admitted
+    );
+}
+
 /// TD-AI-18 (AI-028, PICK-006): a homeowner who spent the job's 60 calls does not stop a
 /// business's quote being read; its 4th read in that job is refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_18_the_job_backstop_spares_quote_reads(pool: PgPool) {
     let config = AiConfig::from_pairs([]).unwrap();
     for n in 0..60 {
@@ -192,7 +263,7 @@ async fn td_ai_18_the_job_backstop_spares_quote_reads(pool: PgPool) {
 
 /// TD-AI-18 (AI-021, AI-028): `budget` rows never count toward the daily cap, which still stops
 /// calls first when it is lower.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_18_budget_rows_never_count_toward_the_daily_cap(pool: PgPool) {
     let config = AiConfig::from_pairs([(DAILY_CAP_KEY.to_owned(), "3".to_owned())]).unwrap();
     last_then_refused(&pool, &config, &scope(reading(1)), 2).await;
@@ -211,7 +282,7 @@ async fn td_ai_18_budget_rows_never_count_toward_the_daily_cap(pool: PgPool) {
 
 /// TD-AI-18 (AI-028): a 1,601-character scrubbed message is sent as its first 1,600, while the
 /// scrubbed words the AI-off card is built from keep all 1,601.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_18_only_the_first_1600_characters_are_sent(pool: PgPool) {
     let config = AiConfig::from_pairs([]).unwrap();
     let text = scrubbed(&format!("{}Q", "w".repeat(1600)));

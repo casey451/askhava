@@ -1,23 +1,19 @@
-//! Saving, editing and withdrawing a business's quote before any pick (PICK-051, PICK-052,
-//! REC-010; D-446, D-2912).
+//! Saves, edits and withdraws a business's quote while the homeowner can still choose.
 //!
-//! [`save_quote`] (a first quote or an edit through `intake::submit_quote` and
-//! `models::upsert_quote`, which sets `edited_at`) and [`withdraw_quote`] (a guarded
-//! `UPDATE ... WHERE withdrawn_at IS NULL` setting `withdrawn_at`; the row is never deleted) each
-//! run in one transaction that first takes the job's row lock through
-//! `jobs::api::lock_for_quote_change`. A pick's status move updates that row, so neither commits
-//! after the move: both re-read the status and `models::edit_facts` under the lock and refuse
-//! once the job has left `JobStatus::takes_quote_edits` or any quote on it is unavailable. An
-//! edit keeps the quote's first `received_at`, so its place in arrival order. Showing an edit or
-//! a withdrawal to the homeowner is T384's.
+//! Each takes the job's lock, reads its status again and refuses once a pick has started, so an
+//! edit and a pick can't both win. An edit keeps the quote's place in the list, and a withdrawn
+//! quote is marked, never deleted.
+//!
+//! Requirements: PICK-051, PICK-052, REC-010.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
 use crate::formats::{VisitSchedule, store_schedule};
-use crate::intake::{Quote, Submitted, submit_quote};
+use crate::intake::{Quote, Submitted, lock_submission, submit_quote};
 use crate::models::{self, QuotesError};
 use crate::notes::{NoteProblem, check_note};
 use crate::scorecard_inputs::record_note_returned;
@@ -28,7 +24,7 @@ pub enum Saved {
     /// `submit_quote`'s answer; the schedule was stored only with [`Submitted::Saved`].
     Stored(Submitted),
     /// The note goes back with this reason; no quote was stored, only the
-    /// `quotes.note_returned` audit row (PICK-052, D-3844).
+    /// `quotes.note_returned` audit row (PICK-052).
     NoteBack(NoteProblem),
 }
 
@@ -45,23 +41,23 @@ pub enum Withdrawal {
     EditClosed,
 }
 
-/// Takes the job's row lock in `tx` and returns its status (D-2912).
+/// Takes the job's row lock in `tx` and returns its status.
 async fn lock(
     tx: &mut PgConnection,
     job: Uuid,
-) -> Result<askhava_jobs::api::JobStatus, QuotesError> {
-    askhava_jobs::api::lock_for_quote_change(tx, job)
+) -> Result<laftly_jobs::api::JobStatus, QuotesError> {
+    laftly_jobs::api::lock_for_quote_change(tx, job)
         .await
         .map_err(|_| QuotesError::Job)
 }
 
-/// PICK-051, PICK-052, REC-010, D-2912: stores `quote` from `business` on `job` at `now` with
+/// PICK-051, PICK-052, REC-010: stores `quote` from `business` on `job` at `now` with
 /// its visit `schedule`, under the job's row lock: the note passes [`check_note`] first, then
 /// `submit_quote` re-reads the window, the status and the edit facts and refuses an edit after a
 /// pick ([`Submitted::EditClosed`]). One transaction, committed only when stored: the old
 /// schedule is cleared before the upsert (migration 0157 keeps a schedule only beside a per-visit
 /// period) and the new one set after it; nothing is kept on a refusal or error. A returned note
-/// writes only its `record_note_returned` audit row, in a transaction of its own (D-3844).
+/// writes only its `record_note_returned` audit row, in a transaction of its own.
 ///
 /// # Errors
 ///
@@ -77,31 +73,39 @@ pub async fn save_quote(
         record_note_returned(db, ids, problem).await?;
         return Ok(Saved::NoteBack(problem));
     }
-    let mut tx = db.begin().await.map_err(|_| QuotesError::Database)?;
-    lock(&mut tx, ids.0).await?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(QuotesError::Database))?;
+    if lock_submission(&mut tx, ids).await?.is_none() {
+        return Ok(Saved::Stored(Submitted::NotTaking));
+    }
     store_schedule(&mut tx, ids, None).await?;
     let done = submit_quote(&mut tx, ids, quote, now).await?;
     if done != Submitted::Saved {
         return Ok(Saved::Stored(done));
     }
     store_schedule(&mut tx, ids, schedule).await?;
-    tx.commit().await.map_err(|_| QuotesError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(QuotesError::Database))?;
     Ok(Saved::Stored(done))
 }
 
-/// PICK-051, D-2912: withdraws `business`'s quote on `job` at `now`, before any pick: under the
-/// job's row lock, refused once the job has left the statuses that take edits or any quote on it
-/// is unavailable. The row stays; a later [`save_quote`] is an edit that clears the withdrawal.
+/// PICK-051: withdraws under the job lock before a pick while edits
+/// are allowed. The row remains. A later [`save_quote`] clears the withdrawal.
 ///
 /// # Errors
-///
 /// [`QuotesError::Job`] or [`QuotesError::Database`].
 pub async fn withdraw_quote(
     db: &mut PgConnection,
     (job, business): (Uuid, Uuid),
     now: Timestamp,
 ) -> Result<Withdrawal, QuotesError> {
-    let mut tx = db.begin().await.map_err(|_| QuotesError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(QuotesError::Database))?;
     let status = lock(&mut tx, job).await?;
     let (own, picked) = models::edit_facts(&mut tx, job, business).await?;
     if !own {
@@ -119,8 +123,10 @@ pub async fn withdraw_quote(
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| QuotesError::Database)?;
-    tx.commit().await.map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
+    tx.commit()
+        .await
+        .map_err(database_failure(QuotesError::Database))?;
     Ok(match done {
         Some(_) => Withdrawal::Withdrawn,
         None => Withdrawal::AlreadyWithdrawn,

@@ -1,6 +1,8 @@
-//! Agency-licensed categories, the city list and the boundary job types (TD-LIC-06, TD-LIC-12,
-//! TD-LIC-17; LIC-011 to LIC-016, LIC-028 to LIC-031, LIC-047). Jobs are built from the real
-//! catalog file; every business is fake.
+//! Tests agency-licensed work, the city list and the job types in between.
+//! Jobs are built from the real catalog file; every business is fake.
+//! Test design: TD-LIC-06, TD-LIC-12, TD-LIC-17.
+//! Requirements: LIC-011, LIC-012, LIC-013, LIC-014, LIC-015, LIC-016, LIC-028, LIC-029, LIC-030,
+//! LIC-031, LIC-047.
 
 use std::collections::BTreeSet;
 
@@ -14,7 +16,7 @@ const CATEGORIES: &str = include_str!("../../../../docs/catalog/categories.yaml"
 
 /// The job `job_type` of catalog category `code`, as `quotes` would build it.
 fn job(code: &str, job_type: &str) -> Job {
-    let catalog = askhava_catalog::api::parse(CATEGORIES).expect("catalog parses");
+    let catalog = laftly_catalog::api::parse(CATEGORIES).expect("catalog parses");
     let def = catalog
         .categories
         .iter()
@@ -221,14 +223,33 @@ fn pest_jobs_go_only_to_attested_pest_licensees() {
 #[test]
 fn pest_attestation_needs_the_box_and_a_number() {
     assert!(PestAttestation::new(false, "PMB-0000", false, false).is_err());
-    for bad in ["", "   ", "PMB 0000", "PMB#0", "123456789012345678901"] {
+    for bad in [
+        "",
+        "   ",
+        "PMB 0000",
+        "PMB#0",
+        "123456789012345678901",
+        "-",
+        "---",
+    ] {
         assert!(
             PestAttestation::new(true, bad, false, false).is_err(),
             "{bad:?}"
         );
     }
+    let twenty = "-".repeat(20);
+    assert!(
+        PestAttestation::new(true, &twenty, false, false).is_err(),
+        "twenty hyphens"
+    );
     let ok = PestAttestation::new(true, " PMB-0000 ", false, true).expect("attestation");
     assert_eq!(ok.number(), "PMB-0000");
+    assert_eq!(
+        PestAttestation::new(true, "PMB-0000", false, false)
+            .expect("attestation")
+            .number(),
+        "PMB-0000"
+    );
     assert!(ok.holds(PestRecordCategory::WeedControl));
     assert!(!ok.holds(PestRecordCategory::WoodDestroying));
     assert!(!ok.is_paused());
@@ -239,7 +260,7 @@ fn pest_attestation_needs_the_box_and_a_number() {
 /// keeps the normal fee.
 #[test]
 fn sale_related_inspections_are_fee_free_and_go_to_inspectors() {
-    let catalog = askhava_catalog::api::parse(CATEGORIES).expect("catalog parses");
+    let catalog = laftly_catalog::api::parse(CATEGORIES).expect("catalog parses");
     let def = catalog
         .categories
         .iter()
@@ -348,6 +369,24 @@ fn no_license_business_must_match_the_city_list_by_name() {
             city_list_standing(business, &list),
             CityListStanding::Pending
         );
+    }
+}
+
+/// TD-LIC-06 (LIC-011, L-2016): an accented name matches in either of its two encodings, and a name
+/// without the accent is still another name in both.
+#[test]
+fn an_accented_name_matches_however_it_is_encoded() {
+    let (composed, split) = ("Fake Caf\u{e9} Vents", "FAKE CAFE\u{301} VENTS");
+    let standing = |own: &str, listed: &str| {
+        let list = [record(listed, None, None, None)];
+        city_list_standing(&record(own, None, None, None), &list)
+    };
+    for own in [composed, split] {
+        for listed in [composed, split] {
+            assert_eq!(standing(own, listed), CityListStanding::Matched);
+        }
+        let plain = standing("Fake Cafe Vents", own);
+        assert_eq!(plain, CityListStanding::Pending);
     }
 }
 
@@ -486,5 +525,25 @@ fn appliances_and_pools_split_between_licensed_handyman_and_no_license() {
             }
         ),
         Eligibility::Card
+    );
+}
+
+/// LIC-011, D-856, L-2020: two supplied numbers require a nonempty match.
+#[test]
+fn city_numbers_need_more_than_punctuation_to_agree() {
+    let row = |number| record("Fake Yard Care", None, None, number);
+    let punctuation = [row(Some("---"))];
+    assert_eq!(
+        city_list_standing(&row(Some("!!!")), &punctuation),
+        CityListStanding::Pending
+    );
+    assert_eq!(
+        city_list_standing(&row(None), &punctuation),
+        CityListStanding::Matched
+    );
+    let formatted = [row(Some("CL-100001"))];
+    assert_eq!(
+        city_list_standing(&row(Some("cl 100001")), &formatted),
+        CityListStanding::Matched
     );
 }

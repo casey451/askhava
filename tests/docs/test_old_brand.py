@@ -22,10 +22,10 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = Path(__file__).resolve().parent / "old_brand_inventory.py"
 
-# CC_START.md is not listed: it keeps the routine's real name, "Ask Hava build runner", until step 4.
+# docs/archive/CC_START.md is not listed: it keeps the routine's real name, "Ask Hava build runner", until step 4.
 CLEAN = [
     "README.md",
-    "PHONE_SETUP.md",
+    "docs/archive/PHONE_SETUP.md",
     "docs/risk-register.md",
     "docs/compliance/README.md",
     "docs/compliance/isms-scope.md",

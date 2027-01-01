@@ -1,4 +1,4 @@
-# Documentation trim list, group 1: Start path and process docs (from [the list](../doc-trim-fix-list-2026-12-16.md))
+# Documentation trim list, group 1: Start path and process docs (from [the list](../../archive/reviews/doc-trim-fix-list-2026-12-16.md))
 
 ## 1. Start path and process docs
 

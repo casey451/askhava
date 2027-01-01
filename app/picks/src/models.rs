@@ -1,13 +1,13 @@
-//! The `picks` rows and their queries, all in the `picks` schema (PICK-013, PICK-016, PICK-031,
-//! PICK-032, PICK-055, CON-029).
+//! Defines the `picks` rows and most of their queries, all in the `picks` schema.
 //!
-//! `picks.pick` holds each pick (job, business, quote number, channel, the inbound text of a text
-//! pick, status); `picks.code_attempt` one row per Verify code sent, by job and vault contact ID,
-//! never the number (PRIV-002); `picks.verify_cap_day` the days the global cap was hit (one High
-//! alert each); `picks.terms_line` each queued text that ends with the Terms line (PICK-016).
-//! T063 adds locking a waiting pick and expiring it at the Confirm window's end (PICK-019).
-//! T069 adds `picks.release` and `picks.address_wait` (PICK-022, INT-029). T253 binds each release
-//! to its contact ID and email choice and reads that binding back for the released view (D-1739).
+//! `picks.pick` holds each pick; `picks.code_attempt` one row per Verify code sent,
+//! by vault contact ID and never by number; `picks.terms_line` each text that
+//! carried the Terms line; `picks.release` each release with the contact and email
+//! choice it was made for; `picks.address_wait` the releases waiting for an
+//! emergency address.
+//!
+//! Requirements: CON-029, INT-029, PICK-013, PICK-016, PICK-019, PICK-022, PICK-031,
+//! PICK-032, PICK-055, PRIV-002.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -47,8 +47,9 @@ pub enum PicksError {
     MovedOn,
 }
 
+#[track_caller]
 fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, PicksError> {
-    r.map_err(|_| PicksError::Database)
+    r.map_err(laftly_core::api::database_failure(PicksError::Database))
 }
 
 /// A new pick waiting for Confirm: job, business, quote number, inbound text (a text pick).
@@ -112,7 +113,7 @@ pub(crate) async fn end_pick(
     Ok(done.rows_affected() == 1)
 }
 
-/// Records a queued text ending with the Terms line for `job` (PICK-016, D-492).
+/// Records a queued text ending with the Terms line for `job` (PICK-016).
 pub(crate) async fn insert_terms_line(
     tx: &mut PgConnection,
     (job, outbox): (Uuid, Uuid),
@@ -148,6 +149,24 @@ pub(crate) async fn lock_contact(tx: &mut PgConnection, contact: Uuid) -> Result
     db(sqlx::query!(
         "SELECT pg_advisory_xact_lock(hashtextextended($1::text, 55))",
         contact.to_string()
+    )
+    .execute(tx)
+    .await)?;
+    Ok(())
+}
+
+/// Serializes one browser's final Picks on one job, so a double click finds the first press's rows
+/// (PICK-047, PICK-049).
+pub(crate) async fn lock_final_pick(
+    tx: &mut PgConnection,
+    job: Uuid,
+    browser: &[u8],
+) -> Result<(), PicksError> {
+    db(sqlx::query!(
+        "SELECT pg_advisory_xact_lock(hashtextextended('picks.final_pick:' || $1::text || ':' \
+         || encode($2::bytea, 'hex'), 55))",
+        job.to_string(),
+        browser,
     )
     .execute(tx)
     .await)?;
@@ -204,22 +223,24 @@ pub(crate) async fn send_counts(
     })
 }
 
-/// Records one code attempt, binding an email destination by digest (PICK-029, D-6325).
+/// Records one code attempt, binding an email destination by digest (PICK-029).
+/// `tries` are the wrong tries the last live code hands on (`rules::tries_carried`).
 pub(crate) async fn insert_code(
     tx: &mut PgConnection,
     (job, contact): (Uuid, Uuid),
     (id, channel, digest): (Uuid, &str, Option<&[u8]>),
-    at: Timestamp,
+    (at, tries): (Timestamp, i32),
 ) -> Result<Uuid, PicksError> {
     db(sqlx::query_scalar!(
-        "INSERT INTO picks.code_attempt (id, job_id, contact_id, channel, dest_digest, sent_at) \
-         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
+        "INSERT INTO picks.code_attempt (id, job_id, contact_id, channel, dest_digest, sent_at, tries) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id",
         id,
         job,
         contact,
         channel,
         digest,
         at.to_sqlx() as _,
+        tries,
     )
     .fetch_one(tx)
     .await)
@@ -290,13 +311,13 @@ pub(crate) async fn lock_waiting(
     Ok(row.map(|r| (r.job_id, r.business_id)))
 }
 
-/// Ends waiting pick `id` as expired at `at` (PICK-019, PICK-035).
+/// Ends waiting pick `id` as expired at `at` (PICK-019, PICK-035); `false` if it no longer waits.
 pub(crate) async fn expire_pick(
     tx: &mut PgConnection,
     id: Uuid,
     at: Timestamp,
-) -> Result<(), PicksError> {
-    db(sqlx::query!(
+) -> Result<bool, PicksError> {
+    let done = db(sqlx::query!(
         "UPDATE picks.pick SET status = $2, ended_at = $3 WHERE id = $1 AND status = $4",
         id,
         PickStatus::Expired.code(),
@@ -305,7 +326,7 @@ pub(crate) async fn expire_pick(
     )
     .execute(tx)
     .await)?;
-    Ok(())
+    Ok(done.rows_affected() == 1)
 }
 
 /// What [`release_target`] reads of a pick for a release (PICK-022).
@@ -323,7 +344,7 @@ pub(crate) struct ReleaseTarget {
 }
 
 /// Pick `id` for a release: job, business, ended, whether its status is `want` and whether it
-/// was released (PICK-022, D-1564).
+/// was released (PICK-022).
 pub(crate) async fn release_target(
     db_conn: &mut PgConnection,
     id: Uuid,
@@ -349,8 +370,8 @@ pub(crate) async fn release_target(
 }
 
 /// Records pick `id`'s one release, bound to the contact the proof named and her PICK-018 email
-/// choice (an ID and a flag, never a value, PRIV-002, D-1739); false when another call already did
-/// (PICK-022, D-365).
+/// choice (an ID and a flag, never a value, PRIV-002); false when another call already did
+/// (PICK-022).
 pub(crate) async fn insert_release(
     tx: &mut PgConnection,
     (id, job, business): (Uuid, Uuid, Uuid),
@@ -374,7 +395,7 @@ pub(crate) async fn insert_release(
     Ok(done.rows_affected() == 1)
 }
 
-/// What [`release_binding`] reads of a released pick for the released view (D-1739).
+/// What [`release_binding`] reads of a released pick for the released view.
 pub(crate) struct ReleaseBinding {
     /// The picked business.
     pub business: Uuid,
@@ -387,7 +408,7 @@ pub(crate) struct ReleaseBinding {
 }
 
 /// Pick `id`'s release binding, or `None` when the pick has no `picks.release` row; `shown` are
-/// the status codes the view may show from (PICK-022, D-1739). Reads nothing in the vault.
+/// the status codes the view may show from (PICK-022). Reads nothing in the vault.
 pub(crate) async fn release_binding(
     db_conn: &mut PgConnection,
     id: Uuid,
@@ -410,7 +431,7 @@ pub(crate) async fn release_binding(
 }
 
 /// Records an emergency acceptance that came before the address, once per pick; false when one
-/// was recorded before (INT-029, TD-INT-34, D-1564).
+/// was recorded before (INT-029, TD-INT-34).
 pub(crate) async fn insert_address_wait(
     tx: &mut PgConnection,
     (id, job): (Uuid, Uuid),

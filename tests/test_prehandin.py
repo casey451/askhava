@@ -181,7 +181,7 @@ def test_no_hand_off_file_means_no_hold(tmp_path: Path, monkeypatch: pytest.Monk
 def test_the_gate_parses_runs_the_ci_checks_and_matches_cis_path_rules() -> None:
     text = GATE.read_text(encoding="utf-8")
     assert subprocess.run(["bash", "-n", str(GATE)], check=False).returncode == 0
-    for needed in ("check_plan_lock", "pii_scan", "check_rust_rules", "check_crates", "check_code_docs", "check_ai_smell",
+    for needed in ("check_plan_lock", "pii_scan", "check_rust_rules", "check_crates", "check_file_size", "check_code_docs", "check_ai_smell",
                    "check_copy", "trace_spec", "validate_tasks", "gen_prompts.py --check",
                    'check_pr_change.py --base "${BASE}" --branch "${BRANCH}"', "python3 scripts/npm_audit.py",
                    "gitleaks dir . --no-banner --redact --verbose --exit-code 1"):
@@ -300,10 +300,10 @@ def _load_coverage_floor():  # type: ignore[no-untyped-def]  # reason: a module 
 
 
 def _fake_workspace(tmp_path: Path) -> Path:
-    """Fake crates: core <- pay <- glue (tests), lic (floored, nobody depends on it), the excluded askhava-security."""
+    """Fake crates: core <- pay <- glue (tests), lic (floored, nobody depends on it), the excluded laftly-security."""
     root = tmp_path / "ws"
     crates = {"app/core": ("fake-core", []), "app/pay": ("fake-pay", ["fake-core"]), "app/lic": ("fake-lic", []),
-              "tests/glue": ("fake-glue", ["fake-pay"]), "tests/security": ("askhava-security", ["fake-pay"])}
+              "tests/glue": ("fake-glue", ["fake-pay"]), "tests/security": ("laftly-security", ["fake-pay"])}
     for folder, (name, deps) in crates.items():
         (root / folder).mkdir(parents=True)
         lines = [f'[package]\nname = "{name}"\n', "[dev-dependencies]\n"] + [f"{d} = {{ workspace = true }}\n" for d in deps]
@@ -758,6 +758,7 @@ def test_the_ally_selector_names_only_paths_that_can_change_what_ally_renders(tm
         "app/portals/src/view.rs", "app/portals/src/tests/view.rs", "app/payments/src/routes.rs", "app/payments/src/fees.rs",
         "app/payments/src/old_routes.rs", "app/portals/templates/page.html", "app/portals/static/quote_page.ts",
         "app/messaging/templates/en.json", "app/core/src/kernel.rs", "app/server/src/lib.rs", "migrations/0099_x.sql",
+        "app/server/src/router/pages.rs", "app/server/src/startup_parts.rs", "app/server/src/registry.rs",
         "tests/a11y/page_states.ts", "tests/e2e/webserver.ts", "tests/e2e/other.spec.ts", "docs/architecture.md",
         "docs/decisions.md", "package-lock.json", "stand_ins/stripe.py", ".github/workflows/a11y.yml", "scripts/x.py", "",
         "docs/legal/terms.md", "docs/copy/pages.md", "docs/catalog/markets.yaml", "app/intake/data/towns.json", "Cargo.lock",
@@ -768,7 +769,8 @@ def test_the_ally_selector_names_only_paths_that_can_change_what_ally_renders(tm
     assert done.stdout.split() == [
         "app/portals/src/view.rs", "app/payments/src/routes.rs", "app/payments/src/old_routes.rs",
         "app/portals/templates/page.html", "app/portals/static/quote_page.ts", "app/server/src/lib.rs",
-        "migrations/0099_x.sql", "tests/a11y/page_states.ts", "tests/e2e/webserver.ts", "package-lock.json",
+        "migrations/0099_x.sql", "app/server/src/router/pages.rs", "app/server/src/startup_parts.rs",
+        "tests/a11y/page_states.ts", "tests/e2e/webserver.ts", "package-lock.json",
         "stand_ins/stripe.py", ".github/workflows/a11y.yml", "docs/legal/terms.md", "docs/copy/pages.md",
         "docs/catalog/markets.yaml", "app/intake/data/towns.json", "Cargo.lock", "app/core/Cargo.toml",
         "app/portals/templates/parts/card.html",

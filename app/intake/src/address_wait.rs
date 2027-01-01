@@ -1,26 +1,19 @@
-//! The emergency address asked again, and the event once it arrives (INT-027, INT-029, PICK-022;
-//! T255, D-1563, D-1739, D-3431).
+//! Asks again for the street address an emergency job is waiting for.
 //!
-//! On an emergency job a release that comes before the street address stores one
-//! `picks.address_wait` row and queues one `picks.address_needed` event. [`run_address_needed`]
-//! (registered by `server`'s `register_handlers`) asks the homeowner the name-and-address question
-//! again at once through [`ask_name_address`], once per pick: it first stores one
-//! `address_wait` answer row naming the pick on the request that opened the job, and a pick
-//! already marked asks nothing. When `take_name_address` has written her answer onto her own
-//! contact, it calls [`address_arrived`], which queues one [`ADDRESS_IN_KIND`] event per marked
-//! pick of the request (deduped per pick, so a second address message queues nothing new); an
-//! answer stored before the mark is seen by [`ask_again`] itself, under the same homeowner lock,
-//! which queues the event and asks nothing (L-1585, D-7424);
-//! `server`'s handler re-clears, settles and releases. No address, name or phone is stored or
-//! queued here: the answer rows hold the pick ID only.
+//! A business may confirm an emergency before the homeowner sent an address. This asks once per
+//! pick, and queues an event when the address arrives, so the server can release the job. It does
+//! so too when the address came first.
+//! No address, name or phone is stored or queued here, only the pick's ID.
+//! Requirements: INT-027, INT-029, PICK-022.
 
-use askhava_core::api::{Claimed, Clock, HandlerError, NewTask, SystemClock, enqueue};
-use askhava_messaging::api::Language;
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
+use laftly_core::api::{Claimed, Clock, HandlerError, NewTask, SystemClock, enqueue};
+use laftly_messaging::api::Language;
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
-use sqlx::{Connection, PgConnection, PgPool};
+use sqlx::{Connection, PgConnection, PgPool, Postgres, Transaction};
 
 use crate::conversation::{ADDRESS_CONTACT, ask_name_address};
 use crate::job_texts::job_homeowner;
@@ -29,9 +22,17 @@ use crate::rules::Inbound;
 use crate::service::TextIn;
 
 /// The event `take_name_address` queues, through [`address_arrived`], for each pick whose release
-/// waited for the address (INT-029, D-1739); payload `{"pick": …}`, the pick ID only.
+/// waited for the address (INT-029); payload `{"pick": …}`, the pick ID only.
 pub const ADDRESS_IN_KIND: &str = "intake.address_in";
 /// The stored question naming a pick whose release waits for the address (INT-029).
+///
+/// [`ask_again`] writes it on the request that opened the job, and a pick already marked is not
+/// asked about again. When the address comes, [`address_arrived`] queues one [`ADDRESS_IN_KIND`]
+/// event per marked pick, so a second address message queues nothing new. An address stored
+/// before the mark is seen by [`ask_again`] itself, under the same homeowner lock, so it can't be
+/// missed between the two. `server` then releases the job. The row holds the pick's ID only, no
+/// address, name or phone, because `server` finds the rest from it
+/// (PICK-022).
 const WAIT_MARK: &str = "address_wait";
 const BAD_PAYLOAD: &str = "bad picks.address_needed payload";
 const FAILED: &str = "the address question could not be asked again";
@@ -63,7 +64,7 @@ pub async fn run_address_needed(
 }
 
 /// The `picks.address_needed` handler `server` registers on the worker clock (INT-027, INT-029,
-/// TD-INT-34, D-4310): payload `{"job", "pick"}`, [`ask_again`] at `now`. Safe to run twice: the
+/// TD-INT-34): payload `{"job", "pick"}`, [`ask_again`] at `now`. Safe to run twice: the
 /// mark makes the second run ask nothing.
 ///
 /// # Errors
@@ -90,12 +91,12 @@ pub async fn run_address_needed_at(
 }
 
 /// Asks the homeowner of `job`'s request for her first name and street address again at once,
-/// once per `pick` (INT-027, INT-029, D-164): in one transaction, under the homeowner lock
+/// once per `pick` (INT-027, INT-029): in one transaction, under the homeowner lock
 /// `take_name_address` holds, the pick's `address_wait` mark and [`ask_name_address`]'s text (its
 /// outbox subject is the request and the pick), in the request's language. When her answer is
 /// already stored for the request (it came after the release waited, before this run, so
 /// [`address_arrived`] saw no mark), it queues the pick's [`ADDRESS_IN_KIND`] event instead and
-/// asks nothing (L-1585, D-7424). The lock orders the two: whichever commits second sees the
+/// asks nothing. The lock orders the two: whichever commits second sees the
 /// other's row.
 ///
 /// # Errors
@@ -109,7 +110,10 @@ pub async fn ask_again(
     let Some(home) = job_homeowner(db, job).await? else {
         return Ok(AskedAgain::NoRequest);
     };
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     lock_request_homeowner(&mut tx, home.conversation).await?;
     if waiting_picks(&mut tx, home.conversation)
         .await?
@@ -121,7 +125,9 @@ pub async fn ask_again(
     models::insert_plain(&mut tx, home.conversation, (WAIT_MARK, &hex), at).await?;
     if address_stored(&mut tx, home.conversation).await? {
         queue_address_in(&mut tx, pick, at).await?;
-        tx.commit().await.map_err(|_| IntakeError::Database)?;
+        tx.commit()
+            .await
+            .map_err(database_failure(IntakeError::Database))?;
         return Ok(AskedAgain::Arrived);
     }
     let msg = TextIn {
@@ -141,7 +147,9 @@ pub async fn ask_again(
     if asked.is_none() {
         return Ok(AskedAgain::NoRequest);
     }
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     Ok(AskedAgain::Asked)
 }
 
@@ -178,25 +186,20 @@ async fn queue_address_in(
     Ok(id.is_some())
 }
 
-/// Queues one [`ADDRESS_IN_KIND`] event per pick of `conversation` whose release waits for the
-/// address, in its own transaction (INT-029, D-1739, D-3431); returns how many were new. Its one
-/// caller is `take_name_address`, after it stored her answer; a pick's event is deduped for good,
-/// so a second answer queues nothing for it.
+/// Queues each waiting pick's event in the same transaction as the contact and
+/// answer (INT-029). Repeated answers keep one event per pick.
 ///
 /// # Errors
-/// [`IntakeError::Database`]; nothing queued.
+/// [`IntakeError::Database`]. The caller must roll back the address save on error.
 pub(crate) async fn address_arrived(
-    db: &mut PgConnection,
+    tx: &mut Transaction<'_, Postgres>,
     conversation: Uuid,
     at: Timestamp,
-) -> Result<usize, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
-    let mut queued = 0;
-    for pick in waiting_picks(&mut tx, conversation).await? {
-        queued += usize::from(queue_address_in(&mut tx, pick, at).await?);
+) -> Result<(), IntakeError> {
+    for pick in waiting_picks(tx, conversation).await? {
+        queue_address_in(tx, pick, at).await?;
     }
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
-    Ok(queued)
+    Ok(())
 }
 
 /// The [`ADDRESS_IN_KIND`] payload: the pick ID only.
@@ -216,7 +219,7 @@ async fn waiting_picks(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     Ok(marks
         .into_iter()
         .flatten()

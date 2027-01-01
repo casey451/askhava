@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Switch the old name "Ask Hava" / askhava to Laftly across the tracked tree (D-7316).
 
-The sweep task T1010 runs this once with --apply; until then it only reports. One ordered table,
+The sweep pull request runs this once with --apply; --check then reports any old name that comes back. One ordered table,
 RULES, holds the D-7316 name scheme, longest and most specific forms first; on each line a span
 taken by an earlier rule is never matched again, so every rewrite is deterministic. The new name
 takes the old name's case: `askhava` -> `laftly`, `ASKHAVA` -> `LAFTLY`, any other casing
@@ -13,8 +13,9 @@ What it never rewrites:
 - the external names that stay Casey's steps (`EXTERNAL` there: the repository casey451/askhava and
   its URLs, the routine "Ask Hava build runner", the environment ask-hava-build);
 - "Hava" alone (WEB-025; counted only) and anything not prefixed by "ask" (Havasu, Havasupai);
-- in docs only, the prose form "Ask Hava" on a line that records the rename itself (it already
-  says Laftly, or says "formerly" or "renamed"). Identifier forms change on every line.
+- in docs and kit/tasks.json only, the prose form "Ask Hava" on a line that records the rename itself
+  (it already says Laftly, or says "formerly" or "renamed"), and askhava.com on such a line when the
+  prose form is there too. Identifier forms change on every line.
 A path whose name holds the old name is listed, never renamed.
 
 Usage (standard library only, run from anywhere; reads only files tracked by git):
@@ -39,6 +40,7 @@ from pathlib import Path
 from types import ModuleType
 
 ROOT = Path(__file__).resolve().parents[1]
+TASK_LIST = "kit/tasks.json"  # finished rename tasks quote the old name (D-3347, D-7316)
 INVENTORY = ROOT / "tests" / "docs" / "old_brand_inventory.py"
 
 
@@ -53,15 +55,17 @@ def _load_inventory() -> ModuleType:
 inv = _load_inventory()
 
 EXTERNAL_FORM = "external name (kept)"
-RECORD_FORM = "prose on a rename-record line in docs (kept)"
+RECORD_FORM = "old name on a rename-record line in docs or the task list (kept)"
 PROSE_FORM = "prose Ask Hava"
+DOMAIN_FORM = "domain askhava.com"
+PROSE = re.compile(r"\b(?P<old>ask hava)\b", re.I)
 # Each rule: (form, pattern). Group `old` is the part swapped for the new name; a rule with no `old`
 # group only claims its span so no later rule rewrites it.
 RULES: list[tuple[str, re.Pattern[str]]] = [
     (EXTERNAL_FORM, inv.EXTERNAL),
     ("cookie __Host-askhava-*", re.compile(r"__Host-(?P<old>askhava)-", re.I)),
     ("header X-Askhava-*", re.compile(r"\bX-(?P<old>Askhava)-", re.I)),
-    ("domain askhava.com", re.compile(r"(?P<old>askhava)\.com\b", re.I)),
+    (DOMAIN_FORM, re.compile(r"(?P<old>askhava)\.com\b", re.I)),
     ("fake domain askhava.test/.example", re.compile(r"\b(?P<old>askhava)\.(?:test|example)\b", re.I)),
     ("env var ASKHAVA_*", re.compile(r"\b(?P<old>ASKHAVA)_")),
     ("identifier askhava_<name>", re.compile(r"\b(?P<old>askhava)_")),
@@ -69,7 +73,7 @@ RULES: list[tuple[str, re.Pattern[str]]] = [
     ("path /srv/askhava", re.compile(r"/srv/(?P<old>askhava)\b")),
     ("setting askhava.<name>", re.compile(r"\b(?P<old>askhava)\.(?=[a-z_])")),
     ("name ask_hava / ask-hava", re.compile(r"(?P<old>ask[_-]hava)(?!su)", re.I)),
-    (PROSE_FORM, re.compile(r"\b(?P<old>ask hava)\b", re.I)),
+    (PROSE_FORM, PROSE),
     # Last: any askhava left, by case, alone or inside a longer word (x_askhava_key, libaskhava_core).
     ("other askhava", re.compile(r"(?P<old>askhava)(?!su)", re.I)),
 ]
@@ -103,13 +107,14 @@ class Result:
 def rewrite_line(line: str, keep_prose: bool, found: Counter[str]) -> str:
     """The line with every rule applied once, left to right; counts each span's form into found."""
     taken: list[tuple[int, int, str]] = []
+    record = {PROSE_FORM, DOMAIN_FORM} if keep_prose and PROSE.search(line) else set()
     for form, pattern in RULES:
         for m in pattern.finditer(line):
             if any(m.start() < e and s < m.end() for s, e, _ in taken):
                 continue
-            if "old" not in pattern.groupindex or (form == PROSE_FORM and keep_prose):
+            if "old" not in pattern.groupindex or form in record:
                 taken.append((m.start(), m.end(), m.group(0)))
-                found[RECORD_FORM if form == PROSE_FORM else form] += 1
+                found[RECORD_FORM if form in record else form] += 1
                 continue
             o_start, o_end = m.span("old")
             new = line[m.start():o_start] + new_name(m.group("old")) + line[o_end:m.end()]
@@ -122,12 +127,12 @@ def rewrite_line(line: str, keep_prose: bool, found: Counter[str]) -> str:
     return "".join(out) + line[at:]
 
 
-def rewrite_text(text: str, area: str) -> tuple[str, Counter[str], list[int]]:
+def rewrite_text(text: str, records: bool) -> tuple[str, Counter[str], list[int]]:
     """The rewritten text (line endings kept), the forms found and the changed line numbers (1-based)."""
     found: Counter[str] = Counter()
     lines, changed = [], []
     for number, line in enumerate(text.splitlines(keepends=True), start=1):
-        keep_prose = area == "docs" and bool(RECORD_LINE.search(line))
+        keep_prose = records and bool(RECORD_LINE.search(line))
         new = rewrite_line(line, keep_prose, found)
         if new != line:
             changed.append(number)
@@ -186,7 +191,7 @@ def run(root: Path, paths: list[str]) -> Result:
         text = read_text(root / rel)
         if text is None:
             continue
-        new, found, changed = rewrite_text(text, area)
+        new, found, changed = rewrite_text(text, area == "docs" or rel == TASK_LIST)
         for form, n in found.items():
             target = result.kept if "(kept)" in form or "(reported only)" in form else result.forms
             target[form] += n

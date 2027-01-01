@@ -5,23 +5,18 @@
 //! Python stand-in AI (`stand_ins.server` on a port it picks), reached by base URL through a
 //! recording relay in this file that keeps each request body and `x-api-key` and can hold a call.
 //! The request is walked to step 5's trade answer (a first text, then the ZIP), the step that reads
-//! the request. The stand-in reads "paint" as `handyman` with job type `handyman`, which the test
-//! adds to the catalog so the reading is open (AI-005); the keyword rules name no trade for it, so
-//! an applied reading opens a `handyman` job and the AI-off path asks `trade_ask` (INT-021).
+//! the request. The stand-in reads "paint" as `handyman`, `drywall patch`; the keyword rules name no
+//! trade for it, so an applied reading opens a `handyman` job and the AI-off path asks `trade_ask`
+//! (INT-021). D-7596's cases answer the call with a scripted reading instead ([`Relay::script`]).
 //! All data is fake: the sentinels are fixed words (D-7285).
+
+mod covering_handyman;
 
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use askhava_core::api::{Claimed, Environment, ManualClock, Settings};
-use askhava_intake::api::rules::Settings as IntakeSettings;
-use askhava_intake::api::{AI_TURN_KIND, SharedAi, run_ai_turn_at};
-use askhava_messaging::api::{
-    SpanishChange, SpanishRecords, spanish_template_versions, turn_spanish_on,
-};
-use askhava_privacy::api::Vault;
 use axum::body::{Body, Bytes};
 use axum::extract::State;
 use axum::http::{HeaderMap, Request, StatusCode};
@@ -29,9 +24,17 @@ use axum::routing::post;
 use axum::{Extension, Router};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use covering_handyman::covering_handyman;
 use hmac::{Hmac, KeyInit, Mac};
 use inbound_text::{INBOUND_PATH, Webhooks, routes};
 use jiff::SignedDuration;
+use laftly_core::api::{Claimed, Environment, ManualClock, Settings};
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_intake::api::{AI_TURN_KIND, SharedAi, run_ai_turn_at};
+use laftly_messaging::api::{
+    SpanishChange, SpanishRecords, spanish_template_versions, turn_spanish_on,
+};
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use sha1::Sha1;
 use sqlx::postgres::PgPoolOptions;
@@ -55,6 +58,9 @@ const HOME: &str = "+19285550144";
 const LAFTLY: &str = "+19285550100";
 const ID_SECRET: &str = "test-only-id-secret-not-a-real-key";
 const ZIP: &str = "86403";
+/// The ZIP reply with words naming no trade: the step that reads the request reads the words and
+/// never the ZIP (INT-049, D-7601).
+const ZIP_WORDS: &str = "86403 it is at the back";
 const NO_TRADE: &str = "hello there";
 const PAINT: &str = "please paint the wall";
 /// A Spanish first text naming no trade (fake).
@@ -136,6 +142,8 @@ struct Relay {
     keys: Mutex<Vec<String>>,
     hold: watch::Sender<bool>,
     calls: watch::Sender<usize>,
+    /// The reading the relay answers itself in place of the stand-in, once set (D-7596).
+    script: Mutex<Option<String>>,
 }
 
 impl Relay {
@@ -166,6 +174,9 @@ async fn relay(State(r): State<Arc<Relay>>, head: HeaderMap, body: Bytes) -> (St
     let mut hold = r.hold.subscribe();
     let released = hold.wait_for(|held| !*held).await.is_ok();
     assert!(released, "the hold ends");
+    if let Some(reading) = r.script.lock().expect("script").clone() {
+        return (StatusCode::OK, reading);
+    }
     let version = head.get("anthropic-version").and_then(|v| v.to_str().ok());
     let pass = [
         ("x-api-key", key.unwrap_or_default()),
@@ -188,6 +199,7 @@ async fn start_relay(stand_in: &StandIn) -> Arc<Relay> {
         keys: Mutex::new(Vec::new()),
         hold: watch::channel(false).0,
         calls: watch::channel(0).0,
+        script: Mutex::new(None),
     });
     let app = Router::new()
         .route("/anthropic/v1/messages", post(relay))
@@ -212,18 +224,15 @@ fn app_settings(env: &str, extra: &[(&str, &str)]) -> (Settings, Vec<(String, St
         format!("{tag}.example.com"),
     );
     let mut pairs = vec![
-        ("ASKHAVA_APP_ENV", env),
-        (
-            "ASKHAVA_DATABASE_URL",
-            "postgres://fake@db.example.com/fake",
-        ),
-        ("ASKHAVA_ALLOW_LIST_TEST", test.as_str()),
-        ("ASKHAVA_ALLOW_LIST_LIVE", live.as_str()),
-        ("ASKHAVA_TWILIO_ACCOUNT_SID", sid.as_str()),
-        ("ASKHAVA_STRIPE_ACCOUNT_ID", acct.as_str()),
-        ("ASKHAVA_RESEND_DOMAIN", domain.as_str()),
-        ("ASKHAVA_STORAGE_BUCKET", tag),
-        ("ASKHAVA_ID_SECRET", ID_SECRET),
+        ("LAFTLY_APP_ENV", env),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@db.example.com/fake"),
+        ("LAFTLY_ALLOW_LIST_TEST", test.as_str()),
+        ("LAFTLY_ALLOW_LIST_LIVE", live.as_str()),
+        ("LAFTLY_TWILIO_ACCOUNT_SID", sid.as_str()),
+        ("LAFTLY_STRIPE_ACCOUNT_ID", acct.as_str()),
+        ("LAFTLY_RESEND_DOMAIN", domain.as_str()),
+        ("LAFTLY_STORAGE_BUCKET", tag),
+        ("LAFTLY_ID_SECRET", ID_SECRET),
     ];
     pairs.extend_from_slice(extra);
     let pairs: Vec<(String, String)> = pairs
@@ -240,8 +249,8 @@ fn app_settings(env: &str, extra: &[(&str, &str)]) -> (Settings, Vec<(String, St
 async fn client(pool: &PgPool, relay: &Relay) -> SharedAi {
     let base = format!("http://127.0.0.1:{}/anthropic", relay.port);
     let extra = [
-        ("ASKHAVA_AI_BASE_URL", base.as_str()),
-        ("ASKHAVA_AI_TIMEOUT_SECONDS", "1"),
+        ("LAFTLY_AI_BASE_URL", base.as_str()),
+        ("LAFTLY_AI_TIMEOUT_SECONDS", "1"),
     ];
     let (settings, pairs) = app_settings("test", &extra);
     ai_client::ai_from_settings(&settings, pool, &pairs)
@@ -257,7 +266,7 @@ fn route(
     ai: Option<SharedAi>,
 ) -> (Arc<ManualClock>, Router) {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     let clock = Arc::new(ManualClock::new(
         "2026-11-02T17:00:00Z".parse().expect("instant"),
     ));
@@ -323,19 +332,14 @@ async fn text(app: &(Arc<ManualClock>, Router), n: u32, words: &str) -> StatusCo
         .status()
 }
 
-/// The catalog with the stand-in's `handyman` job type open (fake data, AI-005).
+/// The reviewed catalog, whose names the stand-in answers with, and a handyman who covers its
+/// "paint" reading, so the request stays open (AI-005, D-7596).
 async fn catalog(pool: &PgPool) {
     let mut db = pool.acquire().await.expect("db");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
-    sqlx::query(
-        "INSERT INTO catalog.job_type (category_id, name) \
-         SELECT id, 'handyman' FROM catalog.category WHERE code = 'handyman'",
-    )
-    .execute(&mut *db)
-    .await
-    .expect("job type");
+    covering_handyman(&mut db).await;
 }
 
 async fn scalar(pool: &PgPool, sql: &'static str) -> i64 {
@@ -373,12 +377,12 @@ async fn first_text(pool: &PgPool, app: &(Arc<ManualClock>, Router), relay: &Rel
     );
 }
 
-/// The first text, then the ZIP: step 5 reads the ZIP reply (one call) and, with no trade read,
-/// asks `trade_ask` once.
+/// The first text, then the bare ZIP: nothing is there to read (a ZIP never goes to the AI, INT-049,
+/// D-7601), so step 5 makes no call and asks `trade_ask` once.
 async fn to_trade_step(pool: &PgPool, app: &(Arc<ManualClock>, Router), relay: &Relay) {
     first_text(pool, app, relay).await;
     assert_eq!(text(app, 2, ZIP).await, StatusCode::OK);
-    assert_eq!(relay.calls(), 1, "the ZIP reply is read once");
+    assert_eq!(relay.calls(), 0, "a bare ZIP is never read");
     assert_eq!(trade_asks(pool).await, 1, "the bank question once");
 }
 
@@ -416,7 +420,7 @@ async fn backstop(pool: &PgPool, sql: &'static str) {
 /// TD-AI-24 (AI-029, AI-028, INT-043): a text at the step that reads the request makes one
 /// stand-in call per allowed reading and the next step goes out once: the reading opens the
 /// `handyman` job, no second `trade_ask` goes, and a repeated MessageSid makes no further call.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_24_one_call_per_reading_and_the_next_step_once(pool: PgPool) {
     let si = stand_in();
     let relay = start_relay(&si).await;
@@ -424,7 +428,7 @@ async fn td_ai_24_one_call_per_reading_and_the_next_step_once(pool: PgPool) {
     to_trade_step(&pool, &app, &relay).await;
     let before = outbox(&pool).await;
     assert_eq!(text(&app, 3, PAINT).await, StatusCode::OK);
-    assert_eq!(relay.calls(), 2, "one call for the reading");
+    assert_eq!(relay.calls(), 1, "one call for the reading");
     assert_eq!(
         handyman_jobs(&pool).await,
         1,
@@ -439,7 +443,7 @@ async fn td_ai_24_one_call_per_reading_and_the_next_step_once(pool: PgPool) {
     let after = outbox(&pool).await;
     app.0.advance(SignedDuration::from_mins(-1));
     assert_eq!(text(&app, 3, PAINT).await, StatusCode::OK);
-    assert_eq!(relay.calls(), 2, "a repeated MessageSid makes no call");
+    assert_eq!(relay.calls(), 1, "a repeated MessageSid makes no call");
     assert_eq!(outbox(&pool).await, after, "and sends nothing");
     run_backstop(&pool).await;
     assert_eq!(
@@ -454,11 +458,143 @@ async fn td_ai_24_one_call_per_reading_and_the_next_step_once(pool: PgPool) {
     );
 }
 
+/// A Messages API reply holding a schema-true reading at `trade` and `job_type` with the two
+/// confidences.
+fn reply_with((trade, job_type): (&str, &str), (trade_sure, job_sure): (f64, f64)) -> String {
+    let reading = serde_json::json!({
+        "trade": trade, "trade_confidence": trade_sure,
+        "job_type": job_type, "job_type_confidence": job_sure,
+        "emergency": false, "urgent": false, "language": "en", "major": false,
+        "missing_info": [],
+    });
+    let content = serde_json::json!([{"type": "text", "text": reading.to_string()}]);
+    serde_json::json!({"id": "msg_fake01", "type": "message", "role": "assistant",
+        "content": content, "stop_reason": "end_turn"})
+    .to_string()
+}
+
+/// Her `words` at the trade step answered by a scripted reading: the trade opened, if any,
+/// the job types stored (`trade=code`, sorted) and the trade questions sent in all (the walk to
+/// this step sends one).
+async fn scripted(
+    pool: &PgPool,
+    words: &str,
+    names: (&str, &str),
+    sure: (f64, f64),
+) -> (Vec<String>, Vec<String>, i64) {
+    let si = stand_in();
+    let relay = start_relay(&si).await;
+    let app = route(pool, Environment::Test, Some(client(pool, &relay).await));
+    to_trade_step(pool, &app, &relay).await;
+    *relay.script.lock().expect("script") = Some(reply_with(names, sure));
+    assert_eq!(text(&app, 3, words).await, StatusCode::OK);
+    assert_eq!(relay.calls(), 1, "one call for her answer");
+    let rows = |sql: &'static str| sqlx::query_scalar::<_, String>(sql).fetch_all(pool);
+    let trades = rows(
+        "SELECT DISTINCT choice FROM intake.intake_answer WHERE question_id = 'trade_reading'",
+    );
+    let pairs = rows(
+        "SELECT DISTINCT substr(question_id, 10) || '=' || choice FROM intake.intake_answer \
+         WHERE starts_with(question_id, 'job_type.') ORDER BY 1",
+    );
+    let (trades, pairs) = (trades.await.expect("trades"), pairs.await.expect("pairs"));
+    (trades, pairs, trade_asks(pool).await)
+}
+
+/// Whether the request's job type is marked not certain for the card (INT-040).
+const UNSURE: &str =
+    "SELECT count(*) FROM intake.intake_answer WHERE question_id LIKE 'fit_unsure.%'";
+/// Fake words no keyword rule names a trade for.
+const RAIN: &str = "water gets in at the top of the house in storms";
+
+/// INT-040, AI-005, D-7596: a reading sure of both names (0.8 is the setting, and counts) opens
+/// its trade's job with exactly its one job type, which is certain. The label "leak repair" is
+/// also plumbing's, and stays the roof's.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_sure_reading_stores_its_one_pair(pool: PgPool) {
+    let names = ("roof_repair", "leak repair");
+    let (trades, pairs, asks) = scripted(&pool, RAIN, names, (0.8, 0.8)).await;
+    assert_eq!(trades, ["roof_repair"]);
+    assert_eq!(pairs, ["roof_repair=leak_repair"]);
+    assert_eq!(asks, 1, "no bank question after a sure reading");
+    assert_eq!(scalar(&pool, UNSURE).await, 0, "the job type is certain");
+}
+
+/// INT-040, D-7596: a reading sure of the trade only opens the job with every job type of the
+/// trade, marked not certain, as before the job type was used.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn an_unsure_job_type_keeps_every_job_type(pool: PgPool) {
+    let names = ("pool_repair", "pool leak");
+    let words = "water level drops an inch every night out back";
+    let (trades, pairs, asks) = scripted(&pool, words, names, (0.9, 0.79)).await;
+    assert_eq!(trades, ["pool_repair"]);
+    let every = [
+        "pool_repair=equipment_replacement",
+        "pool_repair=filter_repair",
+        "pool_repair=pool_leak",
+        "pool_repair=pump_repair",
+    ];
+    assert_eq!(pairs, every);
+    assert_eq!(asks, 1);
+    assert_eq!(scalar(&pool, UNSURE).await, 1, "marked not certain");
+}
+
+/// INT-014, D-7596, D-7597: for a trade whose job types the rules list, a reading not sure of the
+/// job type asks "Which fits best?" and stores none until she answers.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn an_unsure_job_type_of_a_listed_trade_asks_which_fits(pool: PgPool) {
+    let names = ("roof_repair", "leak repair");
+    let (trades, pairs, asks) = scripted(&pool, RAIN, names, (0.9, 0.79)).await;
+    assert_eq!(trades, ["roof_repair"]);
+    assert!(pairs.is_empty(), "{pairs:?}");
+    assert_eq!(asks, 1, "the trade is known");
+    let fits = "SELECT count(*) FROM messaging.outbox WHERE template_id = 'which_fits'";
+    assert_eq!(scalar(&pool, fits).await, 1);
+}
+
+/// INT-040, INT-021, D-7596: a reading not sure of the trade is no reading: no job opens and the
+/// fixed bank question goes, however sure it was of the job type.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn an_unsure_trade_asks_the_bank_question(pool: PgPool) {
+    let names = ("roof_repair", "leak repair");
+    let (trades, pairs, asks) = scripted(&pool, RAIN, names, (0.79, 0.99)).await;
+    assert!(
+        trades.is_empty() && pairs.is_empty(),
+        "{trades:?} {pairs:?}"
+    );
+    assert_eq!(asks, 2, "the bank question on the AI-off path");
+}
+
+/// AI-005, INT-021, D-7596: `none` and a job type of another category are each discarded, so the
+/// fixed bank question goes, however sure the reading was.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_none_trade_asks_the_bank_question(pool: PgPool) {
+    let (trades, _, asks) = scripted(&pool, RAIN, ("none", "leak repair"), (1.0, 1.0)).await;
+    assert!(trades.is_empty(), "{trades:?}");
+    assert_eq!(asks, 2);
+    let discarded = "SELECT count(*) FROM ai.call_stat WHERE outcome = 'no_trade'";
+    assert!(scalar(&pool, discarded).await >= 1, "discarded in code");
+}
+
+/// D-105, D-7596: a sure reading of an unlicensed trade never removes the licensed job type her
+/// words name: both stay candidates.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_reading_never_removes_a_license_boundary_pair(pool: PgPool) {
+    let words = "please paint the wall and fix the dead outlet";
+    let names = ("handyman", "drywall patch");
+    let (trades, pairs, _) = scripted(&pool, words, names, (0.95, 0.95)).await;
+    assert_eq!(trades, ["handyman"]);
+    assert_eq!(
+        pairs,
+        ["electrical=outlet_repair", "handyman=drywall_patch"]
+    );
+}
+
 /// TD-AI-24 (AI-029, AI-023, INT-021): while the stand-in call is held the text's inbox row is
 /// already committed (read from another connection) and, with a pool of one connection, another
 /// task commits a write; held past the 1-second budget, the fixed bank question goes out at once
 /// with one `timed_out` call record.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_24_a_held_call_holds_no_connection_and_times_out(pool: PgPool) {
     let si = stand_in();
     let relay = start_relay(&si).await;
@@ -472,7 +608,7 @@ async fn td_ai_24_a_held_call_holds_no_connection_and_times_out(pool: PgPool) {
     relay.hold.send_replace(true);
     let sent = tokio::spawn({
         let app = (Arc::clone(&app.0), app.1.clone());
-        async move { text(&app, 2, ZIP).await }
+        async move { text(&app, 2, ZIP_WORDS).await }
     });
     relay.wait_for_call(1).await;
     let inbox = scalar(&pool, "SELECT count(*) FROM messaging.inbox").await;
@@ -495,7 +631,7 @@ async fn td_ai_24_a_held_call_holds_no_connection_and_times_out(pool: PgPool) {
 }
 
 /// TD-AI-24 (AI-023, INT-021): the stand-in's 529 on every attempt gives the fixed bank question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_24_overloaded_on_every_attempt_gives_the_bank_question(pool: PgPool) {
     let si = stand_in();
     let relay = start_relay(&si).await;
@@ -504,7 +640,7 @@ async fn td_ai_24_overloaded_on_every_attempt_gives_the_bank_question(pool: PgPo
     let app = route(&pool, Environment::Test, Some(client(&pool, &relay).await));
     to_trade_step(&pool, &app, &relay).await;
     assert_eq!(text(&app, 3, PAINT).await, StatusCode::OK);
-    assert!(relay.calls() >= 2, "the reading reached the stand-in");
+    assert!(relay.calls() >= 1, "the reading reached the stand-in");
     assert_eq!(handyman_jobs(&pool).await, 0);
     assert_eq!(
         trade_asks(&pool).await,
@@ -515,7 +651,7 @@ async fn td_ai_24_overloaded_on_every_attempt_gives_the_bank_question(pool: PgPo
 
 /// TD-AI-24 (AI-008): with the switch off and the route's environment live, nothing reaches the
 /// stand-in and the fixed bank question goes out.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_24_switch_off_in_live_reaches_nothing(pool: PgPool) {
     let si = stand_in();
     let relay = start_relay(&si).await;
@@ -529,7 +665,7 @@ async fn td_ai_24_switch_off_in_live_reaches_nothing(pool: PgPool) {
 
 /// TD-AI-24 (AI-028): a text before the ZIP and area check passed (an out-of-area ZIP) makes no
 /// call.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_24_no_call_before_the_area_check(pool: PgPool) {
     let si = stand_in();
     let relay = start_relay(&si).await;
@@ -559,7 +695,7 @@ async fn consent_case(pool: &PgPool, withdraw: bool) -> (usize, i64) {
 
 /// TD-AI-24 (AI-028, D-7273): a text before the consent text went (its record gone, so the request
 /// may not be texted) makes no call and queues no trade question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_24_no_call_before_the_consent_text(pool: PgPool) {
     assert_eq!(
         consent_case(&pool, true).await,
@@ -570,7 +706,7 @@ async fn td_ai_24_no_call_before_the_consent_text(pool: PgPool) {
 
 /// TD-AI-24 control (D-7273): the same texts with the consent record in place do reach the AI, so
 /// the consent case above can fail.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_24_consent_in_place_makes_calls(pool: PgPool) {
     let (calls, _) = consent_case(&pool, false).await;
     assert!(
@@ -581,7 +717,7 @@ async fn td_ai_24_consent_in_place_makes_calls(pool: PgPool) {
 
 /// TD-AI-24 (AI-029, D-2065): an AI turn stopped after the webhook committed (its request dropped
 /// while the call is held) still gets its step asked by the queued backstop, on the AI-off path.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_24_a_stopped_turn_is_asked_by_the_backstop(pool: PgPool) {
     let si = stand_in();
     let relay = start_relay(&si).await;
@@ -590,7 +726,7 @@ async fn td_ai_24_a_stopped_turn_is_asked_by_the_backstop(pool: PgPool) {
     relay.hold.send_replace(true);
     let sent = tokio::spawn({
         let app = (Arc::clone(&app.0), app.1.clone());
-        async move { text(&app, 2, ZIP).await }
+        async move { text(&app, 2, ZIP_WORDS).await }
     });
     relay.wait_for_call(1).await;
     sent.abort();
@@ -605,7 +741,7 @@ async fn td_ai_24_a_stopped_turn_is_asked_by_the_backstop(pool: PgPool) {
 
 /// TD-AI-24, D-7285 (a) (INT-005): a 911 hold set after the hand-off and before the turn applies
 /// (and before the backstop runs) queues no trade question, by the turn or the backstop.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_24_a_911_hold_before_the_turn_queues_nothing(pool: PgPool) {
     let si = stand_in();
     let relay = start_relay(&si).await;
@@ -615,7 +751,7 @@ async fn td_ai_24_a_911_hold_before_the_turn_queues_nothing(pool: PgPool) {
     relay.hold.send_replace(true);
     let sent = tokio::spawn({
         let app = (Arc::clone(&app.0), app.1.clone());
-        async move { text(&app, 2, ZIP).await }
+        async move { text(&app, 2, ZIP_WORDS).await }
     });
     relay.wait_for_call(1).await;
     hold_911(&pool).await;
@@ -633,7 +769,7 @@ async fn td_ai_24_a_911_hold_before_the_turn_queues_nothing(pool: PgPool) {
 
 /// TD-AI-24, D-7285 (a) (INT-005): a turn stopped after the hand-off, then a 911 hold set before
 /// the queued backstop runs: the backstop queues no trade question and keeps no words.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_24_a_911_hold_before_the_backstop_queues_nothing(pool: PgPool) {
     let si = stand_in();
     let relay = start_relay(&si).await;
@@ -643,7 +779,7 @@ async fn td_ai_24_a_911_hold_before_the_backstop_queues_nothing(pool: PgPool) {
     relay.hold.send_replace(true);
     let sent = tokio::spawn({
         let app = (Arc::clone(&app.0), app.1.clone());
-        async move { text(&app, 2, ZIP).await }
+        async move { text(&app, 2, ZIP_WORDS).await }
     });
     relay.wait_for_call(1).await;
     sent.abort();
@@ -686,13 +822,13 @@ async fn turn_during_hold(
 /// TD-AI-24, D-7288 (1)-(3), D-7289 (i) (INT-005): a 911 hold starts before the turn applies, the
 /// backstop runs during the hold (nothing goes), then SAFE: exactly one `trade_ask`, and a later
 /// backstop adds none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_24_hold_backstop_then_safe_asks_the_trade_once(pool: PgPool) {
     let si = stand_in();
     let relay = start_relay(&si).await;
     let app = route(&pool, Environment::Test, Some(client(&pool, &relay).await));
     first_text(&pool, &app, &relay).await;
-    turn_during_hold(&pool, &app, &relay, (2, ZIP, 1)).await;
+    turn_during_hold(&pool, &app, &relay, (2, ZIP_WORDS, 1)).await;
     run_backstop(&pool).await;
     assert_eq!(trade_asks(&pool).await, 0, "nothing during the hold");
     assert_eq!(text(&app, 3, "SAFE").await, StatusCode::OK);
@@ -704,13 +840,13 @@ async fn td_ai_24_hold_backstop_then_safe_asks_the_trade_once(pool: PgPool) {
 /// TD-AI-24, D-7288 (2)-(3), D-7289 (ii) (INT-005, INT-014): `trade_ask` asked once, her reply
 /// handed off and its turn held by a 911 hold, SAFE within the 30 s before the backstop, then the
 /// backstop: still one `trade_ask` after SAFE.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_24_asked_once_hold_safe_then_backstop_asks_once(pool: PgPool) {
     let si = stand_in();
     let relay = start_relay(&si).await;
     let app = route(&pool, Environment::Test, Some(client(&pool, &relay).await));
     to_trade_step(&pool, &app, &relay).await;
-    turn_during_hold(&pool, &app, &relay, (3, NO_TRADE, 2)).await;
+    turn_during_hold(&pool, &app, &relay, (3, NO_TRADE, 1)).await;
     assert_eq!(trade_asks(&pool).await, 1, "nothing during the hold");
     assert_eq!(text(&app, 4, "SAFE").await, StatusCode::OK);
     assert_eq!(trade_asks(&pool).await, 2, "one trade question after SAFE");
@@ -732,7 +868,7 @@ async fn hold_911(pool: &PgPool) {
 
 /// TD-AI-24 (AI-029, PRIV-008, D-7274): a hand-off superseded by a newer text in the request is
 /// never taken, and its backstop still purges its held words.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_24_a_superseded_hand_off_keeps_no_words(pool: PgPool) {
     let si = stand_in();
     let relay = start_relay(&si).await;
@@ -741,7 +877,7 @@ async fn td_ai_24_a_superseded_hand_off_keeps_no_words(pool: PgPool) {
     relay.hold.send_replace(true);
     let sent = tokio::spawn({
         let app = (Arc::clone(&app.0), app.1.clone());
-        async move { text(&app, 2, ZIP).await }
+        async move { text(&app, 2, ZIP_WORDS).await }
     });
     relay.wait_for_call(1).await;
     sent.abort();
@@ -803,13 +939,13 @@ impl Capture {
 
 /// TD-AI-25 (SEC-001, AI-021): `api` mode in the test environment with the fake key sentinel:
 /// start-up builds the client, makes no call and logs no part of the sentinel.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_25_api_start_up_logs_no_key(pool: PgPool) {
     let log = Capture::default();
     let _guard = tracing::subscriber::set_default(log.clone());
     let extra = [
-        ("ASKHAVA_ADAPTER_MODE_AI", "api"),
-        ("ASKHAVA_AI_API_KEY", KEY_SENTINEL),
+        ("LAFTLY_ADAPTER_MODE_AI", "api"),
+        ("LAFTLY_AI_API_KEY", KEY_SENTINEL),
     ];
     let (settings, pairs) = app_settings("test", &extra);
     let built = ai_client::ai_from_settings(&settings, &pool, &pairs).await;
@@ -823,22 +959,22 @@ async fn td_ai_25_api_start_up_logs_no_key(pool: PgPool) {
         );
     }
     let bad = [
-        ("ASKHAVA_ADAPTER_MODE_AI", "api"),
-        ("ASKHAVA_AI_API_KEY", "bad\nkey"),
+        ("LAFTLY_ADAPTER_MODE_AI", "api"),
+        ("LAFTLY_AI_API_KEY", "bad\nkey"),
     ];
     let (settings, pairs) = app_settings("test", &bad);
     let refused = ai_client::ai_from_settings(&settings, &pool, &pairs).await;
     let error = refused.err().expect("a bad key stops start-up").to_string();
     assert!(
-        error.contains("ASKHAVA_AI_API_KEY") && !error.contains("bad"),
+        error.contains("LAFTLY_AI_API_KEY") && !error.contains("bad"),
         "{error}"
     );
 }
 
-/// TD-AI-25 (D-2065, SEC-001): live with `ASKHAVA_AI_API_KEY` unset: start-up succeeds with no
+/// TD-AI-25 (D-2065, SEC-001): live with `LAFTLY_AI_API_KEY` unset: start-up succeeds with no
 /// client, one High alert and one log line name the missing setting and no value, and every step
 /// takes the AI-off path with no request leaving the process.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_25_no_key_in_live_runs_ai_off(pool: PgPool) {
     let log = Capture::default();
     let _guard = tracing::subscriber::set_default(log.clone());
@@ -851,7 +987,7 @@ async fn td_ai_25_no_key_in_live_runs_ai_off(pool: PgPool) {
     let lines: Vec<String> = log
         .text()
         .lines()
-        .filter(|l| l.contains("ASKHAVA_AI_API_KEY"))
+        .filter(|l| l.contains("LAFTLY_AI_API_KEY"))
         .map(str::to_owned)
         .collect();
     assert_eq!(lines.len(), 1, "one log line names the setting: {lines:?}");
@@ -863,25 +999,25 @@ async fn td_ai_25_no_key_in_live_runs_ai_off(pool: PgPool) {
 }
 
 /// TD-AI-25 (D-2065, D-7289, SEC-001): a client chosen (`api` mode, a key set) with no
-/// `ASKHAVA_ID_SECRET`, or a blank one, builds no client: one High alert and one log line each
+/// `LAFTLY_ID_SECRET`, or a blank one, builds no client: one High alert and one log line each
 /// name the missing setting, and no value is logged.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_25_no_id_secret_runs_ai_off_with_alert(pool: PgPool) {
     let log = Capture::default();
     let _guard = tracing::subscriber::set_default(log.clone());
     let extra = [
-        ("ASKHAVA_ADAPTER_MODE_AI", "api"),
-        ("ASKHAVA_AI_API_KEY", KEY_SENTINEL),
+        ("LAFTLY_ADAPTER_MODE_AI", "api"),
+        ("LAFTLY_AI_API_KEY", KEY_SENTINEL),
     ];
     let (settings, pairs) = app_settings("test", &extra);
     let without = |blank: bool| -> Vec<(String, String)> {
         let mut kept: Vec<_> = pairs
             .iter()
-            .filter(|(k, _)| k != "ASKHAVA_ID_SECRET")
+            .filter(|(k, _)| k != "LAFTLY_ID_SECRET")
             .cloned()
             .collect();
         if blank {
-            kept.push(("ASKHAVA_ID_SECRET".to_owned(), " ".to_owned()));
+            kept.push(("LAFTLY_ID_SECRET".to_owned(), " ".to_owned()));
         }
         kept
     };
@@ -891,7 +1027,7 @@ async fn td_ai_25_no_id_secret_runs_ai_off_with_alert(pool: PgPool) {
         let named = log
             .text()
             .lines()
-            .filter(|l| l.contains("ASKHAVA_ID_SECRET"))
+            .filter(|l| l.contains("LAFTLY_ID_SECRET"))
             .count();
         assert_eq!(named, lines, "one log line names the setting each time");
     }
@@ -915,7 +1051,7 @@ async fn to_trade_step_off(pool: &PgPool, app: &(Arc<ManualClock>, Router)) {
 /// TD-AI-25 (AI-004, SEC-001, PRIV-016, D-7285 (c)): in `stand_in` mode a full text turn whose
 /// text states a fake name and phone sends neither in any request body the stand-in received, and
 /// the captured logs hold no `x-api-key` value, no request body and no part of the name or phone.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_25_a_text_turn_sends_and_logs_no_name_phone_or_key(pool: PgPool) {
     let log = Capture::default();
     let _guard = tracing::subscriber::set_default(log.clone());
@@ -925,7 +1061,7 @@ async fn td_ai_25_a_text_turn_sends_and_logs_no_name_phone_or_key(pool: PgPool) 
     to_trade_step(&pool, &app, &relay).await;
     let words = format!("I am {NAME_FIRST} {NAME_LAST}, call {PHONE_SPOKEN}, {PAINT}");
     assert_eq!(text(&app, 3, &words).await, StatusCode::OK);
-    assert_eq!(relay.calls(), 2, "the reading reached the stand-in");
+    assert_eq!(relay.calls(), 1, "the reading reached the stand-in");
     let bodies = relay.bodies.lock().expect("bodies").join("\n");
     let keys = relay.keys.lock().expect("keys").clone();
     let logged = log.text();
@@ -976,7 +1112,7 @@ async fn languages(pool: &PgPool, template: &str) -> Vec<String> {
 /// TXT-003, TXT-039, TXT-043 (T299, D-7276): with the Spanish switch on, a Spanish request's
 /// step-5 text taken by the route's AI turn after the commit goes out in Spanish, as the consent
 /// text did inside the delivery: the turn reads the stored switch, not the route's defaults.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_24_the_turn_after_the_commit_follows_the_spanish_switch(pool: PgPool) {
     catalog(&pool).await;
     spanish_on(&pool).await;
@@ -989,4 +1125,66 @@ async fn td_ai_24_the_turn_after_the_commit_follows_the_spanish_switch(pool: PgP
         ["es"],
         "the step-5 text in Spanish"
     );
+}
+
+/// TD-AI-25 (D-2065, D-7289), L-3419: invalid AI-only settings do not stop start-up when a
+/// missing credential already disables the client; an enabled client still refuses them.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3419_invalid_ai_config_does_not_block_ai_off(pool: PgPool) {
+    let bad = ("LAFTLY_AI_TIMEOUT_SECONDS", "9");
+    let (settings, pairs) = app_settings("live", &[bad]);
+    let built = ai_client::ai_from_settings(&settings, &pool, &pairs).await;
+    assert!(
+        built.expect("start-up succeeds without a key").is_none(),
+        "no client without a key"
+    );
+
+    let extra = [
+        ("LAFTLY_ADAPTER_MODE_AI", "api"),
+        ("LAFTLY_AI_API_KEY", KEY_SENTINEL),
+        bad,
+    ];
+    let (settings, pairs) = app_settings("test", &extra);
+    let no_secret: Vec<_> = pairs
+        .iter()
+        .filter(|(k, _)| k != "LAFTLY_ID_SECRET")
+        .cloned()
+        .collect();
+    let built = ai_client::ai_from_settings(&settings, &pool, &no_secret).await;
+    assert!(
+        built.expect("start-up succeeds without a secret").is_none(),
+        "no client without the ID secret"
+    );
+
+    let refused = ai_client::ai_from_settings(&settings, &pool, &pairs).await;
+    let error = refused
+        .err()
+        .expect("an enabled client still validates its config")
+        .to_string();
+    assert!(error.contains(bad.0), "{error}");
+}
+
+/// L-3413 (OPS-049, D-2065): with no AI key and the alert table locked, start-up still goes on with AI
+/// off within seconds; the write cut off leaves no waiting connection in the pool.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3413_a_stalled_alert_write_does_not_hold_the_start(pool: PgPool) {
+    let mut lock = pool.begin().await.expect("begin");
+    sqlx::query("LOCK TABLE ops.alert IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *lock)
+        .await
+        .expect("lock");
+    let one = PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(Duration::from_secs(3))
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("pool of one");
+    let (settings, pairs) = app_settings("live", &[]);
+    let start = ai_client::ai_from_settings(&settings, &one, &pairs);
+    let built = tokio::time::timeout(Duration::from_secs(20), start).await;
+    let built = built.expect("start-up is not held");
+    assert!(built.expect("start-up succeeds").is_none(), "AI off");
+    let answered = sqlx::query("SELECT 1").execute(&one).await;
+    assert!(answered.is_ok(), "the pool's one place is free again");
+    lock.rollback().await.expect("rollback");
 }

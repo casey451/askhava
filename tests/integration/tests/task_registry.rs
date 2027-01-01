@@ -3,21 +3,22 @@
 //! IC-27).
 //!
 //! TD-OPS-36 builds the registry exactly as the `worker` binary does,
-//! `askhava_server::worker_registry` (which calls `register_handlers` and adds the worker-only
+//! `laftly_server::worker_registry` (which calls `register_handlers` and adds the worker-only
 //! registrations), with stand-in settings that turn on every conditional registration (the vault
 //! keys for `jobs.homeowner_text`, the Twilio settings for `picks.line_retry` and the body
-//! deletes). It then scans the non-test Rust under `app/` (files under a `tests/` folder and
-//! a file's top-level `#[cfg(test)] mod` items, through their closing brace, are skipped) for every
+//! deletes, the postal address for the business notice and the charge receipt). It then scans the
+//! non-test Rust under `app/` (files under a `tests/` folder and a file's top-level
+//! `#[cfg(test)] mod` items, through their closing brace, are skipped) for every
 //! `const` or `static <NAME>_KIND: &str` and every string literal passed to `NewTask::new`, less
 //! [`NOT_TASK_KINDS`]. Each found kind must
 //! be registered or listed in `tests/task_kinds_deferred.json` with its owner task and reason; a
-//! listed kind that is registered passes and is printed as stale. The scan must find
+//! listed kind that is registered is a stale entry and fails. The scan must find
 //! [`FLOOR`], so a scan that finds nothing fails. Outside the scan: a kind held in a constant not
 //! named `*_KIND` and handed to `NewTask::new` through a helper; T327 found none (every dotted
 //! constant not named `*_KIND` is an alert, audit action or subject), and a new one must be renamed
 //! `*_KIND`.
 //!
-//! The layer table lets a test crate depend on modules but not on `askhava-server` (D-736), so the
+//! The layer table lets a test crate depend on modules but not on `laftly-server` (D-736), so the
 //! composition root is compiled in place below, as the off-database stream and inbound route tests
 //! do with their files.
 //!
@@ -31,12 +32,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use askhava_core::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{
     Clock, Environment, Lease, ManualClock, NO_HANDLER, NewTask, Outcome, Registry, Settings,
     WorkerId, claim, enqueue,
 };
-use askhava_picks::api::ConfirmSettings;
-use jiff::{SignedDuration, Timestamp};
+use laftly_picks::api::ConfirmSettings;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -88,29 +89,33 @@ fn root() -> PathBuf {
 fn stand_in_pairs(storage: &Path) -> Vec<(String, String)> {
     let base = format!("file://{}", storage.display());
     let pairs = [
-        ("ASKHAVA_APP_ENV", "dev".to_owned()),
+        ("LAFTLY_APP_ENV", "dev".to_owned()),
         (
-            "ASKHAVA_DATABASE_URL",
+            "LAFTLY_DATABASE_URL",
             "postgres://fake@localhost/fake".into(),
         ),
-        ("ASKHAVA_STORAGE_BASE_URL", base),
+        ("LAFTLY_STORAGE_BASE_URL", base),
         (
-            "ASKHAVA_ID_SECRET",
+            "LAFTLY_ID_SECRET",
             "test-only-id-secret-not-a-real-key-000".into(),
         ),
         ("VAULT_KEY", format!("1:{}=", "A".repeat(43))),
         ("VAULT_INDEX_KEY", format!("1:{}BAQ=", "BAQE".repeat(10))),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000".into(),
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token".into()),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token".into()),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001".into(),
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "10".into()),
-        ("ASKHAVA_MASKED_NUMBERS", NUMBERS.into()),
+        ("LAFTLY_MASKED_POOL_SIZE", "10".into()),
+        ("LAFTLY_MASKED_NUMBERS", NUMBERS.into()),
+        (
+            "LAFTLY_POSTAL_ADDRESS",
+            "PO Box 1234, Faketown, AZ 00000".into(),
+        ),
     ];
     pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
 }
@@ -310,10 +315,11 @@ fn td_ops_36_every_queued_kind_has_a_handler_or_a_named_owner() {
         );
     }
     let (problems, stale) = verdict(&queued, &registered, &read_deferred());
-    for kind in &stale {
-        println!("stale deferred entry, now registered: `{kind}`");
-    }
     assert!(problems.is_empty(), "{problems:#?}");
+    assert!(
+        stale.is_empty(),
+        "registered now, so remove from tests/task_kinds_deferred.json: {stale:?}"
+    );
 }
 
 #[test]
@@ -363,8 +369,17 @@ fn td_ops_36_a_planted_kind_or_an_ownerless_entry_fails_and_a_registered_one_is_
 
 /// Queues one [`PLANTED`] task with one attempt and runs it through `registry`: dead-lettered.
 async fn dead_letter(pool: &PgPool, registry: &Registry, clock: &ManualClock) {
+    dead_letter_kind(pool, registry, clock, PLANTED).await;
+}
+
+async fn dead_letter_kind(
+    pool: &PgPool,
+    registry: &Registry,
+    clock: &ManualClock,
+    kind: &'static str,
+) {
     let mut task = NewTask::new(
-        PLANTED,
+        kind,
         json!({"job": Uuid::from_u128(0x7e57_0327)}),
         clock.now(),
     );
@@ -376,7 +391,7 @@ async fn dead_letter(pool: &PgPool, registry: &Registry, clock: &ManualClock) {
     let dead: Option<String> = sqlx::query_scalar(
         "SELECT last_error FROM core.task WHERE kind = $1 AND dead_at IS NOT NULL ORDER BY id DESC LIMIT 1",
     )
-    .bind(PLANTED)
+    .bind(kind)
     .fetch_optional(pool)
     .await
     .expect("dead letter");
@@ -409,7 +424,7 @@ async fn alerts(pool: &PgPool) -> Vec<(String, String, Uuid)> {
     .expect("alerts")
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_37_a_no_handler_dead_letter_raises_one_high_alert_per_kind(pool: PgPool) {
     let clock = Arc::new(ManualClock::new(
         "2026-11-02T17:00:00Z".parse().expect("time"),
@@ -452,7 +467,7 @@ async fn td_ops_37_a_no_handler_dead_letter_raises_one_high_alert_per_kind(pool:
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_37_dev_and_ci_raise_nothing_and_live_does(pool: PgPool) {
     let clock = Arc::new(ManualClock::new(
         "2026-11-02T17:00:00Z".parse().expect("time"),
@@ -507,7 +522,7 @@ async fn wait_for_waiters(pool: &PgPool, count: i64) {
 /// D-2852: the checks race to the alert write. A held table lock lets every check read "no open
 /// alert" yet holds each insert, so without the advisory lock each would raise one when released;
 /// with it, the first holds the lock at its insert and the others wait before their read.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_37_checks_at_once_raise_one_alert(pool: PgPool) {
     let clock = Arc::new(ManualClock::new(
         "2026-11-02T17:00:00Z".parse().expect("time"),
@@ -546,4 +561,122 @@ async fn td_ops_37_checks_at_once_raise_one_alert(pool: PgPool) {
 fn td_ops_36_a_deferred_owner_is_t_and_three_or_four_digits() {
     assert!(is_task_id("T999") && is_task_id("T1000"));
     assert!(!is_task_id("T10000") && !is_task_id("T12") && !is_task_id("X1000"));
+}
+
+/// L-1500: fail only new monitor inserts, so the worker can still claim,
+/// retry and dead-letter the original task through the normal registry.
+async fn exhaust_monitor(pool: &PgPool, checks: &Registry, clock: &ManualClock) {
+    use laftly_core::api::{DEFAULT_MAX_ATTEMPTS, backoff};
+
+    let mut db = pool.acquire().await.expect("connection");
+    no_handler_alert::seed(&mut db, clock.now())
+        .await
+        .expect("seed");
+    sqlx::query(
+        "ALTER TABLE core.task ADD CONSTRAINT refuse_check
+         CHECK (kind <> 'ops.no_handler_check' OR attempts > 0) NOT VALID",
+    )
+    .execute(&mut *db)
+    .await
+    .expect("stop scheduling");
+    for attempt in 1..DEFAULT_MAX_ATTEMPTS {
+        run_due(pool, checks, clock).await;
+        no_handler_alert::ensure_schedule(&mut db, clock.now())
+            .await
+            .expect("a retry is already scheduled");
+        clock.advance(backoff(attempt));
+    }
+    run_due(pool, checks, clock).await;
+    assert!(
+        no_handler_alert::ensure_schedule(&mut db, clock.now())
+            .await
+            .is_err()
+    );
+    sqlx::query("ALTER TABLE core.task DROP CONSTRAINT refuse_check")
+        .execute(&mut *db)
+        .await
+        .expect("resume scheduling");
+}
+
+/// Terminated, completed and open monitor rows. A retry never replaces history.
+async fn monitor_counts(pool: &PgPool) -> (i64, i64, i64) {
+    sqlx::query_as(
+        "SELECT count(*) FILTER (WHERE dead_at IS NOT NULL),
+                count(*) FILTER (WHERE done_at IS NOT NULL),
+                count(*) FILTER (WHERE dead_at IS NULL AND done_at IS NULL)
+         FROM core.task WHERE kind = $1",
+    )
+    .bind(no_handler_alert::CHECK_KIND)
+    .fetch_one(pool)
+    .await
+    .expect("monitor counts")
+}
+
+/// OPS-004, L-1500: two workers check for a missing schedule even though the
+/// dead monitor owns this hour's key. One replacement runs and resumes alerts.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn dead_monitor_recovers_in_the_same_hour_without_restart(pool: PgPool) {
+    let clock = Arc::new(ManualClock::new(
+        "2026-11-02T17:00:00Z".parse().expect("time"),
+    ));
+    let mut checks = Registry::new();
+    no_handler_alert::register(&mut checks, Environment::Test, clock.clone());
+    dead_letter(&pool, &checks, &clock).await;
+    exhaust_monitor(&pool, &checks, &clock).await;
+    assert_eq!(monitor_counts(&pool).await, (1, 0, 0));
+    assert!(alerts(&pool).await.is_empty());
+
+    let mut a = pool.acquire().await.expect("first worker");
+    let mut b = pool.acquire().await.expect("second worker");
+    let minute = SignedDuration::from_mins(1);
+    let (one, two) = tokio::join!(
+        no_handler_alert::ensure_schedule(&mut a, clock.now()),
+        no_handler_alert::ensure_schedule(&mut b, clock.now() + minute),
+    );
+    one.expect("first check");
+    two.expect("second check");
+    drop(b);
+    clock.advance(minute);
+    assert_eq!(monitor_counts(&pool).await, (1, 0, 1));
+    run_due(&pool, &checks, &clock).await;
+    assert_eq!(alerts(&pool).await.len(), 1);
+    no_handler_alert::ensure_schedule(&mut a, clock.now() + minute)
+        .await
+        .expect("successor remains");
+    assert_eq!(monitor_counts(&pool).await, (1, 1, 1));
+}
+
+/// L-1497. Unregistered names outside the alert code-name grammar stay distinct without
+/// exposing the original names in alerts or worker logs.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn invalid_no_handler_kinds_raise_distinct_redacted_alerts_once(pool: PgPool) {
+    let clock = Arc::new(ManualClock::new(
+        "2026-11-02T17:00:00Z".parse().expect("time"),
+    ));
+    let production = production_registry(clock.clone());
+    let kinds = ["fictional task alpha", "fictional task beta"];
+    let capture = laftly_integration::log_capture::start();
+    for kind in kinds {
+        dead_letter_kind(&pool, &production, &clock, kind).await;
+    }
+    let fallback = "core.invalid_task_kind";
+    let expected = kinds.map(|kind| {
+        (
+            "high".to_owned(),
+            fallback.to_owned(),
+            no_handler_alert::kind_id(kind),
+        )
+    });
+    assert_ne!(expected[0].2, expected[1].2);
+    for _ in 0..2 {
+        no_handler_alert::run_check(&pool, Environment::Test, clock.now())
+            .await
+            .expect("check");
+        let raised = alerts(&pool).await;
+        assert_eq!(raised.len(), 2);
+        assert!(expected.iter().all(|alert| raised.contains(alert)));
+    }
+    let logs = capture.all();
+    assert!(logs.contains(fallback));
+    assert!(kinds.iter().all(|kind| !logs.contains(*kind)));
 }

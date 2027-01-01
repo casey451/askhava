@@ -1,7 +1,6 @@
-//! A vault or remembered name is matched in one canonical form (AI-003, AI-020; D-7419): accents
-//! off, a possessive `'s` off, and each part of a word joined by inner punctuation compared on its
-//! own, on both the name side and the text side. Hermes L-0899, L-0901 and L-0902 each failed on
-//! main 6e0db290c. All names are fake.
+//! Tests that a known name is found whatever its accents, possessive or hyphens.
+//! All names are fake.
+//! Requirements: AI-003, AI-020.
 
 use secrecy::SecretString;
 
@@ -128,4 +127,29 @@ fn words_that_are_not_the_name_keep_every_word() {
     for (vault, text) in kept {
         assert_eq!(with_vault(vault, text), *text, "vault {vault:?}");
     }
+}
+
+/// L-1611: an errand exemption must not let the same name through elsewhere.
+#[test]
+fn only_pick_up_keeps_the_second_word() {
+    assert_eq!(
+        with_vault("Up", "Up is in school pick up line"),
+        "[removed] is in school pick up line"
+    );
+    assert_eq!(
+        with_vault("Up", "Pick. Up called"),
+        "Pick. [removed] called"
+    );
+    assert_eq!(
+        with_vault("Up", "school. Pick Up now"),
+        "school. Pick [removed] now"
+    );
+    assert_eq!(
+        with_vault("Up", "school\nPick Up now"),
+        "school Pick [removed] now"
+    );
+    assert_eq!(
+        with_vault("Up", "School Pick Up line"),
+        "School Pick Up line"
+    );
 }

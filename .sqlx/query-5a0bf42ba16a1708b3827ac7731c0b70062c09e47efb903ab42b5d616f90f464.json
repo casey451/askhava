@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM messaging.send_cleanup WHERE outbox_id=$1 AND attempt=$2 RETURNING disposition,held_until",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "disposition",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "messaging.send_cleanup",
+            "name": "disposition"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "held_until",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "messaging.send_cleanup",
+            "name": "held_until"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "5a0bf42ba16a1708b3827ac7731c0b70062c09e47efb903ab42b5d616f90f464"
+}

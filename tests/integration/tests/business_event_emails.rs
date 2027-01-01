@@ -6,24 +6,26 @@
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
-use askhava_businesses::api::JobTypeChoice;
-use askhava_businesses::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
+use laftly_businesses::api::JobTypeChoice;
+use laftly_businesses::api::{
     AFTER_HOURS_OFF_KIND, AccountMailer, Acting, BACKUP_CHANGED_KIND, CHANGED_KIND,
     EMERGENCY_TEST_KIND, LICENSE_CHANGE_KIND, NOTICE_KINDS, NoticeParts, OFF_REMOVED,
     OFF_SUSPENDED, Reapplied, Returned, Roles, SAMPLE_PICK_KIND, SenderLink, TeamError, add_member,
     add_owner, address_changed_words, after_hours_off_words, approve_phone, backup_changed_words,
-    create, emergency_test_words, license_change_words, link_phone, mark_returned,
+    change_phone_at, create, emergency_test_words, license_change_words, link_phone, mark_returned,
     phone_linked_words, reject_phone, remove_member, returned_words, run_notice_email,
-    sample_card_words, sample_pick_words, send_sample_card, waiting_phones,
+    sample_card_words, sample_pick_words, save_business_name, send_sample_card, waiting_phones,
 };
-use askhava_core::api::{
+use laftly_core::api::{
     Claimed, HandlerError, Lease, NewTask, Outcome, Registry, SystemClock, WorkerId, arizona_time,
     brand, claim, enqueue,
 };
-use askhava_messaging::api::{DailyLimit, MailboxKind};
-use askhava_portals::api::{ActionKind, ActionTarget, EMERGENCY_SWITCH_ROUTE, mint_action_link};
-use jiff::{SignedDuration, Timestamp};
+use laftly_messaging::api::{DailyLimit, MailboxKind};
+use laftly_portals::api::{
+    ActionKind, ActionTarget, EMERGENCY_SWITCH_ROUTE, mint_action_link, open_action_link,
+};
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
@@ -38,6 +40,7 @@ const MEMBER_ADDRESS: &str = "member@example.test";
 const OLD_ADDRESS: &str = "old@example.test";
 const BACKUP_ADDRESS: &str = "backup@example.test";
 const MEMBER_NAME: &str = "Pat Example";
+const BUSINESS_NAME: &str = "Desert Pipe Co";
 const LAST4: &str = "0142";
 
 /// One email the fake provider took.
@@ -46,6 +49,7 @@ struct Took {
     to: String,
     subject: String,
     text: String,
+    html: String,
 }
 
 /// The fake provider: records each email it took.
@@ -61,6 +65,7 @@ impl EmailAdapter for FakeMail {
             to: e.to.to_owned(),
             subject: e.subject.to_owned(),
             text: e.text.to_owned(),
+            html: e.html.to_owned(),
         });
         Ok(format!("re_{:08}", sent.len()))
     }
@@ -70,7 +75,7 @@ impl EmailAdapter for FakeMail {
 }
 
 /// The composition's parts: fake addresses for four mailboxes, Spanish for the members listed in
-/// `spanish`, the member's fake name and digits, the real Approve link and the re-test page.
+/// `spanish`, the member's fake name, the real Approve link and the re-test page.
 struct FakeParts {
     spanish: Vec<Uuid>,
 }
@@ -99,13 +104,6 @@ impl NoticeParts for FakeParts {
         _: Uuid,
     ) -> Result<Option<String>, HandlerError> {
         Ok(Some(MEMBER_NAME.to_owned()))
-    }
-    async fn line_last4(
-        &self,
-        _: &mut PgConnection,
-        _: (Uuid, Uuid),
-    ) -> Result<Option<String>, HandlerError> {
-        Ok(Some(LAST4.to_owned()))
     }
     async fn approve_link(
         &self,
@@ -219,6 +217,9 @@ async fn team(db: &mut PgConnection) -> Team {
     let member = add_member(db, owner, MEMBER_MAILBOX, Roles::BOTH, at(1))
         .await
         .expect("member");
+    save_business_name(db, business, (BUSINESS_NAME, None), None)
+        .await
+        .expect("name");
     for (mailbox, who) in [(OWNER_MAILBOX, owner.member), (MEMBER_MAILBOX, member)] {
         sqlx::query(
             "INSERT INTO businesses.mailbox_check (business_id, member_id, mailbox_id, open, \
@@ -301,7 +302,7 @@ async fn queue_all(db: &mut PgConnection, t: &Team) {
 }
 
 /// The subject and body each kind must carry and who gets it (`link` stands for the Approve link,
-/// checked by its prefix), in the owner's and the member's language. The emergency test goes to
+/// checked against the minted action), in the owner's and the member's language. The emergency test goes to
 /// nobody: `queue_all` returns the member's only (main) address first (BIZ-040, D-4052, D-4064).
 fn expected((owner_es, member_es): (bool, bool)) -> Vec<([String; 2], Vec<&'static str>)> {
     let (c, removed, offered) = LICENSE;
@@ -334,7 +335,7 @@ fn expected((owner_es, member_es): (bool, bool)) -> Vec<([String; 2], Vec<&'stat
             vec![OWNER_ADDRESS],
         ),
         (
-            phone_linked_words(owner_es, (MEMBER_NAME, LAST4), "link"),
+            phone_linked_words(owner_es, (Some(MEMBER_NAME), Some(BUSINESS_NAME)), "link"),
             vec![OWNER_ADDRESS],
         ),
     ]
@@ -344,9 +345,58 @@ fn flat(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// The line ID and the 32 random bytes of the Approve token can contain the phone suffix
+/// by chance. Check the whole URL and scan everything except those two fields for the suffix.
+/// The caller also checks that the token opens this line's Approve action.
+fn approval_token(text: &str, line: Uuid) -> Option<&str> {
+    let prefix = format!("https://{}/b/a/approve/", brand().domain());
+    let (before, rest) = text.split_once(&prefix)?;
+    let tail = rest.strip_prefix(&format!("{line}/"))?;
+    let (token, after) = tail.split_once(' ').unwrap_or((tail, ""));
+    if !before.ends_with(' ')
+        || after.contains(&prefix)
+        || [before, &prefix, after].iter().any(|s| s.contains(LAST4))
+        || token.len() != 64
+        || !token
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    {
+        return None;
+    }
+    Some(token)
+}
+
+#[test]
+fn approval_ids_may_contain_the_suffix_but_the_words_may_not() {
+    let line = Uuid::from_u128(0xaaaa_aaaa_aaaa_4aaa_aaaa_aaaa_aaaa_0142);
+    let token = format!("{}{LAST4}", "a".repeat(60));
+    let text = format!(
+        "Approve: https://{}/b/a/approve/{line}/{token}",
+        brand().domain()
+    );
+    assert_eq!(
+        approval_token(&format!("{text} -- footer"), line),
+        Some(token.as_str())
+    );
+    assert!(approval_token(&format!("{LAST4} {text}"), line).is_none());
+    assert!(approval_token(&format!("{text} footer {LAST4}"), line).is_none());
+}
+
+#[test]
+fn approval_requires_the_right_line_and_one_complete_token() {
+    let line = Uuid::from_u128(1);
+    let prefix = format!("Approve: https://{}/b/a/approve/{line}/", brand().domain());
+    let text = format!("{prefix}{}", "a".repeat(64));
+    assert!(approval_token(&text, Uuid::from_u128(2)).is_none());
+    assert!(approval_token(&text.replace("/approve/", "/confirm/"), line).is_none());
+    assert!(approval_token(&format!("{prefix}{LAST4}"), line).is_none());
+    assert!(approval_token(&format!("{text}{LAST4}"), line).is_none());
+    assert!(approval_token(&format!("{prefix}{}", "z".repeat(64)), line).is_none());
+    assert!(approval_token(&format!("{text} {text}"), line).is_none());
+}
+
 /// Checks that every expected email reached exactly its people once, with its words.
-fn check(sent: &[Took], langs: (bool, bool), line: Uuid) {
-    let approve = format!("https://{}/b/a/approve/{line}/", brand().domain());
+async fn check(db: &mut PgConnection, sent: &[Took], langs: (bool, bool), line: Uuid) {
     let mut all = 0;
     for ([subject, body], people) in expected(langs) {
         let got: Vec<&Took> = sent.iter().filter(|t| t.subject == subject).collect();
@@ -358,8 +408,12 @@ fn check(sent: &[Took], langs: (bool, bool), line: Uuid) {
             let body = flat(&body);
             match body.strip_suffix(" link") {
                 Some(before) => {
-                    assert!(text.contains(before), "{subject}: {text}");
-                    assert!(text.contains(&approve), "{subject}: the Approve link");
+                    assert!(text.contains(before), "{subject}: approval wording");
+                    let token = approval_token(&text, line)
+                        .expect("one Approve link and no phone suffix in the email text");
+                    open_action_link(db, (ActionKind::Approve, line), token, Timestamp::now())
+                        .await
+                        .expect("the token opens this line's Approve action");
                 }
                 _ => assert!(text.contains(&body), "{subject}: {text}"),
             }
@@ -392,7 +446,7 @@ async fn every_kind_once(pool: PgPool, (owner_es, member_es): (bool, bool)) {
             .await
             .expect("line");
     let first = m.provider.sent.lock().expect("lock").clone();
-    check(&first, (owner_es, member_es), line);
+    check(&mut db, &first, (owner_es, member_es), line).await;
     let minted = links(&mut db).await;
     let kinds: BTreeSet<&str> = NOTICE_KINDS.into_iter().collect();
     let rows: Vec<(i64, String, Value)> =
@@ -426,27 +480,50 @@ async fn every_kind_once(pool: PgPool, (owner_es, member_es): (bool, bool)) {
 
 /// TD-BIZ-45: each kind, in English, once to its people only; a repeat run sends nothing; the
 /// suspended after-hours email carries the re-test link.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_45_each_kind_is_emailed_once_in_english(pool: PgPool) {
     every_kind_once(pool, (false, false)).await;
 }
 
 /// TD-BIZ-45, BIZ-018: the same in Spanish, for people who picked it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_45_each_kind_is_emailed_once_in_spanish(pool: PgPool) {
     every_kind_once(pool, (true, true)).await;
 }
 
 /// TD-BIZ-45, BIZ-018: each person gets their own language: the member's emails in Spanish, the
 /// owner's in English.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_45_each_person_gets_their_own_language(pool: PgPool) {
     every_kind_once(pool, (false, true)).await;
 }
 
+/// TD-BIZ-45, BIZ-018, L-2840: the whole email is in its reader's language: page language, reason and
+/// link label, not only the subject and words.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_biz_45_the_layout_is_in_the_readers_language(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let t = team(&mut db).await;
+    queue_all(&mut db, &t).await;
+    let m = mailer(vec![t.member.member]);
+    run_due(&pool, &registry(&m)).await;
+    let sent = m.provider.sent.lock().expect("lock").clone();
+    let (mut english, mut spanish) = (0, 0);
+    for took in &sent {
+        let es = took.html.contains("<html lang=\"es\">");
+        assert_ne!(es, took.html.contains("<html lang=\"en\">"), "{took:?}");
+        for part in [&took.html, &took.text] {
+            assert_eq!(es, part.contains("Administrar avisos"), "{took:?}");
+            assert_eq!(!es, part.contains("Manage email notices"), "{took:?}");
+        }
+        *(if es { &mut spanish } else { &mut english }) += 1;
+    }
+    assert!(english > 0 && spanish > 0, "both languages: {sent:?}");
+}
+
 /// TD-BIZ-45 (L-2829): each kind's handler takes one connection at a time, so on a pool that
 /// holds one connection (waiting 1 s for it) every kind still finishes and is emailed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_45_every_kind_finishes_on_a_pool_of_one(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let t = team(&mut db).await;
@@ -465,7 +542,7 @@ async fn td_biz_45_every_kind_finishes_on_a_pool_of_one(pool: PgPool) {
 
 /// TD-BIZ-45, BIZ-040: when the owner's own main address is returned and the owner has no other
 /// address, nobody else on the team is told and the task still finishes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_45_a_returned_owner_address_tells_no_member(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let t = team(&mut db).await;
@@ -484,7 +561,7 @@ async fn td_biz_45_a_returned_owner_address_tells_no_member(pool: PgPool) {
 
 /// TD-BIZ-45, BIZ-040, D-3682: a returned member address is told to the owner's main address and
 /// the owner's verified backup.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_45_a_returned_address_reaches_the_owners_backup(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let t = team(&mut db).await;
@@ -548,25 +625,50 @@ async fn no_email_once_decided(pool: PgPool, before: Before) {
 }
 
 /// TD-BIZ-45, BIZ-033, D-3640: a member removed before the task runs: no email.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_45_no_phone_email_after_the_member_left(pool: PgPool) {
     no_email_once_decided(pool, Before::MemberRemoved).await;
 }
 
 /// TD-BIZ-45, BIZ-033: a phone the owner already approved: no email.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_45_no_phone_email_once_approved(pool: PgPool) {
     no_email_once_decided(pool, Before::Approved).await;
 }
 
 /// TD-BIZ-45, BIZ-033: a phone the owner already declined: no email.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_45_no_phone_email_once_declined(pool: PgPool) {
     no_email_once_decided(pool, Before::Declined).await;
 }
 
+/// TD-BIZ-45, BIZ-033, D-7657 (L-2868): emails held up while the member changed the number again
+/// don't all go once they can: only the number the owner would approve is told, once.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_biz_45_only_the_current_number_is_emailed(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let t = team(&mut db).await;
+    let number = |last: u8| SecretString::from(format!("+155555501{last}"));
+    link_phone(&mut db, &AnyPhone, (t.member, false), &number(42), at(3))
+        .await
+        .expect("phone");
+    let line = waiting_phones(&mut db, t.business).await.expect("waiting")[0].line;
+    for (last, minute) in [(43, 4), (44, 5)] {
+        let by = (t.member, line);
+        change_phone_at(&mut db, &AnyPhone, by, &number(last), at(minute))
+            .await
+            .expect("changed");
+    }
+    let m = mailer(Vec::new());
+    run_due(&pool, &registry(&m)).await;
+    let sent = m.provider.sent.lock().expect("lock").clone();
+    assert_eq!(sent.len(), 1, "{sent:?}");
+    assert_eq!(sent[0].to, OWNER_ADDRESS);
+    assert_eq!(links(&mut db).await, 1, "one Approve link");
+}
+
 /// TD-BIZ-45, D-3186: with no sender the task fails and is tried again; nothing is sent.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_45_no_sender_retries(pool: PgPool) {
     let task = Claimed {
         id: 1,

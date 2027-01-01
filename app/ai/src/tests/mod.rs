@@ -1,4 +1,4 @@
-//! In-crate tests for `askhava-ai`.
+//! The unit tests of `laftly-ai`.
 
 mod adapter_calls;
 mod adds_fact_openers;
@@ -8,4 +8,5 @@ mod prop_ai_output_limits;
 mod reply_budget;
 mod schemas;
 mod screen_unicode_forms;
+mod spelled_numbers;
 mod writing;

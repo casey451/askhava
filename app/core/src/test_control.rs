@@ -1,23 +1,12 @@
-//! The test-control router: clock advance and delivered-message reads, for e2e runs only (SEC-035, SEC-002).
+//! Lets browser tests move the clock and read the messages that were delivered.
 //!
-//! The routes exist only when `askhava-core` is built with the Cargo feature
-//! `test-control`, the one feature the architecture test allows (D-491). The
-//! production Docker build never turns it on, so the release binary carries no
-//! `/__test/*` handler and every such path is 404 whatever `APP_ENV` says. With
-//! the feature on, [`TestControl::from_settings`] still refuses the `test` and
-//! `live` environments and needs a per-run random bearer secret
-//! (`ASKHAVA_TEST_CONTROL_SECRET`, at least 32 characters); a request without
-//! it gets the same 404 as an absent route (D-480, D-739).
+//! These routes exist only in a build with the `test-control` feature, which the production build
+//! never has. Even then the `test` and `live` environments refuse them, and each request needs a
+//! random secret; without it the answer is the same 404 as for a page that does not exist. The
+//! clock only moves forward, and the site and the worker can share it through a file. Messages are
+//! read from the texting stand-in's own log, so a test sees what a carrier would have received.
 //!
-//! The clock is the system clock plus an offset that only moves forward. When
-//! `ASKHAVA_TEST_CONTROL_CLOCK_FILE` is set the offset lives in that file, so
-//! the `web` process that serves the router and the `worker` that runs timers
-//! read the same "now" (D-740). Delivered messages are read from the Twilio
-//! stand-in's own sent log (`GET .../Messages.json`, T167), never from the
-//! `messaging` tables, so a test sees what the carrier received (D-491).
-//! `GET /__test/perf/db` answers the process's database metrics snapshot, numbers only
-//! (statements, acquire waits and buckets, pool size), for the route benchmark and the war games
-//! (D-3292, D-3298).
+//! Requirements: SEC-002, SEC-035.
 
 use std::sync::Arc;
 
@@ -27,8 +16,19 @@ use thiserror::Error;
 use crate::clock::Clock;
 use crate::settings::{Settings, SettingsError};
 
-/// True when this build carries the test-control routes (SEC-035). The
-/// release build and every default `cargo test` see `false`.
+/// True when this build carries the test-control routes (SEC-035).
+///
+/// The release build and every default `cargo test` see `false`. The architecture test allows this
+/// one Cargo feature and no other. The routes, all under `/__test/`:
+///
+/// - `clock` tells the time the app believes it is, and `clock/advance` moves it forward.
+/// - `messages` lists the texts that the Twilio stand-in received.
+/// - `perf/db` gives the database counts of [`crate::db_metrics`], for the route benchmark.
+///
+/// They need `LAFTLY_TEST_CONTROL_SECRET`, at least 32 characters. The site and the worker read
+/// the same time when `LAFTLY_TEST_CONTROL_CLOCK_FILE` names a file that holds the clock's offset;
+/// without it each keeps its own, and a timer in the worker would not see a clock moved on the
+/// site.
 pub const TEST_CONTROL_COMPILED: bool = cfg!(feature = "test-control");
 
 /// Why the test-control router refused to start (SEC-035). Names a key or
@@ -76,6 +76,13 @@ impl TestControl {
         self.router.clone()
     }
 
+    /// [`TestControl::router`] over the queue in `pool`: a clock advance waits until no task is
+    /// running (SEC-035, JOB-006). A jump past a handler's lease would cancel it mid-send,
+    /// which no real clock does, and leave its message `unknown`. Empty in the release build.
+    pub fn router_for(&self, pool: sqlx::PgPool) -> Router {
+        self.router().layer(axum::Extension(pool))
+    }
+
     /// The clock every process must read "now" from, so an advance moves timers too.
     #[must_use]
     pub fn clock(&self) -> Arc<dyn Clock> {
@@ -120,23 +127,26 @@ mod enabled {
     use axum::middleware::{self, Next};
     use axum::response::{IntoResponse, Response};
     use axum::routing::{any, get, post};
-    use axum::{Json, Router};
+    use axum::{Extension, Json, Router};
     use jiff::{SignedDuration, Timestamp};
+    use jiff_sqlx::ToSqlx;
     use secrecy::{ExposeSecret, SecretString};
     use serde::{Deserialize, Serialize};
     use serde_json::{Value, json};
+    use sqlx::PgPool;
 
     use super::{TestControl, TestControlError};
     use crate::clock::Clock;
     use crate::db_metrics::DbSnapshot;
     use crate::settings::{Environment, Settings, SettingsError, Vendor, check_base_url};
+    use crate::tasks::Lease;
 
-    const SECRET: &str = "ASKHAVA_TEST_CONTROL_SECRET";
-    const CLOCK_FILE: &str = "ASKHAVA_TEST_CONTROL_CLOCK_FILE";
-    const TWILIO_BASE: &str = "ASKHAVA_TWILIO_BASE_URL";
-    const TWILIO_TOKEN: &str = "ASKHAVA_TWILIO_AUTH_TOKEN";
+    const SECRET: &str = "LAFTLY_TEST_CONTROL_SECRET";
+    const CLOCK_FILE: &str = "LAFTLY_TEST_CONTROL_CLOCK_FILE";
+    const TWILIO_BASE: &str = "LAFTLY_TWILIO_BASE_URL";
+    const TWILIO_TOKEN: &str = "LAFTLY_TWILIO_AUTH_TOKEN";
     const KEYS: [&str; 4] = [SECRET, CLOCK_FILE, TWILIO_BASE, TWILIO_TOKEN];
-    /// The stand-in server's Twilio prefix (`stand_ins/server.py`, T167).
+    /// The stand-in server's Twilio prefix (`stand_ins/server.py`).
     const STAND_IN_TWILIO: &str = "http://127.0.0.1:4010/twilio";
     /// A per-run random secret is long; a short one is a hand-typed one (SEC-035).
     const MIN_SECRET_LEN: usize = 32;
@@ -144,6 +154,8 @@ mod enabled {
     const MAX_ADVANCE_SECONDS: u32 = 366 * 24 * 3_600;
     /// The stand-in answers locally; a hung read must not hang the e2e run.
     const SENT_LOG_TIMEOUT: Duration = Duration::from_secs(10);
+    /// How often a waiting advance looks at the queue again.
+    const QUIET_CHECK: Duration = Duration::from_millis(20);
 
     struct Control {
         secret: SecretString,
@@ -196,7 +208,7 @@ mod enabled {
         })
     }
 
-    /// A bounded client that ignores `HTTP(S)_PROXY` and `ALL_PROXY` (D-727).
+    /// A bounded client that ignores `HTTP(S)_PROXY` and `ALL_PROXY`.
     fn client() -> Result<reqwest::Client, TestControlError> {
         reqwest::Client::builder()
             .timeout(SENT_LOG_TIMEOUT)
@@ -284,19 +296,72 @@ mod enabled {
 
     async fn advance(
         State(control): State<Arc<Control>>,
+        queue: Option<Extension<PgPool>>,
         Json(body): Json<Advance>,
     ) -> Result<Json<Now>, StatusCode> {
         if body.seconds > MAX_ADVANCE_SECONDS {
             return Err(StatusCode::UNPROCESSABLE_ENTITY);
         }
-        control
-            .clock
-            .advance(i64::from(body.seconds))
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        let seconds = i64::from(body.seconds);
+        match queue {
+            None => jump(&control, seconds)?,
+            // No handler runs longer than its timeout, so a longer wait is a stuck queue.
+            Some(Extension(pool)) => tokio::time::timeout(Lease::WORKER.timeout, async {
+                while !jumped_when_quiet(&control, &pool, seconds).await? {
+                    tokio::time::sleep(QUIET_CHECK).await;
+                }
+                Ok::<(), StatusCode>(())
+            })
+            .await
+            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)??,
+        }
         Ok(now(State(control)).await)
     }
 
-    /// The stand-in's sent log, filtered by `to` and the app's derived `key` (OPS-017, D-491).
+    fn jump(control: &Control, seconds: i64) -> Result<(), StatusCode> {
+        let moved = control.clock.advance(seconds);
+        moved.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+    }
+
+    /// JOB-006, SEC-035: advances the clock only while no task holds a live lease, and answers
+    /// whether it did. The table lock keeps a claim from starting between the check and the jump.
+    /// `NOWAIT`, because a queued lock would stall the lease renewal of a handler whose own
+    /// transaction the lock waits for.
+    async fn jumped_when_quiet(
+        control: &Control,
+        pool: &PgPool,
+        seconds: i64,
+    ) -> Result<bool, StatusCode> {
+        let failed = |_| StatusCode::INTERNAL_SERVER_ERROR;
+        let mut tx = pool.begin().await.map_err(failed)?;
+        let locked = sqlx::query!("LOCK TABLE core.task IN SHARE ROW EXCLUSIVE MODE NOWAIT")
+            .execute(&mut *tx)
+            .await;
+        if let Err(error) = locked {
+            let busy = error.as_database_error().and_then(|e| e.code());
+            // 55P03 is lock_not_available: a claim, enqueue or finish is under way.
+            return if busy.as_deref() == Some("55P03") {
+                Ok(false)
+            } else {
+                Err(StatusCode::INTERNAL_SERVER_ERROR)
+            };
+        }
+        let running = sqlx::query_scalar!(
+            r#"SELECT EXISTS (SELECT 1 FROM core.task WHERE lease_owner IS NOT NULL
+               AND done_at IS NULL AND dead_at IS NULL AND lease_until > $1) AS "running!""#,
+            control.clock.now().to_sqlx() as _,
+        )
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(failed)?;
+        if !running {
+            jump(control, seconds)?;
+        }
+        tx.rollback().await.map_err(failed)?;
+        Ok(!running)
+    }
+
+    /// The stand-in's sent log, filtered by `to` and the app's derived `key` (OPS-017).
     async fn messages(
         State(control): State<Arc<Control>>,
         Query(query): Query<SentQuery>,
@@ -321,7 +386,7 @@ mod enabled {
         Ok(Json(json!({ "messages": sent })))
     }
 
-    /// The database metrics snapshot, numbers only; a caller takes two and subtracts (D-3292, D-3298).
+    /// The database metrics snapshot, numbers only; a caller takes two and subtracts.
     async fn perf_db() -> Json<DbSnapshot> {
         Json(crate::db_metrics::global().snapshot())
     }
@@ -340,9 +405,9 @@ mod enabled {
     }
 
     /// System time plus a forward-only offset in seconds, shared through a
-    /// file when one is set (D-740). The file read is a few bytes and runs only
+    /// file when one is set. The file read is a few bytes and runs only
     /// in test-control builds. `offset` is the largest offset seen, so an
-    /// unreadable or garbled file never moves the clock back (D-742).
+    /// unreadable or garbled file never moves the clock back.
     struct OffsetClock {
         file: Option<PathBuf>,
         offset: AtomicI64,
@@ -404,7 +469,7 @@ mod enabled {
         }
 
         /// System time, whatever the offset, so a clock advance never stales a signature or
-        /// opens a rate-limit window (D-5836).
+        /// opens a rate-limit window.
         fn real_now(&self) -> Timestamp {
             Timestamp::now()
         }
@@ -412,7 +477,7 @@ mod enabled {
 
     #[cfg(test)]
     mod tests {
-        //! The offset clock's two readings (D-5836).
+        //! The offset clock's two readings.
 
         use std::sync::atomic::AtomicI64;
 

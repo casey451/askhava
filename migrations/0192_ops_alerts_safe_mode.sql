@@ -16,13 +16,13 @@ CREATE TABLE ops.alert_ack (
   acknowledged_by text NOT NULL CHECK (acknowledged_by IN ('casey', 'system')),
   at timestamptz NOT NULL
 );
-REVOKE UPDATE, DELETE, TRUNCATE ON ops.alert_ack FROM askhava_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON ops.alert_ack FROM laftly_app;
 
 CREATE TABLE ops.alert_push (
   alert_id uuid PRIMARY KEY REFERENCES ops.alert (id),
   pushed_at timestamptz NOT NULL
 );
-REVOKE UPDATE, DELETE, TRUNCATE ON ops.alert_push FROM askhava_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON ops.alert_push FROM laftly_app;
 
 CREATE TABLE ops.safe_mode (
   id boolean PRIMARY KEY DEFAULT true CHECK (id),
@@ -31,20 +31,20 @@ CREATE TABLE ops.safe_mode (
   CHECK ("on" = (since IS NOT NULL))
 );
 INSERT INTO ops.safe_mode (id) VALUES (true);
-REVOKE INSERT ON ops.safe_mode FROM askhava_app;
-GRANT UPDATE ON ops.safe_mode TO askhava_app;
+REVOKE INSERT ON ops.safe_mode FROM laftly_app;
+GRANT UPDATE ON ops.safe_mode TO laftly_app;
 
 CREATE TABLE ops.delivery_alert (
   alert_id uuid PRIMARY KEY REFERENCES ops.alert (id),
   audience text NOT NULL CHECK (audience IN ('homeowner', 'business'))
 );
-REVOKE UPDATE, DELETE, TRUNCATE ON ops.delivery_alert FROM askhava_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON ops.delivery_alert FROM laftly_app;
 
 CREATE TABLE ops.delivery_line (
   audience text PRIMARY KEY CHECK (audience IN ('homeowner', 'business')),
   recovered_at timestamptz NOT NULL
 );
-GRANT UPDATE ON ops.delivery_line TO askhava_app;
+GRANT UPDATE ON ops.delivery_line TO laftly_app;
 
 CREATE TABLE ops.coverage (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -54,7 +54,7 @@ CREATE TABLE ops.coverage (
   counted_at timestamptz NOT NULL,
   UNIQUE (scope, code)
 );
-GRANT UPDATE ON ops.coverage TO askhava_app;
+GRANT UPDATE ON ops.coverage TO laftly_app;
 
 CREATE TABLE ops.trade_request (
   trade text NOT NULL CHECK (trade ~ '^[a-z][a-z0-9_]{0,63}$'),
@@ -62,4 +62,4 @@ CREATE TABLE ops.trade_request (
   requests integer NOT NULL CHECK (requests >= 0),
   PRIMARY KEY (trade, month)
 );
-GRANT UPDATE ON ops.trade_request TO askhava_app;
+GRANT UPDATE ON ops.trade_request TO laftly_app;

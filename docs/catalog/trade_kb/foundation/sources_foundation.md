@@ -1,4 +1,4 @@
-# Sources: Foundation Files (Ask Hava Trade KB)
+# Sources: Foundation Files (Laftly Trade KB)
 
 Numbered source list for `az_license_master.md`, `part1_all_reasons.md`, `part3_photo_playbook.md` and `schema.yaml`. Trade files may cite these IDs. Add new trade-only sources in the trade file's own `sources:` list.
 

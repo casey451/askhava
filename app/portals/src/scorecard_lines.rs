@@ -1,25 +1,25 @@
-//! OPS-039's go and stop lines and their pure color judge (T621, D-4280, D-4448).
+//! The scorecard's go and stop lines, and the pure rule that colors a measure.
 //!
-//! The pilot scorecard colors only the 17 measures of `docs/PREBUILD.md` section 7 (refunds and
-//! bank disputes are two measures there, each with its own pair) and shows D-458's 15, 50 and
-//! 115 paid-introduction ladder; every other OPS-039 measure is uncolored. The lines are the
-//! `ASKHAVA_SCORECARD_*` settings: `portals` never reads `Settings`, so the serving route passes
-//! `Settings::scorecard_lines()` to [`ScorecardLines::from_pairs`]. Values are in the unit the
-//! key names: whole percent for shares, hours, dollars, minutes, counts, and complaints per 20
-//! jobs. A go line is met at or past it ("70% or more"); a stop line is crossed only beyond it
-//! ("under 50%"), as the pilot plan words them (D-4448). Three lines hold only from a pilot week
-//! on ("after 4 weeks": week 5, "by week 8": week 8, "month 3": week 9); before that the
-//! measure is uncolored. Nothing here acts on a color: the page decides nothing (D-396, D-446).
-//! No I/O, no database.
+//! Only the pilot plan's 17 measures get a color; the rest show a plain figure. The lines are
+//! `LAFTLY_SCORECARD_*` settings, handed in by the serving route because `portals` never reads
+//! settings.
+//! Keep this file pure: no database, and no color ever triggers an action.
+//! Requirements: OPS-039.
 
 use std::collections::BTreeMap;
 
 use thiserror::Error;
 
-const PREFIX: &str = "ASKHAVA_SCORECARD_";
+const PREFIX: &str = "LAFTLY_SCORECARD_";
 const LADDER_KEYS: [&str; 3] = ["LADDER_PILOT", "LADDER_20K", "LADDER_50K"];
 
-/// An OPS-039 scorecard measure with a single value per trade or total (OPS-039, D-458).
+// --- How a color is decided ---------------------------------------------------------------------
+// A go line is met at or past it ("70% or more"). A stop line is crossed only beyond it ("under
+// 50%"). Three lines hold only from a later pilot week; before that the measure has no color.
+// Values are in the unit the setting's name gives: whole percent, hours, dollars, minutes, counts,
+// or complaints per 20 jobs.
+
+/// An OPS-039 scorecard measure with a single value per trade or total (OPS-039).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Measure {
     /// Requests with 1 or more quotes within 24 hours, percent.
@@ -54,7 +54,7 @@ pub enum Measure {
     BankDisputes,
     /// Businesses paying again within 60 days, percent.
     PayingAgainIn60Days,
-    /// Casey's minutes per paid introduction, recruiting counted separately.
+    /// The owner's minutes per paid introduction, recruiting counted separately.
     MinutesPerIntroduction,
     /// Homeowner complaints per 20 jobs.
     ComplaintsPer20Jobs,
@@ -74,7 +74,7 @@ pub enum Measure {
     PicksAmongTwoQuoteRequests,
     /// Active businesses per trade; no line.
     ActiveBusinesses,
-    /// Quotes per win per trade (D-468); no line.
+    /// Quotes per win per trade; no line.
     QuotesPerWin,
     /// Share of business sign-ups sent to a mailed letter or review; no line.
     SignupsToLetterOrReview,
@@ -93,7 +93,7 @@ pub enum Color {
     Uncolored,
 }
 
-/// Where this month's paid introductions stand on D-458's ladder.
+/// Where this month's paid introductions stand on the ladder of monthly targets.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum LadderRung {
     /// Under the pilot rung.
@@ -128,7 +128,7 @@ const fn spec(measure: Measure, stem: &'static str, better: Better, from_week: u
     }
 }
 
-/// The measures with lines, in `docs/PREBUILD.md` section 7's order (D-4280, D-4448).
+/// The measures with lines, in `docs/PREBUILD.md` section 7's order.
 const LINES: [LineSpec; 18] = [
     spec(Measure::QuotedWithin24h, "QUOTED_24H", Better::More, 5),
     spec(
@@ -222,9 +222,12 @@ pub enum LinesError {
     /// A line's go value (the key named) is worse than its stop value for the line's direction.
     #[error("scorecard setting {0} is worse than its stop line")]
     Swapped(String),
+    /// A ladder rung (the key named) is lower than the rung below it.
+    #[error("scorecard setting {0} is lower than the rung below it")]
+    Ladder(String),
 }
 
-/// Every go and stop line and ladder rung, filled from the settings (OPS-039, D-458, D-4448).
+/// Every go and stop line and ladder rung, filled from the settings (OPS-039).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScorecardLines {
     pairs: [(u32, u32); LINES.len()],
@@ -232,15 +235,16 @@ pub struct ScorecardLines {
 }
 
 impl ScorecardLines {
-    /// Reads every `ASKHAVA_SCORECARD_*` line from `Settings::scorecard_lines()` (OPS-039, D-4448).
+    /// Reads every `LAFTLY_SCORECARD_*` line from `Settings::scorecard_lines()` (OPS-039).
     ///
     /// # Errors
     ///
     /// [`LinesError::Missing`] when a line or rung key is absent, [`LinesError::Unknown`] for a
     /// key no line reads, so the two crates' key lists cannot drift apart unnoticed, and
     /// [`LinesError::Swapped`] naming the `_GO` key when a go value is worse than its stop value
-    /// for that line's direction (equal values pass; D-5081), so a swapped pair never turns an
-    /// amber or red figure green.
+    /// for that line's direction (equal values pass), so a swapped pair never turns an
+    /// amber or red figure green; [`LinesError::Ladder`] naming a rung lower than the one below it
+    /// (equal rungs pass), since [`ladder_rung`] reads them from the top.
     pub fn from_pairs<'a, I>(pairs: I) -> Result<Self, LinesError>
     where
         I: IntoIterator<Item = (&'a str, u32)>,
@@ -264,6 +268,9 @@ impl ScorecardLines {
             take(LADDER_KEYS[1])?,
             take(LADDER_KEYS[2])?,
         ];
+        if let Some(low) = (1..ladder.len()).find(|&rung| ladder[rung] < ladder[rung - 1]) {
+            return Err(LinesError::Ladder(format!("{PREFIX}{}", LADDER_KEYS[low])));
+        }
         match given.into_keys().next() {
             Some(key) => Err(LinesError::Unknown(key.to_owned())),
             None => Ok(Self {
@@ -273,14 +280,15 @@ impl ScorecardLines {
         }
     }
 
-    /// D-458's ladder rungs: the pilot, $20,000 and $50,000 a year paces, paid introductions a month.
+    /// The ladder's rungs, in paid introductions a month: the pilot target, then the pace of
+    /// $20,000 and of $50,000 a year.
     #[must_use]
     pub fn ladder(&self) -> [u32; 3] {
         self.ladder
     }
 }
 
-/// OPS-039, D-5081: whether a (go, stop) pair runs the line's way: go at or past stop.
+/// OPS-039: whether a (go, stop) pair runs the line's way: go at or past stop.
 fn in_order(better: Better, (go, stop): (u32, u32)) -> bool {
     match better {
         Better::More => go >= stop,
@@ -288,7 +296,7 @@ fn in_order(better: Better, (go, stop): (u32, u32)) -> bool {
     }
 }
 
-/// OPS-039, D-4280, D-4448: colors `value` (in the measure's unit) against its lines in pilot
+/// OPS-039: colors `value` (in the measure's unit) against its lines in pilot
 /// week `pilot_week` (1-based). Green at or past the go line, red beyond the stop line, amber
 /// between; a "less is better" measure is judged the other way. A measure with no line, a line
 /// whose week has not come, or a value that is not a finite number is uncolored.
@@ -316,7 +324,7 @@ pub fn color(measure: Measure, value: f64, pilot_week: u32, lines: &ScorecardLin
     }
 }
 
-/// OPS-039, D-458: the highest ladder rung this month's paid introductions have reached.
+/// OPS-039: the highest ladder rung this month's paid introductions have reached.
 #[must_use]
 pub fn ladder_rung(paid_this_month: u32, lines: &ScorecardLines) -> LadderRung {
     let [pilot, pace_20k, pace_50k] = lines.ladder;
@@ -333,7 +341,7 @@ pub fn ladder_rung(paid_this_month: u32, lines: &ScorecardLines) -> LadderRung {
 
 #[cfg(test)]
 mod tests {
-    use askhava_core::api::Settings;
+    use laftly_core::api::Settings;
     use proptest::prelude::*;
 
     use super::*;
@@ -365,8 +373,8 @@ mod tests {
 
     fn settings(extra: &[(&str, &str)]) -> Settings {
         let base = [
-            ("ASKHAVA_APP_ENV", "dev"),
-            ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+            ("LAFTLY_APP_ENV", "dev"),
+            ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         ];
         let pairs = base.iter().chain(extra);
         Settings::from_pairs(pairs.map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))).unwrap()
@@ -456,8 +464,8 @@ mod tests {
     #[test]
     fn a_setting_moves_its_line_and_a_bad_or_stray_key_is_refused() {
         let moved = lines_from(&settings(&[
-            ("ASKHAVA_SCORECARD_QUOTED_24H_GO", "75"),
-            ("ASKHAVA_SCORECARD_LADDER_PILOT", "20"),
+            ("LAFTLY_SCORECARD_QUOTED_24H_GO", "75"),
+            ("LAFTLY_SCORECARD_LADDER_PILOT", "20"),
         ]));
         assert_eq!(
             color(Measure::QuotedWithin24h, 74.0, LATE, &moved),
@@ -465,15 +473,15 @@ mod tests {
         );
         assert_eq!(ladder_rung(19, &moved), LadderRung::Below);
         let bad = [
-            ("ASKHAVA_APP_ENV".to_owned(), "dev".to_owned()),
+            ("LAFTLY_APP_ENV".to_owned(), "dev".to_owned()),
             (
-                "ASKHAVA_DATABASE_URL".to_owned(),
+                "LAFTLY_DATABASE_URL".to_owned(),
                 "postgres://fake".to_owned(),
             ),
-            ("ASKHAVA_SCORECARD_REFUNDS_GO".to_owned(), "ten".to_owned()),
+            ("LAFTLY_SCORECARD_REFUNDS_GO".to_owned(), "ten".to_owned()),
         ];
         let refused = Settings::from_pairs(bad).unwrap_err().to_string();
-        assert!(refused.contains("ASKHAVA_SCORECARD_REFUNDS_GO") && !refused.contains("ten"));
+        assert!(refused.contains("LAFTLY_SCORECARD_REFUNDS_GO") && !refused.contains("ten"));
         let settings = settings(&[]);
         let short = settings.scorecard_lines().skip(1);
         let missing = ScorecardLines::from_pairs(short).unwrap_err();
@@ -483,15 +491,15 @@ mod tests {
         );
         let stray = settings
             .scorecard_lines()
-            .chain([("ASKHAVA_SCORECARD_X", 1)]);
+            .chain([("LAFTLY_SCORECARD_X", 1)]);
         let unknown = ScorecardLines::from_pairs(stray).unwrap_err();
         assert_eq!(
             unknown,
-            LinesError::Unknown("ASKHAVA_SCORECARD_X".to_owned())
+            LinesError::Unknown("LAFTLY_SCORECARD_X".to_owned())
         );
     }
 
-    /// D-5081: the pairs `settings` gives, with `key` set to `value`.
+    /// The pairs `settings` gives, with `key` set to `value`.
     fn with(key: &str, value: u32) -> Vec<(&'static str, u32)> {
         let settings = settings(&[]);
         let mut pairs: Vec<_> = settings.scorecard_lines().collect();
@@ -505,18 +513,38 @@ mod tests {
     #[test]
     fn a_swapped_line_is_refused_each_way_and_an_equal_pair_or_the_defaults_pass() {
         assert!(ScorecardLines::from_pairs(settings(&[]).scorecard_lines()).is_ok());
-        let more = with("ASKHAVA_SCORECARD_QUOTED_24H_GO", 49);
+        let more = with("LAFTLY_SCORECARD_QUOTED_24H_GO", 49);
         assert_eq!(
             ScorecardLines::from_pairs(more).unwrap_err(),
             LinesError::Swapped(format!("{PREFIX}QUOTED_24H_GO"))
         );
-        let less = with("ASKHAVA_SCORECARD_REFUNDS_GO", 21);
+        let less = with("LAFTLY_SCORECARD_REFUNDS_GO", 21);
         let refused = ScorecardLines::from_pairs(less).unwrap_err();
         assert_eq!(refused, LinesError::Swapped(format!("{PREFIX}REFUNDS_GO")));
-        assert!(refused.to_string().contains("ASKHAVA_SCORECARD_REFUNDS_GO"));
+        assert!(refused.to_string().contains("LAFTLY_SCORECARD_REFUNDS_GO"));
         for (key, stop) in [("QUOTED_24H_GO", 50), ("REFUNDS_GO", 20)] {
             let equal = with(&format!("{PREFIX}{key}"), stop);
             assert!(ScorecardLines::from_pairs(equal).is_ok(), "{key}");
+        }
+    }
+
+    /// OPS-039: the ladder's rungs rise or stay level; a rung lower than the one
+    /// below it is refused by its key, so no month is shown a rung it has not reached.
+    #[test]
+    fn a_ladder_rung_below_the_one_under_it_is_refused() {
+        for (key, value, named) in [
+            ("LADDER_PILOT", 51, "LADDER_20K"),
+            ("LADDER_20K", 14, "LADDER_20K"),
+            ("LADDER_20K", 116, "LADDER_50K"),
+            ("LADDER_50K", 49, "LADDER_50K"),
+        ] {
+            let pairs = with(&format!("{PREFIX}{key}"), value);
+            let refused = ScorecardLines::from_pairs(pairs).unwrap_err();
+            assert_eq!(refused, LinesError::Ladder(format!("{PREFIX}{named}")));
+        }
+        for (key, value) in [("LADDER_PILOT", 50), ("LADDER_50K", 50)] {
+            let level = with(&format!("{PREFIX}{key}"), value);
+            assert!(ScorecardLines::from_pairs(level).is_ok(), "{key}");
         }
     }
 

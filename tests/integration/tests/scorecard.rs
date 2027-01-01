@@ -6,16 +6,17 @@
 //! person answered, feeds the weekly minutes form into minutes per paid introduction, shows T622's
 //! panels and the ladder, and writes nothing (D-396).
 
-use askhava_core::api::Settings;
-use askhava_ops::api::{NotAFit, NotAFitReason, record_not_a_fit};
-use askhava_portals::api::{
+use hmac::{Hmac, KeyInit, Mac};
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
+use laftly_core::api::Settings;
+use laftly_integration::{executed, one_connection};
+use laftly_ops::api::{NotAFit, NotAFitReason, record_not_a_fit};
+use laftly_portals::api::{
     CookieJar, MinutesForm, MinutesNotice, OwnerAuth, OwnerToolError, ScorecardInputs,
     ScorecardLines, SecondFactor, bootstrap_owner, owner_principal, owner_record_minutes,
     owner_scorecard_page, owner_sign_in,
 };
-use hmac::{Hmac, KeyInit, Mac};
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use sha1::Sha1;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -196,8 +197,8 @@ async fn plant_calls_and_panels(db: &mut PgConnection) {
 
 fn inputs() -> ScorecardInputs {
     let pairs = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
     ];
     let settings =
         Settings::from_pairs(pairs.map(|(k, v)| (k.to_owned(), v.to_owned()))).expect("settings");
@@ -237,17 +238,24 @@ fn totp(secret: &[u8], t: Timestamp) -> String {
 async fn enter_minutes(db: &mut PgConnection) {
     bootstrap_owner(
         db,
-        Some("fake-bootstrap-token-0123456789abcdef"),
+        (Some("fake-bootstrap-token-0123456789abcdef"), &vault()),
         PASSWORD,
         now(),
     )
     .await
     .expect("bootstrap");
-    let secret: Vec<u8> = sqlx::query_scalar("SELECT totp_secret FROM portals.owner_factor")
-        .fetch_one(&mut *db)
-        .await
-        .expect("secret");
-    let auth = OwnerAuth::new("laftly.test", "https://laftly.test").expect("relying party");
+    let (factor, owner, sealed): (sqlx::types::Uuid, sqlx::types::Uuid, Vec<u8>) =
+        sqlx::query_as("SELECT id, owner_id, totp_secret FROM portals.owner_factor")
+            .fetch_one(&mut *db)
+            .await
+            .expect("secret");
+    let secret = vault()
+        .open_owner_totp((factor, owner), &sealed)
+        .expect("opened")
+        .to_vec();
+    let auth = OwnerAuth::new("laftly.test", "https://laftly.test")
+        .expect("relying party")
+        .with_vault(Some(std::sync::Arc::new(vault())));
     let code = totp(&secret, now());
     let jar = owner_sign_in(
         db,
@@ -289,7 +297,7 @@ async fn writes(db: &mut PgConnection) -> i64 {
 
 /// TD-OPS-15, TD-CALL-10, TD-OPS-21: every trade and the total, colors at the lines, the masked
 /// calls answered, minutes per paid introduction from the form, the ladder and T622's panels.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_15_the_scorecard_shows_each_trade_colored_against_its_lines(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     plant(&mut db).await;
@@ -416,7 +424,7 @@ fn the_derived_figures_split_the_week_from_the_pilot(html: &str) {
 
 /// OPS-039: before any data each figure reads "No data yet" uncolored, and a refused minutes form
 /// comes back with an error summary and the values as typed; a saved one says so.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_empty_scorecard_and_the_minutes_notices(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let typed = MinutesForm {
@@ -449,4 +457,114 @@ async fn an_empty_scorecard_and_the_minutes_notices(pool: PgPool) {
     .await
     .expect("page");
     assert!(saved.contains("Your minutes for this week are saved."));
+}
+
+/// OPS-039, D-458, L-0775: one lifetime ranking feeds both windows and every trade.
+/// Count executions on this connection only, independent of other test databases.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn lifetime_first_wins_are_ranked_once_per_scorecard(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    plant(&mut db).await;
+    let free = "INSERT INTO payments.ledger_entry (kind, business_id, job_id, amount_cents, \
+        idempotency_key, recorded_at) VALUES ('repeat-customer', $2, $1, 0, $3, $4)";
+    // An earlier job outside the pilot and the page makes business 11's earlier charge count.
+    run(&mut db, free, (id(99), id(11), "old", at(-2000), None)).await;
+    run(&mut db, free, (id(1), id(11), "new", at(6), None)).await;
+    // Same timestamp as business 12's first paid introduction, but a later ledger sequence.
+    run(&mut db, free, (id(4), id(12), "tie", at(7), None)).await;
+    let html = owner_scorecard_page(&mut db, &inputs(), ("fake-csrf", None), now())
+        .await
+        .expect("page");
+    let label = "Free introductions after a business&#39;s first win";
+    let all = row(&html, "All trades", label);
+    assert!(
+        all.contains("100.0% (2 of 2)") && all.contains("66.7% (2 of 3)"),
+        "{all}"
+    );
+    let plumbing = row(&html, "Trade: plumbing", label);
+    assert!(
+        plumbing.contains("100.0% (1 of 1)") && plumbing.contains("50.0% (1 of 2)"),
+        "{plumbing}"
+    );
+    assert!(row(&html, "Trade: pool", label).contains("100.0% (1 of 1)"));
+    assert!(row(&html, "Trade: electrical", label).contains("No data yet"));
+    let executions: i64 = sqlx::query_scalar(
+        "SELECT COALESCE(sum(generic_plans + custom_plans), 0)::bigint
+         FROM pg_prepared_statements WHERE statement LIKE $1",
+    )
+    .bind("%PARTITION BY business_id ORDER BY recorded_at, seq%")
+    .fetch_one(&mut *db)
+    .await
+    .expect("ranking executions");
+    assert_eq!(executions, 1);
+}
+
+/// L-0530 (OPS-039): immediately before launch the scorecard is pre-launch and ungraded; at the
+/// launch instant it shows week one.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l_0530_a_future_pilot_start_is_pre_launch_not_week_one(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    plant(&mut db).await;
+    let mut before = inputs();
+    before.pilot_start = now() + HOUR;
+    let html = owner_scorecard_page(&mut db, &before, ("fake-csrf", None), now())
+        .await
+        .expect("page");
+    assert!(
+        !html.contains("Pilot week 1"),
+        "before launch the page must not show week one: {html}"
+    );
+    assert!(
+        html.contains("The pilot has not started yet"),
+        "pre-launch state: {html}"
+    );
+    assert!(
+        !html.contains("sc-green") && !html.contains("sc-amber") && !html.contains("sc-red"),
+        "no grading before launch: {html}"
+    );
+
+    let mut at_launch = inputs();
+    at_launch.pilot_start = now();
+    let launched = owner_scorecard_page(&mut db, &at_launch, ("fake-csrf", None), now())
+        .await
+        .expect("page");
+    assert!(
+        launched.contains("Pilot week 1"),
+        "at launch the page shows week one: {launched}"
+    );
+}
+
+/// Fake vault keys; they seal the owner's authenticator secret (L-0393).
+fn vault() -> laftly_privacy::api::Vault {
+    use base64::Engine as _;
+    let key = |b: u8| {
+        let text = base64::engine::general_purpose::STANDARD.encode([b; 32]);
+        secrecy::SecretString::from(format!("1:{text}"))
+    };
+    let url = secrecy::SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    laftly_privacy::api::Vault::new(&key(0x39), &key(0x93), &url).expect("vault")
+}
+
+/// OPS-039, L-0528 (D-7660): the page reads the routable jobs and the weekly requests once for
+/// each window, the week and the pilot to date, not again for each trade.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l0528_the_unscoped_reads_run_once_a_window(pool: PgPool) {
+    plant(&mut pool.acquire().await.expect("db")).await;
+    let one = one_connection(&pool).await;
+    let mut db = one.acquire().await.expect("one");
+    let html = owner_scorecard_page(&mut db, &inputs(), ("fake-csrf", None), now()).await;
+    let html = html.expect("page");
+    drop(db);
+    for trade in ["electrical", "plumbing", "pool"] {
+        assert!(html.contains(&format!("Trade: {trade}")), "{trade}");
+    }
+    let routable = "%array_agg(j.id ORDER BY j.created_at, j.id)%";
+    let weekly = "%date_trunc('week', j.created_at%";
+    assert_eq!(
+        (executed(&one, routable).await, executed(&one, weekly).await),
+        (2, 2)
+    );
+    // L-3040 (D-7670): the jobs carded in each window, for the request-level figures.
+    let carded = "%shown_card WHERE sent_at >= $1 AND sent_at < $2 GROUP BY category%";
+    assert_eq!(executed(&one, carded).await, 2);
 }

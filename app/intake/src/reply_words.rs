@@ -1,13 +1,14 @@
 //! The word lists and tests every reader of a homeowner's short answer shares.
-//! Requirements: INT-006, INT-015, INT-025, INT-030, INT-037, INT-039.
-//! Decisions: D-982, D-2638, D-2836, D-7406.
 //!
-//! A short safety answer (the SAFE reply, the emergency-or-regular choice, the INT-037 beep
-//! answer, a question-bank Yes or No) is read from folded words: lower case, accents folded,
-//! apostrophes dropped. Every such reader takes its negation words, its not-sure phrases, its
-//! hedges and its question test from here, so "not safe", "no I'm not", "I think so?" and "not
-//! sure" read the same way everywhere: as not the safe or affirmative answer. How far back a
-//! negation reaches is each reader's own rule (D-982, D-2836, D-7406).
+//! A short safety answer (the SAFE reply, the emergency-or-regular choice, the INT-037 beep answer,
+//! a question-bank Yes or No) is read from folded words: lower case, accents folded, apostrophes
+//! dropped. Every such reader takes its negation words, its not-sure phrases, its hedges and its
+//! question test from here, so "not safe", "no I'm not", "I think so?" and "not sure" read the same
+//! way everywhere: as not the safe or affirmative answer. How far back a negation reaches is each
+//! reader's own rule. The SAFE reply shares only the fold and the question test:
+//! `emergency/safe_reply.rs` lists the words it accepts, so any negation, not-sure phrase or hedge
+//! already keeps the hold.
+//! Requirements: INT-006, INT-015, INT-025, INT-030, INT-037, INT-039.
 
 use crate::rules::fold;
 
@@ -20,7 +21,7 @@ pub(crate) const NEGATIONS: &[&str] = &[
     "tampoco", "sin", "ni", "nadie", "ningun", "ninguna", "ninguno",
 ];
 
-/// Phrases that say she does not know, as whole folded words (INT-015, D-7406). "no se" is
+/// Phrases that say she does not know, as whole folded words (INT-015). "no se" is
 /// separate: it also starts ordinary Spanish sentences ("no se puede cerrar").
 const UNSURE: &[&str] = &[
     "not sure",
@@ -44,7 +45,7 @@ const UNSURE: &[&str] = &[
 /// starts ordinary Spanish sentences.
 const NO_SE_MAX_WORDS: usize = 3;
 
-/// Hedges: an answer said with one is not a sure answer ("I think we're safe", D-7406).
+/// Hedges: an answer said with one is not a sure answer ("I think we're safe").
 const HEDGES: &[&str] = &[
     "i think",
     "think so",
@@ -65,14 +66,14 @@ const HEDGES: &[&str] = &[
     "supongo",
 ];
 
-/// First words that make a reply a question ("is it safe to go back in", D-982).
+/// First words that make a reply a question ("is it safe to go back in").
 const QUESTION_STARTS: &[&str] = &[
     "is", "are", "am", "can", "should", "could", "when", "how", "what", "do", "does", "will",
     "puedo", "podemos", "cuando", "es",
 ];
 
 /// Words that may sit between a negation and the answer word it negates ("not AN emergency",
-/// "isnt REALLY normal", "no ESTA sonando", "no ES UNA emergencia", D-7406).
+/// "isnt REALLY normal", "no ESTA sonando", "no ES UNA emergencia").
 const LINKS: &[&str] = &[
     "a", "an", "the", "is", "really", "just", "that", "so", "very", "es", "esta", "una", "un",
     "el", "la", "muy", "tan",
@@ -125,6 +126,11 @@ pub(crate) fn holds(words: &[&str], list: &[&str]) -> bool {
 /// [`LINK_REACH`] [`LINKS`] words between ("not an emergency", "no esta sonando"); "no, it keeps
 /// going off" is not, since "it keeps" is not all links.
 pub(crate) fn negated_at(words: &[&str], at: usize) -> bool {
+    negated_with(words, at, &[])
+}
+
+/// Keep the same link limit and clause boundary for reader-specific adverbs.
+fn negated_with(words: &[&str], at: usize, adverbs: &[&str]) -> bool {
     let mut i = at;
     for _ in 0..=LINK_REACH {
         let Some(before) = i.checked_sub(1) else {
@@ -133,12 +139,41 @@ pub(crate) fn negated_at(words: &[&str], at: usize) -> bool {
         if negation(words[before]) {
             return true;
         }
-        if !LINKS.contains(&words[before]) {
+        if !LINKS.contains(&words[before]) && !adverbs.contains(&words[before]) {
             return false;
         }
         i = before;
     }
     false
+}
+
+/// INT-006: treat "real emergency" and equivalent direct modifiers
+/// as one answer. Apply the usual clause and link limits to its first word,
+/// without widening negation for the alarm or other short-answer readers.
+pub(crate) fn emergency_negated(words: &[&str], at: usize) -> bool {
+    let start = match at.checked_sub(1) {
+        Some(i) if matches!(words[i], "real" | "actual" | "genuine" | "verdadera") => i,
+        _ => at,
+    };
+    negated_with(words, start, &["actually"])
+}
+
+/// INT-030: whether the "today" or "urgent" word at `at` is negated ("not super urgent", "no
+/// es tan urgente"), with the usual clause and link limits. "Not just urgent" says more than urgent.
+pub(crate) fn urgent_negated(words: &[&str], at: usize) -> bool {
+    let more = at > 0 && words[at - 1] == "just";
+    !more
+        && negated_with(
+            words,
+            at,
+            &["super", "too", "all", "particularly", "terribly"],
+        )
+}
+
+/// INT-012: whether the trade word at `at` is refused ("not plumbing", "it's not actually a
+/// plumbing thing", "no es de plomeria"), with the usual clause and link limits.
+pub(crate) fn trade_negated(words: &[&str], at: usize) -> bool {
+    negated_with(words, at, &["actually", "about", "de", "del", "realmente"])
 }
 
 /// Whether `phrase` appears in the folded words with no negation on it ([`negated_at`]); a
@@ -148,10 +183,15 @@ pub(crate) fn plain(words: &[&str], phrase: &str) -> bool {
     starts_of(words, phrase).any(|i| negative || !negated_at(words, i))
 }
 
-/// Whether the folded words say she does not know ([`UNSURE`], or "no se" nearly alone).
+/// The verbs that make a short "no se" "it can't be done", never "I don't know".
+const CAN_ES: &[&str] = &["puede", "pueden", "pudo", "podia"];
+
+/// Whether the folded words say she does not know ([`UNSURE`], or "no se" nearly alone and not
+/// before one of [`CAN_ES`]).
 pub(crate) fn unsure(words: &[&str]) -> bool {
     let short = bare(words).len() <= NO_SE_MAX_WORDS;
-    holds(words, UNSURE) || (short && holds(words, &["no se"]))
+    let alone = |at: usize| words.get(at + 2).is_none_or(|w| !CAN_ES.contains(w));
+    holds(words, UNSURE) || (short && starts_of(words, "no se").any(alone))
 }
 
 /// Whether the folded words hedge ([`HEDGES`]).
@@ -165,7 +205,7 @@ pub(crate) fn question_mark(raw: &str) -> bool {
 }
 
 /// Whether the raw reply asks a question: a [`question_mark`], or a question first word ("is it
-/// safe to go back in", D-982).
+/// safe to go back in").
 pub(crate) fn asks(raw: &str, words: &[&str]) -> bool {
     let first = words.iter().find(|w| **w != CLAUSE);
     question_mark(raw) || first.is_some_and(|w| QUESTION_STARTS.contains(w))

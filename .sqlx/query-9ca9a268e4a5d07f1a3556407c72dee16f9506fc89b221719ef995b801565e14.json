@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id, c.sent_at, c.verified_at AS \"verified_at!\" FROM businesses.mailbox_check c JOIN businesses.signup s ON s.business_id = c.business_id AND s.mailbox_id = c.mailbox_id WHERE c.business_id = $1 AND c.member_id IS NULL AND NOT c.open AND c.verified_at IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "businesses.mailbox_check",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "sent_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "businesses.mailbox_check",
+            "name": "sent_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "verified_at!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "businesses.mailbox_check",
+            "name": "verified_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "9ca9a268e4a5d07f1a3556407c72dee16f9506fc89b221719ef995b801565e14"
+}

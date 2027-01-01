@@ -1,19 +1,17 @@
-//! The masked call's TwiML and its finished-call log (CALL-006, CALL-007, CALL-008, D-1689 to
-//! D-1691).
+//! Builds the script that bridges a masked call, and logs the call when it ends.
 //!
-//! [`dial_twiml`] is the one TwiML that bridges a masked call: it always says `do-not-record` and
-//! holds no recording verb (CALL-006). [`finished_call`] reads the provider's verified status
-//! callback; [`log_finished_call`] appends it to `calls.call_log` once per call SID, so a repeated
-//! callback logs nothing twice (JOB-006); [`call_log`] reads a line's log back for `picks`, each
-//! call with its start. T282 (FEE-022, D-1836, D-2129): [`call_start_confirmed`] joins the dialed
-//! leg's SID to the start T262's voice webhook stored in `calls.call_start` (or stores the start
-//! when that write was lost), and [`call_log`] joins each logged call to it by the dialed SID.
-//! T271 (D-3118): [`dial_twiml`] asks for the dialed leg's status callbacks at
-//! [`DIALED_STATUS_PATH`], which `server`'s `call_status` route serves.
+//! [`dial_twiml`] is the only script that bridges a call. It always says `do-not-record` and has no
+//! recording step; keep it so. [`log_finished_call`] stores a call once per call ID, so a repeated
+//! report from Twilio logs nothing twice. [`call_log`] gives `picks` a line's calls with their
+//! start times, and [`call_start_confirmed`] fills in a start whose first write was lost. Twilio
+//! reports progress to [`DIALED_STATUS_PATH`], which `server`'s `call_status` route serves.
+//!
+//! Requirements: CALL-006, CALL-007, CALL-008, FEE-022, JOB-006.
 
-use askhava_adapters::api::PoolNumber;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::PoolNumber;
+use laftly_core::api::database_failure;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -22,14 +20,18 @@ use crate::models::CallsError;
 use crate::rules::{AnsweredBy, Caller, answered_by, reached_report_mark};
 
 /// Where Twilio posts the dialed leg's `initiated` and final status callbacks, under the public
-/// base URL (CALL-008, FEE-022, D-1836, D-3118): `server`'s `call_status` route serves it.
+/// base URL (CALL-008, FEE-022): `server`'s `call_status` route serves it.
 pub const DIALED_STATUS_PATH: &str = "/webhooks/twilio/voice/dialed-status";
 
+/// The query a homeowner's own call puts on its status-callback URL, so the route logs the call as
+/// hers (CALL-007, CALL-008). Twilio signs the query, so no caller can change it.
+pub const HOMEOWNER_CALL_QUERY: &str = "caller=homeowner";
+
 /// CALL-006, CALL-008: the TwiML that dials `to` from the pool number `caller_id`, never recorded,
-/// with the provider's machine detection so the log can say who answered (D-1690), and the dialed
+/// with the provider's machine detection so the log can say who answered, and the dialed
 /// leg's `initiated` and final status callbacks posted to `status_url` (the public base plus
-/// [`DIALED_STATUS_PATH`], D-3118). No whisper `url` (CALL-023). `None` when `to` is not E.164 or
-/// `status_url` holds a character that would need escaping in XML, so nothing else reaches it.
+/// [`DIALED_STATUS_PATH`]). No whisper `url` (CALL-023). `None` when `to` is not E.164 or
+/// `status_url` is empty or contains a character forbidden by XML 1.0 or requiring escaping.
 /// The result holds a phone number: send it only as the webhook's reply, never log it (PRIV-016).
 #[must_use]
 pub fn dial_twiml(
@@ -42,7 +44,16 @@ pub fn dial_twiml(
     if !(8..=15).contains(&digits.len()) || !digits.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
-    if status_url.is_empty() || status_url.contains(['"', '\'', '<', '>', '&']) {
+    let forbidden = |ch| {
+        !matches!(
+            ch,
+            '\t' | '\n' | '\r' | '\u{20}'..='\u{d7ff}' | '\u{e000}'..='\u{fffd}' | '\u{10000}'..
+        )
+    };
+    if status_url.is_empty()
+        || status_url.contains(forbidden)
+        || status_url.contains(['"', '\'', '<', '>', '&'])
+    {
         return None;
     }
     let from = caller_id.as_str();
@@ -55,7 +66,7 @@ pub fn dial_twiml(
 }
 
 /// The `calls.number_pool` line `line`'s job and business, open or closed; `None` for an unknown
-/// line (TXT-030, D-1814): the status route finds the pick a logged business call is about.
+/// line (TXT-030): the status route finds the pick a logged business call is about.
 ///
 /// # Errors
 ///
@@ -71,7 +82,7 @@ pub async fn line_parties(
     .fetch_optional(db)
     .await
     .map(|row| row.map(|r| (r.job_id, r.business_id)))
-    .map_err(|_| CallsError::Database)
+    .map_err(database_failure(CallsError::Database))
 }
 
 /// One finished masked call: its line, who called, who answered and its length (CALL-008).
@@ -99,7 +110,7 @@ impl FinishedCall {
     }
 }
 
-/// CALL-008, D-1690: the finished call in a verified status callback's `params`, on `line`, placed
+/// CALL-008: the finished call in a verified status callback's `params`, on `line`, placed
 /// by `caller` (the voice handler knows the party). `params` must be the dialed leg's own final
 /// callback (its SID, status, length and `AnsweredBy`), never the first leg's. `None` unless it
 /// carries a `CA…` SID, a final status and a whole-second `CallDuration` (missing on an unanswered
@@ -123,11 +134,11 @@ pub fn finished_call(
         return None;
     }
     let status = get("CallStatus")?;
-    let finals = ["completed", "busy", "no-answer", "failed", "canceled"];
-    if !finals.contains(&status) {
+    if !["completed", "busy", "no-answer", "failed", "canceled"].contains(&status) {
         return None;
     }
-    let seconds: u32 = get("CallDuration").map_or(Some(0), |d| d.parse().ok())?;
+    let missing = (status != "completed").then_some(0);
+    let seconds = get("CallDuration").map_or(missing, |d| d.parse().ok())?;
     Some(FinishedCall {
         line,
         call_sid: sid.to_owned(),
@@ -162,7 +173,7 @@ pub async fn log_finished_call(
     )
     .execute(db)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     Ok(done.rows_affected() == 1)
 }
 
@@ -178,17 +189,17 @@ pub struct LoggedCall {
     /// Whether it reached the 45-second mark; reports only (CALL-007).
     pub reached_45s: bool,
     /// When it started: the start stored in `calls.call_start` for its dialed SID; `None` when no
-    /// start was recorded for it (a lost callback; FEE-022 then judges its end, D-1836).
+    /// start was recorded for it (a lost callback; FEE-022 then judges its end).
     pub started_at: Option<Timestamp>,
     /// When it ended.
     pub ended_at: Timestamp,
 }
 
-/// FEE-022, CALL-008, D-1836: the dialed leg `dialed` of the call with parent CallSid `parent` on
-/// `line` was initiated at `at`. Records `dialed` on the start T262's voice webhook stored for
+/// FEE-022, CALL-008: the dialed leg `dialed` of the call with parent CallSid `parent` on
+/// `line` was initiated at `at`. Records `dialed` on the start the voice webhook stored for
 /// `parent`, or, when that write was lost, stores the start at `at`. A repeated or late callback
 /// never moves a start, and a start already joined to a dialed SID keeps it. Returns the start as
-/// stored. `line` is needed only to create a lost row (`line_id` is not null, D-2129).
+/// stored. `line` is needed only to create a lost row (`line_id` is not null).
 ///
 /// # Errors
 ///
@@ -213,12 +224,12 @@ pub async fn call_start_confirmed(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     Ok(started.to_jiff())
 }
 
 /// CALL-008, FEE-022: the line's logged calls, oldest end first, each with the start its dialed
-/// SID joins in `calls.call_start` on the same line (`None` when none was recorded, D-1836).
+/// SID joins in `calls.call_start` on the same line (`None` when none was recorded).
 ///
 /// # Errors
 ///
@@ -233,7 +244,7 @@ pub async fn call_log(db: &mut PgConnection, line: Uuid) -> Result<Vec<LoggedCal
     )
     .fetch_all(db)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     rows.into_iter()
         .map(|r| {
             Ok(LoggedCall {

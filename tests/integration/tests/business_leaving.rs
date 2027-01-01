@@ -1,4 +1,4 @@
-//! Leaving Ask Hava and the optional reason on a fresh database (TD-BIZ-32's leaving and reason
+//! Leaving Laftly and the optional reason on a fresh database (TD-BIZ-32's leaving and reason
 //! cases; BIZ-051, BIZ-054; D-446, D-463, D-491). Fake IDs, card IDs and wording only.
 //!
 //! A signed-in owner's business has a waiting pick on job A (her backup is quote 3), a waiting
@@ -14,22 +14,23 @@
 use std::path::Path;
 use std::sync::Mutex;
 
-use askhava_adapters::api::AdapterError;
-use askhava_businesses::api::{
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::AdapterError;
+use laftly_businesses::api::{
     Acting, LeaveReason, ReasonAnswer, add_owner, create, pause_self, reason_asked,
     record_session_step_up,
 };
-use askhava_core::api::Guarded;
-use askhava_jobs::api::{JobStatus, current, move_to, record_job_facts};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{BusinessId, SavedCard, save_card, saved_card_of};
-use askhava_picks::api::{Backup, PagePick, bind_backup, choose_backup, page_pick};
-use askhava_portals::api::{
-    BUSINESS_SESSION_LIFE, BusinessPrincipal, CardDetach, CookieJar, LeaveError, LeaveScreen,
-    Realm, business_principal, leave, leave_page, pause_reason, start_session,
+use laftly_core::api::Guarded;
+use laftly_jobs::api::{JobStatus, current, move_to, record_job_facts};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{BusinessId, SavedCard, save_card, saved_card_of};
+use laftly_picks::api::{Backup, PagePick, bind_backup, choose_backup, page_pick};
+use laftly_portals::api::{
+    BUSINESS_SESSION_LIFE, BusinessPrincipal, CardDetach, CookieJar, DETACH_KIND, LeaveError,
+    LeaveScreen, Realm, business_principal, leave, leave_page, pause_reason, run_card_detach,
+    start_session,
 };
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -55,6 +56,23 @@ impl CardDetach for FakeDetach {
     }
 }
 
+/// Complete the first detach, then allow the test to drop the request before the second.
+#[derive(Default)]
+struct Interrupted {
+    done: FakeDetach,
+    second: tokio::sync::Notify,
+}
+
+impl CardDetach for Interrupted {
+    async fn detach(&self, method: &str) -> Result<(), AdapterError> {
+        if self.done.0.lock().expect("lock").is_empty() {
+            return self.done.detach(method).await;
+        }
+        self.second.notify_one();
+        std::future::pending().await
+    }
+}
+
 async fn count(db: &mut PgConnection, sql: &'static str, id: Uuid) -> i64 {
     sqlx::query_scalar(sql)
         .bind(id)
@@ -65,10 +83,10 @@ async fn count(db: &mut PgConnection, sql: &'static str, id: Uuid) -> i64 {
 
 /// A job in Quotes ready with confirmed quotes 1 (`first`'s), 2 and 3.
 async fn quoted(db: &mut PgConnection, first: Uuid) -> Uuid {
-    let job = askhava_jobs::api::create(db, at(0), false, Actor::System)
+    let job = laftly_jobs::api::create(db, at(0), false, Actor::System)
         .await
         .expect("job");
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let types = ["leak repair".to_owned()];
@@ -249,11 +267,68 @@ async fn past_confirm(db: &mut PgConnection, who: Acting) -> Uuid {
     job
 }
 
+/// Durable, unfinished per-card work after the request has gone away.
+async fn detach_tasks(db: &mut PgConnection) -> Vec<serde_json::Value> {
+    sqlx::query_scalar("SELECT payload FROM core.task WHERE kind = $1 AND done_at IS NULL")
+        .bind(DETACH_KIND)
+        .fetch_all(db)
+        .await
+        .expect("queued")
+}
+
+/// L-0213: after the request vanishes between cards, the worker skips the finished card,
+/// detaches the other and does nothing on replay. The local departure stays committed.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn interrupted_leave_recovers_only_the_outstanding_card(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (who, jar, principal) = signed_in(&mut db, 0x228d1).await;
+    let job = quoted(&mut db, who.business).await;
+    money_and_links(&mut db, who, job).await;
+    record_session_step_up(&mut db, who, principal.session(), at(10))
+        .await
+        .expect("code");
+    let stripe = Interrupted::default();
+    tokio::select! {
+        result = leave(&mut db, &principal, (None, &stripe), at(11)) => panic!("{result:?}"),
+        () = stripe.second.notified() => {}
+    }
+    assert_eq!(stripe.done.0.lock().expect("lock").len(), 1);
+    assert!(
+        saved_card_of(&mut db, BusinessId(who.business))
+            .await
+            .expect("card")
+            .is_none()
+    );
+    assert!(
+        business_principal(&mut db, &jar, at(12))
+            .await
+            .expect("session")
+            .is_none()
+    );
+    let tasks = detach_tasks(&mut db).await;
+    drop(db);
+    assert_eq!(tasks.len(), 2);
+    for payload in &tasks {
+        assert!(!payload.to_string().contains("pm_"));
+        for _ in 0..2 {
+            run_card_detach(&pool, &stripe.done, payload)
+                .await
+                .expect("recover");
+        }
+    }
+    let mut done = stripe.done.0.into_inner().expect("calls");
+    done.sort();
+    assert_eq!(done, CARDS.map(str::to_owned));
+    let mut db = pool.acquire().await.expect("db");
+    let reasons = "SELECT count(*) FROM businesses.leave_reason WHERE business_id = $1";
+    assert_eq!(count(&mut db, reasons, who.business).await, 1);
+}
+
 /// TD-BIZ-32 (BIZ-051, PICK-047, PICK-051, SEC-038, D-446): leaving needs a fresh code, then
 /// withdraws every quote (past Confirm too), moves the waiting picks, removes the cards, ends
 /// sessions and links, and keeps the ledger; another business's card, session and link stay; a
 /// second leave changes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_32_leaving_withdraws_moves_removes_and_ends(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (who, jar, principal) = signed_in(&mut db, 0x228d1).await;
@@ -398,7 +473,7 @@ fn td_biz_32_the_reason_is_optional_with_busy_first() {
 /// TD-BIZ-32 (BIZ-054): only the business's own pause asks, only after more than 14 days, once (a
 /// pause for complaints never asks); the answer changes no status or pause, a later leave keeps
 /// it, and no code but this task's reads it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_32_a_long_pause_asks_once_and_changes_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (who, _, principal) = signed_in(&mut db, 0x228d1).await;
@@ -487,4 +562,404 @@ fn files_naming(dir: &Path, word: &str) -> Vec<String> {
         }
     }
     out
+}
+
+/// L-2922: a sent card for a business without a quote yet.
+async fn sent_card(db: &mut PgConnection, business: Uuid) -> Uuid {
+    let job = laftly_jobs::api::create(db, at(0), false, Actor::System)
+        .await
+        .expect("create");
+    let open = (JobStatus::Intake, JobStatus::Open);
+    let moved = move_to(db, job, open, at(1), Actor::System)
+        .await
+        .expect("open");
+    assert_eq!(moved, Guarded::Applied(()));
+    sqlx::query(
+        "INSERT INTO quotes.job_card (job_id, business_id, handyman, sent_at)
+         VALUES ($1, $2, false, $3)",
+    )
+    .bind(job)
+    .bind(business)
+    .bind(at(2).to_sqlx())
+    .execute(db)
+    .await
+    .expect("card");
+    job
+}
+
+fn first_price() -> laftly_quotes::api::Quote {
+    use laftly_quotes::api::{Format, Price, QuoteForm, QuoteRules, parse_quote};
+    let form = QuoteForm {
+        price: Price::Firm(32_500),
+        notes: "Parts included.".to_owned(),
+        original: "Parts included.".to_owned(),
+        ai_read: false,
+        earliest_visit: None,
+    };
+    let rules = QuoteRules {
+        format: Format::Firm,
+        construction_type: false,
+        license: laftly_licensing::api::LicenseKind::None,
+        handyman: false,
+        certified: false,
+    };
+    parse_quote(form, &rules).expect("price")
+}
+
+/// Require a real wait on the first transaction, then release it. The second
+/// operation must see its committed state before deciding whether to proceed.
+async fn overlap<T>(
+    mut first: sqlx::Transaction<'_, sqlx::Postgres>,
+    second: impl Future<Output = T>,
+) -> T {
+    let release = async {
+        let blocked = "SELECT EXISTS(SELECT 1 FROM pg_locks WHERE NOT granted
+                       AND pg_backend_pid() = ANY(pg_blocking_pids(pid)))";
+        while !sqlx::query_scalar::<_, bool>(blocked)
+            .fetch_one(&mut *first)
+            .await
+            .expect("observe wait")
+        {
+            tokio::task::yield_now().await;
+        }
+        first.commit().await.expect("commit first");
+    };
+    let ((), result) = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::join!(release, second)
+    })
+    .await
+    .expect("second operation waited on first");
+    result
+}
+
+/// BIZ-051, L-2922: departure must enumerate the just-committed first quote.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn first_quote_before_departure_is_withdrawn(pool: PgPool) {
+    use laftly_quotes::api::{Submitted, submit_quote};
+    let mut db = pool.acquire().await.expect("db");
+    let (who, _, owner) = signed_in(&mut db, 0x2922).await;
+    record_session_step_up(&mut db, who, owner.session(), at(10))
+        .await
+        .expect("code");
+    let job = sent_card(&mut db, who.business).await;
+    let ids = (job, who.business);
+    let price = first_price();
+    let mut tx = pool.begin().await.expect("submit");
+    let saved = submit_quote(&mut tx, ids, &price, at(10))
+        .await
+        .expect("submit");
+    assert_eq!(saved, Submitted::Saved);
+    let stripe = FakeDetach::default();
+    let left = overlap(tx, leave(&mut db, &owner, (None, &stripe), at(11)))
+        .await
+        .expect("leave");
+    assert_eq!(left.quotes, 1);
+    let edit = submit_quote(&mut db, ids, &price, at(12))
+        .await
+        .expect("edit");
+    assert_eq!(edit, Submitted::NotTaking);
+    let withdrawn =
+        "SELECT count(*) FROM quotes.quote WHERE job_id = $1 AND withdrawn_at IS NOT NULL";
+    assert_eq!(count(&mut db, withdrawn, job).await, 1);
+}
+
+/// BIZ-051, L-2922: after enumeration a waiting schedule save cannot create
+/// a quote. This portal fixture has no saved cards to detach.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn departure_before_first_quote_refuses_the_save(pool: PgPool) {
+    use laftly_quotes::api::{Saved, Submitted, save_quote};
+    let mut db = pool.acquire().await.expect("db");
+    let (who, _, owner) = signed_in(&mut db, 0x2923).await;
+    record_session_step_up(&mut db, who, owner.session(), at(10))
+        .await
+        .expect("code");
+    let job = sent_card(&mut db, who.business).await;
+    let mut tx = pool.begin().await.expect("departure");
+    let left = leave(&mut tx, &owner, (None, &FakeDetach::default()), at(11))
+        .await
+        .expect("leave");
+    assert_eq!((left.quotes, left.cards), (0, 0));
+    let price = first_price();
+    let save = save_quote(&mut db, (job, who.business), &price, None, at(11));
+    let result = overlap(tx, save).await.expect("save");
+    assert_eq!(result, Saved::Stored(Submitted::NotTaking));
+    let all = "SELECT count(*) FROM quotes.quote WHERE job_id = $1";
+    assert_eq!(count(&mut db, all, job).await, 0);
+}
+
+/// BIZ-051, SEC-038, L-0212: a failed freshness read cannot tell the owner
+/// to verify again. Roll back the simulated outage before checking state.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn leave_step_up_read_failure_is_a_database_error(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (who, jar, principal) = signed_in(&mut db, 0x212).await;
+    record_session_step_up(&mut db, who, principal.session(), at(10))
+        .await
+        .expect("code");
+    let stripe = FakeDetach::default();
+    let mut outage = pool.begin().await.expect("transaction");
+    sqlx::query("ALTER TABLE businesses.team_member RENAME COLUMN step_up_session TO unavailable")
+        .execute(&mut *outage)
+        .await
+        .expect("fail the step-up lookup");
+    let result = leave(&mut outage, &principal, (None, &stripe), at(11)).await;
+    assert_eq!(result, Err(LeaveError::Database));
+    outage.rollback().await.expect("restore lookup");
+    assert!(stripe.0.lock().expect("detaches").is_empty());
+    assert!(!reason_asked(&mut db, who.business).await.expect("reason"));
+    assert!(
+        business_principal(&mut db, &jar, at(11))
+            .await
+            .expect("session")
+            .is_some()
+    );
+}
+
+/// Wait for this backend to block on the fixture's transaction.
+async fn wait_for_lock(holder: &mut PgConnection, waiter: i32) {
+    let sql = "SELECT pg_backend_pid() = ANY(pg_blocking_pids($1))";
+    while !sqlx::query_scalar::<_, bool>(sql)
+        .bind(waiter)
+        .fetch_one(&mut *holder)
+        .await
+        .expect("lock wait")
+    {
+        tokio::task::yield_now().await;
+    }
+}
+
+/// Wait for the other backend to block on our transaction before committing.
+async fn commit_when_waiting(mut tx: sqlx::Transaction<'_, sqlx::Postgres>, waiter: i32) {
+    tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        wait_for_lock(&mut tx, waiter),
+    )
+    .await
+    .expect("the other operation waited for the business lock");
+    tx.commit().await.expect("commit first operation");
+}
+
+/// L-0281: a waiting pick on the later job must not move its lock ahead
+/// of the earlier quoted job during departure.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn departure_locks_quoted_jobs_in_order_before_ending_picks(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("departure");
+    let (who, _, principal) = signed_in(&mut db, 0x281).await;
+    let mut jobs = [
+        quoted(&mut db, who.business).await,
+        quoted(&mut db, who.business).await,
+    ];
+    jobs.sort_unstable();
+    let [first, second] = jobs;
+    let picked = page_pick(&mut db, (second, false), 1, Actor::System, at(7)).await;
+    assert!(matches!(picked, Ok(PagePick::Picked(_))));
+    record_session_step_up(&mut db, who, principal.session(), at(10))
+        .await
+        .expect("code");
+    let waiter = writer_pid(&mut db).await;
+    let mut gate = pool.begin().await.expect("gate");
+    let lock = "SELECT id FROM jobs.job WHERE id = $1 FOR UPDATE NOWAIT";
+    sqlx::query(lock)
+        .bind(first)
+        .fetch_one(&mut *gate)
+        .await
+        .expect("hold earlier job");
+    let stripe = FakeDetach::default();
+    let left = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        let departure = leave(&mut db, &principal, (None, &stripe), at(11));
+        tokio::pin!(departure);
+        tokio::select! {
+            early = &mut departure => panic!("departure skipped the earlier job: {early:?}"),
+            () = wait_for_lock(&mut gate, waiter) => {}
+        }
+        sqlx::query(lock)
+            .bind(second)
+            .fetch_one(&mut *gate)
+            .await
+            .expect("the later job must still be lockable");
+        gate.commit().await.expect("release jobs");
+        departure.await.expect("leave")
+    })
+    .await
+    .expect("departure completed");
+    assert_eq!(left.quotes, 2);
+    assert_eq!(left.picks, vec![(second, Backup::NoBackup)]);
+}
+
+/// BIZ-054, L-0701: the first writer on the business row determines whether
+/// the pause is still eligible when its one answer is recorded.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn pause_answer_serializes_with_resume(pool: PgPool) {
+    use laftly_businesses::api::{AccountStatus, resume_self};
+
+    let mut db = pool.acquire().await.expect("connection");
+    let waiter = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *db)
+        .await
+        .expect("backend");
+    let now = at(15 * 24 * 60);
+    let answer = ReasonAnswer::parse("busy", "");
+    for (owner, resume_first) in [(0x7011, true), (0x7012, false)] {
+        let (who, _, principal) = signed_in(&mut db, owner).await;
+        let id = who.business;
+        sqlx::query("UPDATE businesses.business SET status = $2 WHERE id = $1")
+            .bind(id)
+            .bind(AccountStatus::Active.code())
+            .execute(&mut *db)
+            .await
+            .expect("active");
+        pause_self(&mut db, id, at(0)).await.expect("paused");
+        let mut tx = pool.begin().await.expect("first writer");
+        if resume_first {
+            resume_self(&mut tx, id, now).await.expect("resume");
+            let (saved, ()) = tokio::join!(
+                pause_reason(&mut db, &principal, answer.as_ref(), now),
+                commit_when_waiting(tx, waiter)
+            );
+            assert_eq!(saved, Ok(false));
+        } else {
+            let saved = pause_reason(&mut tx, &principal, answer.as_ref(), now).await;
+            assert_eq!(saved, Ok(true));
+            let (resumed, ()) = tokio::join!(
+                resume_self(&mut db, id, now),
+                commit_when_waiting(tx, waiter)
+            );
+            resumed.expect("resume after answer");
+        }
+        assert_eq!(reason_asked(&mut db, id).await, Ok(!resume_first));
+    }
+}
+
+async fn writer_pid(db: &mut PgConnection) -> i32 {
+    sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(db)
+        .await
+        .expect("writer pid")
+}
+
+/// Hold both writers after reading the original status, then let one win.
+async fn release_both(mut gate: sqlx::Transaction<'_, sqlx::Postgres>, writers: [i32; 2]) {
+    let blocked = "SELECT cardinality(pg_blocking_pids($1)) > 0
+                   AND cardinality(pg_blocking_pids($2)) > 0";
+    while !sqlx::query_scalar::<_, bool>(blocked)
+        .bind(writers[0])
+        .bind(writers[1])
+        .fetch_one(&mut *gate)
+        .await
+        .expect("observe both waiters")
+    {
+        tokio::task::yield_now().await;
+    }
+    gate.commit().await.expect("release writers");
+}
+
+/// L-0215, BIZ-051: simultaneous clicks after the pause question was already
+/// answered give one removal and one repeat, with one detach per card.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn concurrent_leave_reports_already_left(pool: PgPool) {
+    use laftly_businesses::api::{AskedBy, record_reason};
+
+    let mut a = pool.acquire().await.expect("first");
+    let mut b = pool.acquire().await.expect("second");
+    let (who, _, principal) = signed_in(&mut a, 0x215).await;
+    let job = quoted(&mut a, who.business).await;
+    money_and_links(&mut a, who, job).await;
+    record_reason(&mut a, who.business, (AskedBy::Paused, None), at(9))
+        .await
+        .expect("pause question");
+    record_session_step_up(&mut a, who, principal.session(), at(10))
+        .await
+        .expect("code");
+    let writers = [writer_pid(&mut a).await, writer_pid(&mut b).await];
+    let mut gate = pool.begin().await.expect("gate");
+    sqlx::query("SELECT id FROM businesses.business WHERE id = $1 FOR UPDATE")
+        .bind(who.business)
+        .fetch_one(&mut *gate)
+        .await
+        .expect("business lock");
+    let stripe = FakeDetach::default();
+    let (one, two, ()) = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::join!(
+            leave(&mut a, &principal, (None, &stripe), at(11)),
+            leave(&mut b, &principal, (None, &stripe), at(11)),
+            release_both(gate, writers)
+        )
+    })
+    .await
+    .expect("both attempts completed");
+    let left = match (one, two) {
+        (Ok(left), Err(LeaveError::AlreadyLeft)) | (Err(LeaveError::AlreadyLeft), Ok(left)) => left,
+        other => panic!("expected one removal and one repeat: {other:?}"),
+    };
+    assert_eq!(left.cards, 2);
+    assert_eq!(
+        *stripe.0.lock().expect("lock"),
+        CARDS.map(str::to_owned).to_vec()
+    );
+    assert_eq!(detach_tasks(&mut a).await.len(), 2);
+}
+
+/// L-0215: a pause can win the same status race without removing the account.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn concurrent_leave_does_not_report_a_pause_as_removal(pool: PgPool) {
+    use laftly_businesses::api::AccountStatus;
+
+    let mut db = pool.acquire().await.expect("connection");
+    let (who, _, principal) = signed_in(&mut db, 0x215a).await;
+    sqlx::query("UPDATE businesses.business SET status = $2 WHERE id = $1")
+        .bind(who.business)
+        .bind(AccountStatus::Active.code())
+        .execute(&mut *db)
+        .await
+        .expect("active");
+    record_session_step_up(&mut db, who, principal.session(), at(10))
+        .await
+        .expect("code");
+    let mut tx = pool.begin().await.expect("pause");
+    pause_self(&mut tx, who.business, at(11))
+        .await
+        .expect("paused");
+    let stripe = FakeDetach::default();
+    let result = overlap(tx, leave(&mut db, &principal, (None, &stripe), at(11))).await;
+    assert_eq!(result, Err(LeaveError::Database));
+    assert_eq!(reason_asked(&mut db, who.business).await, Ok(false));
+}
+
+/// TD-BIZ-32 (BIZ-051, BIZ-054, L-2790): optional feedback cannot block departure.
+/// Strip NUL before trimming and counting the characters kept beside "Something else".
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_biz_32_nul_in_optional_feedback_does_not_block_leaving(pool: PgPool) {
+    use laftly_businesses::api::OTHER_MAX;
+
+    let mut db = pool.acquire().await.expect("db");
+    let stripe = FakeDetach::default();
+    let tail = "é".repeat(OTHER_MAX - 2);
+    for (id, feedback, expected) in [
+        (0x2790, "\0".to_owned(), None),
+        (
+            0x2791,
+            format!("\0  a\0b{tail}x"),
+            Some(format!("ab{tail}")),
+        ),
+    ] {
+        let (who, _, owner) = signed_in(&mut db, id).await;
+        record_session_step_up(&mut db, who, owner.session(), at(10))
+            .await
+            .expect("code");
+        let answer = ReasonAnswer::parse("other", &feedback).expect("other choice");
+        leave(&mut db, &owner, (Some(&answer), &stripe), at(11))
+            .await
+            .expect("leave");
+        let status =
+            "SELECT count(*) FROM businesses.business WHERE id = $1 AND status = 'removed'";
+        assert_eq!(count(&mut db, status, who.business).await, 1);
+        let saved: (String, Option<String>) = sqlx::query_as(
+            "SELECT choice, other_words FROM businesses.leave_reason WHERE business_id = $1",
+        )
+        .bind(who.business)
+        .fetch_one(&mut *db)
+        .await
+        .expect("saved reason");
+        assert_eq!(saved, ("other".to_owned(), expected));
+    }
 }

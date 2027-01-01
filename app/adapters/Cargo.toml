@@ -1,13 +1,13 @@
 [package]
-name = "askhava-adapters"
-description = "Ask Hava vendor adapters: one trait per vendor, stand-in, sandbox or live by settings (SEC-018, SEC-032)"
+name = "laftly-adapters"
+description = "Laftly vendor adapters: one trait per vendor, stand-in, sandbox or live by settings (SEC-018, SEC-032)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-askhava-core = { workspace = true }
+laftly-core = { workspace = true }
 base64 = { workspace = true }
 hmac = { workspace = true }
 jiff = { workspace = true }

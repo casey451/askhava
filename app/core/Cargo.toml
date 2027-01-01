@@ -1,6 +1,6 @@
 [package]
-name = "askhava-core"
-description = "Ask Hava shared kernel: settings, database, clock, task queue, rate limits (D-090)"
+name = "laftly-core"
+description = "Laftly shared kernel: settings, database, clock, task queue, rate limits (D-090)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -26,7 +26,7 @@ tracing-subscriber = { workspace = true }
 unicode-normalization = { workspace = true }
 
 # The one allowed feature (SEC-035, D-491): the test-control router. Never enabled by a
-# dependency line or the Docker build; e2e builds pass `--features askhava-core/test-control`.
+# dependency line or the Docker build; e2e builds pass `--features laftly-core/test-control`.
 [features]
 test-control = ["dep:reqwest"]
 

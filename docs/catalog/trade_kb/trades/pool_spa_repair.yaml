@@ -1,12 +1,12 @@
-# Ask Hava trade knowledge file: pool_spa_repair
+# Laftly trade knowledge file: pool_spa_repair
 # Schema: foundation/schema.yaml (v2). Items marked [judgment] are not from a cited source;
-# [unverified] = could not confirm in an official source. Ask Hava never diagnoses, prices, recommends or supervises work.
+# [unverified] = could not confirm in an official source. Laftly never diagnoses, prices, recommends or supervises work.
 trade: pool_spa_repair
 display_name: Pool & spa repair
 summary: 'Repair of residential pool and spa equipment and surfaces: pumps and motors (Pentair, Hayward, Jandy),
   filters (cartridge, DE, sand), salt chlorine generators and salt cells, heaters and heat pumps, automation, leaks,
   lights, drain covers, and tile or surface problems. In Lake Havasu City the water is very hard (about 19 grains
-  per gallon), so calcium scale on tile lines and salt cells is common. Ask Hava only gathers facts and photos and
+  per gallon), so calcium scale on tile lines and salt cells is common. Laftly only gathers facts and photos and
   sends an anonymous job card; it does not figure out what is wrong or what it costs.'
 job_types:
 - id: pump_motor
@@ -432,7 +432,7 @@ local_notes:
 - Summer heat is extreme; pumps often run long hours and green pools can happen fast if a pump stops in July or
   August [judgment].
 - 'Arizona pool barrier law (A.R.S. 36-1681) applies to homes with children under 6; cities may have stricter codes.
-  Ask Hava does not inspect barriers. Source: A.R.S. 36-1681 Residential pool enclosure (barrier) requirements -
+  Laftly does not inspect barriers. Source: A.R.S. 36-1681 Residential pool enclosure (barrier) requirements -
   https://www.azleg.gov/ars/36/01681.htm'
 - Many winter visitors leave pools on timers while away; requests may come from out of town [judgment].
 sample_card: 'REQ-0142 | Pool equipment repair

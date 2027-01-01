@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE messaging.outbox o SET status = 'failed', body = NULL WHERE o.body IS NOT NULL AND o.created_at <= $1 AND (o.status = 'queued' OR (o.status = 'sending' AND EXISTS (SELECT 1 FROM messaging.send_cleanup p WHERE p.outbox_id = o.id AND p.attempt = o.attempts)))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "12fda571b26794999d6341cf77889093c31910ac0b8630847e07c7c6d4788d7f"
+}

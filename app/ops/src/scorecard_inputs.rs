@@ -1,16 +1,13 @@
-//! Two pilot scorecard inputs `ops` keeps for T158's page (OPS-039, PICK-057; D-3753, D-3883):
-//! the businesses' "Not a fit for us" answers and Casey's weekly minutes entry.
+//! Stores two scorecard inputs: "Not a fit for us" answers and the owner's weekly minutes.
 //!
-//! This module is the only writer and reader of `ops.not_a_fit_answer` and `ops.minutes_entry`
-//! (migration `0200_ops_scorecard_inputs.sql`, T479). A not-a-fit answer is one row per business
-//! and job: a second answer for the same pair adds nothing. The answer changes no routing or fee:
-//! nothing outside this module reads it, and only [`not_a_fit_counts`] reports it, as the count per
-//! trade and reason in an Arizona calendar month. A minutes entry is append-only; the latest entry
-//! for an Arizona week (Monday to Sunday) is that week's minutes, split into recruiting and
-//! everything else. Codes, counts, IDs and times only; no personal data (PRIV-028).
+//! An answer is one row per business and job, and a second one adds nothing. It changes no card and
+//! no fee; it is only counted, per trade and reason. For the minutes, the newest entry of a week
+//! counts. This file alone reads and writes both tables. No personal data.
+//! Requirements: OPS-039, PICK-057, PRIV-028.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -94,7 +91,7 @@ pub async fn record_not_a_fit(
     )
     .execute(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(stored.rows_affected() == 1)
 }
 
@@ -128,7 +125,7 @@ pub async fn not_a_fit_counts(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     rows.into_iter()
         .map(|r| {
             Ok(NotAFitCount {
@@ -186,8 +183,8 @@ fn as_int(minutes: u32) -> i32 {
     i32::try_from(minutes).unwrap_or(i32::MAX)
 }
 
-/// OPS-039: Casey (`owner`) enters `minutes` for the Arizona week holding `at`; a later entry for
-/// the same week replaces this one when read, and no entry is ever changed.
+/// OPS-039: the owner (`owner`) enters `minutes` for the Arizona week holding `at`; a later entry
+/// for the same week replaces this one when read, and no entry is ever changed.
 ///
 /// # Errors
 ///
@@ -209,7 +206,7 @@ pub async fn record_minutes(
     )
     .execute(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(())
 }
 
@@ -231,7 +228,7 @@ pub async fn minutes_for_week(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(row.and_then(|r| {
         let part = |n: i32| u32::try_from(n).ok();
         WeekMinutes::new(part(r.recruiting)?, part(r.other)?)

@@ -1,44 +1,40 @@
-//! The Confirm press's eligibility re-check and its job move (JOB-013, JOB-014, PICK-019,
-//! PICK-020, PICK-044, FEE-020, OPS-024; D-056, D-4349, D-4897, D-5017; T664).
+//! The Confirm press's second license check and its move to Payment pending.
 //!
-//! [`recheck`] is PICK-020 at Confirm, called by `confirm_pay`'s `pressed` after the fee terms
-//! passed and before the terms row, any $0 decision or any charge. It reads the stored results
-//! only (D-056, no live lookup): the business's stored account status, and for a job whose
-//! category needs an ROC class the latest stored check of `licensing::api::bound_roc_number`
-//! through `picks::api::check_at_confirm`. A job with no facts row, an unreadable license kind,
-//! or an ROC category with no stored check is a license refusal; a category needing no ROC class
-//! skips the ROC freshness check (D-4897). No end or bond date is stored anywhere, so both are
-//! `None` (D-5017). On the press that leaves Awaiting confirm the deadline is
-//! `picks::api::confirm_deadline` (none: the window has not started, so nothing expires), and a
-//! refusal closes the pick's idle PaymentIntent and ends the pick through
-//! `picks::api::refuse_confirm` (her backup or back to Quotes ready, with her PICK-047 or
-//! PICK-046 text; JOB-013). On a retry press with the job in Payment pending (FEE-020's card-fix
-//! hour, 60 minutes on an emergency job, PICK-044, which may run past the window) the window
-//! never expires the press, and an account or license refusal ends the pick through
-//! `picks::api::end_pending` as `ineligible` (JOB-014). A refusal commits and charges nothing.
-//!
-//! [`press_move`] is the move to Payment pending (`picks::api::confirm_move`), made in the
-//! press's transaction after the $0 or charge decision and before it commits: always on the $0
-//! path, and on the paid path only when a charge will be attempted (a `pm_…` card, charges not
-//! paused, OPS-024, and a Stripe customer), so the business keeps its Confirm window (PICK-019)
-//! until then. A job that left both statuses rolls the press back, so a free first win recorded
-//! in it is not used, and the pick ends in a new transaction (D-5002).
+//! A license or account can lapse between the pick and the press, so both are read again before any
+//! money moves.
+//! Never break: a refusal ends the pick and charges nothing, and a job that already moved on rolls
+//! the press back, so a free first win recorded in it is not used up.
+//! Requirements: JOB-013, JOB-014, PICK-019, PICK-020, PICK-044, PICK-046, PICK-047, FEE-020,
+//! OPS-024.
 
-use askhava_businesses::api::business;
-use askhava_catalog::api::category;
-use askhava_jobs::api::{current, job_facts};
-use askhava_licensing::api::{LicenseKind, bound_roc_number};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{ChargeOutcome, end_intent_unless_charging, press_may_charge};
-use askhava_picks::api::{
+use jiff::Timestamp;
+use laftly_businesses::api::business;
+use laftly_catalog::api::category;
+use laftly_jobs::api::{current, job_facts};
+use laftly_licensing::api::{LicenseKind, bound_roc_number};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{ChargeOutcome, end_intent_unless_charging, press_may_charge};
+use laftly_picks::api::{
     ConfirmMove, PendingEnd, Refusal, StoredFacts, check_at_confirm, confirm_deadline,
     confirm_move, end_pending, refuse_confirm,
 };
-use jiff::Timestamp;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
 use crate::status::press_retries;
+
+// --- Two steps of one press ---------------------------------------------------------------------
+// 1. [`recheck`]: may this business still take the job? It reads stored
+// results only, never a live lookup: the account's status and, where the trade
+// needs a state license, the latest stored license check. A missing fact is a
+// refusal, never a pass. It is called after the fee terms are accepted and
+// before any $0 or charge decision. The first press must come before the
+// Confirm deadline. A retry, for example after a declined card, may run past
+// it.
+//
+// 2. [`press_move`]: moves the job to Payment pending, after the $0 or charge
+// decision and in the same transaction. A paid press that will attempt no
+// charge moves nothing, so the business keeps its Confirm window.
 
 /// The press's own transaction.
 pub(crate) type Tx = sqlx::Transaction<'static, sqlx::Postgres>;
@@ -56,7 +52,7 @@ pub(crate) struct Pressed {
     pub now: Timestamp,
 }
 
-/// Why [`press_move`] moved nothing and the press goes no further (D-4349).
+/// Why [`press_move`] moved nothing and the press goes no further.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Stop {
     /// A paid press carried no `pm_…` card (FEE-014).
@@ -69,7 +65,12 @@ pub(crate) enum Stop {
     Ended,
 }
 
-/// D-4897 (1): whether `job`'s category needs an ROC class, from its facts row and the catalog's
+// --- Reading the facts --------------------------------------------------------------------------
+// A license's end date and a bond's end are stored nowhere, so they can't be
+// checked here. What can be is whether the latest stored check of the license
+// still counts. A trade that needs no ROC license skips that read.
+
+/// Whether `job`'s category needs an ROC class, from its facts row and the catalog's
 /// license kind; `None` for a job with no facts row (no category has the empty code), an unknown
 /// category or an unreadable kind.
 async fn needs_roc(tx: &mut PgConnection, job: Uuid) -> Result<Option<bool>, ()> {
@@ -80,11 +81,10 @@ async fn needs_roc(tx: &mut PgConnection, job: Uuid) -> Result<Option<bool>, ()>
     Ok(kind.map(|k| matches!(k, LicenseKind::Roc | LicenseKind::RocAndStateAgency)))
 }
 
-/// PICK-020, D-056, D-4897, D-5017: whether `p`'s business may Confirm before `deadline`, from
-/// the stored results only (the stored account status, never the session's), through
-/// `check_at_confirm`: the window, then the account, then the latest stored check of the bound
-/// ROC number (no number has no check, so it is a license refusal). A category needing no ROC
-/// class drops the license refusal; a job whose category or kind cannot be read is one.
+/// Whether the business may confirm now. The deadline and the account come first. Only a trade that
+/// needs a state (ROC) license also needs its number and a fresh stored check; with no number that
+/// check fails. A missing job fact or an unknown license kind is a license refusal. A database
+/// failure goes up to the press (PICK-020).
 async fn verdict(
     tx: &mut PgConnection,
     p: Pressed,
@@ -95,22 +95,22 @@ async fn verdict(
         license_ends_on: None,
         bond_cancelled_on: None,
     };
-    let roc = needs_roc(tx, p.job).await?;
+    if let Err(reason) = facts.check_window_and_account(p.now, deadline) {
+        return Ok(Err(reason));
+    }
+    match needs_roc(tx, p.job).await? {
+        Some(false) => return Ok(Ok(())),
+        None => return Ok(Err(Refusal::License)),
+        Some(true) => {}
+    }
     let number = bound_roc_number(tx, p.business).await.map_err(|_| ())?;
     let ids = (p.business, number.as_deref().unwrap_or_default());
     let checked = check_at_confirm(tx, ids, facts, (p.now, deadline)).await;
-    Ok(match (checked.map_err(|_| ())?, roc) {
-        (Err(Refusal::License), Some(false)) => Ok(()),
-        (Ok(()), None) => Err(Refusal::License),
-        (checked, _) => checked,
-    })
+    checked.map_err(|_| ())
 }
 
-/// PICK-020, JOB-013, JOB-014, FEE-020, D-4349: the Confirm press's re-check; see the module
-/// docs. `Ok(tx)` lets the press go on in its transaction. A refusal ends the pick, commits and
-/// answers [`ChargeOutcome::MovedOn`] (the "ended" answer, naming no license detail); a refusal
-/// while an attempt of the pick can still succeed changes nothing and answers
-/// [`ChargeOutcome::Pending`]. A job in neither status is left to [`press_move`].
+/// Ends the pick on a refusal ([`ChargeOutcome::MovedOn`]), unless an earlier charge can still go
+/// through ([`ChargeOutcome::Pending`], nothing changed) (PICK-020, JOB-013, JOB-014, FEE-020).
 ///
 /// # Errors
 /// `()` when a read or the ending fails; the transaction rolls back.
@@ -146,7 +146,7 @@ pub(crate) async fn recheck(mut tx: Tx, p: Pressed) -> Result<Result<Tx, ChargeO
     Ok(Err(ChargeOutcome::MovedOn))
 }
 
-/// D-4349, OPS-024: why a paid press (`paid`: its card and whether its business has a Stripe
+/// OPS-024: why a paid press (`paid`: its card and whether its business has a Stripe
 /// customer) will attempt no charge now; `None` for a $0 press or one that will.
 async fn paid_stop(tx: &mut PgConnection, paid: Option<(&str, bool)>) -> Result<Option<Stop>, ()> {
     let Some((card, customer)) = paid else {
@@ -161,13 +161,13 @@ async fn paid_stop(tx: &mut PgConnection, paid: Option<(&str, bool)>) -> Result<
     Ok((!customer).then_some(Stop::NoCustomer))
 }
 
-/// JOB-013, JOB-014, PICK-019, FEE-020, OPS-024, D-4349: the press's move to Payment pending,
+/// JOB-013, JOB-014, PICK-019, FEE-020, OPS-024: the press's move to Payment pending,
 /// after the $0 decision (`paid` none) or the charge decision, ending `tx`. A paid press that
 /// will attempt no charge commits and moves nothing ([`Stop::NoCard`], [`Stop::Paused`],
 /// [`Stop::NoCustomer`]). Otherwise `picks::api::confirm_move` runs and the press commits
 /// (`None`: go on to the release or the charge), a job already in Payment pending (a retry)
 /// included; a job that left both statuses rolls the press back and ends the pick through
-/// `picks::api::end_pending` as `payment_failed` in a new transaction ([`Stop::Ended`], D-5002).
+/// `picks::api::end_pending` as `payment_failed` in a new transaction ([`Stop::Ended`]).
 ///
 /// # Errors
 /// `()` when a read, the move or the ending fails.
@@ -194,4 +194,78 @@ pub(crate) async fn press_move(
     ended.map_err(|_| ())?;
     tx.commit().await.map_err(|_| ())?;
     Ok(Some(Stop::Ended))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use laftly_businesses::api::{Checks, Event, PauseReason, apply, create};
+    use laftly_jobs::api::{create as create_job, record_job_facts};
+
+    async fn active(db: &mut PgConnection, now: Timestamp) -> Uuid {
+        let id = create(db, false, now).await.expect("business");
+        let checks = Checks {
+            code_done: true,
+            match_passed: true,
+            flagged: false,
+        };
+        apply(db, id, Event::Checked(checks), Actor::System, now)
+            .await
+            .expect("active");
+        id
+    }
+
+    async fn press(db: &mut PgConnection, business: Uuid, now: Timestamp) -> Pressed {
+        let job = create_job(db, now, false, Actor::System)
+            .await
+            .expect("job");
+        Pressed {
+            pick: Uuid::new_v4(),
+            job,
+            business,
+            now,
+        }
+    }
+
+    /// PICK-020: a trade with no ROC license never reads the ROC store, which is broken here.
+    #[sqlx::test(
+        migrator = "laftly_core::api::MIGRATOR",
+        fixtures("../../../tests/integration/fixtures/confirm_roc_unavailable.sql")
+    )]
+    async fn exempt_confirm_checks_window_and_account_without_roc_storage(pool: PgPool) {
+        let mut db = pool.acquire().await.expect("connection");
+        laftly_catalog::api::load_embedded(&mut db)
+            .await
+            .expect("catalog");
+        let now = Timestamp::now();
+        let business = active(&mut db, now).await;
+        let p = press(&mut db, business, now).await;
+        let due = now + jiff::SignedDuration::from_mins(5);
+        record_job_facts(&mut db, p.job, "handyman", &["door repair".to_owned()])
+            .await
+            .expect("exempt job");
+        assert_eq!(verdict(&mut db, p, due).await, Ok(Ok(())));
+        assert_eq!(verdict(&mut db, p, now).await, Ok(Err(Refusal::Expired)));
+
+        let required = press(&mut db, business, now).await;
+        assert_eq!(
+            verdict(&mut db, required, due).await,
+            Ok(Err(Refusal::License))
+        );
+        record_job_facts(
+            &mut db,
+            required.job,
+            "plumbing_repair",
+            &["leak repair".to_owned()],
+        )
+        .await
+        .expect("ROC job");
+        assert_eq!(verdict(&mut db, required, due).await, Err(()));
+
+        let pause = Event::Pause(PauseReason::Owner);
+        apply(&mut db, business, pause, Actor::System, now)
+            .await
+            .expect("pause");
+        assert_eq!(verdict(&mut db, p, due).await, Ok(Err(Refusal::Account)));
+    }
 }

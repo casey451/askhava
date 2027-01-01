@@ -1,18 +1,17 @@
-//! The sign-up inbox check and the sample pick step screens (BIZ-042, BIZ-043; T149, D-328,
-//! D-352, D-380, D-462).
+//! The screens that help a business make sure our emails reach its inbox.
 //!
-//! [`email_check_page`] is the screen after the sign-up email is verified (and each team member's
-//! first sign-in): "No email? Check your Spam or Junk folder.", the sample card's resend, "Did it
-//! arrive in your inbox?" with its four answers, the chosen mail app's steps for every answer but
-//! Inbox, and the last step ("Reply OK to this email ...") with its per-app picture guide; an OK
-//! reply shows as "Reply received". [`sample_pick_page`] is the "Send a sample pick" step that
-//! `business_actions::sample_pick_on_open` shows the first time an owner or "Confirm and billing"
-//! person opens a real job card. Every mail-app step's words, its maker's help-page address and the
-//! date it was checked come from `docs/copy/mail-app-steps.md` ([`steps`]), never from this file.
-//! Nothing here blocks activation: every screen offers "Skip for now".
+//! [`email_check_page`] is shown after sign-up: a sample card, "Did it arrive?", and the steps for
+//! the business's own mail app. The steps come from `docs/copy/mail-app-steps.md`, never from this
+//! file.
+//! Nothing here holds up a sign-up: every screen offers "Skip for now".
+//! [`sample_pick_for_job`] returns the member to the same card.
+//! Requirements: BIZ-042, BIZ-043.
 
 use askama::Template;
-use askhava_businesses::api::{EmailCheck, InboxAnswer};
+use laftly_businesses::api::{EmailCheck, InboxAnswer, offer_sample_pick};
+use sqlx::{Connection, PgConnection};
+
+use crate::business_auth::{BusinessPrincipal, Need};
 
 /// The mail-app steps, their help pages and check dates (BIZ-042).
 const MAIL_APP_STEPS: &str = include_str!("../../../docs/copy/mail-app-steps.md");
@@ -21,16 +20,16 @@ const MAIL_APP_STEPS: &str = include_str!("../../../docs/copy/mail-app-steps.md"
 pub const NO_EMAIL_LINE: &str = "No email? Check your Spam or Junk folder.";
 /// BIZ-042: the inbox question after the sample card.
 pub const ARRIVED_QUESTION: &str = "Did it arrive in your inbox?";
-/// BIZ-042, D-352: the last onboarding step.
+/// BIZ-042: the last onboarding step.
 pub const LAST_STEP_LINE: &str = "Reply OK to this email, star it and add us to your contacts, so our emails reach your inbox and your phone alerts you.";
-/// BIZ-042, D-352: what an OK reply to the sample shows.
+/// BIZ-042: what an OK reply to the sample shows.
 pub const REPLY_RECEIVED: &str = "Reply received";
-/// BIZ-042, D-462: the sample pick step's title.
+/// BIZ-042: the sample pick step's title.
 pub const SAMPLE_PICK_TITLE: &str = "Send a sample pick";
-/// BIZ-042, D-380: the sample pick step's Do Not Disturb or Sleep line.
+/// BIZ-042: the sample pick step's Do Not Disturb or Sleep line.
 pub const PICK_DND_LINE: &str =
     "Turn on Do Not Disturb or Sleep the way your phone usually is, then send the test.";
-/// BIZ-042, D-380: the line under the sample pick step.
+/// BIZ-042: the line under the sample pick step.
 pub const PICK_SKIP_LINE: &str = "Skip this and you may miss picks. A pick you don't confirm in 4 business hours may go to another business.";
 /// BIZ-042: the question after the sample pick.
 pub const PICK_ALERT_QUESTION: &str = "Did your phone alert you?";
@@ -101,7 +100,7 @@ pub enum StepList {
     Inbox,
     /// The last step's picture guide: star, contacts, VIP, Primary.
     LastStep,
-    /// Giving Ask Hava email its own phone alert, for the sample pick.
+    /// Giving Laftly email its own phone alert, for the sample pick.
     PickAlert,
 }
 
@@ -173,6 +172,8 @@ const fn answer_label(a: InboxAnswer) -> &'static str {
 #[template(path = "email_check.html")]
 struct EmailCheckView<'a> {
     pick: bool,
+    job: Option<i64>,
+    queued: Option<i64>,
     app: MailApp,
     apps: [MailApp; 5],
     sent: bool,
@@ -210,6 +211,8 @@ pub fn email_check_page(
     let shows = check.answer.is_some_and(InboxAnswer::shows_steps);
     let view = EmailCheckView {
         pick: false,
+        job: None,
+        queued: None,
         app,
         apps: MailApp::ALL,
         sent: check.sample_sent,
@@ -242,11 +245,36 @@ pub fn sample_pick_page(
     show_steps: bool,
     csrf: &str,
 ) -> Result<String, askama::Error> {
+    pick_view(app, show_steps, csrf, None, None)
+}
+
+/// BIZ-042: keep the return link on the same job after a sample or a change of mail app.
+///
+/// # Errors
+/// Returns the template error if the page cannot be rendered.
+pub fn sample_pick_for_job(
+    app: MailApp,
+    show_steps: bool,
+    csrf: &str,
+    (number, sent): (i64, Option<i64>),
+) -> Result<String, askama::Error> {
+    pick_view(app, show_steps, csrf, Some(number), sent)
+}
+
+fn pick_view(
+    app: MailApp,
+    show_steps: bool,
+    csrf: &str,
+    job: Option<i64>,
+    queued: Option<i64>,
+) -> Result<String, askama::Error> {
     let view = EmailCheckView {
         pick: true,
+        job,
+        queued,
         app,
         apps: MailApp::ALL,
-        sent: false,
+        sent: queued.is_some(),
         answers: Vec::new(),
         help: if show_steps {
             steps(StepList::PickAlert, app)
@@ -258,4 +286,33 @@ pub fn sample_pick_page(
         csrf,
     };
     view.render()
+}
+
+/// BIZ-042: commit the first offer only after the card renders. If the offer is unavailable,
+/// still render the job and its quote controls.
+///
+/// # Errors
+/// Returns the card renderer's error, leaving the offer available for a later visit.
+pub async fn with_sample_offer(
+    db: &mut PgConnection,
+    who: &BusinessPrincipal,
+    now: jiff::Timestamp,
+    render: impl FnOnce(bool) -> Result<String, &'static str>,
+) -> Result<String, &'static str> {
+    if !who.may(who.business(), Need::ConfirmAndBilling) {
+        return render(false);
+    }
+    let Ok(mut tx) = db.begin().await else {
+        tracing::warn!("could not start sample pick offer");
+        return render(false);
+    };
+    let Ok(first) = offer_sample_pick(&mut tx, who.acting(), now).await else {
+        tracing::warn!("could not record sample pick offer");
+        return render(false);
+    };
+    let html = render(first)?;
+    if tx.commit().await.is_err() {
+        tracing::warn!("could not commit sample pick offer");
+    }
+    Ok(html)
 }

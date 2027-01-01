@@ -1,13 +1,11 @@
-//! The email adapter: Resend behind one trait (SEC-018, SEC-032, BIZ-056).
+//! The email adapter: sends one finished email through Resend.
 //!
-//! Sends one rendered email (the From, footer, wording and language are
-//! `messaging`'s work before it calls here) and removes one address from the
-//! provider's team-wide suppression list before a re-verification email
-//! (BIZ-056; the caller writes the audit row). The suppression path is
-//! `DELETE /suppressions/{address}`, the shape T133's fake Resend serves (D-492,
-//! D-725). An address is percent-encoded as one path segment, and only after
-//! [`is_address_segment`] passes, so `""`, `.` or `..` can never address the
-//! whole suppression collection.
+//! `messaging` writes the wording, sender and footer before it calls here. The adapter can also
+//! take one address off Resend's suppression list before a new verification email; the caller
+//! records that in the audit log. An address must pass [`is_address_segment`] first, so an empty or
+//! dotted one can never point the delete at the whole suppression list.
+//!
+//! Requirements: BIZ-056, SEC-018, SEC-032.
 
 use std::future::Future;
 use std::sync::Arc;
@@ -17,10 +15,10 @@ use secrecy::SecretString;
 
 use crate::base::{AdapterError, Auth, IdempotencyKey, VendorHttp};
 
-/// One outgoing email, rendered. Not `Debug`: it holds an address (R6).
+/// One outgoing email, rendered. Not `Debug`: it holds an address.
 #[derive(serde::Serialize)]
 pub struct Email<'a> {
-    /// `"Ask Hava" <jobs@notify.askhava.com>`.
+    /// `"Laftly" <jobs@notify.laftly.com>`.
     pub from: &'a str,
     /// The one recipient.
     pub to: &'a str,
@@ -56,7 +54,7 @@ pub trait EmailAdapter {
     ) -> impl Future<Output = Result<(), AdapterError>> + Send;
 }
 
-/// The one HTTP Resend client (D-453).
+/// The one HTTP Resend client.
 #[derive(Debug, Clone)]
 pub struct ResendEmail {
     http: VendorHttp,
@@ -101,10 +99,12 @@ impl EmailAdapter for ResendEmail {
     }
 }
 
-/// Whether `address` can be one suppression path segment: one `@` with text on
-/// both sides, so it is never empty, `.` or `..` (BIZ-056, D-728).
+/// Whether `address` can be one suppression path segment: exactly one `@` with
+/// text on both sides, so it is never empty, `.` or `..` (BIZ-056).
 fn is_address_segment(address: &str) -> bool {
-    address
-        .split_once('@')
-        .is_some_and(|(local, domain)| !local.is_empty() && !domain.is_empty())
+    let mut parts = address.split('@');
+    matches!(
+        (parts.next(), parts.next(), parts.next()),
+        (Some(local), Some(domain), None) if !local.is_empty() && !domain.is_empty()
+    )
 }

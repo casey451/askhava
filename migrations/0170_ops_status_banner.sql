@@ -17,5 +17,5 @@ CREATE TABLE ops.status_banner (
   CHECK (shown OR actor_kind = 'owner'),
   CHECK ((cause_kind IS NULL) = (cause_id IS NULL))
 );
-GRANT SELECT, INSERT ON ops.status_banner TO askhava_app;
-REVOKE UPDATE, DELETE, TRUNCATE ON ops.status_banner FROM askhava_app;
+GRANT SELECT, INSERT ON ops.status_banner TO laftly_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON ops.status_banner FROM laftly_app;

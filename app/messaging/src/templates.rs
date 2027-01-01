@@ -1,20 +1,20 @@
-//! The template registry: fixed English and Spanish texts chosen by ID and language (TXT-001 to
-//! TXT-004, TXT-039, BIZ-018, WORD-008).
+//! Loads every text from two files, English and Spanish, and checks them once.
 //!
-//! The two files `templates/en.json` and `templates/es.json` are compiled in. Each key is a template
-//! ID; each entry holds the text, the audience, the `segments` count recorded for TXT-044 and, in
-//! Spanish, the draft mark and whether the text stays on while Spanish conversations are off. Later
-//! tasks add only their own keys, in both files. Placeholders are `{name}`. The brand is not written in
-//! the files: `{brand_short}`, `{brand}`, `{brand_legal}` and `{domain}` are filled once from
-//! `core::api::brand()` while the registry is built (Spanish names in `es.json`, D-1932), before any
-//! check. Parsing refuses a registry where a kind lacks a language, a filled text does not begin
-//! `<short_name>:` (WORD-008), needs more segments than recorded (TXT-044) or a Spanish text is not
-//! a draft. The link, emoji and wording scan is `tests/docs/test_template_scan.py`.
+//! `templates/en.json` and `templates/es.json` are built into the program.
+//! Each entry has an ID, the text, who it is for and how many message
+//! segments it may use. The product's name is filled in from the brand file.
+//!
+//! Loading fails if a text lacks a language, doesn't start with the product's
+//! short name, or is longer than its recorded segments. A new text goes in
+//! both files. `tests/docs/test_template_scan.py` checks links, emoji and
+//! wording.
+//!
+//! Requirements: BIZ-018, TXT-001 to TXT-004, TXT-039, TXT-044, WORD-008.
 
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-use askhava_core::api::{Brand, brand};
+use laftly_core::api::{Brand, brand};
 use serde::Deserialize;
 
 /// A template language.
@@ -47,6 +47,8 @@ struct Entry {
     draft: bool,
     #[serde(default)]
     spanish_stays_on: bool,
+    #[serde(default)]
+    safety_desk: bool,
 }
 
 /// A rendered text.
@@ -135,8 +137,8 @@ impl Registry {
         Registry::parse_with(en_json, es_json, brand())
     }
 
-    /// Parses the two files, fills the brand tokens from `brand` once (Spanish names in `es.json`,
-    /// D-1932) and checks the filled texts: the same IDs in both (TXT-001), every text begins
+    /// Parses the two files, fills the brand tokens from `brand` once (Spanish names in `es.json`)
+    /// and checks the filled texts: the same IDs in both (TXT-001), every text begins
     /// `<short_name>:` (WORD-008, WORD-001), no text needs more segments than recorded (TXT-044),
     /// every Spanish template is a draft (TXT-003) and no English one is. A longer brand that adds
     /// a segment is refused here rather than sent unannounced.
@@ -212,6 +214,9 @@ impl Registry {
             if en.audience != es.audience {
                 return Err(format!("{id}: audience differs between languages"));
             }
+            if es.spanish_stays_on && es.audience == Audience::Business {
+                return Err(format!("{id}: a business notice can't stay in Spanish"));
+            }
         }
         Ok(())
     }
@@ -226,6 +231,15 @@ impl Registry {
     #[must_use]
     pub fn audience(&self, id: &str) -> Option<Audience> {
         self.en.get(id).map(|e| e.audience)
+    }
+
+    /// Whether both languages of a template are marked for the safety desk check before launch: a text
+    /// about danger that someone who knows fire and gas safety must read (INT-004).
+    #[must_use]
+    pub fn for_safety_desk(&self, id: &str) -> bool {
+        [&self.en, &self.es]
+            .iter()
+            .all(|map| map.get(id).is_some_and(|e| e.safety_desk))
     }
 
     /// The raw template text and its recorded segment count (TXT-044).
@@ -321,18 +335,35 @@ fn gsm_units(c: char) -> Option<usize> {
     }
 }
 
-/// Counts the encoding and segments of a text with a GSM-7 counter (TXT-044, CON-031).
+/// Counts the encoding and segments of a text with a GSM-7 counter (TXT-044, CON-031). A text over
+/// one part is packed character by character, since a two-unit character never splits.
 #[must_use]
 pub fn count_segments(text: &str) -> Segments {
-    let gsm: Option<usize> = text.chars().map(gsm_units).sum();
+    let gsm: Option<Vec<usize>> = text.chars().map(gsm_units).collect();
     let (encoding, units, single, multi) = match gsm {
-        Some(n) => (Encoding::Gsm7, n, 160, 153),
-        None => (Encoding::Ucs2, text.encode_utf16().count(), 70, 67),
+        Some(units) => (Encoding::Gsm7, units, 160, 153),
+        None => {
+            let units = text.chars().map(char::len_utf16).collect();
+            (Encoding::Ucs2, units, 70, 67)
+        }
     };
-    let segments = if units <= single {
+    let segments = if units.iter().sum::<usize>() <= single {
         1
     } else {
-        units.div_ceil(multi)
+        parts(&units, multi)
     };
     Segments { encoding, segments }
+}
+
+/// How many parts of `room` units the characters of these `units` fill, in order, none split.
+fn parts(units: &[usize], room: usize) -> usize {
+    let (mut parts, mut used) = (1, 0);
+    for unit in units {
+        if used + unit > room {
+            parts += 1;
+            used = 0;
+        }
+        used += unit;
+    }
+    parts
 }

@@ -1,67 +1,67 @@
-//! The queued-email drain's business addresses (BIZ-019, BIZ-043, BIZ-051, SEC-024, PRIV-003,
-//! PRIV-004, PRIV-016; T470, D-3750, D-4196, D-4670 to D-4673).
+//! Decides, at send time, whether a queued business email may still go and to which address.
 //!
-//! [`NoticeAddresses`] is the `messaging::api::BusinessAddresses` the composition hands to
-//! `messaging.email_due`. A row queued to `messaging::api::OWNER_INBOX` (the OPS-041 coverage
-//! notice) goes to the owner inbox setting, the address `run_coverage_notice` sends to. Any other
-//! business row goes only while one business its subject IDs name (or, for a receipt, the business
-//! of the pick it names) has not left (BIZ-051: leaving
-//! stops all notices) and its mailbox is still one of that business's: a current member's main
-//! address or a member's verified, not-removed backup (BIZ-043; a removed member gets nothing,
-//! SEC-024); the one exception is SEC-024's `business_address_changed` email to the old address,
-//! which no member has any more: it goes while a named business has not left (D-4671). A row
-//! naming no such business is `Gone`, and the drain drops it unsent, since it holds
-//! that person's sign-in link. A row whose template [`purpose_of`] maps (C05, D-6225) goes only
-//! while its mailbox fits that purpose now, through `businesses::api::notice_addresses`: the
-//! owner, a member whose roles fit it, or that member's verified backup (BIZ-037, BIZ-043), so a
-//! pick or money email queued before a member lost "Confirm and billing" is dropped, and an
-//! account notice goes to the owner's main address only; an unmapped template keeps the
-//! membership check above. The address is then read with `privacy::api::read_business_mailbox`
-//! under `BusinessPurpose::Notice` on the handler's bare connection (one audited read). No address
-//! is stored or logged here.
+//! An email can wait in the queue while a member is removed or the business leaves, so the right to
+//! get it is checked again here. It goes only to a current member whose role still fits its
+//! purpose, or to that member's verified backup. The one exception is the notice to an old address
+//! that it was changed. Without this check a removed member could get a live sign-in link. Never
+//! store or log an address here.
+//! Requirements: BIZ-019, BIZ-037, BIZ-043, BIZ-051, OPS-041, PRIV-003, PRIV-004, PRIV-016,
+//! SEC-024.
 
 use std::sync::Arc;
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Business, BusinessesError, NoticePurpose, PHONE_STOPPED_EMAIL, WELCOME_EMAIL, business,
-    members, notice_addresses,
+    member_or_backup, notice_addresses,
 };
-use askhava_calls::api::{CANCELLED_TEMPLATE, LINK_TEMPLATE};
-use askhava_core::api::HandlerError;
-use askhava_messaging::api::{
+use laftly_calls::api::{CANCELLED_TEMPLATE, LINK_TEMPLATE};
+use laftly_core::api::HandlerError;
+use laftly_messaging::api::{
     BusinessAddresses, DueAddress, DueBusiness, JOB_CARD_TEMPLATE, OWNER_INBOX, RECEIPT_TEMPLATE,
 };
-use askhava_picks::api::{
-    CARD_APPROVAL_TEMPLATE, CARD_FIX_TEMPLATE, HOLD_END_TEMPLATE, INACTIVE_TEMPLATE,
-    LIVE_PICK_TEMPLATE, LOST_HIGHER_TEMPLATE, LOST_LOWER_TEMPLATE, LOST_OTHER_TYPE_TEMPLATE,
-    LOST_SAME_TEMPLATE, LOST_SEVERAL_HIGHER_TEMPLATE, LOST_SEVERAL_LOWER_TEMPLATE,
-    LOST_SEVERAL_SAME_TEMPLATE, LOST_TEMPLATE, PICK_NOTICE_EMERGENCY_TEMPLATE,
-    PICK_NOTICE_TEMPLATE, RELEASE_TEMPLATE, REMINDER_EMAIL_TEMPLATE, REMINDER_TEMPLATE,
-    WITHDRAWN_TEMPLATE, find_pick_business,
+use laftly_picks::api::{
+    CARD_APPROVAL_TEMPLATE, CARD_FIX_TEMPLATE, DECISION_TEMPLATES, HOLD_END_TEMPLATE,
+    INACTIVE_TEMPLATE, LIVE_PICK_TEMPLATE, LOST_HIGHER_TEMPLATE, LOST_LOWER_TEMPLATE,
+    LOST_OTHER_TYPE_TEMPLATE, LOST_SAME_TEMPLATE, LOST_SEVERAL_HIGHER_TEMPLATE,
+    LOST_SEVERAL_LOWER_TEMPLATE, LOST_SEVERAL_SAME_TEMPLATE, LOST_TEMPLATE,
+    PICK_NOTICE_EMERGENCY_TEMPLATE, PICK_NOTICE_TEMPLATE, RELEASE_TEMPLATE,
+    REMINDER_EMAIL_TEMPLATE, REMINDER_TEMPLATE, WITHDRAWN_TEMPLATE, find_pick_business,
 };
-use askhava_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_business_mailbox};
+use laftly_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_business_mailbox};
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
+/// The fixed error text of a failed read; the task is tried again.
 const FAILED: HandlerError = HandlerError("the notice address could not be read");
-/// SEC-024, D-4671: the email telling a member's old address its notice address changed. It goes
+/// SEC-024: the email telling a member's old address its notice address changed. It goes
 /// to a mailbox no member has any more and holds no sign-in link, so the drain sends it while its
 /// business has not left, without the current-mailbox check.
 const ADDRESS_CHANGED_EMAIL: &str = "business_address_changed";
-/// The notice purposes a backup may receive (account notices go to main addresses only).
-const BACKUP_PURPOSES: [NoticePurpose; 3] = [
-    NoticePurpose::Cards,
-    NoticePurpose::PicksAndRelease,
-    NoticePurpose::Money,
-];
 /// The suffix of a notice's no-time variant (`messaging`'s business notices, FEE-038): such a row
 /// has its timed template's purpose.
 const UNTIMED: &str = "_untimed";
 
-/// C05, D-6225, BIZ-037: the purpose a queued business email's `template` was addressed for, as
-/// its producer chose its recipients with `notice_addresses` or `notice_recipients`; `None` for a
-/// template not listed here, which keeps the membership check (never silently dropped).
+/// The purpose a queued business email's `template` was addressed for. It decides who may still get
+/// the email when it is about to go, since roles can change while it waits:
+///
+/// - `Cards`: anyone who works with job cards and quotes.
+/// - `PicksAndRelease` and `Money`: the owner and members with the role for it, so an email queued
+///   before a member lost "Confirm and billing" is dropped.
+/// - `Account`: the owner's main address only, never a backup.
+///
+/// A receipt's row names only the pick, so its business is found from that. The owner's own
+/// coverage notice has no purpose here: it goes to the owner's inbox setting (OPS-041).
+///
+/// It must match the code that queued the email, which chose its
+/// recipients with `notice_addresses` or `notice_recipients`. `None` for a template not listed
+/// here, which keeps the membership check and is never silently dropped (BIZ-037).
+///
+/// For an unmapped notice, [`member_or_backup`] checks membership and
+/// backup verification together. That broader rule would allow a member
+/// who lost billing access to receive a receipt while they still work
+/// on cards. Keep every notice that needs a specific role in this map
+/// even when the sender already checked the role before queueing.
 fn purpose_of(template: &str) -> Option<NoticePurpose> {
     let base = template.strip_suffix(UNTIMED).unwrap_or(template);
     match base {
@@ -89,14 +89,7 @@ fn purpose_of(template: &str) -> Option<NoticePurpose> {
         | REMINDER_TEMPLATE
         | REMINDER_EMAIL_TEMPLATE => Some(NoticePurpose::Money),
         // `picks::api::decision_template`'s 96-hour refund decisions, queued under `Money`.
-        "unreachable_refunded"
-        | "unreachable_no_talked"
-        | "unreachable_no_attempts"
-        | "unreachable_no_one_attempt"
-        | "unreachable_no_too_close"
-        | "unreachable_no_notice"
-        | "unreachable_no_reply"
-        | "unreachable_no_emailed" => Some(NoticePurpose::Money),
+        base if DECISION_TEMPLATES.contains(&base) => Some(NoticePurpose::Money),
         WELCOME_EMAIL | PHONE_STOPPED_EMAIL => Some(NoticePurpose::Account),
         _ => None,
     }
@@ -117,9 +110,9 @@ impl NoticeAddresses {
 }
 
 impl BusinessAddresses for NoticeAddresses {
-    /// BIZ-051, SEC-024, BIZ-043, D-4196: the owner inbox for its rows, else the mailbox's
-    /// address while it is one of a named business's that has not left (for the address-changed
-    /// email, the old one, while a named business has not left), else `Gone`.
+    /// The owner inbox for its rows, else the mailbox's address while it is one of a named
+    /// business's that has not left (for the address-changed email, the old one, while a named
+    /// business has not left), else `Gone` (BIZ-051, SEC-024, BIZ-043).
     async fn address(
         &self,
         db: &mut PgConnection,
@@ -149,10 +142,10 @@ impl BusinessAddresses for NoticeAddresses {
     }
 }
 
-/// BIZ-051, SEC-024, BIZ-043, BIZ-037, C05: whether `mailbox` may still get a `template` row
-/// for a business the row names that has not left: for a mapped template ([`purpose_of`]), one
-/// of that purpose's addresses now (an account notice: the owner's main address only); else a
-/// current member's main address or the verified backup of a current member.
+/// Whether `mailbox` may still get a `template` row for a business the row names that has not left.
+/// For a mapped template ([`purpose_of`]) it must be one of that purpose's addresses now (an account
+/// notice: the owner's main address only), else a current member's main address or verified backup
+/// (BIZ-037, BIZ-043, BIZ-051, SEC-024).
 async fn current(
     db: &mut PgConnection,
     (mailbox, template): (Uuid, &str),
@@ -162,7 +155,9 @@ async fn current(
     for named in open_businesses(db, subjects).await? {
         let kept = match purpose {
             Some(purpose) => fits(db, named.id, purpose, mailbox).await?,
-            None => member_or_backup(db, named.id, mailbox).await?,
+            None => member_or_backup(db, named.id, mailbox)
+                .await
+                .map_err(|_| FAILED)?,
         };
         if kept {
             return Ok(true);
@@ -171,7 +166,7 @@ async fn current(
     Ok(false)
 }
 
-/// BIZ-037, BIZ-043: whether `mailbox` is one of `business`'s addresses for `purpose` now.
+/// Whether `mailbox` is one of `business`'s addresses for `purpose` now (BIZ-037, BIZ-043).
 async fn fits(
     db: &mut PgConnection,
     business: Uuid,
@@ -182,25 +177,6 @@ async fn fits(
         .await
         .map_err(|_| FAILED)?;
     Ok(to.contains(&mailbox))
-}
-
-/// SEC-024, BIZ-043, D-4673: whether `mailbox` is a current member's main address or a current
-/// member's verified backup for any purpose a backup gets (an unmapped template's check).
-async fn member_or_backup(
-    db: &mut PgConnection,
-    business: Uuid,
-    mailbox: Uuid,
-) -> Result<bool, HandlerError> {
-    let team = members(db, business).await.map_err(|_| FAILED)?;
-    if team.iter().any(|m| m.mailbox == mailbox) {
-        return Ok(true);
-    }
-    for purpose in BACKUP_PURPOSES {
-        if fits(db, business, purpose, mailbox).await? {
-            return Ok(true);
-        }
-    }
-    Ok(false)
 }
 
 /// BIZ-051: the businesses a row names that have not left.
@@ -217,7 +193,7 @@ async fn open_businesses(
 /// The businesses a row names: each subject ID that is a business (a business notice names its
 /// own first) or, when none is, the business of each subject ID that is a pick (a receipt names
 /// only its pick, FEE-031). A failed read of either is an error, so the drain backs the row off;
-/// only an ID that is neither is skipped (D-7412, L-0098).
+/// only an ID that is neither is skipped.
 async fn named_businesses(
     db: &mut PgConnection,
     subjects: &[Uuid],
@@ -238,4 +214,43 @@ async fn named_businesses(
         }
     }
     Ok(named)
+}
+
+#[cfg(test)]
+mod tests {
+    use laftly_payments::api::{RefundDecision, RefundReason, Unmet};
+    use laftly_picks::api::{DECISION_TEMPLATES, decision_template};
+
+    use super::*;
+
+    #[test]
+    fn every_refund_decision_template_is_a_money_notice() {
+        let paid = RefundDecision::Refund(RefundReason::Unreachable);
+        let decisions = [
+            paid,
+            RefundDecision::NoRefund(Unmet::Talked),
+            RefundDecision::NoRefund(Unmet::TooFewAttempts(0)),
+            RefundDecision::NoRefund(Unmet::TooFewAttempts(1)),
+            RefundDecision::NoRefund(Unmet::AttemptsTooClose),
+            RefundDecision::NoRefund(Unmet::NoMissedCallNotice),
+            RefundDecision::NoRefund(Unmet::DoneOrProblemReply),
+            RefundDecision::NoRefund(Unmet::EmailedAndAgreed),
+            RefundDecision::NotYet,
+            RefundDecision::NoRefund(Unmet::AlreadyRefunded),
+            RefundDecision::NoRefund(Unmet::NothingCharged),
+        ];
+        let mut seen = Vec::new();
+        for decision in decisions {
+            let Some(template) = decision_template(decision) else {
+                continue;
+            };
+            assert_eq!(
+                purpose_of(template),
+                Some(NoticePurpose::Money),
+                "{template}"
+            );
+            seen.push(template);
+        }
+        assert_eq!(seen.as_slice(), DECISION_TEMPLATES);
+    }
 }

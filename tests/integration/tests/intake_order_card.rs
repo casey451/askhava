@@ -9,26 +9,26 @@
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::{
-    Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
-    set_job_types, set_towns, welcome_sent,
-};
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::brand;
-use askhava_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings};
-use askhava_intake::api::{
-    AUTO_SEND_AFTER, CARD_EDIT_TEMPLATE, CARD_LINK_TEMPLATE, CARD_SHOWN_TEMPLATE, CARD_TIMER_KIND,
-    CARDS_APPROVED_KIND, CardTimer, Handled, Queued, RawReply, Reply, TextIn, card_timer_step,
-    receive_raw_reply,
-};
-use askhava_integration::set_app_role;
-use askhava_licensing::api::import_city_list;
-use askhava_ops::api::Actor;
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::civil::date;
 use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::{
+    Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
+    set_job_types, set_towns, welcome_sent,
+};
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::brand;
+use laftly_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings};
+use laftly_intake::api::{
+    AUTO_SEND_AFTER, CARD_EDIT_TEMPLATE, CARD_LINK_TEMPLATE, CARD_SHOWN_TEMPLATE, CARD_TIMER_KIND,
+    CARDS_APPROVED_KIND, CardTimer, Handled, Queued, RawReply, Reply, SAFE_AGAIN_TEMPLATE, TextIn,
+    card_timer_step, receive_raw_reply,
+};
+use laftly_integration::set_app_role;
+use laftly_licensing::api::import_city_list;
+use laftly_ops::api::Actor;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::PgConnection;
@@ -52,7 +52,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x75), &key(0x76), &url).expect("vault")
 }
 
@@ -123,7 +123,7 @@ async fn setup(db: &mut PgConnection) {
     let allowed: BTreeSet<_> = [choice.clone()].into();
     let ticked = set_job_types(db, b, &[choice], &allowed, actor).await;
     ticked.expect("job types");
-    set_app_role(db).await.expect("SET ROLE askhava_app");
+    set_app_role(db).await.expect("SET ROLE laftly_app");
 }
 
 /// A new fake homeowner (555 number `n`) texts `first`, then answers steps 4 to 11 in minutes 1
@@ -189,31 +189,51 @@ async fn timer(db: &mut PgConnection) -> CardTimer {
 /// TD-INT-47 (INT-041, INT-027, CARD-007, PRIV-008): the card is texted after her answer with no
 /// contact detail; EDIT and CAMBIAR ask what to change, the reply is kept and the new card shown;
 /// another reply sends nothing; after a 911 text and SAFE the card is shown again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_47_the_card_is_shown_edited_and_shown_again(mut db: Db) {
     setup(&mut db).await;
     let (her, template, body) = to_card(&mut db, 181, DOOR).await;
     assert_eq!(template, CARD_SHOWN_TEMPLATE);
     assert!(body.contains("door is sticking badly"), "{body}");
+    let job = timer(&mut db).await.job;
+    let card = laftly_intake::api::pending_card(&mut db, job)
+        .await
+        .expect("preview")
+        .expect("pending");
+    assert!(body.contains(&card));
+    assert!(card.contains("Door repair") && card.contains("Not sure"));
+    assert!(!card.contains("it sticks at the top"));
     let tail = "It goes out in 30 minutes. Reply EDIT to change it, or SEND to send it now.";
     assert!(body.ends_with(tail), "{body}");
     assert!(!CONTACT.iter().any(|c| body.contains(c)), "{body}");
     assert!(sent(&mut db, her, "what is this", 9).await.is_empty());
     for (minute, word) in [(10, "edit"), (12, "CAMBIAR")] {
         assert_eq!(one(&mut db, her, word, minute).await.0, CARD_EDIT_TEMPLATE);
-        let (again, new) = one(&mut db, her, "the top hinge is loose too", minute + 1).await;
-        assert_eq!(again, CARD_SHOWN_TEMPLATE, "{word}");
+        assert!(
+            laftly_intake::api::pending_card(&mut db, job)
+                .await
+                .expect("retired revision")
+                .is_none()
+        );
+        let (again, link) = one(&mut db, her, "the top hinge is loose too", minute + 1).await;
+        assert_eq!(again, CARD_LINK_TEMPLATE, "{word}");
+        assert_eq!(cut_quote_tokens(&link).1, 1);
+        let new = laftly_intake::api::pending_card(&mut db, job)
+            .await
+            .expect("preview")
+            .expect("edited");
+        assert!(new.contains("Door repair"));
         assert!(new.contains("door is sticking badly") && new.contains("top hinge is loose"));
         assert!(!CONTACT.iter().any(|c| new.contains(c)), "{new}");
     }
     let alarm = one(&mut db, her, "now I smell gas in the kitchen", 14).await;
     assert_eq!(alarm.0, SAFETY_TEMPLATE);
-    assert_eq!(one(&mut db, her, "SAFE", 15).await.0, CARD_SHOWN_TEMPLATE);
+    assert_eq!(one(&mut db, her, "SAFE", 15).await.0, CARD_LINK_TEMPLATE);
     assert_eq!(tasks(&mut db, CARDS_APPROVED_KIND).await, 0, "not sent yet");
 }
 
 /// TD-INT-47 (INT-041): SEND, OK, YES and ENVIAR each approve the shown card at once, once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_47_send_ok_yes_and_enviar_approve_at_once(mut db: Db) {
     setup(&mut db).await;
     for (n, word) in (1..).zip(["SEND", "ok", "Yes.", "ENVIAR"]) {
@@ -235,7 +255,7 @@ async fn td_int_47_send_ok_yes_and_enviar_approve_at_once(mut db: Db) {
 
 /// TD-INT-47 (INT-041): with no reply the timer approves the card 30 minutes after its text was
 /// sent, on the worker clock, and not a second earlier.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_47_no_reply_sends_the_card_after_30_minutes(mut db: Db) {
     setup(&mut db).await;
     to_card(&mut db, 186, DOOR).await;
@@ -248,6 +268,15 @@ async fn td_int_47_no_reply_sends_the_card_after_30_minutes(mut db: Db) {
     .execute(&mut *db)
     .await
     .expect("sent");
+    // L-1919. A malformed wait cannot approve the card or leave another timer.
+    let before = tasks(&mut db, CARD_TIMER_KIND).await;
+    for seconds in [i64::MAX, -1, 0] {
+        let mut invalid = watch.clone();
+        invalid.wait = SignedDuration::from_secs(seconds);
+        assert!(card_timer_step(&mut db, &invalid, watch.due).await.is_err());
+    }
+    assert_eq!(tasks(&mut db, CARD_TIMER_KIND).await, before);
+    assert_eq!(tasks(&mut db, CARDS_APPROVED_KIND).await, 0);
     assert_eq!(card_timer_step(&mut db, &watch, watch.due).await, Ok(false));
     let wait = timer(&mut db).await;
     assert_eq!(wait.due, watch.due + AUTO_SEND_AFTER);
@@ -281,7 +310,7 @@ fn cut_quote_tokens(text: &str) -> (String, usize) {
 
 /// TD-INT-47 (INT-041, CARD-007): a card too long for 2 segments is shown by her page link, and
 /// the text holds none of the card.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_47_a_long_card_is_shown_by_link(mut db: Db) {
     setup(&mut db).await;
     let long = format!("{DOOR}{}", " and it scrapes the frame every time".repeat(8));
@@ -302,7 +331,7 @@ async fn td_int_47_a_long_card_is_shown_by_link(mut db: Db) {
 
 /// TD-INT-47 (INT-041, INT-043, D-5041): her name and address stored while a 911 text waits for
 /// SAFE show no card; SAFE then shows it for the first time with its wait, and SEND approves it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_47_safe_shows_a_card_held_by_a_911_text(mut db: Db) {
     setup(&mut db).await;
     let new = NewContact {
@@ -320,10 +349,13 @@ async fn td_int_47_safe_shows_a_card_held_by_a_911_text(mut db: Db) {
     }
     let alarm = one(&mut db, her, "now I smell gas in the kitchen", 8).await;
     assert_eq!(alarm.0, SAFETY_TEMPLATE);
-    assert!(sent(&mut db, her, ANSWER, 9).await.is_empty(), "held");
+    // INT-025, D-7635: held, and asked again for SAFE.
+    assert_eq!(one(&mut db, her, ANSWER, 9).await.0, SAFE_AGAIN_TEMPLATE);
     assert_eq!(tasks(&mut db, CARD_TIMER_KIND).await, 0, "no card yet");
     let (template, body) = one(&mut db, her, "SAFE", 10).await;
-    assert_eq!(template, CARD_SHOWN_TEMPLATE);
+    assert_eq!(template, CARD_LINK_TEMPLATE);
+    let (body, links) = cut_quote_tokens(&body);
+    assert_eq!(links, 1);
     assert!(!CONTACT.iter().any(|c| body.contains(c)), "{body}");
     assert_eq!(tasks(&mut db, CARD_TIMER_KIND).await, 1, "its wait runs");
     assert!(sent(&mut db, her, "SEND", 11).await.is_empty());

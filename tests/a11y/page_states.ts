@@ -214,10 +214,17 @@ const SIGNIN_LINK_STATES: readonly PageState[] = [
 
 const SIGNUP_ROUTE = "/b/signup";
 
-/** The business sign-up form (T302, CON-019): no seed, the plain path; `main` stores the catalog. */
+/** Spanish business sign-up (WEB-019). Submit once in axe_all_pages so all widths share the same error response. */
+export const SPANISH_SIGNUP: PageState = {
+  route: SIGNUP_ROUTE, name: "Spanish business sign-up form", sql: "", statusRegions: [],
+  shows: "Registre su negocio", hides: "Corrija el dato marcado abajo",
+};
+
+/** The business sign-up form (T302, CON-019): `main` stores the catalog. */
 const SIGNUP_STATES: readonly PageState[] = [
-  ["business sign-up form", "What work do you do?", "Where your code goes", ""],
-].map(([name = "", shows = "", hides = "", sql = ""]) => ({ route: SIGNUP_ROUTE, name, shows, hides, sql, statusRegions: [] }));
+  { route: SIGNUP_ROUTE, name: "business sign-up form", shows: "What work do you do?", hides: "Where your code goes", sql: "", statusRegions: [] },
+  SPANISH_SIGNUP,
+];
 
 const ACTION_ROUTE = "/b/a/{kind}/{object}/{token}";
 
@@ -309,7 +316,7 @@ function businessSql(extra: string): string {
 /**
  * Seeds a business portal state through psql: `state.sql` with a random session token's SHA256,
  * a mailbox ID, the address sealed for it in the keyed binary's vault format and a pick ID; returns
- * the route (its `{pick}` filled) with the `__Host-askhava-session` cookie, on the keyed binary when
+ * the route (its `{pick}` filled) with the `__Host-laftly-session` cookie, on the keyed binary when
  * `keyed` (the pages that read the vault, D-3674).
  */
 function portalSeed(keyed: boolean): (state: PageState) => Seeded {
@@ -324,8 +331,14 @@ function portalSeed(keyed: boolean): (state: PageState) => Seeded {
       .replaceAll(":pick", pick);
     const done = spawnSync("psql", [process.env.DATABASE_URL ?? "", "-v", "ON_ERROR_STOP=1", "-q", "-c", sql], { encoding: "utf8" });
     if (done.status !== 0) throw new Error(`seeding "${state.name}" failed: ${done.stderr}`);
-    const path = state.route.replace("{pick}", pick);
-    return { url: keyed ? `${keyedUrl()}${path}` : path, cookies: [{ name: "__Host-askhava-session", value: token }] };
+    // The sample page needs the job number. Only the job page redirects a UUID.
+    let path = state.route.replace("{pick}", pick);
+    if (path === SAMPLE_PICK_ROUTE) {
+      const number = psql(`SELECT number FROM jobs.job_number WHERE job_id = '${pick}'`);
+      if (!/^\d+$/u.test(number)) throw new Error("missing seeded job number");
+      path = path.replace("{j}", number);
+    }
+    return { url: keyed ? `${keyedUrl()}${path}` : path, cookies: [{ name: "__Host-laftly-session", value: token }] };
   };
 }
 
@@ -485,6 +498,16 @@ function jobPageSeed(state: PageState): Seeded {
   return portalSeed(false)({ ...state, route: "/b/jobs/{pick}" });
 }
 
+const SAMPLE_PICK_ROUTE = "/b/jobs/{j}/sample-pick";
+const SAMPLE_PICK_STATES: readonly PageState[] = JOB_PAGE_STATES.map(({ sql }) => ({
+  route: SAMPLE_PICK_ROUTE,
+  name: "sample pick, before sending",
+  shows: "Send a sample pick",
+  hides: "Your sample pick is queued",
+  statusRegions: [],
+  sql,
+}));
+
 const INBOX_ROUTE = "/b/signup/inbox";
 
 /**
@@ -602,6 +625,23 @@ const OWNER_AI_ROUTE = "/owner/ai";
 const OWNER_AI_STATES: readonly PageState[] = [
   ["owner ai switch, nothing recorded", "Still needed before it can go on", "Nothing was changed", OWNER_SESSION_SQL],
 ].map(([name = "", shows = "", hides = "", sql = ""]) => ({ route: OWNER_AI_ROUTE, name, shows, hides, sql, statusRegions: ["ai-status"] }));
+
+const OWNER_SECURITY_ROUTE = "/owner/security";
+
+/**
+ * The owner's sign-in methods (SEC-007, A11Y-030; D-7675), with no owner stored: owner_session.ts
+ * makes the one owner. tests/e2e/owner_security.spec.ts scans the page's other states.
+ */
+const OWNER_SECURITY_STATES: readonly PageState[] = [
+  ["owner sign-in methods, too few", "You have only one sign-in method.", "Nothing was changed", OWNER_SESSION_SQL],
+].map(([name = "", shows = "", hides = "", sql = ""]) => ({ route: OWNER_SECURITY_ROUTE, name, shows, hides, sql, statusRegions: ["security-status"] }));
+
+const OWNER_PASSWORD_ROUTE = "/owner/security/password";
+
+/** The owner's password form (SEC-043, D-7686); owner_security.spec.ts scans the page's other states. */
+const OWNER_PASSWORD_STATES: readonly PageState[] = [
+  ["owner password form", "Use at least 15 characters.", "Nothing was changed", OWNER_SESSION_SQL],
+].map(([name = "", shows = "", hides = "", sql = ""]) => ({ route: OWNER_PASSWORD_ROUTE, name, shows, hides, sql, statusRegions: ["password-status"] }));
 
 const OWNER_PROBLEM_REPORTS_ROUTE = "/owner/problem-reports";
 
@@ -902,7 +942,7 @@ function homeownerSeed(state: PageState): Seeded {
     .replaceAll(":street", seal("privacy.contact", "address", contact, "64 Example Way").toString("hex"));
   const done = spawnSync("psql", [process.env.DATABASE_URL ?? "", "-v", "ON_ERROR_STOP=1", "-q", "-c", sql], { encoding: "utf8" });
   if (done.status !== 0) throw new Error(`seeding "${state.name}" failed: ${done.stderr}`);
-  return { url: `${keyedUrl()}${state.route}`, cookies: [{ name: "__Host-askhava-session", value: token }] };
+  return { url: `${keyedUrl()}${state.route}`, cookies: [{ name: "__Host-laftly-session", value: token }] };
 }
 
 /**
@@ -940,10 +980,10 @@ function photoUploadSeed(state: PageState): Seeded {
   const done = spawnSync("psql", [process.env.DATABASE_URL ?? "", "-v", "ON_ERROR_STOP=1", "-qtA", "-c", sql], { encoding: "utf8" });
   if (done.status !== 0) throw new Error(`seeding "${state.name}" failed: ${done.stderr}`);
   const url = `${keyedUrl()}${state.route.replace("{job}", done.stdout.trim())}`;
-  return { url, cookies: [{ name: "__Host-askhava-session", value: token }] };
+  return { url, cookies: [{ name: "__Host-laftly-session", value: token }] };
 }
 
-/** The router's fallback (`.fallback(not_found)` in app/server/src/lib.rs, T615, D-4252): an unknown path's 404 page. */
+/** The router's fallback (`.fallback(not_found)` in app/server/src/router.rs, T615, D-4252): an unknown path's 404 page. */
 const NOT_FOUND_ROUTE = "fallback(not_found)";
 
 /** The styled 404 page, opened at a path no route serves; it answers 404, not 200 (WEB-027). */
@@ -989,7 +1029,7 @@ export const PAGE_ENTRIES: readonly PageEntry[] = [
   { route: CHECK_IN_ROUTE, seed: checkInSeed, states: CHECK_IN_STATES },
   { route: SIGNIN_ROUTE, seed: (state) => state.route, states: SIGNIN_STATES },
   { route: SIGNIN_LINK_ROUTE, seed: tokenSeed, states: SIGNIN_LINK_STATES },
-  { route: SIGNUP_ROUTE, seed: (state) => state.route, states: SIGNUP_STATES },
+  { route: SIGNUP_ROUTE, seed: (state) => state === SPANISH_SIGNUP ? `${state.route}?lang=es` : state.route, states: SIGNUP_STATES },
   { route: ACTION_ROUTE, seed: actionSeed, states: ACTION_STATES },
   { route: PORTAL_ROUTE, seed: portalSeed(false), states: PORTAL_STATES },
   { route: RELEASE_ROUTE, seed: portalSeed(true), states: RELEASE_STATES },
@@ -998,6 +1038,7 @@ export const PAGE_ENTRIES: readonly PageEntry[] = [
   { route: CONFIRM_ROUTE, seed: portalSeed(true), states: CONFIRM_STATES },
   { route: CANT_TAKE_ROUTE, seed: portalSeed(false), states: CANT_TAKE_STATES },
   { route: JOB_PAGE_ROUTE, seed: jobPageSeed, states: JOB_PAGE_STATES },
+  { route: SAMPLE_PICK_ROUTE, seed: portalSeed(false), states: SAMPLE_PICK_STATES },
   { route: INBOX_ROUTE, seed: portalSeed(false), states: INBOX_STATES },
   { route: CAPABILITY_ROUTE, seed: portalSeed(false), states: CAPABILITY_STATES },
   { route: "/", seed: (state) => state.route, states: SITE_PAGE_STATES.filter((s) => s.route === "/") },
@@ -1049,6 +1090,8 @@ export const PAGE_ENTRIES: readonly PageEntry[] = [
   { route: ADDRESS_CHANGE_ROUTE, seed: portalSeed(false), states: ADDRESS_CHANGE_STATES },
   { route: PHONES_ROUTE, seed: portalSeed(false), states: PHONES_STATES },
   { route: OWNER_AI_ROUTE, seed: portalSeed(false), states: OWNER_AI_STATES },
+  { route: OWNER_SECURITY_ROUTE, seed: portalSeed(false), states: OWNER_SECURITY_STATES },
+  { route: OWNER_PASSWORD_ROUTE, seed: portalSeed(false), states: OWNER_PASSWORD_STATES },
   { route: TEAM_ROUTE, seed: portalSeed(false), states: TEAM_STATES },
   { route: GET_HELP_ROUTE, seed: portalSeed(false), states: GET_HELP_STATES },
   { route: DATA_LINK_ROUTE, seed: dataLinkSeed, states: DATA_LINK_STATES },

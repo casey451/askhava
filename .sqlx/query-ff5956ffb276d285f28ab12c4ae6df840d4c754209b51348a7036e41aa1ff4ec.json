@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT typed_roc_number AS \"number!\" FROM businesses.signup WHERE business_id = $1 AND typed_roc_number IS NOT NULL AND identity_step IS NULL AND NOT match_passed FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "number!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "businesses.signup",
+            "name": "typed_roc_number"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "ff5956ffb276d285f28ab12c4ae6df840d4c754209b51348a7036e41aa1ff4ec"
+}

@@ -1,6 +1,6 @@
 # DNS records for laftly.com
 
-What Casey sets at the DNS host (Cloudflare DNS) when the domain goes live (T116; WEB-016, SEC-053, SEC-054, OPS-045, D-492, D-4914). Claude never changes DNS or creates accounts; this file is the checklist Casey follows by hand. A value written `<from ...>` is shown by the named service when Casey adds the domain there; none is stored in this repository.
+What the owner sets at the DNS host (Cloudflare DNS) when the domain goes live (T116; WEB-016, SEC-053, SEC-054, OPS-045, D-492, D-4914). Claude never changes DNS or creates accounts; this file is the checklist the owner follows by hand. A value written `<from ...>` is shown by the named service when the owner adds the domain there; none is stored in this repository.
 
 ## Web hostnames: all DNS-only (SEC-053)
 
@@ -12,7 +12,7 @@ Every web hostname is DNS-only (the grey cloud, not proxied through Cloudflare),
 | CNAME | `www.laftly.com` | `<from the host: the web service's target>` | DNS-only |
 | CNAME | `hooks.laftly.com` | `<from the host: the web service's target>` | DNS-only |
 
-`hooks.laftly.com` is the one hostname every vendor webhook uses (Twilio, Stripe, the inbound email provider).
+`hooks.laftly.com` is the one hostname every vendor webhook uses (Twilio, Stripe, the inbound email provider). Set `LAFTLY_PUBLIC_BASE_URL` to exactly `https://hooks.laftly.com`, or Twilio's texts and calls are refused (`docs/deploy.md` section 5). The inbound email webhook is not built yet.
 
 ## Certificate authority (SEC-054)
 
@@ -28,13 +28,15 @@ The app's `Strict-Transport-Security` header (SEC-012) is the only HSTS source. 
 
 ## Search Console (WEB-016, D-087)
 
-Any existing `google-site-verification` TXT record on the domain is kept as it is when the other records are replaced; Casey copies it before changing anything. If the old domain had none, nothing is added unless a verification tag is used on the new site.
+Any existing `google-site-verification` TXT record on the domain is kept as it is when the other records are replaced; the owner copies it before changing anything. If the old domain had none, nothing is added unless a verification tag is used on the new site.
 
 | Type | Name | Value | Proxy status |
 |---|---|---|---|
 | TXT | `laftly.com` | `google-site-verification=<the existing value, kept>` | DNS-only |
 
 ## Email (OPS-045, D-4914)
+
+**Incoming mail is not built yet** (T133, T659, T742). With the MX record for `laftly.com` set as below, mail waits at the email provider and nothing in the app reads it. Until that is built, read it in the provider's dashboard.
 
 | Type | Name | Value | Purpose |
 |---|---|---|---|

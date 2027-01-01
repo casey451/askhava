@@ -13,30 +13,30 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
-use askhava_calls::api::{
-    JobLanguage, JobSms, WHOS_CALLING_KIND, WhosCalling, queue_whos_calling,
-    run_whos_calling_consented,
-};
-use askhava_core::api::{Claimed, Guarded, HandlerError};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
-    ChatError, ChatIn, ChatSettings, Checked, CodeStep, JobStart, Opened, TextIn, begin_job,
-    chat_message, check_code, job_language, job_sms_consented, receive_text, send_code, start_chat,
-};
-use askhava_jobs::api::{JobStatus, move_to};
-use askhava_messaging::api::Language;
-use askhava_ops::api::Actor;
-use askhava_picks::api::{
-    ContactChoice, NOTICE_QUEUED_ACTION, Step, StepParts, UNREACHABLE_STEP_KIND,
-    record_contact_choice, run_unreachable_step_consented,
-};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use jiff::civil::date;
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use laftly_calls::api::{
+    JobLanguage, JobSms, WHOS_CALLING_KIND, WhosCalling, queue_whos_calling,
+    run_whos_calling_consented,
+};
+use laftly_core::api::{Claimed, Guarded, HandlerError};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
+    ChatError, ChatIn, ChatSettings, Checked, CodeStep, JobStart, Opened, TextIn, begin_job,
+    chat_message, check_code, job_language, job_sms_consented, receive_text, send_code, start_chat,
+};
+use laftly_jobs::api::{JobStatus, move_to};
+use laftly_messaging::api::Language;
+use laftly_ops::api::Actor;
+use laftly_picks::api::{
+    ContactChoice, NOTICE_QUEUED_ACTION, Step, StepParts, UNREACHABLE_STEP_KIND,
+    record_contact_choice, run_unreachable_step_consented,
+};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;
@@ -146,6 +146,16 @@ async fn texted_request(db: &mut PgConnection) -> Uuid {
 struct ChatVerify;
 
 impl CodeStep for ChatVerify {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     async fn send(&self, _: &SecretString, _: &str) -> Result<(), ChatError> {
         Ok(())
     }
@@ -206,7 +216,7 @@ async fn connected_job(db: &mut PgConnection, request: Request) -> Uuid {
             };
             job
         }
-        None => askhava_jobs::api::create(db, az(1, 9, 0), false, Actor::System)
+        None => laftly_jobs::api::create(db, az(1, 9, 0), false, Actor::System)
             .await
             .expect("job"),
     };
@@ -252,10 +262,10 @@ async fn connect(db: &mut PgConnection, job: Uuid) {
 
 /// A fake business named [`NAME`].
 async fn business(db: &mut PgConnection) -> Uuid {
-    let id = askhava_businesses::api::create(db, false, az(1, 9, 0))
+    let id = laftly_businesses::api::create(db, false, az(1, 9, 0))
         .await
         .expect("business");
-    askhava_businesses::api::save_business_name(db, id, (NAME, None), None)
+    laftly_businesses::api::save_business_name(db, id, (NAME, None), None)
         .await
         .expect("name");
     id
@@ -272,12 +282,13 @@ async fn open_line(db: &mut PgConnection, (job, homeowner, business): (Uuid, Uui
 async fn released_pick(
     db: &mut PgConnection,
     (job, business, homeowner): (Uuid, Uuid, Uuid),
+    released: Timestamp,
 ) -> Uuid {
     let at = az(1, 9, 0);
     let pick: Uuid = sqlx::query_scalar("INSERT INTO picks.pick (job_id, business_id, quote_number, channel, status, picked_at) VALUES ($1, $2, 1, 'page', 'paid', $3) RETURNING id")
         .bind(job).bind(business).bind(at.to_sqlx()).fetch_one(&mut *db).await.expect("pick");
     sqlx::query("INSERT INTO picks.release (pick_id, job_id, business_id, basis, released_at, contact_id, mail_chosen) VALUES ($1, $2, $3, 'paid', $4, $5, false)")
-        .bind(pick).bind(job).bind(business).bind(az(2, 9, 0).to_sqlx()).bind(homeowner)
+        .bind(pick).bind(job).bind(business).bind(released.to_sqlx()).bind(homeowner)
         .execute(&mut *db).await.expect("release");
     record_contact_choice(db, pick, ContactChoice::Call, at)
         .await
@@ -344,11 +355,9 @@ async fn whos_calling(
     let homeowner = contact(&mut db, false).await;
     open_line(&mut db, (job, homeowner, business)).await;
     let call = WhosCalling {
-        pick: Uuid::new_v4(),
+        pick: released_pick(&mut db, (job, business, homeowner), az(1, 9, 0)).await,
         job,
-        job_number: askhava_jobs::api::job_number(&mut db, job)
-            .await
-            .expect("n"),
+        job_number: laftly_jobs::api::job_number(&mut db, job).await.expect("n"),
         business,
         homeowner,
         email_contact: false,
@@ -370,7 +379,11 @@ async fn whos_calling(
     .expect("task");
     let keys = (&vault(), &secret());
     let claimed = task(WHOS_CALLING_KIND, payload);
-    let ran = run_whos_calling_consented(pool.clone(), keys, (LANGUAGE, sms), claimed, now).await;
+    let release: laftly_calls::api::CallRelease =
+        |db, call| Box::pin(laftly_picks::api::calling_release(db, call));
+    let ran =
+        run_whos_calling_consented(pool.clone(), keys, (LANGUAGE, sms, release), claimed, now)
+            .await;
     (ran, homeowner, call.pick)
 }
 
@@ -397,9 +410,9 @@ impl PaymentsAdapter for NoStripe {
 }
 
 fn parts() -> Arc<StepParts<NoStripe>> {
-    let postal = askhava_messaging::api::PostalAddress::new(
+    let postal = laftly_messaging::api::PostalAddress::new(
         "PO Box 1234, Lake Havasu City, AZ 86405",
-        askhava_messaging::api::MailboxKind::PoBox,
+        laftly_messaging::api::MailboxKind::PoBox,
     )
     .expect("postal");
     Arc::new(StepParts {
@@ -423,7 +436,7 @@ async fn missed_call(
     let business = business(&mut db).await;
     let homeowner = contact(&mut db, true).await;
     let line = open_line(&mut db, (job, homeowner, business)).await;
-    let pick = released_pick(&mut db, (job, business, homeowner)).await;
+    let pick = released_pick(&mut db, (job, business, homeowner), az(2, 9, 0)).await;
     sqlx::query("INSERT INTO calls.call_log (line_id, call_sid, caller, answered_by, length_seconds, reached_45s, ended_at) VALUES ($1, 'CA' || md5($1::text), 'business', 'nobody', 20, false, $2)")
         .bind(line).bind(az(2, 10, 0).to_sqlx()).execute(&mut *db).await.expect("call");
     let payload = json!({"pick": pick, "step": Step::BusinessCall.code()});
@@ -442,7 +455,7 @@ const NOTHING: Left = Left {
 
 /// CON-005, CON-021, D-6926: a web-chat-only request gets no who's-calling text; the task
 /// finishes without reading her phone.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_web_only_request_gets_no_whos_calling_text_and_no_phone_read(pool: PgPool) {
     let (ran, homeowner, pick) = whos_calling(&pool, Request::WebOnly, REAL).await;
     assert_eq!(ran, Ok(()));
@@ -451,7 +464,7 @@ async fn a_web_only_request_gets_no_whos_calling_text_and_no_phone_read(pool: Pg
 
 /// CON-005, TXT-030, FEE-022, D-6926: a web-chat-only request gets no missed-call text and no
 /// phone read; the TXT-030 email copy goes instead and the notice counts as queued.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_web_only_request_gets_the_missed_call_email_copy_not_the_text(pool: PgPool) {
     let (ran, homeowner, pick) = missed_call(&pool, Request::WebOnly, REAL).await;
     assert_eq!(ran, Ok(()));
@@ -465,7 +478,7 @@ async fn a_web_only_request_gets_the_missed_call_email_copy_not_the_text(pool: P
 
 /// TXT-027, TXT-030: a request opened by her text gets both texts as before, after reading her
 /// phone for her send window.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_texted_request_gets_both_texts(pool: PgPool) {
     let (ran, homeowner, _) = whos_calling(&pool, Request::Texted, REAL).await;
     assert_eq!(ran, Ok(()));
@@ -480,7 +493,7 @@ async fn a_texted_request_gets_both_texts(pool: PgPool) {
 
 /// CON-005, D-6926, D-6949: a texted-in request closed (INT-038) before the business calls
 /// still gets both texts; its own `sms` consent is read whether or not it is still open.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_closed_texted_request_still_gets_both_texts(pool: PgPool) {
     let (ran, homeowner, _) = whos_calling(&pool, Request::TextedClosed, REAL).await;
     assert_eq!(ran, Ok(()));
@@ -491,7 +504,7 @@ async fn a_closed_texted_request_still_gets_both_texts(pool: PgPool) {
 }
 
 /// D-6926: a failed consent read queues nothing, reads no phone and fails the task (fail closed).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_failed_consent_read_queues_nothing_and_fails_the_task(pool: PgPool) {
     let (ran, homeowner, pick) = whos_calling(&pool, Request::Texted, FAILS).await;
     assert!(ran.is_err(), "who's-calling task fails");
@@ -503,7 +516,7 @@ async fn a_failed_consent_read_queues_nothing_and_fails_the_task(pool: PgPool) {
 
 /// CON-021, D-6926: a job no request holds is never texted: no who's-calling text, no missed-call
 /// text and no phone read (the email copy is the only notice).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_job_no_request_holds_queues_no_text(pool: PgPool) {
     let (ran, homeowner, pick) = whos_calling(&pool, Request::Unheld, REAL).await;
     assert_eq!(ran, Ok(()));

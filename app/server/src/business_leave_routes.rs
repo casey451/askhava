@@ -1,41 +1,17 @@
-//! The served leave screen and the pause question (BIZ-051, BIZ-054, SEC-038, PICK-047, PICK-046,
-//! PICK-051, SEC-009, SEC-034, SEC-042; T734, D-4727, D-5670).
+//! Serves the "Leave" screen, and the question a paused business is asked about why.
 //!
-//! [`routes`] serves `GET` and `POST` [`LEAVE_ROUTE`] and [`PAUSE_REASON_ROUTE`] over `portals`'
-//! `leave_page`, `leave` and `pause_reason`, behind `refuse_cross_site` and `no_store`; every
-//! `POST` passes the CSRF form check first. `business_principal` is read first: no business
-//! person gets `signed_out`. `GET /b/leave` shows the owner the leave screen, with the BIZ-054
-//! question while `businesses::api::reason_asked` is false; anyone else gets a 303 to the home.
-//! `POST /b/leave` from a member who is not the owner is a bare 403, nothing stored
-//! (`LeaveError::NotOwner`); without a code from the last 5 minutes it is a 303 to the step-up
-//! form and back (SEC-038); on success the left screen, with the session cookie cleared because
-//! `leave` already ended every session. Each ended pick's PICK-047 or PICK-046 text was queued by
-//! `picks::api::end_for_leaving` inside `leave` (the sender T669's ended pending pick uses), so
-//! nothing here queues a second one. A detach failure is counted in `Left::detach_failed` and
-//! logged once by `leave`; the cards stay marked removed. `GET /b/pause-reason` shows the question
-//! to the owner or a "Confirm and billing" member while `pause_ask_due` holds, else a 303 to the
-//! home; its `POST` stores the answer through `pause_reason` (which re-checks both) and answers 303
-//! to the home. The answer never changes routing or fees (D-463).
-//!
-//! `CardDetach` is `portals`' trait and `adapters` may name no other module, so [`ServedDetach`]
-//! is the server-local wrapper over `adapters::api::StripeCardDetach` (the orphan rule rules out
-//! the impl on the adapter type here); without Stripe settings (dev, CI) every detach is
-//! `NotSent` and counted as failed.
+//! Leaving is for the owner alone and needs a code from the last 5 minutes. `portals::api::leave`
+//! ends every session and queues the texts to homeowners with an ended pick, so queue no second
+//! text here. The business leaves even when its saved card can't be detached at Stripe: the worker
+//! tries again. The answer to the pause question never changes who gets jobs or what they pay.
+//! Requirements: BIZ-051, BIZ-054, PICK-046, PICK-047, PICK-051, SEC-009, SEC-034, SEC-038,
+//! SEC-042.
 
 use std::future::Future;
 use std::io;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use askhava_adapters::api::{AdapterError, StripeCardDetach};
-use askhava_businesses::api::{PAUSE_ASK_AFTER_DAYS, ReasonAnswer, pause_ask_due, reason_asked};
-use askhava_core::api::{Clock, Environment, Settings, SystemClock, check_base_url};
-use askhava_portals::api::{
-    BUSINESS_HOME_ROUTE, BUSINESS_STEP_UP_ROUTE, BusinessPrincipal, CardDetach, CookieJar,
-    CsrfField, CsrfForm, LEAVE_ROUTE, LeaveError, LeaveScreen, Need, PAUSE_REASON_ROUTE,
-    SESSION_COOKIE, WebSecurity, business_principal, csrf_token, leave, leave_page, no_store,
-    pause_reason, refuse_cross_site, signed_out,
-};
 use axum::Router;
 use axum::extract::{FromRef, State};
 use axum::http::StatusCode;
@@ -43,18 +19,24 @@ use axum::http::header::{HeaderValue, LOCATION, SET_COOKIE};
 use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
+use laftly_adapters::api::{AdapterError, StripeCardDetach};
+use laftly_businesses::api::{PAUSE_ASK_AFTER_DAYS, ReasonAnswer, pause_ask_due, reason_asked};
+use laftly_core::api::{Clock, Environment, Registry, Settings, SystemClock};
+use laftly_portals::api::{
+    BUSINESS_HOME_ROUTE, BUSINESS_STEP_UP_ROUTE, BusinessPrincipal, CardDetach, CookieJar,
+    CsrfField, CsrfForm, DETACH_KIND, LEAVE_ROUTE, LeaveError, LeaveScreen, Need,
+    PAUSE_REASON_ROUTE, SESSION_COOKIE, WebSecurity, business_principal, csrf_token, leave_page,
+    leave_pooled, no_store, pause_reason, refuse_cross_site, run_card_detach, signed_out,
+};
 use secrecy::SecretString;
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool, Postgres, pool::PoolConnection};
 
-/// The stand-in Stripe's base URL, as `release_sink` defaults it (D-453).
-const STAND_IN_STRIPE: &str = "http://127.0.0.1:4010/stripe";
-/// Stripe's API.
-const STRIPE_API: &str = "https://api.stripe.com";
+use crate::release_sink::{STRIPE_BASE_URL, STRIPE_MODE, stripe_base, stripe_mode};
 
 type DetachFuture = Pin<Box<dyn Future<Output = Result<(), AdapterError>> + Send>>;
 type DetachFn = dyn Fn(String) -> DetachFuture + Send + Sync;
 
-/// BIZ-051, D-5670: `portals`' `CardDetach` for the composition: the Stripe adapter's detach, a
+/// BIZ-051: `portals`' `CardDetach` for the composition: the Stripe adapter's detach, a
 /// caller's function (tests), or none (every detach `NotSent`).
 #[derive(Clone, Default)]
 pub struct ServedDetach(Option<Arc<DetachFn>>);
@@ -97,12 +79,21 @@ impl CardDetach for ServedDetach {
     }
 }
 
-/// BIZ-051, SEC-032: the detach from the Stripe settings `release_sink` reads: the secret key,
-/// `ASKHAVA_STRIPE_BASE_URL` (else the stand-in for `stand_in` mode outside live, else Stripe's
-/// API), checked by `check_base_url`. With no key in dev or CI it is none.
+/// BIZ-051: the worker uses the same adapter and per-card idempotency key as the route.
+pub(crate) fn register_detach(registry: &mut Registry, detach: ServedDetach) {
+    registry.register(DETACH_KIND, move |pool, task| {
+        let client = detach.clone();
+        async move { run_card_detach(&pool, &client, &task.payload).await }
+    });
+}
+
+/// The detach from the Stripe settings `release_sink` reads, by its own rules: the mode
+/// (`stripe_mode`), the secret key and the base URL (`stripe_base`). With no key in dev or CI it is
+/// none. Both processes build this one at start, so a mode that is unknown or does not fit the
+/// environment always stops them, key or no key (SEC-002, BIZ-051, SEC-032).
 ///
 /// # Errors
-/// A missing key in test or live, or a bad base URL, named, never a value.
+/// A bad mode, a missing key in test or live, or a bad base URL, named, never a value.
 pub fn card_detach<I>(settings: &Settings, pairs: I) -> io::Result<ServedDetach>
 where
     I: IntoIterator<Item = (String, String)>,
@@ -115,26 +106,16 @@ where
             .map(|(_, v)| v.trim().to_owned())
     };
     let environment = settings.environment();
+    let mode = stripe_mode(environment, get(STRIPE_MODE).as_deref())?;
     let Some(key) = settings.stripe_secret_key() else {
         return match environment {
             Environment::Dev | Environment::Ci => Ok(ServedDetach::default()),
             Environment::Test | Environment::Live => {
-                Err(io::Error::other("missing ASKHAVA_STRIPE_SECRET_KEY"))
+                Err(io::Error::other("missing LAFTLY_STRIPE_SECRET_KEY"))
             }
         };
     };
-    let stand_in = environment != Environment::Live
-        && get(crate::release_sink::STRIPE_MODE).is_none_or(|m| m == "stand_in");
-    let base = get(crate::release_sink::STRIPE_BASE_URL).unwrap_or_else(|| {
-        (if stand_in {
-            STAND_IN_STRIPE
-        } else {
-            STRIPE_API
-        })
-        .to_owned()
-    });
-    let key_name = crate::release_sink::STRIPE_BASE_URL;
-    check_base_url(environment, key_name, &base).map_err(io::Error::other)?;
+    let base = stripe_base(environment, mode, get(STRIPE_BASE_URL))?;
     let key = SecretString::from(secrecy::ExposeSecret::expose_secret(key).to_owned());
     let client = StripeCardDetach::new(&base, key).map_err(io::Error::other)?;
     Ok(ServedDetach::stripe(client))
@@ -180,8 +161,8 @@ impl ReasonForm {
     }
 }
 
-/// BIZ-051, BIZ-054, SEC-034, SEC-042: `GET` and `POST` [`LEAVE_ROUTE`] and
-/// [`PAUSE_REASON_ROUTE`] over `pool`, detaching cards through `detach`.
+/// `GET` and `POST` [`LEAVE_ROUTE`] and [`PAUSE_REASON_ROUTE`] over `pool`, detaching cards through
+/// `detach` (BIZ-051, BIZ-054, SEC-034, SEC-042).
 pub fn routes(pool: PgPool, detach: ServedDetach) -> Router {
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let security = WebSecurity::new(pool.clone(), Arc::clone(&clock));
@@ -199,7 +180,7 @@ pub fn routes(pool: PgPool, detach: ServedDetach) -> Router {
         .layer(from_fn_with_state(security, refuse_cross_site))
 }
 
-/// A failed read or render: a bare 500, logged once here without values (R5).
+/// A failed read or render: a bare 500, logged once here without values.
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "leave page failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
@@ -212,13 +193,17 @@ fn see_other(path: &str) -> Response {
     }
 }
 
-/// SEC-004: the signed-in business person, else the sign-in answer.
-async fn signed_in(served: &Served, jar: &CookieJar) -> Result<BusinessPrincipal, Box<Response>> {
+/// SEC-004. Keep the session checkout for the next database step.
+/// A sign-in refusal drops it here.
+async fn signed_in(
+    served: &Served,
+    jar: &CookieJar,
+) -> Result<(BusinessPrincipal, PoolConnection<Postgres>), Box<Response>> {
     let Ok(mut db) = served.pool.acquire().await else {
         return Err(Box::new(failed("connection")));
     };
     match business_principal(&mut db, jar, served.clock.now()).await {
-        Ok(Some(who)) => Ok(who),
+        Ok(Some(who)) => Ok((who, db)),
         Ok(None) => Err(Box::new(signed_out())),
         Err(_) => Err(Box::new(failed("business principal"))),
     }
@@ -238,17 +223,15 @@ fn render(screen: LeaveScreen, jar: &CookieJar) -> Response {
 /// `GET` [`LEAVE_ROUTE`] (BIZ-051, BIZ-054, SEC-026): the owner's leave screen, with the question
 /// while the business was never asked; anyone else a 303 to the home. Changes nothing.
 async fn leave_screen(State(served): State<Served>, jar: CookieJar) -> Response {
-    let who = match signed_in(&served, &jar).await {
-        Ok(who) => who,
+    let (who, mut db) = match signed_in(&served, &jar).await {
+        Ok(signed) => signed,
         Err(answer) => return *answer,
     };
     if !who.is_owner() {
         return see_other(BUSINESS_HOME_ROUTE);
     }
-    let Ok(mut db) = served.pool.acquire().await else {
-        return failed("connection");
-    };
     let asked = reason_asked(&mut db, who.business()).await;
+    drop(db);
     let Ok(asked) = asked else {
         return failed("reason asked");
     };
@@ -262,19 +245,16 @@ async fn leave_press(
     jar: CookieJar,
     CsrfForm(form): CsrfForm<ReasonForm>,
 ) -> Response {
-    let who = match signed_in(&served, &jar).await {
-        Ok(who) => who,
+    let (who, db) = match signed_in(&served, &jar).await {
+        Ok(signed) => signed,
         Err(answer) => return *answer,
     };
     if !who.is_owner() {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let Ok(mut db) = served.pool.acquire().await else {
-        return failed("connection");
-    };
     let answer = form.answer();
     let pair = (answer.as_ref(), &served.detach);
-    match leave(&mut db, &who, pair, served.clock.now()).await {
+    match leave_pooled((&served.pool, db), &who, pair, served.clock.now()).await {
         Ok(_) => left_screen(),
         Err(LeaveError::NeedsCode) => {
             let back = LEAVE_ROUTE.replace('/', "%2F");
@@ -286,8 +266,8 @@ async fn leave_press(
     }
 }
 
-/// BIZ-051, SEC-009: the left screen; every session already ended, so the browser's session
-/// cookie is cleared with the same `__Host-` attributes it was set with.
+/// The left screen; every session already ended, so the browser's session cookie is cleared with
+/// the same `__Host-` attributes it was set with (BIZ-051, SEC-009).
 fn left_screen() -> Response {
     let Ok(html) = leave_page(LeaveScreen::Left, "") else {
         return failed("render");
@@ -301,13 +281,16 @@ fn left_screen() -> Response {
 
 /// BIZ-054: whether `who` is shown the pause question now: the owner or a "Confirm and billing"
 /// member, while `pause_ask_due` holds.
-async fn pause_due(served: &Served, who: &BusinessPrincipal) -> Result<bool, &'static str> {
+async fn pause_due(
+    db: &mut PgConnection,
+    served: &Served,
+    who: &BusinessPrincipal,
+) -> Result<bool, &'static str> {
     if !who.may(who.business(), Need::ConfirmAndBilling) {
         return Ok(false);
     }
-    let mut db = served.pool.acquire().await.map_err(|_| "connection")?;
     let now = served.clock.now();
-    pause_ask_due(&mut db, who.business(), PAUSE_ASK_AFTER_DAYS, now)
+    pause_ask_due(db, who.business(), PAUSE_ASK_AFTER_DAYS, now)
         .await
         .map_err(|_| "pause due")
 }
@@ -315,34 +298,119 @@ async fn pause_due(served: &Served, who: &BusinessPrincipal) -> Result<bool, &'s
 /// `GET` [`PAUSE_REASON_ROUTE`] (BIZ-054, SEC-026): the question once it is due, else a 303 to
 /// the home. Changes nothing.
 async fn pause_screen(State(served): State<Served>, jar: CookieJar) -> Response {
-    let who = match signed_in(&served, &jar).await {
-        Ok(who) => who,
+    let (who, mut db) = match signed_in(&served, &jar).await {
+        Ok(signed) => signed,
         Err(answer) => return *answer,
     };
-    match pause_due(&served, &who).await {
+    let due = pause_due(&mut db, &served, &who).await;
+    drop(db);
+    match due {
         Ok(true) => render(LeaveScreen::PauseAsk, &jar),
         Ok(false) => see_other(BUSINESS_HOME_ROUTE),
         Err(what) => failed(what),
     }
 }
 
-/// `POST` [`PAUSE_REASON_ROUTE`] (BIZ-054, D-463): stores the answer (or the skip) once through
+/// `POST` [`PAUSE_REASON_ROUTE`] (BIZ-054): stores the answer (or the skip) once through
 /// `pause_reason`, which re-checks who and when; a 303 to the home either way.
 async fn pause_press(
     State(served): State<Served>,
     jar: CookieJar,
     CsrfForm(form): CsrfForm<ReasonForm>,
 ) -> Response {
-    let who = match signed_in(&served, &jar).await {
-        Ok(who) => who,
+    let (who, mut db) = match signed_in(&served, &jar).await {
+        Ok(signed) => signed,
         Err(answer) => return *answer,
-    };
-    let Ok(mut db) = served.pool.acquire().await else {
-        return failed("connection");
     };
     let answer = form.answer();
     match pause_reason(&mut db, &who, answer.as_ref(), served.clock.now()).await {
         Ok(_) => see_other(BUSINESS_HOME_ROUTE),
         Err(_) => failed("pause reason"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! The Stripe card detach refuses a cleartext remote base URL while accepting the
+    //! local stand-in and HTTPS. Fake values only.
+
+    use laftly_core::api::Settings;
+
+    use super::card_detach;
+    use crate::release_sink::{STRIPE_BASE_URL, STRIPE_MODE};
+
+    const TEST_LIST: &str =
+        "twilio:ACtestfake01,stripe:acct_testfake,resend:test.example.com,bucket:laftly-test";
+
+    fn pairs(environment: &str, extra: &[(&str, &str)]) -> Vec<(String, String)> {
+        let list = [("LAFTLY_ALLOW_LIST_TEST", TEST_LIST)];
+        let base = [
+            ("LAFTLY_APP_ENV", environment),
+            ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
+            ("LAFTLY_STRIPE_SECRET_KEY", "sk_test_fake_l0032"),
+        ];
+        let list: &[(&str, &str)] = if environment == "test" { &list } else { &[] };
+        base.iter()
+            .chain(list)
+            .chain(extra)
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect()
+    }
+
+    fn built(environment: &str, extra: &[(&str, &str)]) -> Result<bool, String> {
+        let all = pairs(environment, extra);
+        let settings = Settings::from_pairs(all.clone()).map_err(|e| e.to_string())?;
+        card_detach(&settings, all)
+            .map(|_| true)
+            .map_err(|e| e.to_string())
+    }
+
+    #[test]
+    fn l_0032_stripe_base_url_refuses_remote_http() {
+        for environment in ["dev", "ci", "test"] {
+            let error = built(environment, &[(STRIPE_BASE_URL, "http://evil.example")])
+                .expect_err("remote http refused");
+            assert!(error.contains(STRIPE_BASE_URL), "{error}");
+            assert!(!error.contains("evil.example"), "{error}");
+        }
+        assert_eq!(built("test", &[]), Ok(true), "stand-in works in test");
+        assert_eq!(
+            built("dev", &[(STRIPE_MODE, "stand_in")]),
+            Ok(true),
+            "explicit stand-in works in dev"
+        );
+        assert_eq!(
+            built("test", &[(STRIPE_BASE_URL, "https://api.stripe.com")]),
+            Ok(true),
+            "https works in test"
+        );
+    }
+
+    /// SEC-002: a mode that is no mode, or not this environment's, stops startup, with or
+    /// without a key or a base URL; it never means Stripe's own API.
+    #[test]
+    fn l_0031_an_unknown_stripe_mode_is_refused() {
+        let base = (STRIPE_BASE_URL, "http://127.0.0.1:4010/stripe");
+        for (environment, mode) in [
+            ("dev", "standin"),
+            ("ci", "Stand_In"),
+            ("test", "sandbox1"),
+            ("dev", "live"),
+        ] {
+            for extra in [vec![(STRIPE_MODE, mode)], vec![(STRIPE_MODE, mode), base]] {
+                let error = built(environment, &extra).expect_err("refused");
+                assert!(error.contains(STRIPE_MODE), "{error}");
+                assert!(!error.contains(mode), "{error}");
+            }
+        }
+        let mut no_key = pairs("dev", &[(STRIPE_MODE, "standin")]);
+        no_key.retain(|(k, _)| k != "LAFTLY_STRIPE_SECRET_KEY");
+        let settings = Settings::from_pairs(no_key.clone()).expect("settings");
+        assert!(card_detach(&settings, no_key).is_err(), "no key, bad mode");
+        let mut no_key = pairs("dev", &[]);
+        no_key.retain(|(k, _)| k != "LAFTLY_STRIPE_SECRET_KEY");
+        let settings = Settings::from_pairs(no_key.clone()).expect("settings");
+        assert!(card_detach(&settings, no_key).is_ok(), "no key, no mode");
+        assert_eq!(built("test", &[(STRIPE_MODE, "sandbox")]), Ok(true));
     }
 }

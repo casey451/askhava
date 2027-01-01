@@ -1,38 +1,31 @@
-//! The one off-session charge: the PICK-048 auto-confirm charge (T209; PICK-048, PICK-056,
-//! FEE-014, FEE-016, FEE-041, D-401, D-480, D-1758).
+//! Not connected yet: charges a saved card without a press, for a business that agreed in advance.
 //!
-//! [`charge_off_session`] is the only code that charges a card without its business's press, and
-//! `picks::auto_confirm` its only caller. In order: the caller must have found Stripe's written
-//! answer filed and allowing it (`answer_filed`, read through `quotes::api`, which `payments` may
-//! not call, D-2783), else nothing is charged; the card the
-//! box was ticked with must still be the business's saved card ([`saved_card_of`]), else nothing
-//! is charged; then one attempt goes through [`confirm_and_pay`] itself, so it passes every check
-//! a press passes (the fee fixed at the pick, the FEE-017 state, the charging pause, an earlier
-//! undecided try, and the hard monthly limit reserved in `begin_attempt`'s transaction, D-1758),
-//! with the pick's ID as its one press ID: the attempt key is `pick-<id>-try<n>` like every
-//! attempt, and a second call answers from the first attempt and never sends again (FEE-016).
-//! Only the confirm call differs: [`OffSessionStripe::confirm_off_session`] instead of the
-//! on-session confirm. A decline or a card that needs the bank's approval (Stripe's
-//! `authentication_required`) stops the card-fix window that answer opened, so the pick falls back
-//! to the normal Confirm step and window (PICK-019) with nothing charged.
+//! Only `picks::auto_confirm` calls [`charge_off_session`], and nothing calls that (see
+//! `docs/status.md`). It charges nothing unless Stripe's written answer is on file and the card is
+//! still the one the business agreed with. Then it goes through [`confirm_and_pay`], so it passes
+//! every check a press passes. The pick's ID is its press ID, so a second call never charges again.
+//! A decline, or a card whose bank must approve, leaves the pick to the normal Confirm step.
+//! Requirements: FEE-014, FEE-016, FEE-017, FEE-041, PICK-019, PICK-048, PICK-056.
 
 use std::future::Future;
 
-use askhava_adapters::api::{
-    AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter, StripeRefund,
-};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{
+    AdapterError, Charge, IdempotencyKey, ListedIntent, PaymentIntent, PaymentsAdapter,
+    StripeRefund,
+};
+use laftly_core::api::database_failure;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
-use crate::charge::{IntentStripe, confirm_and_pay};
+use crate::charge::{IntentStripe, confirm_and_pay, intent_of, latest, press_status, repeat_press};
 use crate::models::{BusinessId, ChargeError, ChargeOutcome, PickNow, Press};
 
 /// The off-session confirm a PICK-048 charge needs beyond [`IntentStripe`]: Stripe's confirm with
-/// `off_session=true` (the merchant-initiated charge of a card saved with `usage=off_session`).
-/// The HTTP body is T132's adapter call; tests use a fake.
+/// `off_session=true` (the merchant-initiated charge of a card saved with `usage=off_session`). The
+/// adapter writes the HTTP body; tests use a fake.
 pub trait OffSessionStripe: IntentStripe {
     /// Confirms `intent` off-session with the saved `payment_method` under one attempt's key.
     fn confirm_off_session(
@@ -87,6 +80,15 @@ impl<S: OffSessionStripe + Sync> PaymentsAdapter for OffSession<'_, S> {
         self.0.send_refund(idempotency, payment_intent)
     }
 
+    async fn send_pick_refund(
+        &self,
+        key: &IdempotencyKey,
+        intent: &str,
+        expected: (&str, i64),
+    ) -> Result<StripeRefund, AdapterError> {
+        self.0.send_pick_refund(key, intent, expected).await
+    }
+
     fn read_refund(
         &self,
         id: &str,
@@ -105,6 +107,14 @@ impl<S: OffSessionStripe + Sync> IntentStripe for OffSession<'_, S> {
     ) -> impl Future<Output = Result<String, AdapterError>> + Send {
         self.0
             .create_intent(idempotency, customer, amount_cents, pick_id)
+    }
+
+    fn customer_intents(
+        &self,
+        customer: &str,
+        since: Timestamp,
+    ) -> impl Future<Output = Result<Vec<ListedIntent>, AdapterError>> + Send {
+        self.0.customer_intents(customer, since)
     }
 
     fn confirm_intent(
@@ -135,7 +145,7 @@ pub async fn saved_card_of(
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| ChargeError::Database)
+    .map_err(database_failure(ChargeError::Database))
 }
 
 /// One PICK-048 charge: the pick, its business and job, the fee fixed at the pick and the saved
@@ -155,7 +165,7 @@ pub struct OffSessionCharge<'a> {
     /// The job was chosen as an emergency (PICK-044).
     pub emergency: bool,
     /// The caller read Stripe's written answer filed and allowing the charge just now
-    /// (`quotes::api::stripe_answer_filed`, PICK-048, D-2783).
+    /// (`quotes::api::stripe_answer_filed`, PICK-048).
     pub answer_filed: bool,
 }
 
@@ -166,7 +176,8 @@ pub enum OffSessionOutcome {
     NotFiled,
     /// The card the box was ticked with is not the saved card now: nothing charged (PICK-056).
     CardChanged,
-    /// Stripe says `pi_…` succeeded; the release waits on the verified event (PICK-022).
+    /// The pick's PaymentIntent succeeded through either a manual or an automatic
+    /// confirm. Release still waits on the verified event (PICK-022).
     Charged(String),
     /// Stripe has not decided or could not be reached; the 30-minute check asks it (FEE-019).
     Undecided,
@@ -177,7 +188,70 @@ pub enum OffSessionOutcome {
     FellBack,
 }
 
-/// PICK-048, PICK-056, FEE-014, FEE-016, FEE-041, D-401, D-1758: the one off-session charge of
+/// Reconcile an existing attempt before checking eligibility for a new automatic
+/// charge (PICK-048, FEE-016). This can read Stripe but never confirms an intent.
+/// Only an automatic attempt can end a legacy automatic repair window.
+///
+/// # Errors
+/// [`ChargeError::Database`] when the attempt or its outcome cannot be read or stored.
+pub async fn prior_auto_outcome(
+    pool: &PgPool,
+    stripe: &impl PaymentsAdapter,
+    pick: Uuid,
+    at: Timestamp,
+) -> Result<Option<OffSessionOutcome>, ChargeError> {
+    let mut conn = pool
+        .acquire()
+        .await
+        .map_err(database_failure(ChargeError::Database))?;
+    let Some(last) = latest(&mut conn, pick).await? else {
+        return Ok(None);
+    };
+    let automatic = press_status(&mut conn, pick, pick).await?;
+    drop(conn);
+    if automatic.is_none() && !last.status.undecided() && !last.status.paid() {
+        return Ok(Some(OffSessionOutcome::FellBack));
+    }
+    // A later manual press can supersede an automatic decline. Reconcile
+    // the latest attempt on the pick's one intent, regardless of who paid.
+    let answer = repeat_press(pool, stripe, pick, last.status, at).await?;
+    let outcome = match answer {
+        ChargeOutcome::Succeeded(intent) => OffSessionOutcome::Charged(intent),
+        ChargeOutcome::Pending | ChargeOutcome::StripeDown => OffSessionOutcome::Undecided,
+        ChargeOutcome::Declined(_) | ChargeOutcome::NeedsApproval(_) if automatic.is_some() => {
+            stop_card_fix(pool, pick, at).await?;
+            OffSessionOutcome::FellBack
+        }
+        _ => OffSessionOutcome::FellBack,
+    };
+    Ok(Some(outcome))
+}
+
+/// PICK-048. Another caller may have finished a manual or automatic press between
+/// our first read and the intent lock. Report its result without changing any repair window.
+async fn held_outcome(pool: &PgPool, pick: Uuid) -> Result<OffSessionOutcome, ChargeError> {
+    let mut conn = pool
+        .acquire()
+        .await
+        .map_err(database_failure(ChargeError::Database))?;
+    let Some(last) = latest(&mut conn, pick).await? else {
+        return Ok(OffSessionOutcome::Undecided);
+    };
+    if last.status.paid() {
+        return intent_of(&mut conn, pick)
+            .await?
+            .map(OffSessionOutcome::Charged)
+            .ok_or(ChargeError::Database);
+    }
+    if last.status.needs_card_fix()
+        || (!last.status.undecided() && press_status(&mut conn, pick, pick).await?.is_none())
+    {
+        return Ok(OffSessionOutcome::FellBack);
+    }
+    Ok(OffSessionOutcome::Undecided)
+}
+
+/// PICK-048, PICK-056, FEE-014, FEE-016, FEE-041: the one off-session charge of
 /// `charge`'s pick (see the module docs for the order of checks). Never retried here.
 ///
 /// # Errors
@@ -189,10 +263,16 @@ pub async fn charge_off_session(
     charge: &OffSessionCharge<'_>,
     at: Timestamp,
 ) -> Result<OffSessionOutcome, ChargeError> {
+    if let Some(outcome) = prior_auto_outcome(pool, stripe, charge.pick, at).await? {
+        return Ok(outcome);
+    }
     if !charge.answer_filed {
         return Ok(OffSessionOutcome::NotFiled);
     }
-    let mut conn = pool.acquire().await.map_err(|_| ChargeError::Database)?;
+    let mut conn = pool
+        .acquire()
+        .await
+        .map_err(database_failure(ChargeError::Database))?;
     let saved = saved_card_of(&mut conn, charge.business).await?;
     if saved.as_deref() != Some(charge.payment_method) {
         return Ok(OffSessionOutcome::CardChanged);
@@ -211,25 +291,23 @@ pub async fn charge_off_session(
     let outcome = confirm_and_pay(pool, &OffSession(stripe), secret, &press, at).await?;
     Ok(match outcome {
         ChargeOutcome::Succeeded(intent) => OffSessionOutcome::Charged(intent),
-        ChargeOutcome::Pending | ChargeOutcome::StripeDown => OffSessionOutcome::Undecided,
+        ChargeOutcome::Pending | ChargeOutcome::AlreadyPaid => {
+            held_outcome(pool, charge.pick).await?
+        }
+        ChargeOutcome::StripeDown => OffSessionOutcome::Undecided,
         ChargeOutcome::OverLimit => OffSessionOutcome::OverLimit,
         ChargeOutcome::Declined(_) | ChargeOutcome::NeedsApproval(_) => {
             stop_card_fix(pool, charge.pick, at).await?;
             OffSessionOutcome::FellBack
         }
         ChargeOutcome::MovedOn => moved_on(pool, charge).await?,
-        ChargeOutcome::Paused | ChargeOutcome::AlreadyPaid => OffSessionOutcome::FellBack,
+        ChargeOutcome::Paused => OffSessionOutcome::FellBack,
     })
 }
 
-/// PICK-048, D-2784: ends the card-fix window a declined off-session attempt opened, so its end
-/// never runs and its notice, read after this, sends nothing; the pick keeps the normal Confirm
-/// window (PICK-019). It runs just after `confirm_and_pay` commits the decline (and queues the
-/// notice task), not in that transaction, so a worker that runs the notice in between can still
-/// send it, and a failure here leaves the window open; a rerun of [`charge_off_session`] answers
-/// from the recorded attempt and ends the window again, never sending to Stripe (D-2784). Only
-/// while the pick's latest attempt is the off-session one (press ID = pick ID): a window a later
-/// press of the business opened is never ended here.
+/// PICK-048: repair a legacy open window on replay only while this off-session
+/// attempt is still the latest. New declines record a closed window atomically
+/// and queue no card-fix notice.
 async fn stop_card_fix(pool: &PgPool, pick: Uuid, at: Timestamp) -> Result<(), ChargeError> {
     sqlx::query!(
         "UPDATE payments.pay_timer SET ended_at = $2
@@ -242,17 +320,20 @@ async fn stop_card_fix(pool: &PgPool, pick: Uuid, at: Timestamp) -> Result<(), C
     .execute(pool)
     .await
     .map(|_| ())
-    .map_err(|_| ChargeError::Database)
+    .map_err(database_failure(ChargeError::Database))
 }
 
-/// PICK-056 (Hermes L-0678): a charge that moved on reads the saved card again: the attempt's own
+/// PICK-056: a charge that moved on reads the saved card again: the attempt's own
 /// check stops on a card that is no longer the one ticked ([`OffSessionOutcome::CardChanged`], so
 /// the tick is voided); anything else moved on falls back to the normal Confirm step.
 async fn moved_on(
     pool: &PgPool,
     charge: &OffSessionCharge<'_>,
 ) -> Result<OffSessionOutcome, ChargeError> {
-    let mut conn = pool.acquire().await.map_err(|_| ChargeError::Database)?;
+    let mut conn = pool
+        .acquire()
+        .await
+        .map_err(database_failure(ChargeError::Database))?;
     let saved = saved_card_of(&mut conn, charge.business).await?;
     Ok(if saved.as_deref() == Some(charge.payment_method) {
         OffSessionOutcome::FellBack

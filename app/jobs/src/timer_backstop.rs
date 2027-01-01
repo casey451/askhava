@@ -1,38 +1,24 @@
-//! The daily job timer backstop (T366, D-2640; JOB-003, JOB-006, OPS-004, PRIV-007).
+//! Checks once a day that every open job still has a working timer.
 //!
-//! A job timer (`jobs.timeout`) that fails on every attempt is dead-lettered by `core`, and its
-//! dedupe key (`jobs.timeout.<job>.<version>.<timer>`) stays on the dead row, so it can never be
-//! queued again: the job would wait in its status for good and, never reaching a final status,
-//! never be swept for its purge stages (PRIV-007). Once a day [`BACKSTOP_KIND`] looks at every
-//! non-final job's current timer (the key of its version and timer version) and:
-//! - dead and revived fewer than [`MOST_REVIVALS`] times: revives it in place
-//!   (`core::api::revive_dead`, one statement on that row, due now) with one
-//!   [`TIMER_REVIVED`] audit row of IDs, in one transaction;
-//! - missing (a waiting status with no timer row): queues it again, with the same audit row;
-//! - dead after [`MOST_REVIVALS`] revivals (it died 3 times): raises one High
-//!   [`TIMER_DEAD_ALERT`] about the job, unless one is open, and leaves it for Casey;
-//! - waiting, running or done: nothing, except on a Payment pending job (below).
+//! A timer that failed on every try can't be queued again under its key, so without this the job
+//! would wait for ever and its data would never be deleted. For each open job, a dead timer is
+//! revived up to [`MOST_REVIVALS`] times, a missing one is queued again, and one that keeps dying
+//! raises a High alert. On a Payment pending job the task its timer queued (`payment_wait`) is
+//! checked the same way. At most [`BATCH`] are repaired per run. A revived timer checks the job
+//! first, so it is safe.
 //!
-//! A Payment pending job's wait ends in a [`PAYMENT_RETURNED_KIND`] task its timer queued
-//! (`payment_wait`, JOB-014, D-4349). When the job's own timer is alive (waiting, running or done)
-//! the backstop also looks at that task's key (job, version, timer version, `payment_wait.rs`'s
-//! format): dead, it is revived under the same [`MOST_REVIVALS`] cap, audit row and alert, so the
-//! job leaves Payment pending and reaches its PRIV-007 purge; missing (the normal state before the
-//! timer fires) or alive, nothing (T778, D-5081 F32).
-//!
-//! A final job is never looked at, so its old timers stay dead. At most [`BATCH`] timers are
-//! revived or re-queued per run; the rest wait for the next day. A revived timer re-checks the job
-//! when it runs (`run_timer`), so a timer revived after the job moved on does nothing.
+//! Requirements: JOB-003, JOB-006, JOB-014, OPS-004, PRIV-007.
 
-use askhava_core::api::{HandlerError, NewTask, Revival, TaskError, enqueue, revive_dead};
-use askhava_ops::api::{Actor, AuditEntry, Change, Severity, audit, raise_alert_once};
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::database_failure;
+use laftly_core::api::{HandlerError, NewTask, Revival, TaskError, enqueue, revive_dead};
+use laftly_ops::api::{Actor, AuditEntry, Change, Severity, audit, raise_alert_once};
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::models::{self, JobRow, JobsError};
-use crate::payment_wait::PAYMENT_RETURNED_KIND;
+use crate::payment_wait::payment_returned_key;
 use crate::rules::timeout;
 use crate::service::{queue_timer, timer_key};
 use crate::status::JobStatus;
@@ -41,7 +27,7 @@ use crate::status::JobStatus;
 pub const BACKSTOP_KIND: &str = "jobs.timer_backstop";
 /// The audit action of one revived or re-queued timer; its subject is the job (OPS-004).
 pub const TIMER_REVIVED: &str = "jobs.timer_revived";
-/// The High alert raised for a job whose timer died a third time; Casey decides (OPS-004).
+/// The High alert raised for a job whose timer died a third time; the owner decides (OPS-004).
 pub const TIMER_DEAD_ALERT: &str = "jobs.timer_dead";
 /// How many times one timer is revived; it is left dead and alerted when it dies again.
 pub const MOST_REVIVALS: i64 = 2;
@@ -51,7 +37,7 @@ pub const BATCH: usize = 50;
 const SUBJECT: &str = "jobs.job";
 /// How often the backstop runs.
 const DAY: SignedDuration = SignedDuration::from_hours(24);
-/// The handler's failure sentence (D-491).
+/// The handler's failure sentence.
 const FAILED: HandlerError = HandlerError("the job timer backstop database call failed");
 
 /// What one backstop run did.
@@ -75,7 +61,7 @@ pub async fn schedule_backstop(db: &mut PgConnection, now: Timestamp) -> Result<
     enqueue(db, &task).await.map(|_| ())
 }
 
-/// The [`BACKSTOP_KIND`] handler (JOB-003, JOB-006, D-2640): queues tomorrow's run, then
+/// The [`BACKSTOP_KIND`] handler (JOB-003, JOB-006): queues tomorrow's run, then
 /// [`revive_timers`] at `now`.
 ///
 /// # Errors
@@ -89,7 +75,7 @@ pub async fn run_backstop(pool: &PgPool, now: Timestamp) -> Result<(), HandlerEr
     Ok(())
 }
 
-/// JOB-003, JOB-006, OPS-004, PRIV-007 (D-2640): revives the dead or missing current timer of
+/// JOB-003, JOB-006, OPS-004, PRIV-007: revives the dead or missing current timer of
 /// each non-final job, at most [`BATCH`], and alerts on each that died after its last revival.
 ///
 /// # Errors
@@ -106,7 +92,7 @@ pub async fn revive_timers(db: &mut PgConnection, now: Timestamp) -> Result<Back
     )
     .fetch_all(&mut *db)
     .await
-    .map_err(|_| JobsError::Database)?;
+    .map_err(database_failure(JobsError::Database))?;
     let mut done = Backstop::default();
     for id in ids {
         if done.revived >= BATCH {
@@ -124,7 +110,7 @@ pub async fn revive_timers(db: &mut PgConnection, now: Timestamp) -> Result<Back
 
 /// One job's current timer, and a Payment pending job's wait task when its timer is alive:
 /// `Some(true)` revived or re-queued, `Some(false)` left dead and alerted, `None` nothing to do
-/// (JOB-006, JOB-014, OPS-004, PRIV-007, D-5081).
+/// (JOB-006, JOB-014, OPS-004, PRIV-007).
 async fn check_timer(
     db: &mut PgConnection,
     id: Uuid,
@@ -135,7 +121,10 @@ async fn check_timer(
         return Ok(None);
     }
     let key = timer_key(id, job.version, job.timer_version);
-    let mut tx = db.begin().await.map_err(|_| JobsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(JobsError::Database))?;
     let found = revive_dead(&mut tx, &key, now, MOST_REVIVALS)
         .await
         .map_err(|_| JobsError::Database)?;
@@ -162,14 +151,8 @@ async fn check_timer(
     revived(tx, id).await
 }
 
-/// The key `payment_wait::queue_payment_returned` gives job `id`'s wait task at `version` and
-/// timer version `timer` (JOB-014, D-4349); it must repeat that format.
-fn payment_returned_key(id: Uuid, version: i32, timer: i32) -> String {
-    format!("{PAYMENT_RETURNED_KIND}.{id}.{version}.{timer}")
-}
-
 /// OPS-004: raises one High [`TIMER_DEAD_ALERT`] about job `id` unless one is open, commits and
-/// answers `Some(false)`: the task stays dead for Casey.
+/// answers `Some(false)`: the task stays dead for the owner.
 async fn left_dead(
     mut tx: sqlx::Transaction<'_, sqlx::Postgres>,
     id: Uuid,
@@ -177,7 +160,9 @@ async fn left_dead(
     let raised = raise_alert_once(&mut tx, TIMER_DEAD_ALERT, Severity::High, (SUBJECT, id))
         .await
         .map_err(|_| JobsError::Database)?;
-    tx.commit().await.map_err(|_| JobsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(JobsError::Database))?;
     if raised.is_some() {
         tracing::error!(job = %id, "a job timer died after its last revival");
     }
@@ -200,6 +185,8 @@ async fn revived(
     audit(&mut tx, &entry)
         .await
         .map_err(|_| JobsError::Database)?;
-    tx.commit().await.map_err(|_| JobsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(JobsError::Database))?;
     Ok(Some(true))
 }

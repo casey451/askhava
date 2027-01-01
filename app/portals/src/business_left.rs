@@ -1,40 +1,37 @@
-//! Leaving Ask Hava in the portal and the optional reason (BIZ-051, BIZ-054; D-446, D-463, D-491;
-//! T228).
+//! Leaving the service from the portal, and the optional reason a business gives.
 //!
-//! [`leave_page`] renders `templates/business_leave.html`: what leaving does, the BIZ-054 question
-//! while the business was never asked (`businesses::api::reason_asked`), and one button; the
-//! pause screen asks the same question once a pause passed 14 days; the left screen ends it.
-//! [`leave`] is the button, for the owner only after a fresh code (SEC-038, as a saved-card
-//! change): in one transaction it stores the reason (or none), moves the business to `removed`,
-//! ends each waiting pick and moves it to the homeowner's backup (`picks::api::end_for_leaving`,
-//! PICK-047), withdraws its open quotes (`quotes::api::withdraw_for_leaving`, PICK-051), marks its
-//! saved cards removed (`payments::api::remove_saved_cards`), uses up every unused sign-in link
-//! and ends every session of the business; after the commit it detaches each card at Stripe
-//! through the caller's [`CardDetach`]. Ledger and audit rows are never touched. [`pause_reason`]
-//! stores the pause answer. The routes are not served yet (D-3045).
+//! Only the owner can leave, after a fresh code. [`leave`] does everything in one transaction: it
+//! closes the account, passes each waiting pick to the homeowner's backup, withdraws open quotes,
+//! marks saved cards removed, ends every session and sign-in link, and queues one task per card to
+//! detach it at Stripe.
+//! Never break: the ledger and earlier audit rows stay. A card that Stripe doesn't detach right
+//! after the commit is left to its queued task.
+//! [`pause_reason`] stores the answer the pause screen asks for after 14 days.
+//! Requirements: BIZ-051, BIZ-054, SEC-038, PICK-047, PICK-051.
 
 use askama::Template;
-use askhava_adapters::api::AdapterError;
-use askhava_businesses::api::{
-    AskedBy, BusinessesError, LeaveReason, PAUSE_ASK_AFTER_DAYS, ReasonAnswer, leave as leave_now,
-    pause_ask_due, record_reason,
-};
-use askhava_intake::api::paused_by_homeowner;
-use askhava_ops::api::Actor;
-use askhava_payments::api::{BusinessId, remove_saved_cards};
-use askhava_picks::api::{Backup, end_for_leaving, waiting_picks_of};
-use askhava_quotes::api::withdraw_for_leaving;
-use jiff::Timestamp;
+use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::AdapterError;
+use laftly_businesses::api::{
+    AskedBy, BusinessesError, LeaveReason, ReasonAnswer, leave as leave_now, record_pause_reason,
+    record_reason,
+};
+use laftly_core::api::{HandlerError, NewTask, enqueue};
+use laftly_intake::api::paused_by_homeowner;
+use laftly_ops::api::{Actor, AuditEntry, audit_once, audited};
+use laftly_payments::api::{BusinessId, detach_id, remove_saved_cards, removed_card_for_detach};
+use laftly_picks::api::{Backup, end_for_leaving, waiting_picks_of};
+use laftly_quotes::api::LeavingQuotes;
 use sqlx::types::Uuid;
-use sqlx::{Connection, PgConnection};
+use sqlx::{Connection, PgConnection, PgPool, Postgres, pool::PoolConnection};
 
 use crate::business_auth::{BusinessPrincipal, Need};
-use crate::business_portal::{SensitiveChange, require_step_up};
+use crate::business_portal::{SensitiveChange, StepUpError, require_step_up};
 
-/// The leave page's route (not served yet, D-3045).
+/// The leave page's route.
 pub const LEAVE_ROUTE: &str = "/b/leave";
-/// The pause question's route (not served yet, D-3045).
+/// The pause question's route.
 pub const PAUSE_REASON_ROUTE: &str = "/b/pause-reason";
 
 /// Which screen [`leave_page`] shows.
@@ -76,7 +73,7 @@ pub fn leave_page(screen: LeaveScreen, csrf: &str) -> Result<String, askama::Err
         LeaveScreen::Left => (true, false, false),
     };
     LeaveView {
-        name: askhava_core::api::brand().display_name(),
+        name: laftly_core::api::brand().display_name(),
         left,
         leaving,
         ask,
@@ -132,7 +129,7 @@ pub struct Left {
     pub sessions: u64,
 }
 
-/// BIZ-051, BIZ-054, SEC-038, D-446: the owner's leave button with the optional `answer`; see the
+/// BIZ-051, BIZ-054, SEC-038: the owner's leave button with the optional `answer`; see the
 /// module comment. The step-up check runs before the transaction, so its refusal event is kept.
 ///
 /// # Errors
@@ -144,23 +141,24 @@ pub async fn leave<D: CardDetach + Sync>(
     (answer, detach): (Option<&ReasonAnswer>, &D),
     now: Timestamp,
 ) -> Result<Left, LeaveError> {
+    let result = commit_leave(db, principal, answer, now).await?;
+    Ok(detach_cards(result, detach, ConfirmOn::Borrowed(db)).await)
+}
+
+async fn commit_leave(
+    db: &mut PgConnection,
+    principal: &BusinessPrincipal,
+    answer: Option<&ReasonAnswer>,
+    now: Timestamp,
+) -> Result<(Left, Vec<String>), LeaveError> {
     if !principal.owner {
         return Err(LeaveError::NotOwner);
     }
     let step = (SensitiveChange::SavedCard, LEAVE_ROUTE);
-    require_step_up(db, principal, step, now)
-        .await
-        .map_err(|_| LeaveError::NeedsCode)?;
-    let (mut left, cards) = leave_in_one(db, principal.business, answer, now).await?;
-    for card in &cards {
-        if detach.detach(card).await.is_err() {
-            left.detach_failed += 1;
-        }
-    }
-    if left.detach_failed > 0 {
-        tracing::warn!(failed = left.detach_failed, "saved card detach failed");
-    }
-    Ok(left)
+    // Only a recorded refusal should prompt for a code. A failed lookup
+    // or refusal write must reach the route as a service failure.
+    require_step_up(db, principal, step, now).await?;
+    leave_in_one(db, principal.business, answer, now).await
 }
 
 fn db_err<E>(_: E) -> LeaveError {
@@ -175,21 +173,25 @@ async fn leave_in_one(
     now: Timestamp,
 ) -> Result<(Left, Vec<String>), LeaveError> {
     let mut tx = db.begin().await.map_err(db_err)?;
+    if let Err(error) = leave_now(&mut tx, business, now).await {
+        // Release the failed attempt before classifying a concurrent departure.
+        tx.rollback().await.map_err(db_err)?;
+        return Err(leave_failure(db, business, error).await);
+    }
     record_reason(&mut tx, business, (AskedBy::Left, answer), now)
         .await
         .map_err(db_err)?;
-    match leave_now(&mut tx, business, now).await {
-        Ok(_) => {}
-        Err(BusinessesError::Refused) => return Err(LeaveError::AlreadyLeft),
-        Err(_) => return Err(LeaveError::Database),
-    }
-    let picks = end_picks(&mut tx, business, now).await?;
-    let quotes = withdraw_for_leaving(&mut tx, business, now)
+    let waiting = waiting_picks_of(&mut tx, business).await.map_err(db_err)?;
+    let jobs = waiting.iter().map(|&(_, job)| job);
+    let locked = LeavingQuotes::lock(&mut tx, business, jobs)
         .await
         .map_err(db_err)?;
+    let picks = end_picks(&mut tx, business, waiting, now).await?;
+    let quotes = locked.withdraw(&mut tx, now).await.map_err(db_err)?;
     let cards = remove_saved_cards(&mut tx, BusinessId(business))
         .await
         .map_err(db_err)?;
+    queue_detaches(&mut tx, business, &cards, now).await?;
     let sessions = end_sessions(&mut tx, business, now).await?;
     tx.commit().await.map_err(db_err)?;
     let count = cards.len();
@@ -203,15 +205,96 @@ async fn leave_in_one(
     Ok((left, cards))
 }
 
+/// BIZ-051: durable fallback for one card, including when the request is cancelled.
+pub const DETACH_KIND: &str = "portals.detach_card";
+
+/// Give the synchronous call a head start. Overlap is safe because both calls use Stripe's
+/// same per-method idempotency key. The queue sees only the business and an opaque card ID.
+async fn queue_detaches(
+    db: &mut PgConnection,
+    business: Uuid,
+    cards: &[String],
+    now: Timestamp,
+) -> Result<(), LeaveError> {
+    let due = now
+        .checked_add(SignedDuration::from_mins(1))
+        .map_err(db_err)?;
+    for method in cards {
+        let card = detach_id(method);
+        let payload = serde_json::json!({ "business": business, "card": card });
+        let mut task = NewTask::new(DETACH_KIND, payload, due);
+        task.dedupe_key = Some(format!("{DETACH_KIND}.{card}"));
+        enqueue(db, &task)
+            .await
+            .map_err(db_err)?
+            .ok_or(LeaveError::Database)?;
+    }
+    Ok(())
+}
+
+const DETACHED: &str = "portals.card_detached";
+const METHOD: &str = "payments.payment_method";
+
+/// Record success only after Stripe confirms it. A missed mark leaves safe work to retry.
+async fn mark_detached(db: &mut PgConnection, card: Uuid) -> Result<(), HandlerError> {
+    let entry = AuditEntry::system_action(DETACHED, (METHOD, card));
+    audit_once(db, &entry)
+        .await
+        .map(drop)
+        .map_err(|_| HandlerError("card detach confirmation failed"))
+}
+
+/// BIZ-051, JOB-006: complete one unconfirmed detach, without repeating any departure effects.
+/// Neither the lookup connection nor a transaction is held during the provider call.
+///
+/// # Errors
+///
+/// A malformed task, missing removed card, storage failure or unconfirmed provider outcome.
+pub async fn run_card_detach<D: CardDetach + Sync>(
+    pool: &PgPool,
+    detach: &D,
+    payload: &serde_json::Value,
+) -> Result<(), HandlerError> {
+    let id = |key: &str| {
+        payload[key]
+            .as_str()
+            .and_then(|s| Uuid::parse_str(s).ok())
+            .ok_or(HandlerError("invalid card detach task"))
+    };
+    let (business, card) = (BusinessId(id("business")?), id("card")?);
+    let read = HandlerError("card detach read failed");
+    let method = {
+        let mut db = pool.acquire().await.map_err(|_| read)?;
+        if audited(&mut db, DETACHED, (METHOD, card))
+            .await
+            .map_err(|_| read)?
+        {
+            return Ok(());
+        }
+        removed_card_for_detach(&mut db, business, card)
+            .await
+            .map_err(|_| read)?
+            .ok_or(HandlerError("removed card not found"))?
+    };
+    detach
+        .detach(&method)
+        .await
+        .map_err(|_| HandlerError("card detach failed"))?;
+    let mut db = pool.acquire().await.map_err(|_| read)?;
+    mark_detached(&mut db, card).await
+}
+
 /// BIZ-051, PICK-047, CON-029: ends each waiting pick of `business`, with the job's homeowner
-/// pause read under the transaction.
+/// pause read under the transaction. Keep oldest-first pick order after locking
+/// all affected jobs in UUID order.
 async fn end_picks(
     tx: &mut PgConnection,
     business: Uuid,
+    waiting: Vec<(Uuid, Uuid)>,
     now: Timestamp,
 ) -> Result<Vec<(Uuid, Backup)>, LeaveError> {
     let mut ended = Vec::new();
-    for (pick, job) in waiting_picks_of(tx, business).await.map_err(db_err)? {
+    for (pick, job) in waiting {
         let paused = paused_by_homeowner(tx, job).await.map_err(db_err)?;
         let by = (Actor::Business(business), now);
         let backup = end_for_leaving(tx, (pick, job), paused, by)
@@ -248,7 +331,7 @@ async fn end_sessions(
     Ok(ended.rows_affected())
 }
 
-/// BIZ-054, D-463: the pause question's answer (or `None`, skipped), stored once, only from the
+/// BIZ-054: the pause question's answer (or `None`, skipped), stored once, only from the
 /// owner or a "Confirm and billing" member while the business has been paused more than 14 days
 /// and was never asked; `false` when nothing was stored. Changes no status, card or fee.
 ///
@@ -265,13 +348,96 @@ pub async fn pause_reason(
     if !principal.may(business, Need::ConfirmAndBilling) {
         return Ok(false);
     }
-    if !pause_ask_due(db, business, PAUSE_ASK_AFTER_DAYS, now)
-        .await
-        .map_err(db_err)?
-    {
-        return Ok(false);
-    }
-    record_reason(db, business, (AskedBy::Paused, answer), now)
+    record_pause_reason(db, business, answer, now)
         .await
         .map_err(db_err)
+}
+
+impl From<StepUpError> for LeaveError {
+    fn from(error: StepUpError) -> Self {
+        match error {
+            StepUpError::NeedsCode => Self::NeedsCode,
+            StepUpError::Database => Self::Database,
+        }
+    }
+}
+
+/// BIZ-051: a status race is a repeat only if the winner removed the
+/// account. A missing business or failed read cannot confirm a departure.
+async fn leave_failure(
+    db: &mut PgConnection,
+    business: Uuid,
+    error: BusinessesError,
+) -> LeaveError {
+    match error {
+        BusinessesError::Refused => LeaveError::AlreadyLeft,
+        BusinessesError::MovedOn => {
+            if let Ok(true) = laftly_businesses::api::locked_business_has_left(db, business).await {
+                LeaveError::AlreadyLeft
+            } else {
+                LeaveError::Database
+            }
+        }
+        _ => LeaveError::Database,
+    }
+}
+
+/// The served [`leave`] flow. Return the session checkout after committing
+/// departure, before contacting Stripe. Confirm each success before the
+/// next call so interrupted departures retry only outstanding cards.
+///
+/// # Errors
+///
+/// [`LeaveError`] if the owner cannot leave. After commit, the queued task
+/// recovers any missing detach confirmation.
+pub async fn leave_pooled<D: CardDetach + Sync>(
+    (pool, mut db): (&PgPool, PoolConnection<Postgres>),
+    principal: &BusinessPrincipal,
+    (answer, detach): (Option<&ReasonAnswer>, &D),
+    now: Timestamp,
+) -> Result<Left, LeaveError> {
+    let result = commit_leave(&mut db, principal, answer, now).await?;
+    drop(db);
+    Ok(detach_cards(result, detach, ConfirmOn::Pool(pool)).await)
+}
+
+/// Direct callers lend a connection. The served route checks one out
+/// only for a confirmation, releasing it before the next provider call.
+enum ConfirmOn<'a> {
+    Borrowed(&'a mut PgConnection),
+    Pool(&'a PgPool),
+}
+
+impl ConfirmOn<'_> {
+    async fn record(&mut self, card: Uuid) -> Result<(), HandlerError> {
+        match self {
+            Self::Borrowed(db) => mark_detached(db, card).await,
+            Self::Pool(pool) => {
+                let mut db = pool
+                    .acquire()
+                    .await
+                    .map_err(|_| HandlerError("card detach confirmation failed"))?;
+                mark_detached(&mut db, card).await
+            }
+        }
+    }
+}
+
+/// A failed confirmation leaves the durable retry in place.
+async fn detach_cards<D: CardDetach + Sync>(
+    (mut left, cards): (Left, Vec<String>),
+    detach: &D,
+    mut confirm: ConfirmOn<'_>,
+) -> Left {
+    for card in &cards {
+        if detach.detach(card).await.is_err() {
+            left.detach_failed += 1;
+        } else if confirm.record(detach_id(card)).await.is_err() {
+            tracing::warn!("card detach confirmation pending");
+        }
+    }
+    if left.detach_failed > 0 {
+        tracing::warn!(failed = left.detach_failed, "saved card detach failed");
+    }
+    left
 }

@@ -1,26 +1,22 @@
-//! A homeowner's wrong-license report pauses a pest business's pest jobs until it sends a license
-//! number the homeowner or Casey can find on the Department's search (T389, D-3055; LIC-047, D-417).
+//! Not connected yet: pauses a business's pest jobs when a homeowner reports its license as wrong.
 //!
-//! [`report_pest_license_wrong`] sets `paused_at` on the business's `pest_management` row in
-//! `licensing.business_license`, writes one `licensing.pest_license_paused` audit row (field
-//! `paused_at`) and raises one `licensing.pest_license_reported` owner-inbox alert whose subject is
-//! the business ID, so Casey can check; [`replace_pest_number`] stores the found number under
-//! [`PestAttestation::new`]'s rule, clears `paused_at` and writes one
-//! `licensing.pest_number_replaced` audit row (field `license_number`). Each runs in one
-//! transaction (JOB-005, R11); no audit row, alert or error carries the number or a homeowner
-//! detail (D-2742, PRIV-028). `holder_for` reads a paused row as `reported_wrong`, so the rules give
-//! `NoCard(PestPaused)` for every pest job type until the replacement.
+//! No page or text leads here (see `docs/status.md`). [`report_pest_license_wrong`] pauses the
+//! business and alerts the owner, and [`replace_pest_number`] stores a number that was found on the
+//! state's search and ends the pause. Each is one transaction with one audit row, which never holds
+//! the number or a homeowner's detail. While paused, the rules give the business no pest card.
+//! Requirements: JOB-005, LIC-047, PRIV-028.
 
-use askhava_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
+use laftly_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, Postgres, Transaction};
 
 use crate::holder::HolderError;
 use crate::models::PestAttestation;
 
-/// The owner-inbox alert a wrong-license report raises; its subject is the business (D-3055).
+/// The owner-inbox alert a wrong-license report raises; its subject is the business.
 pub const PEST_LICENSE_REPORTED_ALERT: &str = "licensing.pest_license_reported";
 
 /// What a wrong-license report did (LIC-047).
@@ -45,9 +41,9 @@ pub enum PestReplacement {
     NoPestLicense,
 }
 
-/// LIC-047, D-3055: a homeowner reported `business`'s pest license wrong; pauses its pest jobs from
-/// `at` with one audit row and one owner-inbox alert, in one transaction. The actor is
-/// `Actor::System`: no homeowner detail is recorded.
+/// Pauses `business`'s pest jobs from `at` after a homeowner reported its license as wrong, with
+/// one audit row and one alert for the owner, in one transaction. The actor is `Actor::System`: no
+/// homeowner detail is recorded (LIC-047).
 ///
 /// # Errors
 ///
@@ -57,7 +53,10 @@ pub async fn report_pest_license_wrong(
     business: Uuid,
     at: Timestamp,
 ) -> Result<PestReport, HolderError> {
-    let mut tx = conn.begin().await.map_err(|_| HolderError::Database)?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(database_failure(HolderError::Database))?;
     let Some((id, paused)) = pest_row(&mut tx, business).await? else {
         return Ok(PestReport::NoPestLicense);
     };
@@ -71,7 +70,7 @@ pub async fn report_pest_license_wrong(
     )
     .execute(&mut *tx)
     .await
-    .map_err(|_| HolderError::Database)?;
+    .map_err(database_failure(HolderError::Database))?;
     log(&mut tx, "licensing.pest_license_paused", id, "paused_at").await?;
     let alert = NewAlert {
         kind: PEST_LICENSE_REPORTED_ALERT,
@@ -81,11 +80,13 @@ pub async fn report_pest_license_wrong(
     raise_alert(&mut tx, &alert)
         .await
         .map_err(|_| HolderError::Audit)?;
-    tx.commit().await.map_err(|_| HolderError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(HolderError::Database))?;
     Ok(PestReport::Paused)
 }
 
-/// LIC-047, D-3055: once the homeowner or Casey found `number` on the Department's search, stores
+/// LIC-047: once the homeowner or the owner found `number` on the Department's search, stores
 /// it on `business`'s paused pest row (its record categories kept) and clears the pause, with one
 /// audit row naming the field, never the number, in one transaction; `recorded_at` becomes `at`,
 /// when the current number was recorded.
@@ -102,7 +103,10 @@ pub async fn replace_pest_number(
 ) -> Result<PestReplacement, HolderError> {
     let checked =
         PestAttestation::new(true, number, false, false).map_err(|_| HolderError::BadRecord)?;
-    let mut tx = conn.begin().await.map_err(|_| HolderError::Database)?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(database_failure(HolderError::Database))?;
     let Some((id, paused)) = pest_row(&mut tx, business).await? else {
         return Ok(PestReplacement::NoPestLicense);
     };
@@ -118,7 +122,7 @@ pub async fn replace_pest_number(
     )
     .execute(&mut *tx)
     .await
-    .map_err(|_| HolderError::Database)?;
+    .map_err(database_failure(HolderError::Database))?;
     log(
         &mut tx,
         "licensing.pest_number_replaced",
@@ -126,7 +130,9 @@ pub async fn replace_pest_number(
         "license_number",
     )
     .await?;
-    tx.commit().await.map_err(|_| HolderError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(HolderError::Database))?;
     Ok(PestReplacement::Replaced)
 }
 
@@ -142,11 +148,11 @@ async fn pest_row(
     )
     .fetch_optional(&mut **tx)
     .await
-    .map_err(|_| HolderError::Database)?;
+    .map_err(database_failure(HolderError::Database))?;
     Ok(row.map(|r| (r.id, r.paused)))
 }
 
-/// One audit row on the pest row, the changed field by name only (D-2742, PRIV-028).
+/// One audit row on the pest row, the changed field by name only (PRIV-028).
 async fn log(
     tx: &mut Transaction<'_, Postgres>,
     action: &'static str,

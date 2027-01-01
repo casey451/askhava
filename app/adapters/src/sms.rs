@@ -1,17 +1,13 @@
-//! The texting adapter: Twilio Messaging behind one trait (SEC-018, SEC-032).
+//! The texting adapter: sends one finished text through Twilio.
 //!
-//! Sends one rendered text; consent, quiet hours, the suppression list and the
-//! template choice are `messaging`'s work before it calls here. The derived key
-//! rides in `X-Askhava-Message-Key`, a stand-in-only marker Twilio ignores
-//! (OPS-017; recovery matches Twilio's list by `To`, `From` and `DateSent`,
-//! D-2764). With a status URL set ([`TwilioSms::with_status_callback`]) every
-//! create carries `StatusCallback`, the only way Twilio posts a message's
-//! delivery status (TXT-013, TXT-014, CARD-019, SEC-016, D-2761). [`SmsBodyDelete`] redacts a text's body at Twilio for
-//! the day-31 purge (PRIV-027, TXT-020, D-1841). [`SmsBodyRead`] reads an
-//! inbound text's body back from Twilio's copy for the bounded retry of a text
-//! a module error stopped, which never stores it (TXT-012, TXT-020, D-801,
-//! D-2307). [`SmsMediaDelete`] deletes a picture text's media at Twilio once its photo is stored
-//! (INT-044, D-5251).
+//! Consent, quiet hours, the opt-out list and the wording are `messaging`'s work before it calls
+//! here. Every text carries a `StatusCallback` address when one is set, because Twilio reports
+//! delivery no other way. The derived key travels in a header that only the stand-in reads. It can
+//! also blank an old text's body at Twilio, read an incoming body back for a retry, and delete a
+//! picture once the photo is stored.
+//!
+//! Requirements: CARD-019, INT-044, OPS-017, PRIV-027, SEC-016, SEC-018, SEC-032, TXT-012, TXT-013,
+//! TXT-014, TXT-020.
 
 use std::future::Future;
 use std::time::Duration;
@@ -42,9 +38,9 @@ pub trait SmsAdapter {
     ) -> impl Future<Output = Result<SentText, AdapterError>> + Send;
 }
 
-/// Removing a text's body at Twilio, sent or received (PRIV-027, TXT-020,
-/// D-1803, D-1841). A separate trait so no existing [`SmsAdapter`] fake
-/// changes (D-1753). Twilio documents body redaction as updating the Message
+/// Removing a text's body at Twilio, sent or received (PRIV-027, TXT-020).
+/// A separate trait so no existing [`SmsAdapter`] fake
+/// changes. Twilio documents body redaction as updating the Message
 /// with an empty `Body`; it keeps the message record (numbers, status, dates)
 /// and removes the text, and a repeat answers the same way, so a retried
 /// purge is safe (SEC-018).
@@ -65,17 +61,17 @@ struct RedactedText {
     body: String,
 }
 
-/// The one HTTP texting client; stand-in, sandbox or live by its base URL (D-453).
+/// The one HTTP texting client; stand-in, sandbox or live by its base URL.
 #[derive(Debug, Clone)]
 pub struct TwilioSms {
     pub(crate) http: TwilioHttp,
-    /// The `StatusCallback` URL each create carries; `None` sends none (D-2761).
+    /// The `StatusCallback` URL each create carries; `None` sends none.
     pub(crate) status_callback: Option<String>,
 }
 
 impl TwilioSms {
     /// The same client with every create asking Twilio to post the message's status to `url`
-    /// (TXT-013, TXT-014, CARD-019, D-2761). The composition passes `ASKHAVA_PUBLIC_BASE_URL`
+    /// (TXT-013, TXT-014, CARD-019). The composition passes `LAFTLY_PUBLIC_BASE_URL`
     /// plus the status route's path, exactly the URL that route rebuilds to check Twilio's
     /// signature (SEC-016); without a public base URL it is never called and no callback is
     /// asked for.
@@ -85,7 +81,7 @@ impl TwilioSms {
         self
     }
 
-    /// INT-044, SEC-041 (T915): a picture's bytes from the stand-in. `None` unless the client is
+    /// INT-044, SEC-041: a picture's bytes from the stand-in. `None` unless the client is
     /// in stand-in mode, so sandbox and live keep the guarded `fetch_twilio_media`; in stand-in
     /// mode always `Some`: a refusal when the gate is shut (`AddressRefused`) or `url` is not
     /// exactly this account's canonical media URL (`BadUrl`), with nothing sent, else the bytes
@@ -105,7 +101,7 @@ impl TwilioSms {
     }
 }
 
-/// SEC-041 (T915): the SIDs of exactly
+/// SEC-041: the SIDs of exactly
 /// `https://api.twilio.com/2010-04-01/Accounts/{account_sid}/Messages/{MM|SM}/Media/{ME}`, each
 /// SID its prefix and 32 hex digits; any other host, port, credentials, path, query or fragment is
 /// `None`. Stricter than [`media_sids`], which only finds a delete's target.
@@ -122,7 +118,7 @@ fn canonical_media_sids(url: &str, account_sid: &str) -> Option<(String, String)
 
 impl SmsAdapter for TwilioSms {
     /// POST `Messages.json` with `To`, `From`, `Body` and, when set, `StatusCallback`
-    /// (TXT-013, D-2761); the derived key rides as the sent-log marker (SEC-018).
+    /// (TXT-013); the derived key rides as the sent-log marker (SEC-018).
     async fn send_text(
         &self,
         idempotency: &IdempotencyKey,
@@ -164,7 +160,7 @@ impl SmsBodyDelete for TwilioSms {
 }
 
 /// Deleting a picture text's media at Twilio once its photo is stored (INT-044, PRIV-014,
-/// SEC-018, SEC-032, D-5251). A separate trait so no existing [`SmsAdapter`] fake changes. The
+/// SEC-018, SEC-032). A separate trait so no existing [`SmsAdapter`] fake changes. The
 /// DELETE always goes to the configured account root, never to the host a media URL names, so
 /// the credentials reach only Twilio (or its stand-in); 204 and 404 (already gone) are `Ok`.
 pub trait SmsMediaDelete {
@@ -221,7 +217,7 @@ impl SmsMediaDelete for TwilioSms {
 
 /// The message and media SIDs of an `http(s)` media URL whose path ends in
 /// `/2010-04-01/Accounts/{account_sid}/Messages/{message}/Media/{media}` with no query or
-/// fragment; `None` for any other shape or account (SEC-032, D-5251). A path prefix before it
+/// fragment; `None` for any other shape or account (SEC-032). A path prefix before it
 /// (the stand-in's `/twilio`) is allowed: the URL's host and prefix are never contacted.
 fn media_sids(url: &str, account_sid: &str) -> Option<(String, String)> {
     let url = reqwest::Url::parse(url).ok()?;
@@ -245,8 +241,8 @@ fn media_sids(url: &str, account_sid: &str) -> Option<(String, String)> {
     }
 }
 
-/// One message as Twilio still holds it (TXT-012, D-2307): its `From`, its `To` and its body. The
-/// body is a [`SecretString`] and `Debug` prints neither number nor body (PRIV-016, D-801).
+/// One message as Twilio still holds it (TXT-012): its `From`, its `To` and its body. The
+/// body is a [`SecretString`] and `Debug` prints neither number nor body (PRIV-016).
 pub struct ReadMessage {
     /// The sender's number, as Twilio stored it.
     pub from: String,
@@ -262,7 +258,7 @@ impl std::fmt::Debug for ReadMessage {
     }
 }
 
-/// What [`SmsBodyRead::fetch_message_body`] answers (TXT-020, D-2307).
+/// What [`SmsBodyRead::fetch_message_body`] answers (TXT-020).
 #[derive(Debug)]
 pub enum MessageBody {
     /// Twilio still holds the body.
@@ -271,8 +267,8 @@ pub enum MessageBody {
     Gone,
 }
 
-/// Reading an inbound text's body back from Twilio's copy (TXT-012, TXT-020, D-801, D-2307). A
-/// read only (`fetch_`, D-596), so it takes no idempotency key.
+/// Reading an inbound text's body back from Twilio's copy (TXT-012, TXT-020). A
+/// read only (`fetch_`), so it takes no idempotency key.
 pub trait SmsBodyRead {
     /// GET `Messages/{sid}.json` (`SM…` or `MM…`): the body with its numbers, or
     /// [`MessageBody::Gone`] when the body is empty (redacted) or Twilio answers 404 with code
@@ -283,8 +279,8 @@ pub trait SmsBodyRead {
     ) -> impl Future<Output = Result<MessageBody, AdapterError>> + Send;
 
     /// The same GET, keeping only the message's `From` (the body is never parsed into a value, so
-    /// another person's text never becomes one, D-3173); `None` for a 404 with code 20404. For
-    /// the retry's "did she write again" check (D-2307).
+    /// another person's text never becomes one); `None` for a 404 with code 20404. For
+    /// the retry's "did she write again" check.
     fn fetch_message_from(
         &self,
         sid: &str,
@@ -299,7 +295,7 @@ struct MessageResource {
     body: Option<String>,
 }
 
-/// The Message resource's `From` only: no `body` field, so the body is skipped unparsed (D-3173).
+/// The Message resource's `From` only: no `body` field, so the body is skipped unparsed.
 #[derive(serde::Deserialize)]
 struct MessageSender {
     from: Option<String>,
@@ -311,9 +307,13 @@ struct ErrorCode {
     code: Option<i64>,
 }
 
-/// The Twilio Messages reader (D-2307): its own client with the shared client's limits (15-second
+/// One Message JSON resource, including metadata and escaped text.
+/// Allow 64 KiB for the envelope even with a fully escaped 1,600-character SMS.
+const MESSAGE_BYTES: usize = 64 * 1024;
+
+/// The Twilio Messages reader: its own client with the shared client's limits (15-second
 /// timeout, no redirects, no environment proxy, SEC-032) and Basic auth from [`TwilioConfig`];
-/// stand-in, sandbox or live by the config's base URL (D-453).
+/// stand-in, sandbox or live by the config's base URL.
 #[derive(Clone)]
 pub struct TwilioMessageReader {
     client: reqwest::Client,
@@ -356,14 +356,14 @@ impl TwilioMessageReader {
 }
 
 impl SmsBodyRead for TwilioMessageReader {
-    /// TXT-020, D-2307, SEC-032: the SID is checked before it reaches the path; the answer's body
+    /// TXT-020, SEC-032: the SID is checked before it reaches the path; the answer's body
     /// goes only into [`ReadMessage::body`].
     async fn fetch_message_body(&self, sid: &str) -> Result<MessageBody, AdapterError> {
         let (status, bytes) = self.get_message(sid).await?;
         read_answer(status, &bytes)
     }
 
-    /// D-2307, D-3173: the `From` alone; a 404 with 20404 is `None`, any other error `Vendor`.
+    /// The `From` alone; a 404 with 20404 is `None`, any other error `Vendor`.
     async fn fetch_message_from(&self, sid: &str) -> Result<Option<String>, AdapterError> {
         let (status, bytes) = self.get_message(sid).await?;
         if let Some(gone) = error_answer(status, &bytes) {
@@ -395,12 +395,42 @@ impl TwilioMessageReader {
             }
         })?;
         let status = response.status().as_u16();
-        let bytes = response
-            .bytes()
-            .await
-            .map_err(|_| AdapterError::OutcomeUnknown)?;
-        Ok((status, bytes.to_vec()))
+        Ok((status, message_bytes(response).await?))
     }
+}
+
+/// Check both the advertised and actual bytes before buffering a chunk.
+/// An oversized error response keeps its status, never a partial error code.
+async fn message_bytes(mut response: reqwest::Response) -> Result<Vec<u8>, AdapterError> {
+    let status = response.status();
+    let oversized = || {
+        if status.is_success() {
+            AdapterError::Decode
+        } else {
+            AdapterError::Vendor {
+                status: status.as_u16(),
+                code: None,
+            }
+        }
+    };
+    if response
+        .content_length()
+        .is_some_and(|n| n > MESSAGE_BYTES as u64)
+    {
+        return Err(oversized());
+    }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|_| AdapterError::OutcomeUnknown)?
+    {
+        if chunk.len() > MESSAGE_BYTES - bytes.len() {
+            return Err(oversized());
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    Ok(bytes)
 }
 
 /// An error status: `Ok(())` for 404 with 20404 (an unknown message), else `Vendor`; `None` for
@@ -419,7 +449,7 @@ fn error_answer(status: u16, bytes: &[u8]) -> Option<Result<(), AdapterError>> {
 }
 
 /// Sorts Twilio's answer to the read: 404 with 20404 is `Gone`, any other error status is
-/// `Vendor`, an empty body is `Gone` (also a photo-only MMS, which has no words to retry, D-3173),
+/// `Vendor`, an empty body is `Gone` (also a photo-only MMS, which has no words to retry),
 /// and a resource without its numbers is `Decode`.
 fn read_answer(status: u16, bytes: &[u8]) -> Result<MessageBody, AdapterError> {
     if let Some(gone) = error_answer(status, bytes) {
@@ -440,193 +470,7 @@ fn read_answer(status: u16, bytes: &[u8]) -> Result<MessageBody, AdapterError> {
     }
 }
 
-/// INT-044, SEC-041 (T915): the stand-in media read against a recording local Twilio, so each
+/// INT-044, SEC-041: the stand-in media read against a recording local Twilio, so each
 /// test sees every request that left, or that none did. Fake SIDs only.
 #[cfg(test)]
-mod tests {
-    use std::io::{BufRead, BufReader, Write};
-    use std::net::{TcpListener, TcpStream};
-    use std::sync::{Arc, Mutex};
-
-    use askhava_core::api::{Settings, TEST_CONTROL_COMPILED};
-
-    use super::*;
-    use crate::api::twilio_clients;
-
-    const AC: &str = "AC00000000000000000000000000000000";
-    const MM: &str = "MM0123456789abcdef0123456789abcdef";
-    const ME: &str = "ME00000000000000000000000000000001";
-    type Seen = Arc<Mutex<Vec<String>>>;
-
-    /// A recording fake Twilio answering `status` and `body`, or nothing for 5 s when `hang`.
-    fn fake(status: &'static str, body: Vec<u8>, hang: bool) -> (String, Seen) {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let port = listener.local_addr().unwrap().port();
-        let seen = Seen::default();
-        let record = Arc::clone(&seen);
-        std::thread::spawn(move || {
-            for stream in listener.incoming().flatten() {
-                answer(stream, &record, status, &body, hang);
-            }
-        });
-        (format!("http://127.0.0.1:{port}/twilio"), seen)
-    }
-
-    /// Records one request head, then answers `status` and `body` (after 5 s when `hang`).
-    fn answer(mut stream: TcpStream, record: &Seen, status: &str, body: &[u8], hang: bool) {
-        let mut head = String::new();
-        let mut reader = BufReader::new(stream.try_clone().unwrap());
-        while reader.read_line(&mut head).is_ok_and(|n| n > 2) {}
-        record.lock().unwrap().push(head);
-        if hang {
-            std::thread::sleep(std::time::Duration::from_secs(5));
-        }
-        let head = format!(
-            "HTTP/1.1 {status}\r\nlocation: http://127.0.0.1:9/x\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
-            body.len()
-        );
-        let _ = stream.write_all(&[head.as_bytes(), body].concat());
-    }
-
-    /// The texting client for `env`, `mode` and API base `base`; `None` if config refuses.
-    fn sms(env: &str, mode: &str, base: &str) -> Option<TwilioSms> {
-        let pool: Vec<String> = (100..110).map(|n| format!("+1500555{n:04}")).collect();
-        let pairs: Vec<(String, String)> = [
-            ("ASKHAVA_APP_ENV", env),
-            ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
-            ("ASKHAVA_TWILIO_ACCOUNT_SID", AC),
-            ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
-            (
-                "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
-                "VA00000000000000000000000000000001",
-            ),
-            ("ASKHAVA_MASKED_NUMBERS", &pool.join(",")),
-            ("ASKHAVA_ADAPTER_MODE_TWILIO", mode),
-            ("ASKHAVA_TWILIO_BASE_URL", base),
-            ("ASKHAVA_TWILIO_VERIFY_BASE_URL", base),
-        ]
-        .iter()
-        .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
-        .collect();
-        let settings = Settings::from_pairs(pairs.clone()).ok()?;
-        let config = TwilioConfig::from_settings(&settings, pairs).ok()?;
-        Some(twilio_clients(&config).ok()?.0)
-    }
-
-    fn canonical(message: &str, media: &str) -> String {
-        format!("https://api.twilio.com/2010-04-01/Accounts/{AC}/Messages/{message}/Media/{media}")
-    }
-
-    /// SEC-041: only the exact canonical URL with hex MM/SM and ME SIDs passes.
-    #[test]
-    fn canonical_media_sids_is_exact() {
-        let sm = "SM0123456789ABCDEF0123456789abcdef";
-        assert_eq!(
-            canonical_media_sids(&canonical(MM, ME), AC),
-            Some((MM.into(), ME.into()))
-        );
-        assert!(canonical_media_sids(&canonical(sm, ME), AC).is_some());
-        let other = format!("AC{}", "1".repeat(32));
-        let bad = [
-            canonical(MM, ME).replace("https://", "http://"),
-            canonical(MM, ME).replace("api.twilio.com", "api.twilio.com:443"),
-            canonical(MM, ME).replace("api.twilio.com", "evil.example"),
-            canonical(MM, ME).replace("https://", "https://u:p@"),
-            canonical(MM, ME).replace(AC, &other),
-            canonical(MM, &format!("{ME}.json")),
-            format!("{}?x=1", canonical(MM, ME)),
-            format!("{}#f", canonical(MM, ME)),
-            canonical("MG0123456789abcdef0123456789abcdef", ME),
-            canonical(MM, "ME0000000000000000000000000000000g"),
-            canonical(MM, "ME000000000000000000000000000000001"),
-            canonical(&format!("{MM}/Media/{ME}"), ME),
-            canonical(MM, ME).replace("/Messages/", "/Messages/%2e%2e/"),
-        ];
-        for url in bad {
-            assert_eq!(canonical_media_sids(&url, AC), None, "{url}");
-        }
-    }
-
-    /// The fetch is `None` for sandbox (the real guard runs); in stand-in mode a shut gate (a base
-    /// that is not the literal loopback root; Test and Live in `base::tests`) or a URL that is not
-    /// canonical is a refusal; none of these sends a request.
-    #[tokio::test]
-    async fn stand_in_selector_refuses_without_a_request() {
-        let (base, seen) = fake("200 OK", b"x".to_vec(), false);
-        let url = canonical(MM, ME);
-        let sandbox = sms("ci", "sandbox", &base).unwrap();
-        assert!(sandbox.fetch_stand_in_media(&url).await.is_none());
-        let localhost = base.replace("127.0.0.1", "localhost");
-        for (env, base) in [("ci", localhost.as_str()), ("dev", &format!("{base}/x"))] {
-            let client = sms(env, "stand_in", base).expect(env);
-            let got = client.fetch_stand_in_media(&url).await;
-            assert!(
-                matches!(got, Some(Err(FetchError::AddressRefused))),
-                "{env} {base}"
-            );
-        }
-        let ci = sms("ci", "stand_in", &base).unwrap();
-        let wrong = canonical(MM, ME).replace("api.twilio.com", "127.0.0.1");
-        assert!(matches!(
-            ci.fetch_stand_in_media(&wrong).await,
-            Some(Err(_))
-        ));
-        let got = ci.fetch_stand_in_media(&url).await.unwrap();
-        if !TEST_CONTROL_COMPILED {
-            assert_eq!(got, Err(FetchError::AddressRefused));
-        }
-        assert_eq!(
-            seen.lock().unwrap().len(),
-            usize::from(TEST_CONTROL_COMPILED)
-        );
-    }
-
-    /// With test control built in, the bytes come from the configured root with Basic auth.
-    #[tokio::test]
-    async fn stand_in_media_reads_the_configured_root() {
-        let (base, seen) = fake("200 OK", b"fake-png".to_vec(), false);
-        let got = sms("ci", "stand_in", &base)
-            .unwrap()
-            .fetch_stand_in_media(&canonical(MM, ME))
-            .await;
-        if !TEST_CONTROL_COMPILED {
-            assert_eq!(got, Some(Err(FetchError::AddressRefused)));
-            return;
-        }
-        assert_eq!(got, Some(Ok(b"fake-png".to_vec())));
-        let head = seen.lock().unwrap()[0].to_ascii_lowercase();
-        let path =
-            format!("get /twilio/2010-04-01/accounts/{AC}/messages/{MM}/media/{ME} http/1.1");
-        assert!(head.starts_with(&path.to_ascii_lowercase()), "{head}");
-        assert!(head.contains("authorization: basic "));
-    }
-
-    /// Status, redirect (never followed), the size cap and the timeout are typed refusals.
-    #[tokio::test]
-    async fn get_media_is_bounded() {
-        let small = FetchPolicy::new(&[], 4, std::time::Duration::from_millis(300));
-        let cases = [
-            (
-                "500 Internal Server Error",
-                b"x".to_vec(),
-                false,
-                FetchError::Status(500),
-            ),
-            ("302 Found", Vec::new(), false, FetchError::Status(302)),
-            ("200 OK", b"12345".to_vec(), false, FetchError::TooLarge),
-            ("200 OK", b"1234".to_vec(), true, FetchError::TimedOut),
-        ];
-        for (status, body, hang, want) in cases {
-            let (base, seen) = fake(status, body, hang);
-            let client = sms("ci", "stand_in", &base).unwrap();
-            assert_eq!(client.http.get_media(MM, ME, &small).await, Err(want));
-            assert_eq!(seen.lock().unwrap().len(), 1);
-        }
-        let (base, _) = fake("200 OK", b"1234".to_vec(), false);
-        let client = sms("ci", "stand_in", &base).unwrap();
-        assert_eq!(
-            client.http.get_media(MM, ME, &small).await,
-            Ok(b"1234".to_vec())
-        );
-    }
-}
+mod tests;

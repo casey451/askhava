@@ -1,34 +1,15 @@
-//! The homeowner's private feedback page at `/f/{token}` (JOB-017, T230, D-083, D-466, D-493).
+//! The homeowner's private feedback page, opened from the text sent when a job is done.
 //!
-//! The feedback request texted with the move to Done (`jobs::api::FEEDBACK_REQUEST`, T097) links
-//! here with the job's quote-page link token (`jobs::api::quote_token::resolve`): the page opens
-//! only while the job is Done (`JobStatus::takes_feedback`) and the token is live and not 30 days
-//! past the close (PICK-011's rule); anything else is a bare 404 (SEC-037). The homeowner writes to
-//! Ask Hava in one box and sees one share box, "Ask Hava may show what I wrote on askhava.com with
-//! my first name and town", unticked, asked of everyone, with no reward offered. `POST` stores the
-//! words and the tick exactly as sent through `jobs::api::feedback::store` (one per job; a second
-//! send shows the thanks and stores nothing; a job that left Done after the page opened is a 404
-//! and stores nothing). What may appear on askhava.com is
-//! `jobs::api::feedback::shown`: ticked, not removed for one of the four JOB-017 reasons, not from
-//! the owner, a relative of the owner or a business. This page never shows other feedback and no
-//! page says shown feedback is all the feedback received. No name, phone or address is read. The
-//! page is `noindex`, `no-store`, behind the cross-site refusal, and its form carries the
-//! pre-session CSRF token (SEC-042).
-//!
-//! Her words are checked as typed (empty, too long), then run through `privacy::api::scrub`
-//! (default common words, no vault name, a fresh name memory, as `help::scrubbed` does) and
-//! checked again for length on the scrubbed text, so `jobs.feedback.body` never keeps a phone
-//! number, email or street address she typed (PRIV-008, PRIV-001; D-5399, T819). The words go to
-//! `store` trimmed and scrubbed; a text that scrubs to only `[removed]` is stored as scrubbed.
+//! One box for the words and one box, unticked, that lets Laftly show them on its site with a first
+//! name and town. Everyone is asked and nothing is offered for it.
+//! Never break: the words are scrubbed before they are stored, so no phone number, email or street
+//! address is kept; one answer per job; and the page never shows anyone else's. A wrong, replaced
+//! or old link is a bare 404.
+//! Requirements: JOB-017, PICK-011, SEC-037, SEC-042, PRIV-001, PRIV-008.
 
 use std::sync::Arc;
 
 use askama::Template;
-use askhava_core::api::{Clock, LinkToken};
-use askhava_jobs::api::feedback::{MAX_CHARS, given, store};
-use askhava_jobs::api::quote_token::resolve;
-use askhava_jobs::api::{current, job_number};
-use askhava_privacy::api::{CommonWords, Known, NameMemory, scrub};
 use axum::Router;
 use axum::extract::{FromRef, Path, State};
 use axum::http::{HeaderValue, StatusCode};
@@ -37,10 +18,16 @@ use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use axum_extra::extract::cookie::CookieJar;
 use jiff::Timestamp;
+use laftly_core::api::{Clock, LinkToken};
+use laftly_jobs::api::feedback::{MAX_CHARS, given, store};
+use laftly_jobs::api::quote_token::resolve;
+use laftly_jobs::api::{current, job_number};
+use laftly_privacy::api::{CommonWords, Known, NameMemory, scrub};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
 use crate::quote_page::{noindex, token_expired};
+use crate::refused_page::refused;
 use crate::security::{CsrfField, CsrfForm, WebSecurity, no_store, refuse_cross_site};
 use crate::session::{csrf_token, ensure_pre_session};
 
@@ -53,23 +40,23 @@ pub const FEEDBACK_CSS_ROUTE: &str = "/static/portals/feedback.css";
 
 /// The stylesheet [`FEEDBACK_CSS_ROUTE`] serves (same origin, so the CSP allows it, SEC-013). Under
 /// forced colours the box goes back to the native control, so its check never vanishes with the
-/// fill (A11Y-007, DESIGN_SPEC section 6, D-4252, T611).
+/// fill (A11Y-007, DESIGN_SPEC section 6).
 const FEEDBACK_CSS: &str = "#feedback-share{appearance:none;width:24px;height:24px;margin:0 8px 0 0;\
 vertical-align:middle;border:2px solid #6e8077;border-radius:3px;background:#fff}\
 #feedback-share:checked{background:#1e2926;box-shadow:inset 0 0 0 4px #fff}\
 #feedback-body{display:block;width:100%;max-width:40rem;box-sizing:border-box}\
 @media (forced-colors:active){#feedback-share{appearance:auto}}\n";
 
-/// The shared form stylesheet a page with native checkboxes or radios links before the site's own
-/// (T101): Chromium reports a native box's edge as 0px and its fill as transparent, so each box is
+/// The shared form stylesheet a page with native checkboxes or radios links before the site's own:
+/// Chromium reports a native box's edge as 0px and its fill as transparent, so each box is
 /// drawn with a 2px `field-edge` edge on `surface`, `ink` when checked, and each hint and error
-/// sits on its own line (A11Y-007, A11Y-009, WEB-027, D-3700, D-3878). Served by [`feedback_routes`] so the security matrix reaches it.
+/// sits on its own line (A11Y-007, A11Y-009, WEB-027). Served by [`feedback_routes`] so the security matrix reaches it.
 pub const FORMS_CSS_ROUTE: &str = "/static/portals/forms.css";
 
 /// The stylesheet [`FORMS_CSS_ROUTE`] serves (same origin, so the CSP allows it, SEC-013). No
 /// `outline` rule, so the browser's focus outline stays visible. Under forced colours each box goes
 /// back to the native control (`appearance:auto`), so its check never vanishes with the fill
-/// (A11Y-007, DESIGN_SPEC section 6, D-4252, T611).
+/// (A11Y-007, DESIGN_SPEC section 6).
 const FORMS_CSS: &str = "input[type=checkbox],input[type=radio]{appearance:none;width:24px;\
 height:24px;margin:0 8px 0 0;vertical-align:middle;border:2px solid #6e8077;background:#fff}\
 input[type=checkbox]{border-radius:3px}input[type=radio]{border-radius:50%}\
@@ -79,10 +66,10 @@ button{min-height:24px}\
 @media (forced-colors:active){input[type=checkbox],input[type=radio]{appearance:auto}}\n";
 
 /// JOB-017, WORD-001: the share box's label, word for word, with the display name and the public
-/// domain from the brand file (D-1932, T294).
+/// domain from the brand file.
 #[must_use]
 pub fn share_label() -> String {
-    let brand = askhava_core::api::brand();
+    let brand = laftly_core::api::brand();
     format!(
         "{} may show what I wrote on {} with my first name and town",
         brand.display_name(),
@@ -192,7 +179,7 @@ pub(crate) fn check(body: &str) -> Option<Problem> {
     }
 }
 
-/// JOB-017, PRIV-008, PRIV-001 (D-5399): her `body` as it is stored: [`check`]ed as typed, then
+/// JOB-017, PRIV-008, PRIV-001: her `body` as it is stored: [`check`]ed as typed, then
 /// scrubbed with default common words, no vault name and a fresh name memory (the page holds no
 /// vault grant), then checked again for length on the scrubbed, trimmed text.
 pub(crate) fn scrubbed(body: &str) -> Result<String, Problem> {
@@ -363,7 +350,7 @@ async fn send(
                 error: Some(problem.message()),
                 ..FeedbackView::form(request, raw.clone(), csrf)
             };
-            return (StatusCode::UNPROCESSABLE_ENTITY, page_response(jar, &view)).into_response();
+            return refused(page_response(jar, &view));
         }
     };
     let Ok(mut db) = page.pool.acquire().await else {
@@ -391,18 +378,18 @@ mod tests {
     //! four reasons and logged, never the owner's, a relative's or a business's. Fake words only.
 
     use askama::Template;
-    use askhava_jobs::api::feedback::{Author, Removal, Shown, mark_author, remove, shown, store};
-    use askhava_jobs::api::{JobStatus, create, move_to};
-    use askhava_ops::api::{Actor, EXPORT_PAGE_MAX, export_audit};
     use jiff::Timestamp;
+    use laftly_jobs::api::feedback::{Author, Removal, Shown, mark_author, remove, shown, store};
+    use laftly_jobs::api::{JobStatus, create, move_to};
+    use laftly_ops::api::{Actor, EXPORT_PAGE_MAX, export_audit};
     use sqlx::PgConnection;
     use sqlx::types::Uuid;
 
     use super::{FeedbackView, Kept, MAX_CHARS, Problem, check, keep, scrubbed, share_label};
 
-    /// `text` with its English brand tokens filled from the brand file (WORD-001, D-1932).
+    /// `text` with its English brand tokens filled from the brand file (WORD-001).
     fn fill(text: &str) -> String {
-        askhava_core::api::brand()
+        laftly_core::api::brand()
             .fill(text, false)
             .expect("the brand fills")
     }
@@ -476,7 +463,7 @@ mod tests {
         assert!(html.contains("<title>Error: "));
         assert!(html.contains("role=\"alert\""));
         assert!(html.contains("<a href=\"#feedback-body\">Keep it to 2,000 characters"));
-        assert!(html.contains(">Sample words</textarea>"));
+        assert!(html.contains(">\nSample words</textarea>"));
         assert!(html.contains("value=\"yes\" checked"));
         assert!(html.contains("aria-invalid=\"true\""));
         assert_eq!(
@@ -485,7 +472,7 @@ mod tests {
         );
     }
 
-    /// PRIV-008 (D-5399): the length check runs again on the scrubbed text, since `[removed]` can
+    /// PRIV-008: the length check runs again on the scrubbed text, since `[removed]` can
     /// be longer than the number it replaced; an empty send is refused before scrubbing.
     #[test]
     fn the_length_is_checked_again_after_scrubbing() {
@@ -544,7 +531,7 @@ mod tests {
         words
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_job_10_only_ticked_feedback_is_shown_negative_like_positive(mut db: Db) {
         done_with(&mut db, "Sample: great work", true).await;
         let late = done_with(&mut db, "Sample: terrible, late", true).await;
@@ -562,7 +549,7 @@ mod tests {
         assert_eq!(early.expect("read"), None, "only after Done");
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_job_10_removal_only_for_the_four_reasons_and_logged(mut db: Db) {
         let owner = Actor::Owner(Uuid::nil());
         let reasons = [
@@ -591,7 +578,7 @@ mod tests {
         assert!(audit_actions(&mut db, private).await.is_empty());
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_job_10_owner_relative_or_business_feedback_is_never_shown(mut db: Db) {
         let owner = Actor::Owner(Uuid::nil());
         for author in [Author::Owner, Author::OwnerRelative, Author::Business] {
@@ -602,9 +589,11 @@ mod tests {
         }
         let unknown = mark_author(&mut db, Uuid::nil(), Author::Owner, owner).await;
         assert!(!unknown.unwrap());
+        let logged = audit_actions(&mut db, Uuid::nil()).await;
+        assert!(logged.is_empty(), "nothing marked, nothing logged");
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_job_10_a_repeat_send_is_thanked_but_a_job_gone_from_done_is_not(mut db: Db) {
         let done = job(&mut db, &TO_DONE).await;
         let first = keep(&mut db, done, ("Sample words", true), at(10)).await;
@@ -614,29 +603,31 @@ mod tests {
         let open = job(&mut db, &TO_DONE[..2]).await;
         let gone = keep(&mut db, open, ("Sample words", true), at(12)).await;
         assert_eq!(gone.expect("kept"), Kept::NotOpen);
-        assert!(shown(&mut db).await.unwrap().iter().all(|r| r.job == done));
+        let rows = shown(&mut db).await.unwrap();
+        let kept: Vec<_> = rows.iter().map(|r| (r.job, r.body.as_str())).collect();
+        assert_eq!(kept, [(done, "Sample words")], "the first send stands");
     }
 }
 
 #[cfg(test)]
 mod brand_tests {
-    //! Pages from the brand file (TD-WORD-37; WORD-001, WORD-002, WEB-001, SEC-025; T294, D-1932): under
+    //! Pages from the brand file (TD-WORD-37; WORD-001, WORD-002, WEB-001, SEC-025): under
     //! the embedded brand the layout's title suffix and home link, the result page's contact card, the
     //! share-box label, the sign-up notice lines, the "Why was I charged?" lead line and the emailed
     //! sign-in site are byte-identical to the literals they replaced. Fake request numbers, a fake
     //! 64-hex token and fake IDs only.
 
     use askama::Template;
-    use askhava_payments::api::{ChargeReceipt, Tier};
     use jiff::Timestamp;
+    use laftly_payments::api::{ChargeReceipt, Tier};
     use sqlx::types::Uuid;
 
     use super::{FeedbackView, share_label};
 
     /// `text` with its brand tokens filled from the brand file, in Spanish when `spanish`
-    /// (WORD-001, D-1932).
+    /// (WORD-001).
     fn fill_in(text: &str, spanish: bool) -> String {
-        askhava_core::api::brand()
+        laftly_core::api::brand()
             .fill(text, spanish)
             .expect("the brand fills")
     }
@@ -685,7 +676,7 @@ mod brand_tests {
     #[test]
     fn td_word_37_contact_card_link_is_todays() {
         let html = result_page(1042, 2, TOKEN.to_owned(), None).expect("result renders");
-        let brand = askhava_core::api::brand();
+        let brand = laftly_core::api::brand();
         let (name, legal, domain) = (
             strict(brand.display_name()),
             strict(brand.legal_name()),
@@ -752,33 +743,5 @@ mod brand_tests {
 }
 
 #[cfg(test)]
-mod token_tests {
-    //! TD-WEB-11 (WEB-027, D-3878): both served stylesheets use only DESIGN_SPEC section 2's
-    //! colours: `field-edge` borders, an `ink` fill when checked, `surface` behind.
-
-    use super::{FEEDBACK_CSS, FORMS_CSS};
-
-    /// TD-WEB-11: with the three tokens and the `#feedback-` ids taken out, no `#` is left.
-    #[test]
-    fn td_web_11_portal_stylesheets_use_only_design_tokens() {
-        for css in [FEEDBACK_CSS, FORMS_CSS] {
-            let tokens = ["#feedback-", "#6e8077", "#1e2926", "#fff"];
-            let left = tokens.iter().fold(css.to_owned(), |c, t| c.replace(t, ""));
-            assert!(!left.contains('#'), "{css}");
-        }
-    }
-
-    /// D-4252 (A11Y-007): each stylesheet keeps D-3700's drawn box and hands it back to the native
-    /// control under forced colours, after the drawn rule so it wins there.
-    #[test]
-    fn portal_stylesheets_hand_boxes_back_under_forced_colours() {
-        for css in [FEEDBACK_CSS, FORMS_CSS] {
-            let drawn = css.find("appearance:none").expect("drawn box");
-            let native = css
-                .find("@media (forced-colors:active)")
-                .expect("forced-colours block");
-            assert!(drawn < native, "{css}");
-            assert!(css[native..].contains("appearance:auto"), "{css}");
-        }
-    }
-}
+#[path = "tests/portal_css.rs"]
+mod token_tests;

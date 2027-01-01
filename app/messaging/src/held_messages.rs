@@ -1,22 +1,16 @@
-//! What `messaging` holds for one homeowner's number, read for her own portal (PRIV-021, CON-035;
-//! T307, D-3877, D-4025).
+//! Reads what `messaging` holds about one homeowner's number, for their own portal.
 //!
-//! [`texts_on`] answers whether her number is off the one suppression list, so the portal home
-//! shows the texts-off switch only while texts are on. It derives the list's blind-index digests
-//! itself, as `optout.rs`'s private `digests` does (`normalize_phone`, then
-//! `Vault::blind_index(IndexPurpose::HomeownerPhone, ..)`, one digest per key version), and the
-//! in-file round-trip test fails the build if the two ever drift. A number it cannot digest is an
-//! error, never "not listed", so the portal shows its error state, not "texts on".
-//!
-//! [`held_words`] (T561, D-3877) returns the words of the texts to her that `messaging` still
-//! holds, for her "Download my data" file (PRIV-031): only an outbox row's body is kept, and only
-//! until its send is marked (a sent, blocked, failed or expired row keeps none, TXT-020), so these
-//! are her texts not yet sent. Inbound words are not kept here (`privacy.message_body` is the
-//! owner's read). Each body has its phone numbers and emails masked (`scrub_text`, PRIV-017).
+//! [`texts_on`] says whether the number is off the suppression list. A number it can't check is an
+//! error, never "texts are on". A test in this file fails if its digests stop matching the ones in
+//! `optout.rs`.
+//! [`held_words`] returns the words of texts not sent yet, for "Download my data"; a sent text
+//! keeps none. Phone numbers and emails in them are masked.
+//! Requirements: CON-035, PRIV-017, PRIV-021, PRIV-031, TXT-020.
 
-use askhava_core::api::scrub_text;
-use askhava_privacy::api::{IndexPurpose, Vault, normalize_phone};
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
+use laftly_core::api::scrub_own_text;
+use laftly_privacy::api::{IndexPurpose, Vault, normalize_phone};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -61,10 +55,10 @@ pub async fn held_words(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     let words = rows
         .into_iter()
-        .map(|r| (r.created_at.to_jiff(), scrub_text(&r.body)));
+        .map(|r| (r.created_at.to_jiff(), scrub_own_text(&r.body)));
     Ok(words.collect())
 }
 
@@ -72,8 +66,8 @@ pub async fn held_words(
 mod tests {
     //! CON-035 (TD-PRIV-21): the reader agrees with `suppress`. Fake numbers only.
 
-    use askhava_privacy::api::Vault;
     use jiff::Timestamp;
+    use laftly_privacy::api::Vault;
     use secrecy::SecretString;
     use sqlx::PgPool;
 
@@ -83,14 +77,14 @@ mod tests {
 
     fn vault() -> Vault {
         let key = |k: &str| SecretString::from(format!("1:{k}"));
-        let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+        let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
         let (seal, index) = ("UlJS".repeat(10) + "UlI=", "YmJi".repeat(10) + "YmI=");
         Vault::new(&key(&seal), &key(&index), &url).expect("vault")
     }
 
     /// CON-035: a number `suppress` listed reads texts off, in any written shape; another reads
     /// texts on; a number that is not a US number is an error.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn the_reader_sees_what_suppress_listed(pool: PgPool) {
         let (mut db, vault) = (pool.acquire().await.expect("db"), vault());
         let now = Timestamp::from_second(1_800_000_000).expect("time");

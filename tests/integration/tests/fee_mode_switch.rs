@@ -5,13 +5,13 @@
 //! the fixtures fix the fee at each pick and pass the pick to `may_confirm`. All IDs and amounts
 //! are fake.
 
-use askhava_payments::api::{
+use jiff::Timestamp;
+use laftly_payments::api::{
     AUTHORIZATION_TEXT, AUTHORIZATION_VERSION, BusinessId, ConfirmError, Confirmed,
     FEE_MODE_ACTION, FEE_MODE_ID, FeeJob, FeeMode, FeeQuote, FeeTerms, PeriodJob, PickedFee,
     RecurringCap, Service, VisitTier, accept_authorization, fee_at_pick, fix_fee_at_pick,
     may_confirm, record_fee_at_confirm, switch_fee_mode,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -59,7 +59,7 @@ fn medium_job() -> PeriodJob {
 
 /// TD-FEE-06 (FEE-007, JOB-005): the switch writes one audit row naming the owner and the move;
 /// choosing the mode in force writes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_06_the_switch_is_logged(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let same = switch_fee_mode(&mut db, OWNER, FeeMode::Tiers).await;
@@ -93,7 +93,7 @@ async fn td_fee_06_the_switch_is_logged(pool: PgPool) {
 /// TD-FEE-06 (FEE-007, D-072, D-1415): after the switch to flat mode the business can't confirm,
 /// and no fee is recorded (a proof taken under the old terms is refused), until it accepts the
 /// new authorization version; the flat fee is then the category's set tier whatever the quote.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_06_no_confirm_without_the_new_authorization(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     sqlx::query("INSERT INTO payments.customer (business_id, stripe_customer_id) VALUES ($1, $2)")

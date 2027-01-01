@@ -5,12 +5,14 @@
 // stand-in received, from its own sent log, never from the app's tables (D-491). Every call sends
 // the per-run bearer secret; without it the router answers 404 like an absent route. The secret is
 // the `controlSecret` option, which T227's playwright.config.ts sets from the value it gave the
-// web binary as ASKHAVA_TEST_CONTROL_SECRET; requests go to the config's `baseURL`. Specs import
+// web binary as LAFTLY_TEST_CONTROL_SECRET; requests go to the config's `baseURL`. Specs import
 // `test` and `expect` from here instead of from @playwright/test. `sentEmails` alone goes to the
 // Python stand-in's own origin (STAND_IN_ORIGIN, its /_stand_in/resend/emails route) and sends no
 // bearer secret; so do `setFaults` and `clearFaults` (its /_stand_in/faults route, D-3940), and the
-// fixture clears every fault when each test ends, so each test starts and ends with none. Fake data only.
+// fixture clears every fault when each test ends, so each test starts and ends with none. Each spec file
+// that uses these fixtures starts with its own hour of code sends (`freshCodeHour`, D-7640). Fake data only.
 import { test as base, expect, type APIRequestContext } from "@playwright/test";
+import { psql } from "./keyed";
 
 /** One text the Twilio stand-in accepted, as its Messages list returns it. */
 export interface SentText {
@@ -95,7 +97,7 @@ export interface ControlOptions {
 
 async function readJson<T>(reply: Awaited<ReturnType<APIRequestContext["get"]>>, what: string): Promise<T> {
   if (!reply.ok()) {
-    throw new Error(`test-control ${what} answered ${String(reply.status())}; is the web binary built with --features askhava-core/test-control and given the same secret?`);
+    throw new Error(`test-control ${what} answered ${String(reply.status())}; is the web binary built with --features laftly-core/test-control and given the same secret?`);
   }
   return (await reply.json()) as T;
 }
@@ -118,7 +120,8 @@ function makeControl(request: APIRequestContext, secret: string): Control {
       if (!Number.isInteger(seconds) || seconds < 0) {
         throw new Error("advanceClock takes a whole, non-negative number of seconds");
       }
-      const reply = await request.post("/__test/clock/advance", { headers, data: { seconds } });
+      // The advance waits for running handlers, at most their two-minute timeout, then answers 503.
+      const reply = await request.post("/__test/clock/advance", { headers, data: { seconds }, timeout: 130_000 });
       return (await readJson<Now>(reply, "clock advance")).now;
     },
     async sentTexts(filter: SentFilter = {}) {
@@ -148,12 +151,31 @@ function makeControl(request: APIRequestContext, secret: string): Control {
   };
 }
 
-/** Playwright's `test` with the `control` fixture and the `controlSecret` option. */
-export const test = base.extend<ControlFixtures, ControlOptions>({
+/** The spec file whose hour of code sends this Playwright worker last started. */
+let countedFor = "";
+/**
+ * SEC-014, D-7640: starts `file`'s own hour of code sends. Every spec comes from one loopback address, which may ask for 10
+ * codes an hour (`CODE_SENDS_PER_IP`), and the whole `main` project asks for more, so without this the later files in the
+ * order are refused. Clears that one counter once a file, as D-5998 did for one test: a file that asks for more than 10 is
+ * still refused, and every other limit still counts for the whole run. D-7665: the final Picks' own counter
+ * (`PICK_CHOICES_PER_IP`, 20 an hour) is cleared with it, for the same reason.
+ */
+function freshCodeHour(file: string): void {
+  if (file === countedFor) return;
+  psql("DELETE FROM core.rate_limit WHERE bucket IN ('portals.code_sends_per_ip:ip:127.0.0.1', 'portals.pick_choices_per_ip:ip:127.0.0.1')");
+  countedFor = file;
+}
+
+/** Playwright's `test` with the `control` fixture, the `controlSecret` option and each file's own hour of code sends. */
+export const test = base.extend<ControlFixtures & { codeHour: undefined }, ControlOptions>({
+  codeHour: [async ({}, use, info) => {
+    freshCodeHour(info.file);
+    await use(undefined);
+  }, { auto: true }],
   controlSecret: ["", { option: true, scope: "worker" }],
   control: async ({ request, controlSecret }, use) => {
     if (controlSecret.length < 32) {
-      throw new Error("set controlSecret in the Playwright config to the run's ASKHAVA_TEST_CONTROL_SECRET");
+      throw new Error("set controlSecret in the Playwright config to the run's LAFTLY_TEST_CONTROL_SECRET");
     }
     const control = makeControl(request, controlSecret);
     await control.clearFaults();

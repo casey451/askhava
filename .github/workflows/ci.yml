@@ -43,31 +43,32 @@ jobs:
   checks:
     name: "Checks"
     runs-on: ubuntu-24.04
-    # 60, not 40: a change to tests/mutation/mutants.toml or its script runs every named mutant (D-1285), after a cold build when the change reaches a base crate (D-5519).
-    timeout-minutes: 60
+    # D-7713: changes to the mutation runner or list run every named mutant after the Rust tests.
+    # Three runs reached 90 minutes before the mutation suite finished.
+    timeout-minutes: 120
     # Postgres for the Rust integration tests (D-453), pinned by digest (SEC-021, SEC-045). Dependabot's
     # docker ecosystem opens a PR when the digest moves (.github/dependabot.yml, D-492).
     services:
       postgres:
         image: postgres:16@sha256:1beaa3084eee2676f20a9cd9928f0bf2c5bf674f8e49f81017912183d377c61c
         env:
-          POSTGRES_USER: askhava_ci
+          POSTGRES_USER: laftly_ci
           POSTGRES_HOST_AUTH_METHOD: trust
-          POSTGRES_DB: askhava_ci
+          POSTGRES_DB: laftly_ci
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U askhava_ci"
+          --health-cmd "pg_isready -U laftly_ci"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: postgres://askhava_ci@localhost:5432/askhava_ci
+      DATABASE_URL: postgres://laftly_ci@localhost:5432/laftly_ci
       SQLX_OFFLINE: "true"
       GITLEAKS_VERSION: "8.28.0"
       GITLEAKS_SHA256: "a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb"
       # The module hash sum.golang.org records for that version, for the Go proxy fallback (D-1986).
       GITLEAKS_MOD_H1: "h1:XXeibrt4XbdrYm3FnzXR3uUPs9HbgGduroICjBl6PMw="
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 200
@@ -85,15 +86,15 @@ jobs:
           test "$(find sources -type f | wc -l)" -eq "$(wc -l < kit/sources.sha256)"
           echo "sources/ matches kit/sources.sha256"
 
-      - name: Database roles the migrations grant to (askhava_app, askhava_migrator; D-092, D-491)
+      - name: Database roles the migrations grant to (laftly_app, laftly_migrator; D-092, D-491)
         run: |
-          # askhava_ci is the service's superuser and runs the migrations here; the two application roles
-          # exist so GRANTs resolve, and askhava_ci is a member of both so tests can SET ROLE (T012 owns the
+          # laftly_ci is the service's superuser and runs the migrations here; the two application roles
+          # exist so GRANTs resolve, and laftly_ci is a member of both so tests can SET ROLE (T012 owns the
           # Railway bootstrap, scripts/bootstrap_roles.sql, which creates the same roles with LOGIN).
-          for role in askhava_app askhava_migrator; do
+          for role in laftly_app laftly_migrator; do
             psql "$DATABASE_URL" -qtc "SELECT 1 FROM pg_roles WHERE rolname = '${role}'" | grep -q 1 \
               || psql "$DATABASE_URL" -qc "CREATE ROLE ${role} NOLOGIN"
-            psql "$DATABASE_URL" -qc "GRANT ${role} TO askhava_ci" >/dev/null
+            psql "$DATABASE_URL" -qc "GRANT ${role} TO laftly_ci" >/dev/null
           done
 
       - name: Secret scan (gitleaks, working tree)
@@ -134,6 +135,55 @@ jobs:
           # --verbose prints each finding's rule, file and line; --redact still hides the value (D-582).
           "$RUNNER_TEMP/gitleaks/gitleaks" dir . --no-banner --redact --verbose --exit-code 1
 
+      # The next three steps come before every step that runs a script of this repository (D-7654): a module planted in
+      # scripts/ is imported by any Python step without -I and could rewrite the proof script before it answers.
+      - name: Fetch main (read-only, every ref; the delete guard, the merge base and the mutants need it, D-4281)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The checkout keeps no credentials; fetch main with the job token (read-only), masked in logs.
+          git fetch --no-tags --depth=200 "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" main:refs/remotes/origin/main
+
+      - name: A check that exists on main cannot be skipped by deleting its inputs (D-479)
+        run: |
+          # Fails closed: without main to compare with, a deleted input could not be seen.
+          git rev-parse --verify --quiet "origin/main^{commit}" >/dev/null || { echo "origin/main cannot be read"; exit 1; }
+          for f in Cargo.toml Cargo.lock package-lock.json rust-toolchain.toml deny.toml tests/coverage_floor.json tests/mutation/mutants.toml; do
+            if git cat-file -e "origin/main:$f" 2>/dev/null; then
+              test -f "$f" || { echo "$f exists on main but not here: a required check would be skipped"; exit 1; }
+            fi
+          done
+
+      - name: What this change touches (compile only when code changed, D-489)
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The nightly (called with the caller's event name, schedule or workflow_dispatch) and every run on main
+          # compile everything. A branch run compiles the Rust
+          # workspace and the npm tree only when the diff against main touches them; the skip guard above has
+          # already failed the run if a compiled input was deleted, so a docs-only change cannot hide one.
+          if [ "$EVENT_NAME" = "schedule" ] || [ "$EVENT_NAME" = "workflow_dispatch" ] || [ "$GITHUB_REF_NAME" = "main" ]; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"; echo "npm=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # Fail closed (D-5554): a failed merge-base or diff sets both flags, never reads as "nothing changed".
+          rust=false; npm=false
+          if ! base="$(git merge-base origin/main HEAD)"; then rust=true; npm=true; fi
+          if ! git diff --no-renames --name-only "$base" HEAD > "$RUNNER_TEMP/changed-files.txt"; then rust=true; npm=true; fi
+          < "$RUNNER_TEMP/changed-files.txt" grep -Eq '^(app/|tests/task_kinds_deferred\.json|tests/(integration|security|recovery|fixtures|mutation)/|scripts/run_named_mutants\.py|migrations/|docs/legal/|docs/catalog/|docs/architecture\.md|docs/copy/mail-app-steps\.md|schemas/|scripts/pii_scan\.py|scripts/bootstrap_roles\.sql|stand_ins/|kit/layers\.json|kit/allowed_crates\.txt|Cargo\.(toml|lock)|rust-toolchain\.toml|clippy\.toml|deny\.toml|\.sqlx/|\.github/workflows/ci\.yml)' && rust=true
+          < "$RUNNER_TEMP/changed-files.txt" grep -Eq '^(package(-lock)?\.json|tsconfig|eslint\.config|tests/(e2e|a11y)/|app/[^/]+/static/.*\.ts$|scripts/npm_audit\.py|\.github/workflows/ci\.yml)' && npm=true
+          # Proven-parent pass (D-4281): a flag set true may go back to false only on an exact proven= line.
+          proven() {
+            line="$(python3 -I scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"
+            echo "$1 $2: $line"
+            [[ "$line" =~ ^proven=[0-9a-f]{40}$ ]]
+          }
+          if [ "$rust" = true ] && proven "Checks" rust; then rust=false; fi
+          if [ "$npm" = true ] && proven "Checks" npm; then npm=false; fi
+          echo "rust=$rust" >> "$GITHUB_OUTPUT"; echo "npm=$npm" >> "$GITHUB_OUTPUT"
+          echo "rust=$rust npm=$npm"
+
       - name: PII scan
         run: |
           python3 scripts/pii_scan.py
@@ -141,13 +191,6 @@ jobs:
       - name: No git conflict markers in tracked files (D-3307)
         run: |
           python3 scripts/check_conflict_markers.py
-
-      - name: Fetch main (read-only, every ref; the delete guard, the merge base and the mutants need it, D-4281)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # The checkout keeps no credentials; fetch main with the job token (read-only), masked in logs.
-          git fetch --no-tags --depth=200 "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" main:refs/remotes/origin/main
 
       - name: Commit-range scan check (planted two-commit secret)
         run: |
@@ -189,7 +232,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           # T499: the base (merge base, or HEAD^1 on main), the skip and any deepen fetch are decided in the script.
-          python3 scripts/check_doc_compaction.py --ci
+          python3 -I scripts/check_doc_compaction.py --ci
 
       # Skipped only on the merge train's throwaway refs (D-4281, T640): X carries two tasks' changes under no task
       # branch, so the change rules would fail it; both heads meet these rules on their own task branches.
@@ -198,56 +241,16 @@ jobs:
         env:
           HEAD_BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
-          python3 scripts/check_plan_lock.py
+          python3 -I scripts/check_plan_lock.py
           python3 scripts/check_pr_change.py --base origin/main --branch "$HEAD_BRANCH"
 
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
       - name: PyYAML for the checks below (check_include_paths.py; pytest runs in the Python job, D-2782)
         run: |
           python3 -m pip install --quiet PyYAML==6.0.1
-
-      - name: A check that exists on main cannot be skipped by deleting its inputs (D-479)
-        run: |
-          # Fails closed: without main to compare with, a deleted input could not be seen.
-          git rev-parse --verify --quiet "origin/main^{commit}" >/dev/null || { echo "origin/main cannot be read"; exit 1; }
-          for f in Cargo.toml Cargo.lock package-lock.json rust-toolchain.toml deny.toml tests/coverage_floor.json tests/mutation/mutants.toml; do
-            if git cat-file -e "origin/main:$f" 2>/dev/null; then
-              test -f "$f" || { echo "$f exists on main but not here: a required check would be skipped"; exit 1; }
-            fi
-          done
-
-      - name: What this change touches (compile only when code changed, D-489)
-        id: changes
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # The nightly (called with the caller's event name, schedule or workflow_dispatch) and every run on main
-          # compile everything. A branch run compiles the Rust
-          # workspace and the npm tree only when the diff against main touches them; the skip guard above has
-          # already failed the run if a compiled input was deleted, so a docs-only change cannot hide one.
-          if [ "$EVENT_NAME" = "schedule" ] || [ "$EVENT_NAME" = "workflow_dispatch" ] || [ "$GITHUB_REF_NAME" = "main" ]; then
-            echo "rust=true" >> "$GITHUB_OUTPUT"; echo "npm=true" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          # Fail closed (D-5554): a failed merge-base or diff sets both flags, never reads as "nothing changed".
-          rust=false; npm=false
-          if ! base="$(git merge-base origin/main HEAD)"; then rust=true; npm=true; fi
-          if ! git diff --no-renames --name-only "$base" HEAD > "$RUNNER_TEMP/changed-files.txt"; then rust=true; npm=true; fi
-          < "$RUNNER_TEMP/changed-files.txt" grep -Eq '^(app/|tests/(integration|security|recovery|fixtures|mutation)/|scripts/run_named_mutants\.py|migrations/|docs/legal/|docs/catalog/|docs/architecture\.md|docs/copy/mail-app-steps\.md|schemas/|scripts/pii_scan\.py|scripts/bootstrap_roles\.sql|stand_ins/|kit/layers\.json|kit/allowed_crates\.txt|Cargo\.(toml|lock)|rust-toolchain\.toml|clippy\.toml|deny\.toml|\.sqlx/|\.github/workflows/ci\.yml)' && rust=true
-          < "$RUNNER_TEMP/changed-files.txt" grep -Eq '^(package(-lock)?\.json|tsconfig|eslint\.config|tests/(e2e|a11y)/|app/[^/]+/static/.*\.ts$|scripts/npm_audit\.py|\.github/workflows/ci\.yml)' && npm=true
-          # Proven-parent pass (D-4281): a flag set true may go back to false only on an exact proven= line.
-          proven() {
-            line="$(python3 scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"
-            echo "$1 $2: $line"
-            [[ "$line" =~ ^proven=[0-9a-f]{40}$ ]]
-          }
-          if [ "$rust" = true ] && proven "Checks" rust; then rust=false; fi
-          if [ "$npm" = true ] && proven "Checks" npm; then npm=false; fi
-          echo "rust=$rust" >> "$GITHUB_OUTPUT"; echo "npm=$npm" >> "$GITHUB_OUTPUT"
-          echo "rust=$rust npm=$npm"
 
       - name: Rust source rules (no allow without reason, no wildcard status arms, no TODO or dbg)
         run: |
@@ -256,6 +259,10 @@ jobs:
       - name: Approved crates only (kit/allowed_crates.txt, D-479)
         run: |
           python3 scripts/check_crates.py
+
+      - name: No code file grows past its limit (D-7613)
+        run: |
+          python3 scripts/check_file_size.py
 
       - name: Every compiled-in file makes the Rust rules fire (include_str! and CARGO_MANIFEST_DIR paths, D-1867)
         run: |
@@ -333,7 +340,7 @@ jobs:
         id: sqlx-cli-cache
         if: steps.changes.outputs.rust == 'true' && hashFiles('migrations/*.sql') != ''
         # Restored on every run; saved by the step after the install, on main only (D-2782).
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cargo/sqlx-cli
           key: sqlx-cli-0.9.0-${{ runner.os }}-ubuntu-24.04-${{ hashFiles('rust-toolchain.toml') }}
@@ -345,7 +352,7 @@ jobs:
 
       - name: Save sqlx-cli to the cache (main only, D-2782)
         if: github.ref == 'refs/heads/main' && steps.sqlx-cli-cache.outputs.cache-hit != 'true' && steps.changes.outputs.rust == 'true' && hashFiles('migrations/*.sql') != ''
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cargo/sqlx-cli
           key: ${{ steps.sqlx-cli-cache.outputs.cache-primary-key }}
@@ -367,7 +374,7 @@ jobs:
           if [ -f Cargo.toml ]; then
             # The binaries' own dependency graph builds with the lockfile (D-481, D-488).
             echo "CI_BUILD_SERVER_START $(date -u +%FT%TZ)"
-            time cargo build -p askhava-server --locked
+            time cargo build -p laftly-server --locked
             echo "CI_TEST_COMPILE_START $(date -u +%FT%TZ)"
             time cargo test --workspace --locked --no-run --timings
             echo "CI_TEST_EXEC_START $(date -u +%FT%TZ)"
@@ -398,6 +405,11 @@ jobs:
             echo "cargo-audit and cargo-deny skipped: no Cargo.lock yet"
           fi
 
+      - name: Third-party notices match Cargo.lock (THIRD_PARTY_NOTICES.md)
+        if: steps.changes.outputs.rust == 'true'
+        run: |
+          python3 scripts/third_party_notices.py --check
+
       - name: TypeScript checks and npm audit
         if: steps.changes.outputs.npm == 'true'
         run: |
@@ -417,24 +429,25 @@ jobs:
     # 225 s, all in sequence. The same commands as before; the test command is Checks' with the filters.
     name: "Lint and slow tests"
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    # 60, not 40 (D-7590): green runs take up to 39 minutes.
+    timeout-minutes: 60
     services:
       postgres:
         image: postgres:16@sha256:1beaa3084eee2676f20a9cd9928f0bf2c5bf674f8e49f81017912183d377c61c
         env:
-          POSTGRES_USER: askhava_ci
+          POSTGRES_USER: laftly_ci
           POSTGRES_HOST_AUTH_METHOD: trust
-          POSTGRES_DB: askhava_ci
+          POSTGRES_DB: laftly_ci
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U askhava_ci"
+          --health-cmd "pg_isready -U laftly_ci"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: postgres://askhava_ci@localhost:5432/askhava_ci
+      DATABASE_URL: postgres://laftly_ci@localhost:5432/laftly_ci
       SQLX_OFFLINE: "true"
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 200
@@ -460,23 +473,23 @@ jobs:
           fi
           if ! base="$(git merge-base origin/main HEAD)"; then rust=true; fi
           if ! git diff --no-renames --name-only "$base" HEAD > "$RUNNER_TEMP/changed-files.txt"; then rust=true; fi
-          < "$RUNNER_TEMP/changed-files.txt" grep -Eq '^(app/|tests/(integration|security|recovery|fixtures|mutation)/|scripts/run_named_mutants\.py|migrations/|docs/legal/|docs/catalog/|docs/architecture\.md|docs/copy/mail-app-steps\.md|schemas/|scripts/pii_scan\.py|scripts/bootstrap_roles\.sql|stand_ins/|kit/layers\.json|kit/allowed_crates\.txt|Cargo\.(toml|lock)|rust-toolchain\.toml|clippy\.toml|deny\.toml|\.sqlx/|\.github/workflows/ci\.yml)' && rust=true
+          < "$RUNNER_TEMP/changed-files.txt" grep -Eq '^(app/|tests/task_kinds_deferred\.json|tests/(integration|security|recovery|fixtures|mutation)/|scripts/run_named_mutants\.py|migrations/|docs/legal/|docs/catalog/|docs/architecture\.md|docs/copy/mail-app-steps\.md|schemas/|scripts/pii_scan\.py|scripts/bootstrap_roles\.sql|stand_ins/|kit/layers\.json|kit/allowed_crates\.txt|Cargo\.(toml|lock)|rust-toolchain\.toml|clippy\.toml|deny\.toml|\.sqlx/|\.github/workflows/ci\.yml)' && rust=true
           # Proven-parent pass (D-4281): a flag set true may go back to false only on an exact proven= line.
           proven() {
-            line="$(python3 scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"
+            line="$(python3 -I scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"
             echo "$1 $2: $line"
             [[ "$line" =~ ^proven=[0-9a-f]{40}$ ]]
           }
           if [ "$rust" = true ] && proven "Lint and slow tests" rust; then rust=false; fi
           echo "rust=$rust" >> "$GITHUB_OUTPUT"; echo "rust=$rust"
 
-      - name: Database roles the migrations grant to (askhava_app, askhava_migrator; D-092, D-491)
+      - name: Database roles the migrations grant to (laftly_app, laftly_migrator; D-092, D-491)
         if: steps.changes.outputs.rust == 'true'
         run: |
-          for role in askhava_app askhava_migrator; do
+          for role in laftly_app laftly_migrator; do
             psql "$DATABASE_URL" -qtc "SELECT 1 FROM pg_roles WHERE rolname = '${role}'" | grep -q 1 \
               || psql "$DATABASE_URL" -qc "CREATE ROLE ${role} NOLOGIN"
-            psql "$DATABASE_URL" -qc "GRANT ${role} TO askhava_ci" >/dev/null
+            psql "$DATABASE_URL" -qc "GRANT ${role} TO laftly_ci" >/dev/null
           done
 
       - name: Rust toolchain (the pinned release from rust-toolchain.toml)
@@ -524,7 +537,7 @@ jobs:
       - name: sqlx-cli (restored from the cache Checks saves on main, D-693, D-2782)
         id: sqlx-cli-cache
         if: steps.changes.outputs.rust == 'true' && hashFiles('migrations/*.sql') != ''
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cargo/sqlx-cli
           key: sqlx-cli-0.9.0-${{ runner.os }}-ubuntu-24.04-${{ hashFiles('rust-toolchain.toml') }}
@@ -560,7 +573,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 200
@@ -571,7 +584,7 @@ jobs:
         run: |
           git fetch --no-tags --depth=200 "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" main:refs/remotes/origin/main
 
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -594,21 +607,22 @@ jobs:
     name: "Coverage"
     runs-on: ubuntu-24.04
     # 60, not 40: D-4969 raised 25 to 40 and run 46691473251 still hit 40 under runner contention (D-6322, D-6327).
-    timeout-minutes: 60
+    # 90, not 60 (D-7604): green runs take 52 to 58 minutes, and one was cancelled at 60 with no test failed.
+    timeout-minutes: 90
     services:
       postgres:
         image: postgres:16@sha256:1beaa3084eee2676f20a9cd9928f0bf2c5bf674f8e49f81017912183d377c61c
         env:
-          POSTGRES_USER: askhava_ci
+          POSTGRES_USER: laftly_ci
           POSTGRES_HOST_AUTH_METHOD: trust
-          POSTGRES_DB: askhava_ci
+          POSTGRES_DB: laftly_ci
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U askhava_ci"
+          --health-cmd "pg_isready -U laftly_ci"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: postgres://askhava_ci@localhost:5432/askhava_ci
+      DATABASE_URL: postgres://laftly_ci@localhost:5432/laftly_ci
       SQLX_OFFLINE: "true"
       # Branch mode needs a nightly. It is used to measure only, pinned by date; builds and tests use the
       # stable release in rust-toolchain.toml (D-453, D-694). Moving the date is a decision.
@@ -617,7 +631,7 @@ jobs:
       LLVM_COV_URL: https://github.com/taiki-e/cargo-llvm-cov/releases/download/v0.9.1/cargo-llvm-cov-x86_64-unknown-linux-musl.tar.gz
       LLVM_COV_SHA256: 3fca950394a3c49457657c158b1619cec8dfd2647ae5b48746734c0ab969a522
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 200
@@ -643,23 +657,23 @@ jobs:
           fi
           if ! base="$(git merge-base origin/main HEAD)"; then rust=true; fi
           if ! git diff --no-renames --name-only "$base" HEAD > "$RUNNER_TEMP/changed-files.txt"; then rust=true; fi
-          < "$RUNNER_TEMP/changed-files.txt" grep -Eq '^(app/|tests/(integration|security|recovery|fixtures|coverage_floor\.json)|scripts/coverage_floor\.py|migrations/|docs/legal/|docs/catalog/|docs/architecture\.md|docs/copy/mail-app-steps\.md|schemas/|scripts/pii_scan\.py|scripts/bootstrap_roles\.sql|stand_ins/|kit/layers\.json|kit/allowed_crates\.txt|Cargo\.(toml|lock)|rust-toolchain\.toml|clippy\.toml|deny\.toml|\.sqlx/|\.github/workflows/ci\.yml)' && rust=true
+          < "$RUNNER_TEMP/changed-files.txt" grep -Eq '^(app/|tests/task_kinds_deferred\.json|tests/(integration|security|recovery|fixtures|coverage_floor\.json)|scripts/coverage_floor\.py|migrations/|docs/legal/|docs/catalog/|docs/architecture\.md|docs/copy/mail-app-steps\.md|schemas/|scripts/pii_scan\.py|scripts/bootstrap_roles\.sql|stand_ins/|kit/layers\.json|kit/allowed_crates\.txt|Cargo\.(toml|lock)|rust-toolchain\.toml|clippy\.toml|deny\.toml|\.sqlx/|\.github/workflows/ci\.yml)' && rust=true
           # Proven-parent pass (D-4281): a flag set true may go back to false only on an exact proven= line.
           proven() {
-            line="$(python3 scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"
+            line="$(python3 -I scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"
             echo "$1 $2: $line"
             [[ "$line" =~ ^proven=[0-9a-f]{40}$ ]]
           }
           if [ "$rust" = true ] && proven "Coverage" rust; then rust=false; fi
           echo "rust=$rust" >> "$GITHUB_OUTPUT"
 
-      - name: Database roles the migrations grant to (askhava_app, askhava_migrator; D-092, D-491)
+      - name: Database roles the migrations grant to (laftly_app, laftly_migrator; D-092, D-491)
         if: steps.changes.outputs.rust == 'true'
         run: |
-          for role in askhava_app askhava_migrator; do
+          for role in laftly_app laftly_migrator; do
             psql "$DATABASE_URL" -qtc "SELECT 1 FROM pg_roles WHERE rolname = '${role}'" | grep -q 1 \
               || psql "$DATABASE_URL" -qc "CREATE ROLE ${role} NOLOGIN"
-            psql "$DATABASE_URL" -qc "GRANT ${role} TO askhava_ci" >/dev/null
+            psql "$DATABASE_URL" -qc "GRANT ${role} TO laftly_ci" >/dev/null
           done
 
       - name: Rust toolchain (the pinned release from rust-toolchain.toml, selected before the cache key is made)
@@ -728,7 +742,7 @@ jobs:
         run: |
           # The two trybuild drivers are left out: their .stderr files are tied to the stable rustc (D-488).
           time cargo "+$NIGHTLY" llvm-cov --workspace --locked --branch --json --summary-only \
-            --exclude askhava-security --exclude askhava-recovery-tests \
+            --exclude laftly-security --exclude laftly-recovery-tests \
             --ignore-filename-regex '(/tests/|/bin/)' --output-path "$RUNNER_TEMP/coverage.json"
 
       - name: Compare with tests/coverage_floor.json and refuse a lowered floor (D-694)
@@ -743,7 +757,7 @@ jobs:
   e2e:
     # The journeys of docs/test-design.md section 5 (BUILD_BRIEF.md:476, T173, D-481). Playwright's
     # globalSetup (tests/e2e/webserver.ts, T227) builds `server` and `worker` with
-    # askhava-core/test-control (a no-op after the build step below), runs `server migrate`, starts
+    # laftly-core/test-control (a no-op after the build step below), runs `server migrate`, starts
     # stand_ins/server.py on 127.0.0.1:4010 and both binaries. The stand-in server is a Python process,
     # not an image, so globalSetup starts it rather than `services:`; Postgres and stripe-mock are
     # services, each pinned by digest (SEC-021, SEC-045). Any failed assertion fails this job and so Ci.
@@ -755,23 +769,23 @@ jobs:
       postgres:
         image: postgres:16@sha256:1beaa3084eee2676f20a9cd9928f0bf2c5bf674f8e49f81017912183d377c61c
         env:
-          POSTGRES_USER: askhava_ci
+          POSTGRES_USER: laftly_ci
           POSTGRES_HOST_AUTH_METHOD: trust
-          POSTGRES_DB: askhava_ci
+          POSTGRES_DB: laftly_ci
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U askhava_ci"
+          --health-cmd "pg_isready -U laftly_ci"
           --health-interval 5s --health-timeout 5s --health-retries 10
       stripe-mock:
         image: stripe/stripe-mock:v0.206.0@sha256:aeb96b83e87a893d2ac005e363ac01ffa6e59a5ad85b49c155dfc9129de02e78
         ports:
           - 12111:12111
     env:
-      DATABASE_URL: postgres://askhava_ci@localhost:5432/askhava_ci
+      DATABASE_URL: postgres://laftly_ci@localhost:5432/laftly_ci
       SQLX_OFFLINE: "true"
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 200
@@ -797,23 +811,23 @@ jobs:
           fi
           if ! base="$(git merge-base origin/main HEAD)"; then run=true; fi
           if ! git diff --no-renames --name-only "$base" HEAD > "$RUNNER_TEMP/changed-files.txt"; then run=true; fi
-          < "$RUNNER_TEMP/changed-files.txt" grep -Eq '^(app/|migrations/|docs/legal/|docs/catalog/|docs/architecture\.md|docs/copy/mail-app-steps\.md|schemas/|stand_ins/|tests/(e2e|a11y|perf)/|tests/security/(Cargo\.toml|tests/(perf_db_route|control_router_absent)\.rs)|perf/|package(-lock)?\.json|tsconfig|Cargo\.(toml|lock)|rust-toolchain\.toml|\.sqlx/|\.github/workflows/(ci|a11y)\.yml)' && run=true
+          < "$RUNNER_TEMP/changed-files.txt" grep -Eq '^(app/|migrations/|docs/legal/|docs/catalog/|docs/architecture\.md|docs/copy/mail-app-steps\.md|schemas/|stand_ins/|scripts/e2e_late\.sh|tests/(e2e|a11y|perf)/|tests/security/(Cargo\.toml|tests/(perf_db_route|control_router_absent)\.rs)|perf/|package(-lock)?\.json|tsconfig|Cargo\.(toml|lock)|rust-toolchain\.toml|\.sqlx/|\.github/workflows/(ci|a11y)\.yml)' && run=true
           # Proven-parent pass (D-4281): a flag set true may go back to false only on an exact proven= line.
           proven() {
-            line="$(python3 scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"
+            line="$(python3 -I scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"
             echo "$1 $2: $line"
             [[ "$line" =~ ^proven=[0-9a-f]{40}$ ]]
           }
           if [ "$run" = true ] && proven "E2e" run; then run=false; fi
           echo "run=$run" >> "$GITHUB_OUTPUT"; echo "run=$run"
 
-      - name: Database roles the migrations grant to (askhava_app, askhava_migrator; D-092, D-491)
+      - name: Database roles the migrations grant to (laftly_app, laftly_migrator; D-092, D-491)
         if: steps.changes.outputs.run == 'true'
         run: |
-          for role in askhava_app askhava_migrator; do
+          for role in laftly_app laftly_migrator; do
             psql "$DATABASE_URL" -qtc "SELECT 1 FROM pg_roles WHERE rolname = '${role}'" | grep -q 1 \
               || psql "$DATABASE_URL" -qc "CREATE ROLE ${role} NOLOGIN"
-            psql "$DATABASE_URL" -qc "GRANT ${role} TO askhava_ci" >/dev/null
+            psql "$DATABASE_URL" -qc "GRANT ${role} TO laftly_ci" >/dev/null
           done
 
       - name: Rust toolchain (the pinned release from rust-toolchain.toml)
@@ -831,12 +845,12 @@ jobs:
       - name: Build server and worker with test-control (never the release build, SEC-035)
         if: steps.changes.outputs.run == 'true'
         run: |
-          cargo build -p askhava-server --bins --locked --features askhava-core/test-control
+          cargo build -p laftly-server --bins --locked --features laftly-core/test-control
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.changes.outputs.run == 'true'
         with:
-          node-version: "22"
+          node-version: "26"
           cache: npm
 
       - name: npm ci and the browser scripts (npm run build writes the .js beside each .ts)
@@ -850,7 +864,7 @@ jobs:
         if: steps.changes.outputs.run == 'true'
         # Restored on every run; saved by the step after the install, on main only (D-3143, as D-2782 did for the
         # Rust caches): a branch's entry is readable by that branch alone.
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-ubuntu-24.04-${{ hashFiles('package-lock.json') }}
@@ -865,7 +879,7 @@ jobs:
           # install-deps is tried three times, and if the mirrors stay down the step goes on with the runner
           # image's own libraries, but only once Chromium is proven to launch and render a page below.
           printf '%s\n' 'Acquire::Retries "2";' 'Acquire::http::Timeout "20";' 'Acquire::https::Timeout "20";' \
-            'DPkg::Lock::Timeout "120";' | sudo tee /etc/apt/apt.conf.d/99-askhava-bounded >/dev/null
+            'DPkg::Lock::Timeout "120";' | sudo tee /etc/apt/apt.conf.d/99-laftly-bounded >/dev/null
           if [ "$CACHE_HIT" != "true" ]; then
             npx playwright install chromium
           fi
@@ -886,7 +900,7 @@ jobs:
             (async () => {
               const browser = await chromium.launch();
               const page = await browser.newPage();
-              await page.setContent('<p>Ask Hava</p>');
+              await page.setContent('<p>Laftly</p>');
               await browser.close();
             })().catch((err) => { console.error(err); process.exit(1); });
           "
@@ -896,7 +910,7 @@ jobs:
 
       - name: Save the Playwright browsers to the cache (main only, D-3143)
         if: github.ref == 'refs/heads/main' && steps.browsers.outputs.cache-hit != 'true' && steps.changes.outputs.run == 'true'
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: ${{ steps.browsers.outputs.cache-primary-key }}
@@ -918,7 +932,7 @@ jobs:
         if: steps.changes.outputs.run == 'true'
         timeout-minutes: 10
         run: |
-          cargo test -p askhava-security --locked --test perf_db_route --test control_router_absent --features askhava-core/test-control
+          cargo test -p laftly-security --locked --test perf_db_route --test control_router_absent --features laftly-core/test-control
 
       - name: Performance report (lab figures; warns only, never fails Ci, D-3292)
         if: steps.changes.outputs.run == 'true'

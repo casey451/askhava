@@ -1,15 +1,16 @@
-//! Reads and checks `docs/catalog/question_bank.yaml`, each category's versioned intake question set
-//! (LIC-040, TD-LIC-24).
+//! Reads `docs/catalog/question_bank.yaml`, the questions asked for each trade, and checks it.
 //!
-//! The file is compiled in. Parsing is pure and refuses the same malformed sets that
-//! `scripts/check_catalog.py` rejects: a set outside 3 to 8 questions, a question missing either
-//! language, unequal English and Spanish option lists, a free-text card field, a size band without one
-//! `band_floor` per option, a repeated question id, a condition on a question that does not come
-//! earlier or names an answer number beyond the options (plus the extra "Not sure" answer), more than 3
-//! photo asks, photos without a `kb_trade`, and a set whose id covers a warranty or guarantee
-//! (LIC-042). The `kb_trade` file and photo-id checks stay in the script, which can read the trade files.
+//! It refuses what `scripts/check_catalog.py` refuses: a set outside 3 to 8 questions, a missing
+//! language, option lists of different lengths, a condition on a later question, more than 3
+//! photos, or anything that covers a warranty. Only the script checks the photo IDs against the
+//! trade files. The file is compiled in, parsed once and shared by every reader.
+//! Test design: TD-LIC-24.
+//! Requirements: LIC-040, LIC-042.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::LazyLock;
+#[cfg(test)]
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde::Deserialize;
 
@@ -18,6 +19,16 @@ use crate::models::{Catalog, CatalogError};
 
 /// The reviewed question bank, compiled in.
 const EMBEDDED: &str = include_str!("../../../docs/catalog/question_bank.yaml");
+
+/// How many times `api::question_bank` parsed the compiled-in catalog and bank.
+#[cfg(test)]
+pub(crate) static EMBEDDED_PARSE_COUNT: AtomicUsize = AtomicUsize::new(0);
+
+/// Record one compiled-in parse of the catalog and question bank.
+#[cfg(test)]
+pub(crate) fn note_embedded_parse() {
+    EMBEDDED_PARSE_COUNT.fetch_add(1, Ordering::SeqCst);
+}
 
 /// The fewest and most questions a set may hold (LIC-040).
 const QUESTIONS: std::ops::RangeInclusive<usize> = 3..=8;
@@ -95,6 +106,26 @@ pub fn embedded_bank(catalog: &Catalog) -> Result<QuestionBank, CatalogError> {
     parse_bank(EMBEDDED, catalog)
 }
 
+/// Parses the compiled-in catalog and question bank once (LIC-040).
+fn parse_embedded() -> Result<QuestionBank, CatalogError> {
+    #[cfg(test)]
+    note_embedded_parse();
+    embedded_bank(&crate::loader::embedded()?)
+}
+
+/// The validated compiled-in bank, parsed once and cloned for each reader (LIC-040).
+///
+/// # Errors
+///
+/// [`CatalogError::Invalid`] if the compiled-in catalog or bank breaks a rule of [`parse_bank`].
+pub(crate) fn cached_embedded_bank() -> Result<QuestionBank, CatalogError> {
+    static PARSED: LazyLock<Result<QuestionBank, CatalogError>> = LazyLock::new(parse_embedded);
+    match PARSED.as_ref() {
+        Ok(bank) => Ok(bank.clone()),
+        Err(_) => Err(CatalogError::Invalid),
+    }
+}
+
 /// Parses and checks a question bank against the catalog: every set is well formed, names a category
 /// of the catalog, and every enabled category has a set (LIC-040, LIC-042).
 ///
@@ -156,7 +187,7 @@ fn filled(items: &[String]) -> bool {
 }
 
 /// A condition must name an earlier question and at least one of its answer numbers; the numbers run
-/// one past the options because the app adds a "Not sure" answer (D-754).
+/// one past the options because the app adds a "Not sure" answer.
 fn ask_if_ok(q: &Question, earlier: &[Question]) -> bool {
     q.ask_if.as_ref().is_none_or(|c| {
         !c.answers.is_empty()

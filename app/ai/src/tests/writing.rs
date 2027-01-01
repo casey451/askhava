@@ -1,18 +1,17 @@
-//! The four writing calls: instructions, the writing schemas' drift guard, the gated entry, the
-//! fallbacks, the blank rule and the budget refusals (TD-AI-29; AI-004, AI-005, AI-010, AI-019,
-//! AI-021, AI-025, AI-028, AI-029, CARD-010, D-7278, D-7287).
+//! Tests the AI writing calls: instructions, schemas, fallbacks and budget refusals.
 //!
-//! [`StandIn`] answers each request through `stand_ins/ai.py`'s `messages`, in a `python3`
-//! process, with the plant a case names, since the adapter's client cannot pick a plant header
-//! (D-810). The conversation cases are T1004's (`tests/integration/tests/ai_writing.rs`). Fake
-//! data only.
+//! [`StandIn`] answers through `stand_ins/ai.py` in a `python3` process, because the real client
+//! can't ask the stand-in for a failure. The conversation cases are in
+//! `tests/integration/tests/ai_writing.rs`. Fake data only.
+//! Test design: TD-AI-29.
+//! Requirements: AI-004, AI-005, AI-010, AI-019, AI-021, AI-025, AI-028, AI-029, CARD-010.
 
 use std::process::Command;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use askhava_core::api::Environment;
-use askhava_privacy::api::ScrubbedText;
+use laftly_core::api::Environment;
+use laftly_privacy::api::ScrubbedText;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
@@ -289,7 +288,7 @@ fn td_ai_29_a_text_with_no_letter_or_digit_is_blank_for_every_kind() {
 
 /// TD-AI-29 (AI-010, AI-019, AI-008): with the switch on, each kind returns its checked text
 /// through the stand-in and is recorded `ok` under its instruction; the follow-up's null asks none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_29_each_kind_returns_its_checked_text(pool: PgPool) {
     let transport = stand_in("");
     for (n, kind) in (0..).zip(KINDS) {
@@ -309,7 +308,7 @@ async fn td_ai_29_each_kind_returns_its_checked_text(pool: PgPool) {
 
 /// TD-AI-29 (AI-019, AI-021, AI-005, CARD-010): a reply that adds a fact, carries a link or a
 /// screened word, runs past the cap, is blank or fails the schema gives the AI-off text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_29_every_plant_gives_the_ai_off_text(pool: PgPool) {
     let cases: [(&str, Check); 6] = [
         ("added-fact", |w| *w == off(CheckHit::AddedFact)),
@@ -365,7 +364,7 @@ async fn called(pool: &PgPool, kind: WriteKind<'_>, n: u128) -> (Writing, bool) 
 
 /// TD-AI-29 (AI-028): a second reword of one question, a ninth reword, a second follow-up and a
 /// card or project-file write past the 3 EDITs make no call and take the AI-off text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_29_budgets_refuse_without_a_call(pool: PgPool) {
     let budget = (Writing::Off(WriteOff::Call(AiOff::Budget)), false);
     let reword = |id| WriteKind::Reword {
@@ -391,7 +390,7 @@ async fn td_ai_29_budgets_refuse_without_a_call(pool: PgPool) {
 
 /// TD-AI-29 (AI-008, AI-021, AI-023): with the switch off in live, an unverified web chat, the
 /// daily cap spent or the caller's time budget run out, the step takes the AI-off text at once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_29_switch_cap_web_chat_and_timeout_take_the_ai_off_text(pool: PgPool) {
     let config = AiConfig::from_pairs([(DAILY_CAP_KEY.to_owned(), "1".to_owned())]).unwrap();
     let transport = stand_in("");
@@ -449,7 +448,7 @@ impl Transport for Probe {
 }
 
 /// TD-AI-29 (AI-029): a pool of one connection stays free while a writing call is in flight.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_29_no_connection_is_held_over_the_call(pool: PgPool) {
     let one = PgPoolOptions::new()
         .max_connections(1)

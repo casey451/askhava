@@ -1,4 +1,4 @@
-//! The crate's unit and property tests, one file per task (D-481).
+//! The crate's unit and property tests, one file per topic.
 
 mod brand;
 mod clock;

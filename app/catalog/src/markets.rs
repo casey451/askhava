@@ -1,13 +1,12 @@
-//! Markets as reviewed data and job locations by ZIP centroid (INT-048, INT-022, LIC-011; D-1515,
-//! D-1518, D-1521, D-3113 to D-3115).
+//! Reads the markets file: which towns and ZIP codes are served, and where they lie.
 //!
-//! `docs/catalog/markets.yaml` and `data/zcta_centroids_az.csv` (the Census Gazetteer's Arizona
-//! ZCTA internal points) are compiled in, so nothing reads a folder at run time. [`parse_markets`]
-//! checks the markets file as `loader::parse` checks the categories: it refuses a duplicate market
-//! ID, a town in two markets, a ZIP under two towns, an unknown IANA time zone, a market with no
-//! towns and a state other than AZ without a decision ID (D-382). No code here names a market:
-//! every market value comes from the file. [`store`] writes `catalog.market`, `market_town` and
-//! `zcta_centroid`; it never sets `launched_at`, a launch being a later owner action.
+//! `docs/catalog/markets.yaml` and the census list of ZIP centers are compiled in.
+//! [`parse_markets`] refuses a town in two markets, a ZIP under two towns, an unknown time zone,
+//! and a state other than Arizona without a recorded decision. No code here names a market: every
+//! value comes from the file. [`store`] never sets the launch date, because launching is the
+//! owner's action.
+//!
+//! Requirements: INT-022, INT-048, LIC-011.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
@@ -21,7 +20,7 @@ use crate::models::CatalogError;
 const EMBEDDED: &str = include_str!("../../../docs/catalog/markets.yaml");
 /// The Census ZCTA centroid rows, compiled in.
 const CENTROIDS: &str = include_str!("../data/zcta_centroids_az.csv");
-/// The state whose towns need no further legal review (INT-022, D-382).
+/// The state whose towns need no further legal review (INT-022).
 const REVIEWED_STATE: &str = "AZ";
 /// The mean Earth radius in miles, for [`miles_between`].
 const EARTH_MILES: f64 = 3958.8;
@@ -47,7 +46,7 @@ pub enum MarketRefused {
     /// A market lists no towns.
     #[error("market with no towns")]
     NoTowns,
-    /// A state other than AZ without the decision ID of its legal review (INT-022, D-382).
+    /// A state other than AZ without the decision ID of its legal review (INT-022).
     #[error("state needs a decision ID")]
     StateNeedsDecision,
 }
@@ -75,20 +74,20 @@ pub struct MarketDef {
     pub id: String,
     /// Its name.
     pub name: String,
-    /// The name in running text ("Havasu businesses"); optional so older fixtures still parse
-    /// (D-1515, D-4098, T593).
+    /// The name in running text ("Havasu businesses");
+    /// optional so older fixtures still parse.
     #[serde(default)]
     pub short_name: Option<String>,
     /// Its two-letter state.
     pub state: String,
-    /// The state spelled out, for the home page's kicker (D-1515, D-4098, T593).
+    /// The state spelled out, for the home page's kicker.
     #[serde(default)]
     pub state_name: Option<String>,
     /// Its IANA time zone.
     pub time_zone: String,
     /// The identity sources for its no-license categories (LIC-011).
     pub identity_sources: Vec<String>,
-    /// The decision ID of the legal review a state other than AZ needs (D-382).
+    /// The decision ID of the legal review a state other than AZ needs.
     #[serde(default)]
     pub decision: Option<String>,
     /// Its towns.
@@ -99,6 +98,8 @@ pub struct MarketDef {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Markets {
     markets: Vec<MarketDef>,
+    /// ZIP digits to market and town positions in the immutable file order.
+    by_zip: BTreeMap<[u8; 5], (usize, usize)>,
 }
 
 /// A service-area town with its market and state (INT-022, INT-048).
@@ -143,13 +144,12 @@ impl Markets {
         self.pairs().map(|(m, t)| MarketTown::of(m, t)).collect()
     }
 
-    /// The town a ZIP or reviewed extra ZIP belongs to, or none (INT-048, D-1521).
+    /// The town a ZIP or reviewed extra ZIP belongs to, or none (INT-048).
     #[must_use]
     pub fn town_for_zip(&self, zip: &str) -> Option<MarketTown> {
-        let zip = zip.trim();
-        self.pairs()
-            .find(|(_, t)| t.zips.iter().chain(&t.extra_zips).any(|z| z == zip))
-            .map(|(m, t)| MarketTown::of(m, t))
+        let &(market, town) = self.by_zip.get(zip.trim().as_bytes())?;
+        let market = self.markets.get(market)?;
+        Some(MarketTown::of(market, market.towns.get(town)?))
     }
 
     /// Every (market, town) in file order.
@@ -185,37 +185,50 @@ fn is_code(code: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
 }
 
-/// Parses and checks a markets file (INT-048, INT-022, D-382).
+/// Parses and checks a markets file (INT-048, INT-022).
 ///
 /// # Errors
 ///
 /// The first [`MarketRefused`] found.
 pub fn parse_markets(text: &str) -> Result<Markets, MarketRefused> {
     let file: File = serde_saphyr::from_str(text).map_err(|_| MarketRefused::Malformed)?;
-    let (mut ids, mut towns, mut zips) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
-    for m in &file.markets {
+    let (mut ids, mut towns) = (BTreeSet::new(), BTreeSet::new());
+    let mut by_zip = BTreeMap::new();
+    for (market, m) in file.markets.iter().enumerate() {
         check_market(m)?;
         if !ids.insert(m.id.as_str()) {
             return Err(MarketRefused::DuplicateId);
         }
-        for t in &m.towns {
+        for (town, t) in m.towns.iter().enumerate() {
             check_town(t)?;
             if !towns.insert(t.code.as_str()) {
                 return Err(MarketRefused::TownInTwoMarkets);
             }
-            if !t
-                .zips
-                .iter()
-                .chain(&t.extra_zips)
-                .all(|z| zips.insert(z.as_str()))
-            {
-                return Err(MarketRefused::ZipInTwoTowns);
-            }
+            index_town(&mut by_zip, t, (market, town))?;
         }
     }
     Ok(Markets {
         markets: file.markets,
+        by_zip,
     })
+}
+
+/// Regular and reviewed extra ZIPs must be unique across the entire file.
+fn index_town(
+    by_zip: &mut BTreeMap<[u8; 5], (usize, usize)>,
+    town: &TownDef,
+    position: (usize, usize),
+) -> Result<(), MarketRefused> {
+    for zip in town.zips.iter().chain(&town.extra_zips) {
+        let digits = zip
+            .as_bytes()
+            .try_into()
+            .map_err(|_| MarketRefused::Malformed)?;
+        if by_zip.insert(digits, position).is_some() {
+            return Err(MarketRefused::ZipInTwoTowns);
+        }
+    }
+    Ok(())
 }
 
 /// One market's own rules.
@@ -237,7 +250,7 @@ fn check_market(m: &MarketDef) -> Result<(), MarketRefused> {
     Ok(())
 }
 
-/// A decision ID: `D-` then one or more ASCII digits, such as `D-1515` (INT-048).
+/// Whether `d` is the ID of an entry in `docs/decisions.md`: `D-` then only digits (INT-048).
 fn is_decision_id(d: &str) -> bool {
     d.strip_prefix("D-")
         .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
@@ -311,8 +324,9 @@ pub fn miles_between(a: Centroid, b: Centroid) -> f64 {
     2.0 * EARTH_MILES * h.sqrt().min(1.0).asin()
 }
 
+#[track_caller]
 fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, CatalogError> {
-    r.map_err(|_| CatalogError::Database)
+    r.map_err(laftly_core::api::database_failure(CatalogError::Database))
 }
 
 /// Writes the markets, their towns and the centroid table in one transaction; safe to run again,

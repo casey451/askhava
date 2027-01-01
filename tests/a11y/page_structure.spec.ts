@@ -98,17 +98,21 @@ for (const state of STATES_TO_CHECK) {
   }
 }
 
-test("A11Y-017: help is in the same place on every page", async ({ page, pageUrl }) => {
-  const places = new Set<string>();
-  for (const state of STATES_TO_CHECK) {
-    for (const width of WIDTHS) {
+// Keep one common reference across widths so a layout-wide change still fails.
+for (const width of WIDTHS) {
+  test(`A11Y-017: help is in the same place on every page at ${String(width)}px`, async ({ page, pageUrl }) => {
+    const [reference] = STATES_TO_CHECK;
+    if (reference === undefined) throw new Error("no reference page for help placement");
+    await open(page, pageUrl(reference), WIDTHS[0]);
+    const places = new Set([await page.evaluate(helpPlace)]);
+    for (const state of STATES_TO_CHECK) {
       await open(page, pageUrl(state), width);
       places.add(await page.evaluate(helpPlace));
     }
-  }
-  expect([...places]).toHaveLength(1);
-  expect(places.has("outside landmarks")).toBe(false);
-});
+    expect([...places]).toHaveLength(1);
+    expect(places.has("outside landmarks")).toBe(false);
+  });
+}
 
 test("A11Y-003: a planted second h1 is reported", async ({ page, pageUrl }) => {
   const [state] = STATES_TO_CHECK;

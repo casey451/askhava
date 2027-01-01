@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT bool_or(kind = 'charge' AND stripe_id = $1) AS has_charge,\n                sum(CASE WHEN kind = 'refund' AND stripe_id = $2 THEN amount_cents\n                         WHEN kind = 'refund-reversal' AND stripe_id = $2 THEN -amount_cents\n                         ELSE 0 END)::bigint AS net\n           FROM payments.ledger_entry WHERE stripe_id IN ($1, $2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "has_charge",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "net",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "77802f960ed6bdf7b2d4306198bbbc95420888b7d7da8a4adbf37793a390b167"
+}

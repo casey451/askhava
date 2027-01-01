@@ -3,24 +3,17 @@
 //! `read_page` and `apply_page`, against PostgreSQL and the Python stand-in AI reached through a
 //! recording relay in this file (the AI client is `app/server/src/ai_client.rs`, compiled in with
 //! `#[path]`). A verified page request whose first message names no trade is walked to its ZIP
-//! answer, the step that reads the request. The stand-in reads "paint" as `handyman` (the test
-//! opens that job type, AI-005); the keyword rules name no trade for it, so the AI-off path asks
-//! `trade_ask` (INT-021). All data is fake; the name and phone are fixed sentinels.
+//! answer, the step that reads the request. The stand-in reads "paint" as `handyman`,
+//! `drywall patch`; the keyword rules name no trade for it, so the AI-off path asks `trade_ask`
+//! (INT-021). All data is fake; the name and phone are fixed sentinels.
+
+mod covering_handyman;
 
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use askhava_core::api::{Claimed, Environment, Settings};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{
-    AI_TURN_KIND, AiReader, ChatError, ChatIn, ChatSettings, Checked, CodeStep, HandOff, PageReply,
-    SharedAi, TextIn, apply_page, chat_message, check_code_replay, handing_off, lock_chat_page,
-    page_handing_off, read_page, run_ai_turn, run_ai_turn_at, send_code, start_chat, web_dispatch,
-};
-use askhava_messaging::api::Language;
-use askhava_privacy::api::Vault;
 use axum::Router;
 use axum::body::Bytes;
 use axum::extract::State;
@@ -28,7 +21,18 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::routing::post;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use covering_handyman::covering_handyman;
 use jiff::Timestamp;
+use laftly_core::api::{Claimed, Environment, Settings};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{
+    AI_TURN_KIND, AiPick, AiReader, ChatError, ChatIn, ChatSettings, Checked, CodeStep, HandOff,
+    PageReply, SharedAi, TextIn, apply_page, chat_message, check_code_replay, handing_off,
+    lock_chat_page, page_handing_off, read_page, run_ai_turn, run_ai_turn_at, send_code,
+    start_chat, web_dispatch,
+};
+use laftly_messaging::api::Language;
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::types::Uuid;
@@ -166,20 +170,17 @@ async fn client(pool: &PgPool, relay: &Relay) -> SharedAi {
     let list = "twilio:ACtestfake,stripe:acct_testfake,resend:testfake.example.com,bucket:testfake";
     let base = format!("http://127.0.0.1:{}/anthropic", relay.port);
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "test"),
-        (
-            "ASKHAVA_DATABASE_URL",
-            "postgres://fake@db.example.com/fake",
-        ),
-        ("ASKHAVA_ALLOW_LIST_TEST", list),
-        ("ASKHAVA_ALLOW_LIST_LIVE", LIVE_LIST),
-        ("ASKHAVA_TWILIO_ACCOUNT_SID", "ACtestfake"),
-        ("ASKHAVA_STRIPE_ACCOUNT_ID", "acct_testfake"),
-        ("ASKHAVA_RESEND_DOMAIN", "testfake.example.com"),
-        ("ASKHAVA_STORAGE_BUCKET", "testfake"),
-        ("ASKHAVA_ID_SECRET", ID_SECRET),
-        ("ASKHAVA_AI_BASE_URL", base.as_str()),
-        ("ASKHAVA_AI_TIMEOUT_SECONDS", "1"),
+        ("LAFTLY_APP_ENV", "test"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@db.example.com/fake"),
+        ("LAFTLY_ALLOW_LIST_TEST", list),
+        ("LAFTLY_ALLOW_LIST_LIVE", LIVE_LIST),
+        ("LAFTLY_TWILIO_ACCOUNT_SID", "ACtestfake"),
+        ("LAFTLY_STRIPE_ACCOUNT_ID", "acct_testfake"),
+        ("LAFTLY_RESEND_DOMAIN", "testfake.example.com"),
+        ("LAFTLY_STORAGE_BUCKET", "testfake"),
+        ("LAFTLY_ID_SECRET", ID_SECRET),
+        ("LAFTLY_AI_BASE_URL", base.as_str()),
+        ("LAFTLY_AI_TIMEOUT_SECONDS", "1"),
     ]
     .iter()
     .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
@@ -195,6 +196,16 @@ async fn client(pool: &PgPool, relay: &Relay) -> SharedAi {
 struct FakeVerify;
 
 impl CodeStep for FakeVerify {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     /// Send.
     async fn send(&self, _number: &SecretString, _key: &str) -> Result<(), ChatError> {
         Ok(())
@@ -211,7 +222,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x31), &key(0x32), &url).expect("vault")
 }
 
@@ -235,18 +246,13 @@ struct Page {
     _stand_in: StandIn,
 }
 
-/// The catalog with the stand-in's `handyman` job type open (fake data, AI-005).
+/// The reviewed catalog, whose names the stand-in answers with, and a handyman who covers its
+/// "paint" reading, so the request stays open (AI-005, D-7596).
 async fn catalog(db: &mut PgConnection) {
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
-    sqlx::query(
-        "INSERT INTO catalog.job_type (category_id, name) \
-         SELECT id, 'handyman' FROM catalog.category WHERE code = 'handyman'",
-    )
-    .execute(db)
-    .await
-    .expect("job type");
+    covering_handyman(db).await;
 }
 
 /// A verified page request on fake number 928-555-0177 whose first message names no trade: the
@@ -350,7 +356,7 @@ impl Page {
     }
 
     /// The reading through `pool`, awaited with no connection of this test held.
-    async fn read(&self, pool: &PgPool, hand: &HandOff) -> Option<String> {
+    async fn read(&self, pool: &PgPool, hand: &HandOff) -> Option<AiPick> {
         let read = read_page(pool, (&*self.ai, Environment::Test), self.session, hand);
         tokio::time::timeout(Duration::from_secs(20), read)
             .await
@@ -359,11 +365,11 @@ impl Page {
     }
 
     /// T1000's apply order: `lock_chat_page`, then `apply_page` on that transaction.
-    async fn apply(&self, hand: &HandOff, trade: Option<String>) -> Option<Vec<PageReply>> {
+    async fn apply(&self, hand: &HandOff, pick: Option<AiPick>) -> Option<Vec<PageReply>> {
         let mut tx = self.pool.begin().await.expect("tx");
         let locked = lock_chat_page(&mut tx, &key()).await.expect("lock");
         assert!(locked.is_some(), "the page is open");
-        let replies = apply_page(&mut tx, (self.session, &vault()), hand, (trade, OFF))
+        let replies = apply_page(&mut tx, (self.session, &vault()), hand, (pick, OFF))
             .await
             .expect("apply");
         tx.commit().await.expect("commit");
@@ -436,7 +442,7 @@ async fn handed(p: &Page) -> HandOff {
 /// (1), (2), (3): the hand-off is read through a one-connection pool with no name or phone in the
 /// request body, applied once (the reading's job, no bank question), and its words purged; a
 /// second apply of the same marker shows nothing; the backstop then sends nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_page_hand_off_is_read_and_applied_once(pool: PgPool) {
     let p = page(pool).await;
     let hand = handed(&p).await;
@@ -445,15 +451,21 @@ async fn a_page_hand_off_is_read_and_applied_once(pool: PgPool) {
         .connect_with((*p.pool.connect_options()).clone())
         .await
         .expect("one-connection pool");
-    let trade = p.read(&one, &hand).await;
-    assert_eq!(trade.as_deref(), Some("handyman"));
+    let pick = p.read(&one, &hand).await;
+    let read = AiPick {
+        trade: "handyman".to_owned(),
+        job_type: Some("drywall patch".to_owned()),
+        sure: true,
+    };
+    assert_eq!(pick, Some(read));
     assert_eq!(p.relay.calls(), 1, "one reading");
     for body in p.relay.bodies.lock().expect("bodies").iter() {
         for part in SENTINELS {
             assert!(!body.contains(part), "{part} reached the AI (AI-004)");
         }
+        assert!(!body.contains("86403"), "the ZIP reached the AI (INT-049)");
     }
-    let replies = p.apply(&hand, trade.clone()).await.expect("applied");
+    let replies = p.apply(&hand, pick.clone()).await.expect("applied");
     assert!(!replies.is_empty(), "the next step shows");
     assert_eq!(
         asks(&replies),
@@ -468,11 +480,7 @@ async fn a_page_hand_off_is_read_and_applied_once(pool: PgPool) {
         ),
         (1, 1, 0)
     );
-    assert_eq!(
-        p.apply(&hand, trade).await,
-        None,
-        "a marker is applied once"
-    );
+    assert_eq!(p.apply(&hand, pick).await, None, "a marker is applied once");
     assert_eq!(p.count(HANDYMAN).await, 1);
     let before = p.count(OUTBOX).await;
     p.backstop().await;
@@ -485,7 +493,7 @@ async fn a_page_hand_off_is_read_and_applied_once(pool: PgPool) {
 
 /// AI-021: a hand-off whose session code is not verified makes no call; INT-021: the AI-off
 /// apply shows the fixed bank question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_unverified_code_makes_no_call_and_the_bank_question_shows(pool: PgPool) {
     let p = page(pool).await;
     let hand = handed(&p).await;
@@ -504,14 +512,14 @@ async fn an_unverified_code_makes_no_call_and_the_bank_question_shows(pool: PgPo
 /// (3), INT-005, (4): a 911 hold set between hand-off and apply: the apply shows nothing new,
 /// purges the words and leaves the marker waiting; SAFE then asks the trade question once and a
 /// later apply or backstop adds nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_911_hold_before_the_apply_shows_nothing_until_safe(pool: PgPool) {
     let p = page(pool).await;
     let hand = handed(&p).await;
     p.hold_911().await;
-    let trade = p.read(&p.pool, &hand).await;
+    let pick = p.read(&p.pool, &hand).await;
     assert_eq!(
-        p.apply(&hand, trade.clone()).await,
+        p.apply(&hand, pick.clone()).await,
         None,
         "nothing during the hold"
     );
@@ -525,14 +533,14 @@ async fn a_911_hold_before_the_apply_shows_nothing_until_safe(pool: PgPool) {
         templates(&safe)
     );
     assert_eq!(p.count(TAKEN).await, 1, "SAFE claimed the hand-off");
-    assert_eq!(p.apply(&hand, trade).await, None, "nothing after SAFE");
+    assert_eq!(p.apply(&hand, pick).await, None, "nothing after SAFE");
     p.backstop().await;
     assert_eq!(p.count(HANDYMAN).await, 0);
 }
 
 /// (4), PRIV-008: a hand-off held by a 911 hold and never applied: SAFE's claim purges its held
 /// words and asks the trade question once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn safe_purges_the_words_of_a_pending_page_hand_off(pool: PgPool) {
     let p = page(pool).await;
     let hand = handed(&p).await;
@@ -546,7 +554,7 @@ async fn safe_purges_the_words_of_a_pending_page_hand_off(pool: PgPool) {
 /// (4): an unapplied hand-off's backstop shows and sends nothing, purges the words and leaves the
 /// marker waiting; her next page message is handed off again and supersedes it, so the old apply
 /// shows nothing and the new AI-off apply asks the trade question once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_backstop_purges_and_the_next_message_supersedes(pool: PgPool) {
     let p = page(pool).await;
     let old = handed(&p).await;
@@ -576,7 +584,7 @@ async fn a_backstop_purges_and_the_next_message_supersedes(pool: PgPool) {
 
 /// INT-038, CON-009: an age-stopped session, then an opted-out number, gets nothing new from the
 /// apply, and the words are purged.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_age_stop_or_an_opt_out_gets_nothing_new(pool: PgPool) {
     let p = page(pool).await;
     let hand = handed(&p).await;
@@ -613,7 +621,7 @@ async fn an_age_stop_or_an_opt_out_gets_nothing_new(pool: PgPool) {
 
 /// (5): outside the page scope the ZIP answer runs inline as before: the bank question shows, no
 /// marker, held words or backstop are written and no call is made.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn outside_the_scope_the_page_step_runs_inline(pool: PgPool) {
     let p = page(pool).await;
     let (replies, hand) = p.send(ZIP_TURN, 5, false).await;
@@ -633,7 +641,7 @@ async fn outside_the_scope_the_page_step_runs_inline(pool: PgPool) {
 
 /// (5), D-7460: inside the text route's scope (`handing_off`) the page ZIP answer still runs
 /// inline: the bank question shows and no hand-off, marker, held words or backstop is written.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_text_scope_never_hands_off_a_page_step(pool: PgPool) {
     let p = page(pool).await;
     let mut db = p.pool.acquire().await.expect("db");
@@ -659,7 +667,7 @@ async fn a_text_scope_never_hands_off_a_page_step(pool: PgPool) {
 /// D-7460: a page hand-off given to the text turn (`run_ai_turn`) or to another session's
 /// `read_page` and `apply_page` makes no call and shows or queues nothing; the apply purges the
 /// words and leaves the marker waiting.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_page_hand_off_runs_only_for_its_own_session(pool: PgPool) {
     let p = page(pool).await;
     let hand = handed(&p).await;

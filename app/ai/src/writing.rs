@@ -1,22 +1,17 @@
-//! The four AI writing calls: the reworded next bank question, the one follow-up the set's brief
-//! allows, the job card and the project file (AI-010, AI-019, AI-021, AI-022, AI-025, AI-028,
-//! AI-029, CARD-010, D-990, D-7278, D-7287).
+//! Not connected yet: the four AI writing calls (see `docs/status.md`).
 //!
-//! Each call has its versioned instruction (in [`crate::models::INSTRUCTIONS`], AI-015), a request
-//! carrying only the scrubbed text inside the AI-025 tag (AI-004), no tools (AI-006) and its own
-//! schema from `schemas/intake_writing.json` in `output_config` (AI-022). [`write_scoped`] is the
-//! app's one gated entry, a sibling of `budget::read_scoped`: the AI-008 switch, the web-chat
-//! rule, then `budget::admit` (AI-021, AI-028), each on its own short connection; the provider is
-//! awaited with no connection held, inside the caller's time budget and AI-023's (AI-029); the
-//! call is recorded on a new connection. A reply failing its schema is discarded (AI-005); a kept
-//! text passes `accept_question` or `accept_document` (AI-019, AI-021, CARD-010), and a checked
-//! text with no letter or digit is blank (D-7287). Every refusal, failure, hit or blank is
-//! [`Writing::Off`]: the caller sends the template or her own scrubbed words.
+//! They reword a question, ask one follow-up, and write the job card and the project file. Each has
+//! its own versioned instruction and schema and gets no tools. [`write_scoped`] is the one way in:
+//! it checks the AI switch and the budgets, then waits for the provider with no database connection
+//! held. Every refusal, failure or blank gives [`Writing::Off`], and the caller sends the fixed
+//! wording or the homeowner's own words.
+//! Requirements: AI-004, AI-005, AI-006, AI-008, AI-010, AI-015, AI-019, AI-021, AI-022, AI-023,
+//! AI-025, AI-028, AI-029, CARD-010.
 
 use std::time::Duration;
 
-use askhava_core::api::Environment;
-use askhava_privacy::api::ScrubbedText;
+use laftly_core::api::Environment;
+use laftly_privacy::api::ScrubbedText;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -30,7 +25,7 @@ use crate::service::{self, AiOff, CallEnd, Origin};
 use crate::switch::{AiMode, ai_mode};
 use crate::writer::{Document, WriteSources, accept_document, accept_question};
 
-/// The committed writing schemas, compiled in (AI-022, D-7278).
+/// The committed writing schemas, compiled in (AI-022).
 pub(crate) const WRITING_FILE: &str = include_str!("../../../schemas/intake_writing.json");
 /// A project file is at most 4,000 characters (AI-021), so a reply needs a few thousand tokens.
 const MAX_TOKENS: u32 = 2048;
@@ -255,7 +250,7 @@ pub(crate) fn text_from_reply(
 }
 
 /// Runs the AI-019 and AI-021 checks on a kept text, then the blank rule: a checked text with no
-/// alphanumeric character after `screen_normalize` and `trim` is the AI-off path (D-7287).
+/// alphanumeric character after `screen_normalize` and `trim` is the AI-off path.
 pub(crate) fn checked(kind: &WriteKind<'_>, text: &str, sources: &WriteSources<'_>) -> Writing {
     let written = match kind {
         WriteKind::Reword { question, .. } | WriteKind::FollowUp { question } => {
@@ -275,10 +270,12 @@ pub(crate) fn checked(kind: &WriteKind<'_>, text: &str, sources: &WriteSources<'
     }
 }
 
-/// Writes one text for the app (AI-008, AI-010, AI-019, AI-021, AI-028, AI-029): the AI-008
-/// switch, no call for an unverified web chat, then the AI-028 budgets of `call.kind`'s step
-/// (which replaces `scope.step`) and the AI-021 cap; the provider is awaited with no connection
-/// held, the call recorded with its scope on a new one, and the reply checked.
+/// Not connected yet: nothing calls this (see `docs/status.md`). Has the AI write one text.
+///
+/// It first checks the AI switch, refuses an unverified web chat, and reserves the budget of
+/// `call.kind`'s step (which replaces `scope.step`) and the daily cap. No database connection is
+/// held while it waits for the provider. Then it records the call and checks the reply
+/// (AI-008, AI-010, AI-019, AI-021, AI-028, AI-029).
 ///
 /// # Errors
 ///
@@ -343,11 +340,13 @@ async fn send_writing<'c, T: Transport>(
     let mut row = CallRow::new(call.subject, names, config.model());
     let body = writing_request(config, &call.kind, call.sources.words);
     let sending = service::send(transport, config, instruction.job, call.subject, &body);
-    let (sent, attempts) = tokio::time::timeout(call.time, sending)
-        .await
-        .unwrap_or((Err(CallEnd::TimedOut), 1));
+    let (sent, attempts, id) =
+        tokio::time::timeout(call.time, sending)
+            .await
+            .unwrap_or((Err(CallEnd::TimedOut), 1, None));
+    row.request_id = id.filter(|id| service::is_request_id(id));
     let result = sent.and_then(|reply| {
-        row.request_id = reply.request_id.filter(|id| is_request_id(id));
+        row.request_id = reply.request_id.filter(|id| service::is_request_id(id));
         text_from_reply(&reply.body, &call.kind)
     });
     row.attempts = i32::try_from(attempts).unwrap_or(i32::MAX);
@@ -369,15 +368,6 @@ fn outcome(end: CallEnd) -> &'static str {
         CallEnd::Refusal => "refusal",
         CallEnd::MaxTokens => "max_tokens",
         CallEnd::OtherStop => "other_stop",
-        CallEnd::Discarded(Discard::Schema) => "schema",
-        CallEnd::Discarded(Discard::Catalog) => "catalog",
+        CallEnd::Discarded(why) => why.code(),
     }
-}
-
-/// A request ID safe to store: 1 to 128 ASCII letters, digits, `_` or `-` (AI-024).
-fn is_request_id(id: &str) -> bool {
-    (1..=128).contains(&id.len())
-        && id
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
 }

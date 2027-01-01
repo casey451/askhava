@@ -1,22 +1,17 @@
-//! The stored owner-portal "safety voice call" switch and Casey's recorded TCPA attorney approval
-//! (CALL-019, CALL-022, CON-031, TXT-024; D-275, D-384, D-3134, T407).
+//! Stores the owner's switch for the safety voice call and the lawyer's approval behind it.
 //!
-//! `calls.safety_switch` is append-only: each change is a new row and the newest is in force; no
-//! row reads off, the launch state (D-384). [`safety_switch`] gives the stored [`SafetySwitch`]:
-//! an "on" row is read back through [`SafetySwitch::turn_on`] with its approval and
-//! [`SAFETY_CONDITIONS`], so a switch never reads on unless both still hold. The worker's
-//! `calls.safety_call` handler and the inbound text route read it on every run and message.
-//! [`turn_safety_switch_on`] stores an "on" row only when `turn_on` gives on for the approval and
-//! the given [`Conditions`] (production passes [`SAFETY_CONDITIONS`]); [`turn_safety_switch_off`]
-//! stores an "off" row. Each change writes one audit row in the same transaction, holding the
-//! owner's ID, the row's ID and the from and to states only, never the reference (PRIV-028).
-//! A request for the state already in force stores nothing. The owner portal (`portals`) asks
-//! for the SEC-043 fresh factor before calling either.
+//! The call is off until the owner records an attorney's approval and turns it on. The table only
+//! grows, and the newest row counts. [`safety_switch`] checks the approval and
+//! [`SAFETY_CONDITIONS`] again on every read, so an "on" row alone can never turn the call on. Each
+//! change writes one audit row that never holds the approval's reference. The portal asks for a
+//! fresh second factor before it calls this.
+//! Requirements: CALL-019, CALL-022, CON-031, PRIV-028, SEC-043, TXT-024.
 
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
@@ -26,7 +21,7 @@ use crate::voice::{Approval, Conditions, SafetySwitch};
 /// The audit action of a stored switch change (from and to are `off` and `on`).
 pub const SAFETY_SWITCH_ACTION: &str = "calls.safety_switch_changed";
 
-/// The CALL-022 items as built and tested on `main` (D-384, D-3134, D-4721). Each is true only
+/// The CALL-022 items as built and tested on `main`. Each is true only
 /// because a test covers it:
 /// - `narrowed_trigger`: `tests/integration/tests/voice_calls.rs`
 ///   `td_call_09_only_danger_words_trigger_the_safety_call`.
@@ -39,7 +34,7 @@ pub const SAFETY_SWITCH_ACTION: &str = "calls.safety_switch_changed";
 /// - `consent_text`: `app/intake/src/tests/consent.rs` (TD-CON-18, the sentence only while on) and
 ///   `tests/integration/tests/safety_switch.rs` (TD-CALL-26, the route reads the stored switch).
 /// - `logged`: `td_call_09_each_safety_call_is_claimed_once_and_every_key_and_result_is_logged`
-///   and T378's answered and key routes, `tests/integration/tests/voice_call_plan.rs`
+///   and, for the answered and key routes, `tests/integration/tests/voice_call_plan.rs`
 ///   `td_call_22_a_safety_call_carries_its_twiml_and_a_person_acknowledges_once` and
 ///   `td_call_22_a_9_on_the_safety_key_route_lists_her_number`.
 pub const SAFETY_CONDITIONS: Conditions = Conditions {
@@ -77,9 +72,9 @@ pub enum SwitchChange {
     Changed,
     /// The switch was already in that state; nothing was stored.
     Unchanged,
-    /// No approval with a reference was given; nothing was stored (CALL-019, D-275).
+    /// No approval with a reference was given; nothing was stored (CALL-019).
     NoApproval,
-    /// A CALL-022 item is false; nothing was stored (D-384).
+    /// A CALL-022 item is false; nothing was stored.
     Unmet,
 }
 
@@ -91,7 +86,7 @@ async fn latest(conn: &mut PgConnection) -> Result<Option<Approval>, CallsError>
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     let Some(row) = row.filter(|r| r.is_on) else {
         return Ok(None);
     };
@@ -102,7 +97,7 @@ async fn latest(conn: &mut PgConnection) -> Result<Option<Approval>, CallsError>
     }
 }
 
-/// CALL-019, CALL-022, D-384: the stored switch; off with no row, after an "off" row, or when
+/// CALL-019, CALL-022: the stored switch; off with no row, after an "off" row, or when
 /// [`SafetySwitch::turn_on`] no longer gives on for the stored approval and [`SAFETY_CONDITIONS`].
 ///
 /// # Errors
@@ -124,7 +119,7 @@ pub async fn safety_approval(conn: &mut PgConnection) -> Result<Option<Approval>
     Ok(if on { latest(conn).await? } else { None })
 }
 
-/// CALL-019, CALL-022, D-275, D-384: turns the switch on for `owner` at `now`, storing the
+/// CALL-019, CALL-022: turns the switch on for `owner` at `now`, storing the
 /// approval, only when its reference is 1 to 200 characters and [`SafetySwitch::turn_on`] gives
 /// on for it and `met`; otherwise stores nothing and says why. Already on: nothing stored.
 ///
@@ -146,7 +141,7 @@ pub async fn turn_safety_switch_on(
     store(conn, owner, Some(approval), now).await
 }
 
-/// CALL-019, D-384: turns the switch off for `owner` at `now`. Already off: nothing stored.
+/// CALL-019: turns the switch off for `owner` at `now`. Already off: nothing stored.
 ///
 /// # Errors
 ///
@@ -167,14 +162,17 @@ async fn store(
     approval: Option<&Approval>,
     now: Timestamp,
 ) -> Result<SwitchChange, CallsError> {
-    let mut tx = conn.begin().await.map_err(|_| CallsError::Database)?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     sqlx::query_scalar!(
         r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(
              hashtextextended('calls.safety_switch', 407))) AS lock"#
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     let was_on = latest(&mut tx).await?.is_some();
     if was_on == approval.is_some() {
         return Ok(SwitchChange::Unchanged);
@@ -195,7 +193,7 @@ async fn store(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     let (from, to) = if was_on { ("on", "off") } else { ("off", "on") };
     let entry = AuditEntry {
         actor: Actor::Owner(owner),
@@ -205,6 +203,8 @@ async fn store(
         change: Change::Status { from, to },
     };
     audit(&mut tx, &entry).await.map_err(|_| CallsError::Ops)?;
-    tx.commit().await.map_err(|_| CallsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     Ok(SwitchChange::Changed)
 }

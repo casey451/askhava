@@ -1,20 +1,21 @@
-//! Each person's backup notice address (BIZ-043, SEC-024, SEC-038; T149, D-329, D-492).
+//! Lets each person at a business add one backup address for their notices.
 //!
-//! A person (the owner or a team member) may add one backup address. Only that person or the
-//! owner may add, change or remove it, and only within [`STEP_UP_LIFE`] of passing a Verify code;
-//! a refusal, a request and every change are audit-logged on the person with the acting member.
-//! The backup gets nothing until the 6-digit code emailed to it comes back ([`confirm_backup`]);
-//! then [`notice_mailboxes`] (paired with its member) and its projection [`notice_addresses`]
-//! add it after its person's main address for every purpose that person
-//! gets but the account notices, so the release reaches it only for the owner or a "Confirm and
-//! billing" member (`Roles::fits`). A change or removal emails the person's main address
-//! ([`BACKUP_CHANGED_KIND`], [`backup_changed_words`]). A removed member's backup gets nothing more. No address value
-//! is stored here (PRIV-001); the code is keyed from the row and send time, never stored.
+//! Only that person or the owner may change it, within [`STEP_UP_LIFE`] of passing a code.
+//! The backup gets nothing until the code emailed to it comes back ([`confirm_backup`]).
+//! Then [`notice_addresses`] adds it after the main address, for all that person's notices
+//! except account ones. So a release reaches a backup only when its person may see
+//! releases. A change also emails the main address, and a removed member's backup gets
+//! nothing more.
+//!
+//! Never store an address value here.
+//!
+//! Requirements: BIZ-043, PRIV-001, SEC-024, SEC-038.
 
-use askhava_adapters::api::IdempotencyKey;
-use askhava_core::api::{NewTask, brand, enqueue};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::IdempotencyKey;
+use laftly_core::api::database_failure;
+use laftly_core::api::{NewTask, brand, enqueue};
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;
@@ -22,14 +23,14 @@ use sqlx::{Connection, PgConnection, Postgres, Transaction};
 use subtle::ConstantTimeEq;
 
 use crate::email_verification::{
-    CHECK_TRIES, CODE_LIFE, EmailCheckError, STEP_UP_LIFE, log_notice_change,
+    CHECK_TRIES, CODE_LIFE, EmailCheckError, STEP_UP_LIFE, hold_business, log_notice_change,
 };
 use crate::team::{Acting, NoticePurpose, TeamError, lock_mailbox, members};
 
 /// The task whose sender emails [`backup_changed_words`] to a person's main address (SEC-024).
 pub const BACKUP_CHANGED_KIND: &str = "businesses.backup_changed";
 
-/// SEC-024, D-1987: the subject and body telling the main address its backup changed, in English
+/// SEC-024: the subject and body telling the main address its backup changed, in English
 /// or the Spanish draft.
 #[must_use]
 pub fn backup_changed_words(spanish: bool) -> [String; 2] {
@@ -52,8 +53,11 @@ pub fn backup_changed_words(spanish: bool) -> [String; 2] {
 const CODE_ACTION: &str = "businesses.backup_code";
 const FIELD: &str = "backup_mailbox_id";
 
+#[track_caller]
 fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, EmailCheckError> {
-    r.map_err(|_| EmailCheckError::Database)
+    r.map_err(laftly_core::api::database_failure(
+        EmailCheckError::Database,
+    ))
 }
 
 fn code_of(secret: &SecretString, id: Uuid, sent: Timestamp) -> String {
@@ -73,7 +77,7 @@ async fn allowed(
 ) -> Result<(), EmailCheckError> {
     let q = sqlx::query!(
         "SELECT is_owner, step_up_at FROM businesses.team_member \
-         WHERE id = $1 AND business_id = $2 AND removed_at IS NULL FOR SHARE",
+         WHERE id = $1 AND business_id = $2 AND removed_at IS NULL FOR NO KEY UPDATE",
         by.member,
         by.business
     );
@@ -190,6 +194,31 @@ pub async fn request_backup(
     Ok(code_of(secret, id, now))
 }
 
+/// SEC-048, BIZ-040: the wrong tries that count against `mailbox`'s backup codes at `now`:
+/// those on every request in the business sent within [`CODE_LIFE`], replaced and removed ones too,
+/// except the ones a member made before their own right code for it. So a new code never brings new
+/// tries, a teammate's right code clears only the teammate's, and the count ends by itself
+/// [`CODE_LIFE`] after the sends the tries were made on. Read under `team::lock_mailbox`.
+async fn wrong_tries(
+    tx: &mut PgConnection,
+    (business, mailbox): (Uuid, Uuid),
+    now: Timestamp,
+) -> Result<i64, EmailCheckError> {
+    let since = now
+        .checked_sub(CODE_LIFE)
+        .map_err(|_| EmailCheckError::Database)?;
+    let q = sqlx::query_scalar!(
+        "SELECT COALESCE(sum(b.tries), 0) AS \"tries!\" FROM businesses.backup_address b \
+         WHERE b.business_id = $1 AND b.mailbox_id = $2 AND b.sent_at >= $3 \
+         AND NOT EXISTS (SELECT 1 FROM businesses.backup_address v WHERE v.business_id = $1 \
+         AND v.mailbox_id = $2 AND v.member_id = b.member_id AND v.verified_at >= b.sent_at)",
+        business,
+        mailbox,
+        since.to_sqlx() as _
+    );
+    db(q.fetch_one(tx).await)
+}
+
 /// BIZ-040: counts one wrong or late try on the request `id` and commits it.
 async fn count_try(
     mut tx: sqlx::Transaction<'_, sqlx::Postgres>,
@@ -227,11 +256,12 @@ async fn verify(
 }
 
 /// BIZ-043, BIZ-040: takes the code emailed to `member`'s newest backup request. Right, within
-/// [`CODE_LIFE`] and [`CHECK_TRIES`], while the member is current: the backup is verified, an
-/// earlier verified one is removed, the change is audit-logged and the main address told, in one
-/// transaction. Returns whether the code was taken. A right code is refused, nothing written,
-/// when the mailbox has meanwhile become the main address of a current member (checked again
-/// under `team::lock_mailbox`, so a racing `add_member` waits; D-3175).
+/// [`CODE_LIFE`] and [`CHECK_TRIES`] over all the mailbox's codes, while the member is
+/// current: the backup is verified, an earlier verified one is removed, the change is audit-logged
+/// and the main address told, in one transaction. Returns whether the code was taken. A right code
+/// is refused, nothing written, when the mailbox has meanwhile become the main address of a
+/// current member (checked again under
+/// `team::lock_mailbox`, so a racing `add_member` waits).
 ///
 /// # Errors
 /// [`EmailCheckError::NotAllowed`] or `Database`.
@@ -244,7 +274,7 @@ pub async fn confirm_backup(
 ) -> Result<bool, EmailCheckError> {
     let mut tx = db(conn.begin().await)?;
     let q = sqlx::query!(
-        "SELECT b.id, b.mailbox_id, b.requested_by, b.sent_at, b.tries \
+        "SELECT b.id, b.mailbox_id, b.requested_by, b.sent_at \
          FROM businesses.backup_address b \
          JOIN businesses.team_member m ON m.id = b.member_id AND m.removed_at IS NULL \
          WHERE b.business_id = $1 AND b.member_id = $2 AND b.verified_at IS NULL \
@@ -256,12 +286,15 @@ pub async fn confirm_backup(
         return Ok(false);
     };
     let sent = row.sent_at.to_jiff();
-    let live = row.tries < CHECK_TRIES && now.duration_since(sent) <= CODE_LIFE;
+    db(lock_mailbox(&mut tx, business, row.mailbox_id).await)?;
+    if wrong_tries(&mut tx, (business, row.mailbox_id), now).await? >= i64::from(CHECK_TRIES) {
+        return Ok(false);
+    }
+    let live = now.duration_since(sent) <= CODE_LIFE;
     let want = code_of(secret, row.id, sent);
     if !(live && bool::from(want.as_bytes().ct_eq(code.as_bytes()))) {
         return count_try(tx, row.id).await;
     }
-    db(lock_mailbox(&mut tx, business, row.mailbox_id).await)?;
     if is_main_address(&mut tx, business, row.mailbox_id).await? {
         return Err(EmailCheckError::NotAllowed);
     }
@@ -274,7 +307,8 @@ pub async fn confirm_backup(
 }
 
 /// BIZ-043, SEC-024, SEC-038: removes `member`'s backup (verified or pending); the main address is
-/// told when a verified one went. Returns whether a verified backup was removed.
+/// told when a verified one went, and either is audit-logged. Returns whether a verified backup was
+/// removed.
 ///
 /// # Errors
 /// As [`request_backup`].
@@ -293,10 +327,13 @@ pub async fn remove_backup(
         member,
         now.to_sqlx() as _
     );
-    let removed = db(q.fetch_all(&mut *tx).await)?.into_iter().any(|v| v);
-    if removed {
+    let gone = db(q.fetch_all(&mut *tx).await)?;
+    let removed = gone.contains(&true);
+    if !gone.is_empty() {
         let action = ("businesses.backup_removed", FIELD);
         log_notice_change(&mut tx, by.business, (by.member, member), action).await?;
+    }
+    if removed {
         tell_main(&mut tx, (by.business, member, member), now).await?;
     }
     db(tx.commit().await)?;
@@ -305,7 +342,7 @@ pub async fn remove_backup(
 
 /// One mailbox a notice goes to, with the team member it belongs to: the member's own main
 /// address or their verified backup (BIZ-043, SEC-025). The composition binds a per-person action
-/// link to the mailbox only through this pairing, never by list position (PICK-037, D-6494).
+/// link to the mailbox only through this pairing, never by list position (PICK-037).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NoticeMailbox {
     /// The opaque email ID.
@@ -314,7 +351,40 @@ pub struct NoticeMailbox {
     pub member: Uuid,
 }
 
-/// BIZ-043, PICK-037, D-3176: each mailbox a notice of `purpose` goes to, paired with its member:
+/// BIZ-043, SEC-024. For notices without a mapped purpose, check the
+/// current team and verified backups in one snapshot. Every current member
+/// holds at least one of the cards or billing roles, so each can receive
+/// some non-account notice at a backup. For a known purpose always use
+/// [`notice_addresses`] to apply that purpose's narrower rules.
+///
+/// # Errors
+///
+/// [`TeamError::Database`] if the read fails.
+pub async fn member_or_backup(
+    conn: &mut PgConnection,
+    business: Uuid,
+    mailbox: Uuid,
+) -> Result<bool, TeamError> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (
+             SELECT 1 FROM businesses.team_member m
+             WHERE m.business_id = $1 AND m.removed_at IS NULL
+               AND (m.mailbox_id = $2 OR EXISTS (
+                 SELECT 1 FROM businesses.backup_address b
+                 WHERE b.business_id = m.business_id AND b.member_id = m.id
+                   AND b.mailbox_id = $2 AND b.verified_at IS NOT NULL
+                   AND b.removed_at IS NULL
+               ))
+           ) AS "eligible!""#,
+        business,
+        mailbox,
+    )
+    .fetch_one(conn)
+    .await
+    .map_err(database_failure(TeamError::Database))
+}
+
+/// BIZ-043, PICK-037: each mailbox a notice of `purpose` goes to, paired with its member:
 /// the owner plus every current member whose roles fit it, the owner first, each followed by that
 /// person's verified backup except for account notices. Each mailbox is listed once, where it
 /// first comes, with the member of that first place. [`notice_addresses`] is its projection.
@@ -336,34 +406,24 @@ pub async fn notice_mailboxes(
         business,
         &ids
     );
-    let backups = q.fetch_all(conn).await.map_err(|_| TeamError::Database)?;
-    let with_backup = purpose != NoticePurpose::Account;
-    let mut out: Vec<NoticeMailbox> = Vec::new();
-    for mailbox in main {
-        let Some(member) = people.iter().find(|m| m.mailbox == mailbox).map(|m| m.id) else {
-            continue;
-        };
-        let mine = backups
-            .iter()
-            .filter(|b| with_backup && b.member_id == member);
-        for id in std::iter::once(mailbox).chain(mine.map(|b| b.mailbox_id)) {
-            if !out.iter().any(|r| r.mailbox == id) {
-                out.push(NoticeMailbox {
-                    mailbox: id,
-                    member,
-                });
-            }
-        }
-    }
-    Ok(out)
+    let backups = q
+        .fetch_all(conn)
+        .await
+        .map_err(database_failure(TeamError::Database))?;
+    Ok(pair_addresses(
+        main,
+        people.into_iter().map(|m| (m.mailbox, m.id)),
+        backups.into_iter().map(|b| (b.member_id, b.mailbox_id)),
+        purpose,
+    ))
 }
 
-/// The opaque email IDs a notice of `purpose` goes to (D-492): the mailboxes of
+/// The opaque email IDs a notice of `purpose` goes to: the mailboxes of
 /// [`notice_mailboxes`], in its order: the owner plus every current member whose roles fit it,
 /// the owner first, each followed by that person's verified backup (BIZ-043) except for account
 /// notices. The release (`PicksAndRelease`) therefore reaches a backup only for the owner or a
-/// "Confirm and billing" member (D-329). Each mailbox is listed once, where it first comes
-/// (BIZ-043, D-3176). `quotes`, `picks` and `businesses` call it before enqueuing a notice.
+/// "Confirm and billing" member. Each mailbox is listed once, where it first comes
+/// (BIZ-043). `quotes`, `picks` and `businesses` call it before enqueuing a notice.
 ///
 /// # Errors
 ///
@@ -377,22 +437,36 @@ pub async fn notice_addresses(
     Ok(pairs.into_iter().map(|p| p.mailbox).collect())
 }
 
-/// SEC-038, BIZ-043: the write's own transaction checks [`allowed`] again, holding the acting
-/// member's row until it commits, so a removal or a lapsed code committed after [`checked`] is
-/// still refused (that refusal is not logged: the first check passed); then false when `mailbox`
-/// is a current member's main address ([`is_main_address`]).
+/// SEC-038, BIZ-043: the write's own transaction holds the business row, then (that order,
+/// [`hold_business`]) checks [`allowed`] again, holding the acting member's row until it commits,
+/// so a removal or a lapsed code committed after [`checked`] is still refused (that refusal is not
+/// logged: the first check passed); then false when `mailbox` is a current member's main address
+/// ([`is_main_address`]).
 async fn may_request(
     tx: &mut PgConnection,
     by: Acting,
     (member, mailbox): (Uuid, Uuid),
     now: Timestamp,
 ) -> Result<bool, EmailCheckError> {
+    hold_business(tx, by.business).await?;
     allowed(tx, by, member, now).await?;
+    // Self changes already hold the member. For another member,
+    // follow team management's owner-then-member order. Take the lock in
+    // a separate statement so the pending-row update sees the prior commit.
+    if by.member != member {
+        let q = sqlx::query!(
+            "SELECT id FROM businesses.team_member \
+             WHERE id = $1 AND business_id = $2 AND removed_at IS NULL FOR NO KEY UPDATE",
+            member,
+            by.business
+        );
+        db(q.fetch_optional(&mut *tx).await)?.ok_or(EmailCheckError::UnknownMember)?;
+    }
     Ok(!is_main_address(tx, by.business, mailbox).await?)
 }
 
 /// SEC-038: begins the write's transaction with [`allowed`] checked in it, the acting member's row
-/// share-locked until it commits, so a removal or a lapsed code cannot land between the check and
+/// locked until it commits, so a removal or a lapsed code cannot land between the check and
 /// the write; a refusal is logged on `member` and committed alone, as [`checked`] does.
 async fn checked_tx(
     conn: &mut PgConnection,
@@ -409,4 +483,54 @@ async fn checked_tx(
     log_notice_change(&mut tx, by.business, who, action).await?;
     db(tx.commit().await)?;
     Err(refused)
+}
+
+/// Keep delivery order in the main list. Each member has at most one verified live backup.
+fn pair_addresses(
+    main: Vec<Uuid>,
+    people: impl IntoIterator<Item = (Uuid, Uuid)>,
+    backups: impl IntoIterator<Item = (Uuid, Uuid)>,
+    purpose: NoticePurpose,
+) -> Vec<NoticeMailbox> {
+    use std::collections::{HashMap, HashSet};
+
+    let mut owners = HashMap::new();
+    for (mailbox, member) in people {
+        owners.entry(mailbox).or_insert(member);
+    }
+    let verified: HashMap<_, _> = if purpose == NoticePurpose::Account {
+        HashMap::new()
+    } else {
+        backups.into_iter().collect()
+    };
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for address in main {
+        let Some(&member) = owners.get(&address) else {
+            continue;
+        };
+        for mailbox in std::iter::once(address).chain(verified.get(&member).copied()) {
+            if seen.insert(mailbox) {
+                out.push(NoticeMailbox { mailbox, member });
+            }
+        }
+    }
+    out
+}
+
+/// A backup that is also a later main keeps its first owner. The later backup still follows.
+#[test]
+fn shared_addresses_keep_the_first_pair_and_delivery_order() {
+    let [a, b, c, x, y, z, unknown] = [1, 2, 3, 4, 5, 6, 7].map(Uuid::from_u128);
+    let pairs = |purpose| {
+        pair_addresses(
+            vec![a, unknown, a, b],
+            [(a, x), (a, z), (b, y)],
+            [(y, c), (x, b)],
+            purpose,
+        )
+    };
+    let at = |mailbox, member| NoticeMailbox { mailbox, member };
+    assert_eq!(pairs(NoticePurpose::Cards), [at(a, x), at(b, x), at(c, y)]);
+    assert_eq!(pairs(NoticePurpose::Account), [at(a, x), at(b, y)]);
 }

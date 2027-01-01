@@ -6,12 +6,12 @@
 //! chosen; a waiting pick names the subject and comes first; no marketing word; the windows
 //! are unchanged.
 
-use askhava_businesses::api::{OpenCardsTime, OpenCardsTimes};
-use askhava_core::api::brand;
-use askhava_messaging::api::{DigestFacts, Language, MIN_LEFT, digest_goes, listable, slot_due};
-use askhava_picks::api::{OpenCard, WaitingPick, chosen_minutes, open_cards_email};
 use jiff::civil::date;
 use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::{OpenCardsTime, OpenCardsTimes};
+use laftly_core::api::brand;
+use laftly_messaging::api::{DigestFacts, Language, MIN_LEFT, digest_goes, listable, slot_due};
+use laftly_picks::api::{OpenCard, WaitingPick, chosen_minutes, open_cards_email};
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 
@@ -36,7 +36,7 @@ fn card(trade: &'static str, ends: Timestamp) -> OpenCard<'static> {
         trade,
         town: "Lake Havasu City",
         ends,
-        quote_link: "https://askhava.com/b/a/q1",
+        quote_link: "https://laftly.com/b/a/q1",
     }
 }
 
@@ -51,7 +51,7 @@ fn facts(chosen: Vec<u16>, card_ends: Vec<Timestamp>) -> DigestFacts {
 }
 
 /// TD-CARD-10 (CARD-022): the 5 p.m. default lists both cards with their facts.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_10_the_default_5_pm_email_lists_both_cards(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let chosen = chosen_minutes(&mut db, Uuid::new_v4())
@@ -79,8 +79,8 @@ async fn td_card_10_the_default_5_pm_email_lists_both_cards(pool: PgPool) {
     assert_eq!(
         email.lines,
         [
-            "Plumbing in Lake Havasu City. Quote by 6:30 p.m.: https://askhava.com/b/a/q1",
-            "Electrical in Lake Havasu City. Quote by 9 p.m.: https://askhava.com/b/a/q1",
+            "Plumbing in Lake Havasu City. Quote by 6:30 p.m.: https://laftly.com/b/a/q1",
+            "Electrical in Lake Havasu City. Quote by 9 p.m.: https://laftly.com/b/a/q1",
         ]
     );
     assert_eq!(cards[0].ends, az(18, 30), "the window is unchanged");
@@ -153,7 +153,7 @@ fn td_card_10_a_waiting_pick_comes_first() {
     let pick = WaitingPick {
         job: 1042,
         ends: az(19, 0),
-        confirm_link: "https://askhava.com/b/a/c1",
+        confirm_link: "https://laftly.com/b/a/c1",
     };
     let cards = [card("Plumbing", az(21, 0))];
     let email =
@@ -167,7 +167,7 @@ fn td_card_10_a_waiting_pick_comes_first() {
     );
     assert_eq!(
         email.lines[0],
-        "Job 1042: a homeowner chose your quote. Confirm by 7 p.m.: https://askhava.com/b/a/c1"
+        "Job 1042: a homeowner chose your quote. Confirm by 7 p.m.: https://laftly.com/b/a/c1"
     );
     let mut f = facts(vec![1020], vec![]);
     f.picks_waiting = 1;
@@ -190,7 +190,7 @@ const TOMORROW_ES: &str =
 /// says "la 1 p.m."; a pick whose Confirm window already ended is not listed or named.
 #[test]
 fn td_card_10_end_days_spanish_one_oclock_and_ended_picks() {
-    let link = "https://askhava.com/b/a/c1";
+    let link = "https://laftly.com/b/a/c1";
     let pick = |job, ends| WaitingPick {
         job,
         ends,
@@ -213,9 +213,9 @@ fn td_card_10_end_days_spanish_one_oclock_and_ended_picks() {
         [
             format!("Job 1042: a homeowner chose your quote. Confirm by 1 p.m. tomorrow: {link}"),
             format!("Job 1043: a homeowner chose your quote. Confirm by 9 a.m. Wednesday: {link}"),
-            "Plumbing in Lake Havasu City. Quote by 5 p.m. Wednesday: https://askhava.com/b/a/q1"
+            "Plumbing in Lake Havasu City. Quote by 5 p.m. Wednesday: https://laftly.com/b/a/q1"
                 .to_owned(),
-            "Electrical in Lake Havasu City. Quote by 1:30 p.m. Nov 20: https://askhava.com/b/a/q1"
+            "Electrical in Lake Havasu City. Quote by 1:30 p.m. Nov 20: https://laftly.com/b/a/q1"
                 .to_owned(),
         ]
     );

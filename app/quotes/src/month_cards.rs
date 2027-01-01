@@ -1,17 +1,12 @@
-//! Last month's job cards per business for the monthly missed-cards email (BIZ-044, BIZ-025;
-//! T685, D-331, D-1994).
-//!
-//! [`last_month_cards`] takes the Arizona calendar month before the one holding `now`
-//! ([`last_month`]) and, for every business that got at least one job card in it, counts the cards
-//! sent to it (`quotes.job_card.sent_at` in the month), the cards it quoted (a quote of this
-//! business on the card's job, withdrawn or not) and the cards that ended without its quote (no
-//! such quote and the card's own [`QUOTE_WINDOW`] over by `now`), as BIZ-025's "Your numbers"
-//! panel counts them (`business_numbers.rs`). IDs and counts only, no homeowner detail.
+//! Counts last month's cards per business, for the monthly email about missed ones.
+//! It counts them exactly as "Your numbers" in the portal does. IDs and counts only.
+//! Requirements: BIZ-025, BIZ-044.
 
-use askhava_core::api::{arizona, arizona_time};
-use askhava_messaging::api::MonthCards;
 use jiff::{Span, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
+use laftly_core::api::{arizona, arizona_time};
+use laftly_messaging::api::MonthCards;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -36,7 +31,7 @@ pub fn last_month(now: Timestamp) -> Result<(Timestamp, Timestamp), QuotesError>
     Ok((at(prior)?, at(this)?))
 }
 
-/// BIZ-044, BIZ-025, D-331: every business with a job card in last month (Arizona time, from
+/// BIZ-044, BIZ-025: every business with a job card in last month (Arizona time, from
 /// `now`), with its cards got, quoted and ended without its quote, by business ID.
 ///
 /// # Errors
@@ -65,7 +60,7 @@ pub async fn last_month_cards(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     let count = |n: i64| u32::try_from(n).unwrap_or(u32::MAX);
     Ok(rows
         .into_iter()

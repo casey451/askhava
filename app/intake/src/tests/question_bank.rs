@@ -2,9 +2,9 @@
 //! AI-019, INT-002, INT-004): the question set one question at a time, the smell follow-up and
 //! routing confidence. Fake request words only; the business name is invented.
 
-use askhava_ai::api::WriteSources;
-use askhava_catalog::api::{QuestionBank, QuestionSet, question_bank};
-use askhava_privacy::api::{CommonWords, Known, NameMemory, ScrubbedText, scrub};
+use laftly_ai::api::WriteSources;
+use laftly_catalog::api::{QuestionBank, QuestionSet, question_bank};
+use laftly_privacy::api::{CommonWords, Known, NameMemory, ScrubbedText, scrub};
 
 use crate::api::rules::{Check, check};
 use crate::api::{
@@ -24,7 +24,7 @@ const AI_ON: BankSettings = BankSettings {
 /// `text` with the brand file's names in place of its brand tokens, the Spanish names when
 /// `spanish` (WORD-001, WORD-008, D-1932).
 fn branded(text: &str, spanish: bool) -> String {
-    askhava_core::api::brand()
+    laftly_core::api::brand()
         .fill(text, spanish)
         .expect("the brand fills")
 }
@@ -549,6 +549,59 @@ fn every_shipped_smell_answer_is_followed_by_the_smell_question() {
     assert!(seen > 0, "the shipped bank has a smell answer");
 }
 
+/// L-1839, TD-INT-18. A bank option that leaves the kind open cannot be skipped by
+/// keyword matching. Exercise a set without its own smell list, as in D-7440.
+#[test]
+fn unnamed_smell_variants_require_an_explicit_safety_answer() {
+    let mut set = bank().sets["boat_repair"].clone();
+    let symptom = set
+        .questions
+        .iter_mut()
+        .find(|q| q.id == "symptom")
+        .expect("boat symptom");
+    let options = symptom.options_en.as_mut().expect("options");
+    options[4] = "Unusual odor".into();
+    let mut run = BankRun::new(&set, false, false, BankSettings::default());
+    for (id, reply) in [("work", "2"), ("symptom", "5")] {
+        let prompt = ask(&mut run, "unusual odor", &AiTurn::default()).expect("prompt");
+        assert_eq!(prompt.id, id);
+        assert!(matches!(run.hear(reply), Heard::Stored(_)));
+    }
+    let prompt = ask(&mut run, "", &AiTurn::default()).expect("smell question");
+    assert_eq!(prompt.id, "smell_kind");
+    assert_eq!(run.hear("2"), Heard::Safety911);
+}
+
+#[test]
+fn every_unnamed_smell_in_a_numbered_option_counts() {
+    for option in [
+        "Strange noise or smell",
+        "Unusual odor",
+        "Unusual smell",
+        "Persistent odor",
+        "Faint smell",
+        "Smell of fuel",
+        "Noise, then a funny smell",
+        "Odd odour",
+        "Fuel smell or unusual smell",
+        "Fuel smell and an odor",
+    ] {
+        assert!(asks_smell_kind(option), "{option}");
+    }
+    for option in [
+        "Fuel smell",
+        "Burning smell",
+        "Gas smell",
+        "Gas or rotten egg",
+        "Rotten egg odor",
+        "Without odor",
+        "No smell",
+        "Odorless",
+    ] {
+        assert!(!asks_smell_kind(option), "{option}");
+    }
+}
+
 /// TD-INT-24: a boat "Fuel smell" answer sends nothing extra; "I smell gas" still matches INT-002.
 #[test]
 fn td_int_24_fuel_smell_sends_nothing_extra() {
@@ -681,4 +734,57 @@ fn td_int_21_contracted_and_spanish_negations_ask() {
         assert_eq!(keyword_answer(&leak_where, words), None, "{words}");
     }
     assert_eq!(keyword_answer(&leak_where, "water under a sink"), Some(1));
+}
+
+/// L-1836, INT-015: a negative answer cannot select a smell or resolve the
+/// prompt. A subsequent positive number still answers that same question.
+#[test]
+fn negative_smell_choices_leave_the_question_unanswered() {
+    let bank = bank();
+    let mut run = BankRun::new(
+        &bank.sets["hvac_repair"],
+        false,
+        false,
+        BankSettings::default(),
+    );
+    for reply in ["1", "5"] {
+        ask(&mut run, "", &AiTurn::default()).expect("bank question");
+        assert!(matches!(run.hear(reply), Heard::Stored(_)));
+    }
+    let smell = ask(&mut run, "", &AiTurn::default()).expect("smell");
+    assert_eq!(smell.id, "smell_kind");
+    let before = run.answers().to_vec();
+    for invalid in ["-1", " - 2 ", "(−3)", "–1", "－2", "0", "4"] {
+        assert_eq!(run.hear(invalid), Heard::Again, "{invalid}");
+        assert_eq!(run.answers(), before.as_slice());
+    }
+    assert_eq!(run.hear(" 2) "), Heard::Safety911);
+    assert_eq!(
+        read_choice(&smell.options, "Burning"),
+        Some(Given::Option(2))
+    );
+}
+
+/// INT-039, WORD-008. Free text ends at the question. Each added option
+/// gets one space and its own number, in either conversation language.
+#[test]
+fn render_keeps_the_brand_and_numbering_as_options_are_added() {
+    for (spanish, question, first, last) in [
+        (false, "Which room?", "Kitchen", "Not sure"),
+        (true, "¿Qué cuarto?", "Cocina", "No sé"),
+    ] {
+        let mut prompt = Prompt {
+            id: "room".to_owned(),
+            text: question.to_owned(),
+            options: Vec::new(),
+            reworded: false,
+            spanish,
+        };
+        let base = branded(&format!("{{brand_short}}: {question}"), spanish);
+        assert_eq!(prompt.render(), base);
+        prompt.options.push(first.to_owned());
+        assert_eq!(prompt.render(), format!("{base} 1) {first}"));
+        prompt.options.push(last.to_owned());
+        assert_eq!(prompt.render(), format!("{base} 1) {first} 2) {last}"));
+    }
 }

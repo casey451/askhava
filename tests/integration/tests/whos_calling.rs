@@ -8,19 +8,19 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use askhava_calls::api::{
-    WHOS_CALLING_EMAIL_TEMPLATE, WHOS_CALLING_KIND, WHOS_CALLING_TEMPLATE, WhosCalling,
-    WhosCallingSent, generic_name, queue_whos_calling, run_whos_calling, send_whos_calling,
-};
-use askhava_core::api::Claimed;
-use askhava_messaging::api::{IMPORTANT_TEMPLATES, Language};
-use askhava_ops::api::Actor;
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use jiff::civil::date;
 use jiff_sqlx::ToSqlx;
+use laftly_calls::api::{
+    WHOS_CALLING_EMAIL_TEMPLATE, WHOS_CALLING_KIND, WHOS_CALLING_TEMPLATE, WhosCalling,
+    WhosCallingSent, generic_name, queue_whos_calling, run_whos_calling, send_whos_calling,
+};
+use laftly_core::api::Claimed;
+use laftly_messaging::api::{IMPORTANT_TEMPLATES, Language};
+use laftly_ops::api::Actor;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -71,11 +71,11 @@ const REGULAR: Seed = Seed {
 async fn seeded(pool: &PgPool, seed: &Seed) -> WhosCalling {
     let at = az(1, 9, 0);
     let mut db = pool.acquire().await.expect("conn");
-    let business = askhava_businesses::api::create(&mut db, false, at)
+    let business = laftly_businesses::api::create(&mut db, false, at)
         .await
         .expect("business");
     if seed.named {
-        askhava_businesses::api::save_business_name(&mut db, business, (NAME, None), None)
+        laftly_businesses::api::save_business_name(&mut db, business, (NAME, None), None)
             .await
             .expect("name");
     }
@@ -90,15 +90,13 @@ async fn seeded(pool: &PgPool, seed: &Seed) -> WhosCalling {
     let homeowner = store_contact(&mut db, &vault(), &new)
         .await
         .expect("contact");
-    let job = askhava_jobs::api::create(&mut db, at, seed.emergency, Actor::System)
+    let job = laftly_jobs::api::create(&mut db, at, seed.emergency, Actor::System)
         .await
         .expect("job");
     let call = WhosCalling {
         pick: Uuid::new_v4(),
         job,
-        job_number: askhava_jobs::api::job_number(&mut db, job)
-            .await
-            .expect("n"),
+        job_number: laftly_jobs::api::job_number(&mut db, job).await.expect("n"),
         business,
         homeowner,
         email_contact: seed.email,
@@ -117,20 +115,29 @@ async fn open_line(pool: &PgPool, call: &WhosCalling) {
         .execute(pool).await.expect("line");
 }
 
-/// Runs the pick's task as the worker would, at `now`.
-async fn run(pool: &PgPool, call: &WhosCalling, now: Timestamp) -> bool {
+/// The pick's queued task.
+async fn task(pool: &PgPool, call: &WhosCalling) -> Claimed {
     let payload: serde_json::Value =
         sqlx::query_scalar("SELECT payload FROM core.task WHERE kind = $1 AND payload->>'pick' = $2::text ORDER BY run_at LIMIT 1")
             .bind(WHOS_CALLING_KIND).bind(call.pick).fetch_one(pool).await.expect("task");
-    let task = Claimed {
+    Claimed {
         id: 0,
         kind: WHOS_CALLING_KIND.to_owned(),
         payload,
         attempts: 1,
-    };
-    run_whos_calling(pool.clone(), (&vault(), &secret()), task, now)
-        .await
-        .is_ok()
+    }
+}
+
+/// Runs the pick's task as the worker would, at `now`.
+async fn run(pool: &PgPool, call: &WhosCalling, now: Timestamp) -> bool {
+    run_whos_calling(
+        pool.clone(),
+        (&vault(), &secret()),
+        task(pool, call).await,
+        now,
+    )
+    .await
+    .is_ok()
 }
 
 async fn count(pool: &PgPool, sql: &'static str, id: Uuid) -> i64 {
@@ -150,7 +157,7 @@ async fn text_of(pool: &PgPool, call: &WhosCalling) -> (String, String, bool) {
 /// TD-TXT-29: the text names the business and the masked number, holds the call-back and "in
 /// writing" lines and no call window; it is an important text, and a repeated release or run
 /// sends it once (D-3118).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_29_the_text_names_the_business_and_number_once(pool: PgPool) {
     let call = seeded(&pool, &REGULAR).await;
     let mut db = pool.acquire().await.expect("conn");
@@ -186,7 +193,7 @@ async fn td_txt_29_the_text_names_the_business_and_number_once(pool: PgPool) {
 }
 
 /// TD-TXT-29: an email-contact homeowner still gets a text, with the email words and never "call".
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_29_an_email_contact_gets_the_email_words_by_text(pool: PgPool) {
     let seed = Seed {
         email: true,
@@ -203,7 +210,7 @@ async fn td_txt_29_an_email_contact_gets_the_email_words_by_text(pool: PgPool) {
 }
 
 /// TD-TXT-29: a business with no public name gets the generic wording.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_29_a_business_with_no_name_gets_the_generic_words(pool: PgPool) {
     let seed = Seed {
         named: false,
@@ -219,7 +226,7 @@ async fn td_txt_29_a_business_with_no_name_gets_the_generic_words(pool: PgPool) 
 
 /// TD-TXT-29, D-3118: no line yet fails the task and sends nothing; once a line retry opens the
 /// line, the next run sends it once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_29_a_later_line_retry_sends_it_once(pool: PgPool) {
     let seed = Seed {
         line: false,
@@ -242,7 +249,7 @@ async fn td_txt_29_a_later_line_retry_sends_it_once(pool: PgPool) {
 
 /// TD-QH-04: on a job chosen as an emergency, at 23:10 the who's-calling text goes at once,
 /// stored exempt from the quiet hours.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_qh_04_an_emergency_jobs_text_goes_at_23_10(pool: PgPool) {
     let seed = Seed {
         emergency: true,
@@ -259,7 +266,7 @@ async fn td_qh_04_an_emergency_jobs_text_goes_at_23_10(pool: PgPool) {
 
 /// TD-QH-04: on a regular job the same text at 23:10 is held to 08:00:00: no text, one task at
 /// the window's start, and that task sends it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_qh_04_a_regular_jobs_text_is_held_to_8_am(pool: PgPool) {
     let call = seeded(&pool, &REGULAR).await;
     let mut db = pool.acquire().await.expect("conn");
@@ -280,4 +287,105 @@ async fn td_qh_04_a_regular_jobs_text_is_held_to_8_am(pool: PgPool) {
     assert!(run(&pool, &call, eight).await);
     let (_, _, exempt) = text_of(&pool, &call).await;
     assert!(!exempt);
+}
+
+/// The production release reader and a textable English-speaking fixture.
+async fn run_bound(pool: &PgPool, call: &WhosCalling, now: Timestamp) -> bool {
+    use laftly_calls::api::run_whos_calling_consented;
+
+    run_whos_calling_consented(
+        pool.clone(),
+        (&vault(), &secret()),
+        (
+            |_, _| Box::pin(async { Some(Language::En) }),
+            |_, _| Box::pin(async { Some(true) }),
+            |db, call| Box::pin(laftly_picks::api::calling_release(db, call)),
+        ),
+        task(pool, call).await,
+        now,
+    )
+    .await
+    .is_ok()
+}
+
+async fn release(pool: &PgPool, call: &WhosCalling, at: Timestamp) {
+    sqlx::query("INSERT INTO picks.pick (id, job_id, business_id, quote_number, channel, status, picked_at) VALUES ($1, $2, $3, 1, 'page', 'paid', $4)")
+        .bind(call.pick).bind(call.job).bind(call.business).bind(at.to_sqlx())
+        .execute(pool).await.expect("pick");
+    sqlx::query("INSERT INTO picks.release (pick_id, job_id, business_id, basis, released_at, contact_id, mail_chosen) VALUES ($1, $2, $3, 'paid', $4, $5, false)")
+        .bind(call.pick).bind(call.job).bind(call.business).bind(at.to_sqlx()).bind(call.homeowner)
+        .execute(pool).await.expect("release");
+}
+
+/// L-2445, TXT-027, QH-006: the next morning a closed line ends the task.
+/// A second pick with the same participants waits for its own line.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn deferred_notice_never_uses_a_closed_or_replacement_line(pool: PgPool) {
+    use laftly_calls::api::{CloseReason, close_line, job_line};
+
+    let first = seeded(&pool, &REGULAR).await;
+    release(&pool, &first, az(1, 9, 0)).await;
+    let mut db = pool.acquire().await.expect("conn");
+    let keys = (&vault(), &secret());
+    let held = send_whos_calling(&mut db, keys, &first, az(2, 23, 10)).await;
+    let morning = az(3, 8, 0);
+    assert_eq!(held, Ok(WhosCallingSent::Held { until: morning }));
+    let closed = close_line(
+        &mut db,
+        (first.job, first.job_number),
+        CloseReason::NoShow,
+        az(2, 23, 20),
+    )
+    .await
+    .expect("close")
+    .expect("open line");
+    let who = (first.job, first.business, first.homeowner);
+    assert_eq!(
+        job_line(&mut db, who)
+            .await
+            .expect("history")
+            .expect("line")
+            .0,
+        closed
+    );
+    assert!(run_bound(&pool, &first, morning).await);
+    assert_eq!(count(&pool, OUTBOX, first.homeowner).await, 0);
+
+    sqlx::query("UPDATE picks.pick SET status='no_show', ended_at=$2 WHERE id=$1")
+        .bind(first.pick)
+        .bind(morning.to_sqlx())
+        .execute(&pool)
+        .await
+        .expect("end pick");
+    let next = WhosCalling {
+        pick: Uuid::new_v4(),
+        ..first
+    };
+    release(&pool, &next, az(3, 8, 1)).await;
+    queue_whos_calling(&mut db, &next, az(3, 8, 1))
+        .await
+        .expect("queue");
+    assert!(!run_bound(&pool, &next, az(3, 8, 2)).await);
+    sqlx::query("INSERT INTO calls.number_pool (job_id, homeowner_id, business_id, pool_number, shared, assigned_at) VALUES ($1, $2, $3, '+19285550198', false, $4)")
+        .bind(next.job).bind(next.homeowner).bind(next.business).bind(az(3, 8, 3).to_sqlx())
+        .execute(&pool).await.expect("replacement");
+    assert!(run_bound(&pool, &first, az(3, 8, 4)).await);
+    assert_eq!(count(&pool, OUTBOX, first.homeowner).await, 0);
+    for _ in 0..2 {
+        assert!(run_bound(&pool, &next, az(3, 8, 5)).await);
+    }
+    assert_eq!(count(&pool, OUTBOX, next.homeowner).await, 1);
+    let (_, body, _) = text_of(&pool, &next).await;
+    assert!(body.contains("+19285550198") && !body.contains(LINE));
+}
+
+/// CALL-009: expiry applies even before the scheduled close sweep has run.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn expired_assignment_ends_without_a_notice(pool: PgPool) {
+    let call = seeded(&pool, &REGULAR).await;
+    let mut db = pool.acquire().await.expect("connection");
+    let expired = az(1, 9, 0) + jiff::SignedDuration::from_hours(30 * 24);
+    let sent = send_whos_calling(&mut db, (&vault(), &secret()), &call, expired).await;
+    assert_eq!(sent, Ok(WhosCallingSent::Inactive));
+    assert_eq!(count(&pool, OUTBOX, call.homeowner).await, 0);
 }

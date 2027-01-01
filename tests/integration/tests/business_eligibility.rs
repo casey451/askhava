@@ -11,20 +11,20 @@
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
-use askhava_integration::set_app_role;
-use askhava_messaging::api::{
-    Audience, BUSINESS_ELIGIBILITY_ACTION, BusinessEligibility, ModeStateError,
-    business_eligibility, file_business_eligibility, load_lines, switch_off, switch_on,
-};
-use askhava_portals::api::{
-    CookieJar, OwnerAuth, SecondFactor, bootstrap_owner, csrf_token, owner_sign_in,
-};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, HeaderValue, Request, header};
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
+use laftly_integration::set_app_role;
+use laftly_messaging::api::{
+    Audience, BUSINESS_ELIGIBILITY_ACTION, BusinessEligibility, ModeStateError,
+    business_eligibility, file_business_eligibility, load_lines, switch_off, switch_on,
+};
+use laftly_portals::api::{
+    CookieJar, OwnerAuth, SecondFactor, bootstrap_owner, csrf_token, owner_sign_in,
+};
 use sha1::Sha1;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -72,7 +72,7 @@ async fn count(pool: &PgPool, sql: &'static str) -> i64 {
     sqlx::query_scalar(sql).fetch_one(pool).await.expect(sql)
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_web_12_business_texting_stays_off_unless_the_filed_answer_is_yes(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (owner, now) = (Uuid::from_u128(0x527), Timestamp::now());
@@ -155,21 +155,28 @@ fn totp_code(secret: &[u8], now: Timestamp) -> String {
 /// The served router after the owner was bootstrapped.
 async fn app(pool: &PgPool) -> Router {
     let mut db = pool.acquire().await.expect("db");
-    bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, Timestamp::now())
+    bootstrap_owner(&mut db, (Some(TOKEN), &vault()), PASSWORD, Timestamp::now())
         .await
         .expect("bootstrap");
-    let parts = server::RouterParts::from((None, None, None, None));
+    let parts = server::RouterParts::from((None, None, None, None)).with_vault(Some(vault()));
     server::build_router(pool.clone(), Router::new(), parts)
 }
 
 /// The owner signed in at `at` with a TOTP code (fresh for 5 minutes from `at`).
 async fn owner_at(pool: &PgPool, at: Timestamp) -> Jar {
     let mut db = pool.acquire().await.expect("db");
-    let secret: Vec<u8> = sqlx::query_scalar("SELECT totp_secret FROM portals.owner_factor")
-        .fetch_one(&mut *db)
-        .await
-        .expect("secret");
-    let auth = OwnerAuth::new(HOST, &format!("https://{HOST}")).expect("relying party");
+    let (factor, owner, sealed): (sqlx::types::Uuid, sqlx::types::Uuid, Vec<u8>) =
+        sqlx::query_as("SELECT id, owner_id, totp_secret FROM portals.owner_factor")
+            .fetch_one(&mut *db)
+            .await
+            .expect("secret");
+    let secret = vault()
+        .open_owner_totp((factor, owner), &sealed)
+        .expect("opened")
+        .to_vec();
+    let auth = OwnerAuth::new(HOST, &format!("https://{HOST}"))
+        .expect("relying party")
+        .with_vault(Some(std::sync::Arc::new(vault())));
     let code = totp_code(&secret, at);
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     let jar = owner_sign_in(&mut db, CookieJar::new(), factor, &auth, at).await;
@@ -215,7 +222,7 @@ async fn send(
     (status, String::from_utf8_lossy(&bytes).into_owned())
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_web_12_the_served_switch_shows_why_and_needs_a_fresh_same_site_post(pool: PgPool) {
     let app = app(&pool).await;
     let now = Timestamp::now();
@@ -252,4 +259,59 @@ async fn td_web_12_the_served_switch_shows_why_and_needs_a_fresh_same_site_post(
         (true, true),
         "a cross-site off changes nothing"
     );
+}
+
+/// L-2073: a NUL in any provider field refuses the entire filing before
+/// an otherwise valid negative answer can turn off the business line.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn nul_in_each_filing_field_leaves_the_active_answer_unchanged(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (owner, now) = (Uuid::from_u128(0x527), Timestamp::now());
+    let yes = answer(true, "FAKE-T527-CAMPAIGN");
+    file_business_eligibility(&mut db, owner, &yes, now)
+        .await
+        .expect("filed");
+    let enabled = switch_on(&mut db, Audience::Business, (owner, now)).await;
+    assert_eq!(enabled, Ok(true));
+    let audits = "SELECT count(*) FROM ops.audit_log";
+    let before = count(&pool, audits).await;
+    let no = answer(false, "");
+    for bad in [
+        BusinessEligibility {
+            reference: "case\0number".to_owned(),
+            ..no.clone()
+        },
+        BusinessEligibility {
+            answer: "not\0allowed".to_owned(),
+            ..no.clone()
+        },
+        BusinessEligibility {
+            campaign_reference: "campaign\0number".to_owned(),
+            ..no.clone()
+        },
+    ] {
+        let result = file_business_eligibility(&mut db, owner, &bad, now).await;
+        assert_eq!(result, Err(ModeStateError::BadFiling));
+        assert_eq!(count(&pool, audits).await, before);
+        assert_eq!(
+            count(&pool, "SELECT count(*) FROM messaging.business_eligibility").await,
+            1
+        );
+        assert_eq!(lines(&mut db).await, (true, true));
+    }
+    file_business_eligibility(&mut db, owner, &no, now)
+        .await
+        .expect("blank campaign is allowed");
+    assert_eq!(lines(&mut db).await, (true, false));
+}
+
+/// Fake vault keys; they seal the owner's authenticator secret (L-0393).
+fn vault() -> laftly_privacy::api::Vault {
+    use base64::Engine as _;
+    let key = |b: u8| {
+        let text = base64::engine::general_purpose::STANDARD.encode([b; 32]);
+        secrecy::SecretString::from(format!("1:{text}"))
+    };
+    let url = secrecy::SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    laftly_privacy::api::Vault::new(&key(0x39), &key(0x93), &url).expect("vault")
 }

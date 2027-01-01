@@ -1,35 +1,39 @@
-//! Consent records kept, never exported, and each Arizona week's opt-out rate by audience with its
-//! alert (CON-022 to CON-024, TD-CON-09; D-3880, D-3881, D-4082, T107).
+//! Measures each week's opt-out rate and alerts the owner when it is high.
 //!
-//! CON-022, CON-023: the consent records (`intake`'s consent rows, the wording versions),
-//! `messaging.optout_event` (append-only for the app role, 0044) and the outbound message log
-//! (`messaging.outbox`, whose rows the 30-day body cut keeps, 0128) are never deleted by any sweep,
-//! so they outlive [`CONSENT_KEEP_YEARS`] after the last message; nothing outside this crate reads
-//! the opt-out tables, and what leaves here is counts only, never a digest, number or ID.
-//!
-//! CON-024: a week is an Arizona week, Monday 00:00 to the next Monday 00:00 at UTC-7 ([`Week`]).
-//! The texted count is the distinct `recipient_id` of outbox rows sent in the week, by
-//! `recipient_kind` (D-3881). The opt-out count is the distinct `(index_version, digest)` of
-//! `opt_out` events in the week that newly listed the number: no earlier `opt_out` for it unless a
-//! `start` came between, so a repeat STOP from a listed number is never counted and STOP, START,
-//! STOP counts again (D-4082). An opt-out is a business's when its inbox row has the
-//! `businesses.phone_stopped` audit row (read through `ops::api::audited`), else a homeowner's.
-//! Known limits (D-4082): a business opt-out by 21610, email or the portal counts as a homeowner's,
-//! and a repeat STOP across an index-key rotation counts once more; both can only raise a rate.
-//! The weekly [`OPTOUT_RATE_CHECK_KIND`] task, queued for each week's start, queues the next one
-//! first, then checks the week just ended: [`HOMEOWNER_ALERT_PERCENT`] of texted homeowners or
-//! [`BUSINESS_ALERT_PERCENT`] of texted businesses raises one Normal alert per audience and week
-//! through `ops::api::raise_alert_once` (Normal never pushes, OPS-029). T108's dashboard and
-//! T524's digest read [`weekly_optout_rates`].
+//! Homeowners and businesses are counted apart. A week runs Monday to Monday, Arizona time
+//! ([`Week`]). The rate is the numbers newly opted out over the people texted. The check raises one
+//! alert per audience and week at [`HOMEOWNER_ALERT_PERCENT`] or [`BUSINESS_ALERT_PERCENT`]; the
+//! digest and dashboard read [`weekly_optout_rates`].
+//! Known limits: a business that opts out by email or portal counts as a homeowner, and a repeat
+//! STOP after a key change counts twice. Both can only raise a rate.
+//! Nothing here deletes a consent record: they are kept [`CONSENT_KEEP_YEARS`] after the last
+//! message. Only counts leave this file.
+//! Requirements: CON-022, CON-023, CON-024, OPS-029, TD-CON-09.
+
+// How an opt-out is counted. A repeat STOP from a number already on the list doesn't count, and
+// STOP, START, STOP counts again. It belongs to a business when its inbound text has the audit row
+// that says a business phone stopped, and otherwise to a homeowner.
+//
+// How the check runs. `OPTOUT_RATE_CHECK_KIND` is queued for the start of each week. Each run
+// queues the next one first, then checks the week its key names, so a run that comes late still
+// checks the right week. The people texted are the distinct recipients of texts sent that week.
+//
+// The alert is of Normal weight, so it waits for the owner's digest and never sends a push.
+//
+// The records these counts come from are append-only for the app, and no sweep but the 5-year one
+// deletes them.
 
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use askhava_core::api::{Clock, HandlerError, NewTask, Registry, TaskError, arizona_time, enqueue};
-use askhava_ops::api::{Severity, audited, raise_alert_once};
 use jiff::civil::{Date, Time};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
+use laftly_core::api::{
+    Clock, HandlerError, NewTask, Registry, TaskError, arizona_time, enqueue, task_dedupe_key,
+};
+use laftly_ops::api::{Severity, audited_ids, raise_alert_once};
 use serde_json::json;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -65,14 +69,14 @@ const DAY: SignedDuration = SignedDuration::from_hours(24);
 const WEEK: SignedDuration = SignedDuration::from_hours(24 * 7);
 const DB_FAILED: HandlerError = HandlerError("opt-out rate check database call failed");
 
-/// One Arizona week, Monday 00:00 to the next Monday 00:00 at UTC-7 (CON-024, D-4082).
+/// One Arizona week, Monday 00:00 to the next Monday 00:00 at UTC-7 (CON-024).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Week {
     start: Timestamp,
 }
 
 impl Week {
-    /// CON-024, D-4082: the Arizona week holding `at`.
+    /// CON-024: the Arizona week holding `at`.
     #[must_use]
     pub fn containing(at: Timestamp) -> Self {
         let local = arizona_time(at);
@@ -174,7 +178,7 @@ pub struct OptOutRates {
     pub businesses: WeekRate,
 }
 
-/// CON-024, D-3881, D-4082: `week`'s texted and newly-opted-out counts by audience.
+/// CON-024: `week`'s texted and newly-opted-out counts by audience.
 ///
 /// # Errors
 ///
@@ -194,7 +198,7 @@ pub async fn weekly_optout_rates(
     )
     .fetch_one(&mut *db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     let (homeowners, businesses) = new_optouts(db, week).await?;
     Ok(OptOutRates {
         week,
@@ -211,7 +215,7 @@ pub async fn weekly_optout_rates(
     })
 }
 
-/// D-4082: the distinct numbers `week`'s `opt_out` events newly listed, as (homeowners,
+/// The distinct numbers `week`'s `opt_out` events newly listed, as (homeowners,
 /// businesses); a business's carries the `businesses.phone_stopped` mark on its inbox row.
 async fn new_optouts(db: &mut PgConnection, week: Week) -> Result<(i64, i64), OutboxError> {
     let rows = sqlx::query!(
@@ -234,27 +238,28 @@ async fn new_optouts(db: &mut PgConnection, week: Week) -> Result<(i64, i64), Ou
     )
     .fetch_all(&mut *db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
+    // CON-024. Read the business marks once for the week, before counting numbers.
+    let inboxes: Vec<_> = rows.iter().filter_map(|row| row.inbox_id).collect();
+    let marked: HashSet<_> = if inboxes.is_empty() {
+        HashSet::new()
+    } else {
+        audited_ids(db, PHONE_STOPPED, (INBOX_SUBJECT, &inboxes))
+            .await
+            .map_err(|_| OutboxError::Database)?
+            .into_iter()
+            .collect()
+    };
     let (mut homeowners, mut businesses) = (HashSet::new(), HashSet::new());
     for row in rows {
         let number = (row.index_version, row.digest);
-        if is_business(db, row.inbox_id).await? {
+        if row.inbox_id.is_some_and(|id| marked.contains(&id)) {
             businesses.insert(number);
         } else {
             homeowners.insert(number);
         }
     }
     Ok((count(&homeowners), count(&businesses)))
-}
-
-/// D-4082: an opt-out is a business's when its inbox row has the `phone_stopped` audit row.
-async fn is_business(db: &mut PgConnection, inbox: Option<Uuid>) -> Result<bool, OutboxError> {
-    let Some(inbox) = inbox else {
-        return Ok(false);
-    };
-    audited(db, PHONE_STOPPED, (INBOX_SUBJECT, inbox))
-        .await
-        .map_err(|_| OutboxError::Database)
 }
 
 fn count<T>(set: &HashSet<T>) -> i64 {
@@ -300,20 +305,61 @@ pub async fn schedule_optout_rate_check(
     enqueue(db, &task).await.map(|_| ())
 }
 
-/// CON-024, D-3881: registers [`OPTOUT_RATE_CHECK_KIND`] at `clock`'s now: the next week's check
-/// first, so a run that fails for good still leaves it, then [`check_optout_rates`].
+/// CON-024: the key on both old and new checks names the Monday that closed
+/// the reporting week. Neither execution time nor a retry's run_at identifies it.
+fn scheduled_monday(key: Option<&str>, now: Timestamp) -> Result<Timestamp, HandlerError> {
+    let invalid = HandlerError("opt-out rate check has no completed week");
+    let seconds = key
+        .and_then(|key| key.strip_prefix(OPTOUT_RATE_CHECK_KIND))
+        .and_then(|suffix| suffix.strip_prefix(':'))
+        .and_then(|value| value.parse::<i64>().ok())
+        .ok_or(invalid)?;
+    let end = Timestamp::from_second(seconds).map_err(|_| invalid)?;
+    if end > now
+        || end.checked_sub(WEEK).is_err()
+        || end.checked_add(WEEK).is_err()
+        || Week::containing(end).start() != end
+    {
+        return Err(invalid);
+    }
+    Ok(end)
+}
+
+/// CON-024: queue the following Monday before checking the scheduled
+/// week. Past Mondays are immediately due, one week per task. A startup seed
+/// or a retry of the same interval shares that Monday's existing dedupe key.
 pub fn register_optout_rate_check(registry: &mut Registry, clock: Arc<dyn Clock>) {
-    registry.register(OPTOUT_RATE_CHECK_KIND, move |pool, _task| {
+    registry.register(OPTOUT_RATE_CHECK_KIND, move |pool, task| {
         let now = clock.now();
         async move {
             let mut conn = pool.acquire().await.map_err(|_| DB_FAILED)?;
-            schedule_optout_rate_check(&mut conn, now)
+            let key = task_dedupe_key(&mut conn, &task)
                 .await
                 .map_err(|_| DB_FAILED)?;
-            check_optout_rates(&mut conn, now)
+            let end = scheduled_monday(key.as_deref(), now)?;
+            schedule_optout_rate_check(&mut conn, end)
+                .await
+                .map_err(|_| DB_FAILED)?;
+            check_optout_rates(&mut conn, end)
                 .await
                 .map(|_| ())
                 .map_err(|_| DB_FAILED)
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scheduled_monday_requires_a_closed_arizona_week() {
+        let now: Timestamp = "2026-11-16T07:00:00Z".parse().expect("Monday");
+        let key = |end: Timestamp| format!("{OPTOUT_RATE_CHECK_KIND}:{}", end.as_second());
+        assert_eq!(scheduled_monday(Some(&key(now)), now), Ok(now));
+        assert!(scheduled_monday(Some(&key(now + WEEK)), now).is_err());
+        assert!(scheduled_monday(Some(&key(now - DAY)), now).is_err());
+        assert!(scheduled_monday(Some("invalid"), now).is_err());
+        assert!(scheduled_monday(None, now).is_err());
+    }
 }

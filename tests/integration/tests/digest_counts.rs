@@ -3,16 +3,17 @@
 //! in a week, each planted just inside and just outside both window edges. Fake IDs, codes and
 //! words only; no contact detail is planted, and none can come back.
 
-use askhava_businesses::api::{
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
+use laftly_businesses::api::{
     AskedBy, LeaveReason, LeavingAnswer, ReasonAnswer, create, leaving_answers, license_paused,
     record_reason,
 };
-use askhava_intake::api::{NotCoveredCount, not_covered_by_trade};
-use askhava_jobs::api::job_number;
-use askhava_ops::api::Actor;
-use askhava_picks::api::{NoShow, no_shows};
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
+use laftly_intake::api::{NotCoveredCount, not_covered_by_trade};
+use laftly_integration::{executed, one_connection};
+use laftly_jobs::api::job_number;
+use laftly_ops::api::Actor;
+use laftly_picks::api::{NoShow, PicksError, no_shows};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -40,7 +41,7 @@ async fn business(db: &mut PgConnection) -> Uuid {
         .expect("business")
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_09_the_digest_lists_each_leaving_answer_in_its_week(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let [first, last, before, after] = edges();
@@ -104,7 +105,7 @@ async fn set_status(db: &mut PgConnection, id: Uuid, status: (&str, Option<&str>
     .expect("status");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_09_license_pauses_count_by_their_pause_time(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let inside = from() + SignedDuration::from_hours(1);
@@ -158,7 +159,7 @@ async fn demand(db: &mut PgConnection, conversation: Uuid, trade: &str, at: Time
     .expect("demand");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_09_the_digest_rolls_not_covered_requests_up_by_trade(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let [first, last, before, after] = edges();
@@ -215,7 +216,7 @@ async fn ended_pick(
     .expect("pick")
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_09_no_shows_count_by_their_end_time_with_job_numbers(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let who = business(&mut db).await;
@@ -223,7 +224,7 @@ async fn td_ops_09_no_shows_count_by_their_end_time_with_job_numbers(pool: PgPoo
     plants.push(("expired", from() + SignedDuration::from_hours(1)));
     let mut picks = Vec::new();
     for (status, at) in plants {
-        let job = askhava_jobs::api::create(
+        let job = laftly_jobs::api::create(
             &mut db,
             from() - SignedDuration::from_hours(48),
             false,
@@ -246,4 +247,40 @@ async fn td_ops_09_no_shows_count_by_their_end_time_with_job_numbers(pool: PgPoo
         [no_show(picks[0]), no_show(picks[1])],
         "only no-shows inside the week, with their job numbers"
     );
+}
+
+/// L-3131 (OPS-030, JOB-024): a no-show whose job has no number fails the read; it is never left out.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3131_a_no_show_without_a_job_number_is_an_error(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let who = business(&mut db).await;
+    let at = from() + SignedDuration::from_hours(1);
+    ended_pick(&mut db, (Uuid::new_v4(), who), "no_show", at).await;
+    let read = no_shows(&mut db, (from(), to())).await;
+    assert_eq!(read, Err(PicksError::Job));
+}
+
+/// L-3131 (OPS-030, JOB-024): the no-shows' job numbers are read in one statement, however many
+/// there are.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3131_many_no_shows_read_their_job_numbers_at_once(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let who = business(&mut db).await;
+    let mut numbers = Vec::new();
+    for n in 1..=8 {
+        let made = from() - SignedDuration::from_hours(48);
+        let job = laftly_jobs::api::create(&mut db, made, false, Actor::System)
+            .await
+            .expect("job");
+        let ended = from() + SignedDuration::from_hours(n);
+        ended_pick(&mut db, (job, who), "no_show", ended).await;
+        numbers.push(job_number(&mut db, job).await.expect("number"));
+    }
+    let one = one_connection(&pool).await;
+    let mut reader = one.acquire().await.expect("reader");
+    let got = no_shows(&mut reader, (from(), to())).await.expect("read");
+    drop(reader);
+    let got: Vec<i64> = got.iter().map(|n| n.job_number).collect();
+    assert_eq!(got, numbers, "each with its own number, in order");
+    assert_eq!(executed(&one, "%jobs.job_number%").await, 1);
 }

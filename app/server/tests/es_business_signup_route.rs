@@ -6,19 +6,19 @@
 //! Every other `Screen` step goes through the same `signup_page` with the language the route read,
 //! checked here in both languages. No setting is a real key; all data is fake.
 
-use askhava_businesses::api::{ConsentChannel, MaskedContact, consent_box};
-use askhava_catalog::api::{load, parse};
-use askhava_core::api::{MIGRATOR, Settings, TestControl};
-use askhava_picks::api::{ConfirmSettings, WindowRules};
-use askhava_portals::api::{
-    AreaEntered, CodeProblem, DoneFacts, Entered, PageLanguage, Parts, SIGNUP_FORM_ROUTE,
-    SIGNUP_ROUTE, Screen, fee_numbers, signup_page,
-};
-use askhava_server::business_signup::ServedSignUp;
-use askhava_server::{RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, header};
+use laftly_businesses::api::{ConsentChannel, MaskedContact, consent_box};
+use laftly_catalog::api::{load, parse};
+use laftly_core::api::{MIGRATOR, Settings, TestControl};
+use laftly_picks::api::{ConfirmSettings, WindowRules};
+use laftly_portals::api::{
+    AreaEntered, CodeProblem, DoneFacts, Entered, PageLanguage, Parts, SIGNUP_FORM_ROUTE,
+    SIGNUP_ROUTE, Screen, fee_numbers, signup_page,
+};
+use laftly_server::business_signup::ServedSignUp;
+use laftly_server::{RouterParts, build_router};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -31,9 +31,9 @@ const HIDDEN_LANG: &str = "<input type=\"hidden\" name=\"lang\" value=\"es\">";
 /// The router as `main` assembles it, with only the sign-up part added (fake settings).
 fn app(pool: &PgPool) -> Router {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
-        ("ASKHAVA_ID_SECRET", SECRET),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("LAFTLY_ID_SECRET", SECRET),
         (
             "VAULT_KEY",
             "1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
@@ -64,7 +64,7 @@ async fn answer(app: &Router, request: Request<Body>) -> (Option<String>, String
 
 /// `GET uri` with no cookie: the pre-session cookie pair and the page.
 async fn open(app: &Router, uri: &str) -> (String, String) {
-    let request = Request::get(uri).header(header::HOST, "askhava.test");
+    let request = Request::get(uri).header(header::HOST, "laftly.test");
     let (cookie, html) = answer(app, request.body(Body::empty()).expect("request")).await;
     (cookie.expect("pre-session cookie"), html)
 }
@@ -88,7 +88,7 @@ fn unticked(html: &str, extra: &[(&str, &str)]) -> String {
 /// `POST` the form from `html` with the pre-session `cookie`, without the consent tick.
 async fn post(app: &Router, (cookie, html): &(String, String), extra: &[(&str, &str)]) -> String {
     let request = Request::post(SIGNUP_FORM_ROUTE)
-        .header(header::HOST, "askhava.test")
+        .header(header::HOST, "laftly.test")
         .header("sec-fetch-site", "same-origin")
         .header(header::COOKIE, cookie)
         .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded");
@@ -207,7 +207,7 @@ fn td_word_02_every_screen_step_in_spanish() {
         problem: Some(("business_name", "Enter your business name.")),
         ..Entered::default()
     };
-    let problems = [askhava_businesses::api::ServiceAreaProblem::Radius];
+    let problems = [laftly_businesses::api::ServiceAreaProblem::Radius];
     let area = AreaEntered {
         problems: &problems,
         ..AreaEntered::default()

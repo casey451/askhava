@@ -148,3 +148,11 @@ def test_no_app_directory_passes(tmp_path: Path) -> None:
 
 def test_real_repository_runs_report_only() -> None:
     assert cd.main(["--root", str(REPO_ROOT)]) == 0
+
+
+def test_step_up_conversions_are_kept_only_as_the_reviewed_group() -> None:
+    sites = [(f"app/portals/src/{name}.rs", 10, "from")
+             for name in ("address_changes", "business_left", "guarded_changes")]
+    assert "StepUpError" in (cd.kept_reason(sites) or "")
+    assert cd.kept_reason([*sites, (sites[0][0], 50, "from")]) is None
+    assert cd.kept_reason([*sites, ("app/portals/src/other.rs", 20, "from")]) is None

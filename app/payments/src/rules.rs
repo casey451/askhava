@@ -1,26 +1,26 @@
-//! Introduction fee by job size for a chosen quote (FEE-001 to FEE-008, FEE-039,
-//! FEE-043 to FEE-045, REC-001 to REC-006, REC-010, D-009, D-033, D-399, D-403).
+//! Works out the introduction fee from the size of the job.
 //!
-//! Pure: a [`FeeQuote`] and its [`FeeJob`] in, a [`Fee`] out. The fee is always exactly one of
-//! the three tiers, $25, $75 or $199, never a percentage of the job and never with tax on top
-//! (FEE-002, FEE-008); a fee-free job type pays $0 (FEE-045). [`fee_for`] prices a one-time
-//! quote; [`period_fee_for`] (T188) adds the period: the 4-month rule and the recurring cap
-//! (REC-002, FEE-039). No input has a setup amount, so a setup charge never reaches a basis
-//! (FEE-044, D-1400). No input is a join, trade-opening or activation date: every business
-//! pays the published fee in effect at the pick (TD-FEE-41, D-1494). T060: [`fee_at_pick`]
-//! fixes the fee at the pick from the chosen quote alone as a [`PickedFee`] (FEE-005), in the
-//! [`FeeMode`] of the owner's switch, whose [`FeeTerms`] name the card authorization a business
-//! must accept before a charge (FEE-007, D-072). Nothing here talks to
-//! Stripe or the database.
+//! Every business pays one of three fixed amounts, $25, $75 or $199, never a percentage and never
+//! with tax on top; a fee-free job type pays $0. [`fee_for`] prices a one-time quote.
+//! [`period_fee_for`] counts ongoing service as 4 months, up to the recurring cap. No input holds a
+//! setup charge or a join date, so neither can change a fee.
+//! [`fee_at_pick`] fixes the fee under the [`FeeMode`] in force, whose [`FeeTerms`] name the card
+//! authorization a business must have accepted.
+//! Keep this file pure: nothing here may talk to Stripe or the database.
+//!
+//! Requirements: FEE-001, FEE-002 to FEE-005, FEE-006, FEE-007, FEE-008, FEE-039, FEE-043, FEE-044,
+//! FEE-045, REC-001, REC-002 to REC-006, REC-010, TD-FEE-41.
 
-/// The edge of the $75 tier: a basis of $500.00 or more is at least $75 (FEE-001, D-009).
+/// The edge of the $75 tier: a basis of $500.00 or more is at least $75 (FEE-001).
 const MEDIUM_FROM_CENTS: u64 = 50_000;
-/// The top of the $75 tier, included: a basis over $1,500.00 is $199 (FEE-001, D-009).
+/// The top of the $75 tier, included: a basis over $1,500.00 is $199 (FEE-001).
 const MEDIUM_UP_TO_CENTS: u64 = 150_000;
 /// REC-002, REC-006: the one month multiplier for recurring services. Never another number.
 pub const RECURRING_MONTHS: u128 = 4;
 
 /// The three introduction fees by job size (FEE-001).
+///
+/// The fee never depends on when a business signed up: everyone pays the fee in force at the pick.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Tier {
     /// $25: a basis under $500.00.
@@ -32,6 +32,9 @@ pub enum Tier {
 }
 
 impl Tier {
+    /// Every tier, from the lowest fee to the highest.
+    pub const ALL: [Self; 3] = [Self::Small, Self::Medium, Self::Large];
+
     /// FEE-001, FEE-008: the tier's fee in cents, tax included, nothing added.
     #[must_use]
     pub const fn cents(self) -> u64 {
@@ -42,7 +45,19 @@ impl Tier {
         }
     }
 
-    /// FEE-001, FEE-002, D-009: the tier of a fee basis in whole cents; edges at $500.00 (in the
+    /// The tier whose fee is exactly `cents` today, none for any other amount (FEE-001).
+    #[must_use]
+    pub fn of_cents(cents: u64) -> Option<Self> {
+        Self::ALL.into_iter().find(|tier| tier.cents() == cents)
+    }
+
+    /// The tier whose fee is exactly `dollars`, or [`FeeError::NotATier`].
+    fn of_dollars(dollars: i32) -> Result<Self, FeeError> {
+        let cents = u64::try_from(dollars).map_err(|_| FeeError::NotATier)? * 100;
+        Self::of_cents(cents).ok_or(FeeError::NotATier)
+    }
+
+    /// FEE-001, FEE-002: the tier of a fee basis in whole cents; edges at $500.00 (in the
     /// $75 tier) and $1,500.00 (still the $75 tier). The basis picks a tier, never a percentage.
     #[must_use]
     pub const fn for_basis(basis_cents: u64) -> Self {
@@ -56,26 +71,24 @@ impl Tier {
     }
 }
 
-/// The set tier of a `diagnostic_visit` category: $25 or $75, never $199 (FEE-004, D-418).
+/// The set tier of a `diagnostic_visit` category: $25 or $75, never $199 (FEE-004).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VisitTier(Tier);
 
 impl VisitTier {
-    /// The default set tier, $25 (FEE-004, D-399).
+    /// The default set tier, $25 (FEE-004).
     pub const DEFAULT: Self = Self(Tier::Small);
 
-    /// FEE-004, D-418: the category's stored tier in dollars (the catalog's `trip_fee_tier`).
+    /// FEE-004: the category's stored tier in dollars (the catalog's `trip_fee_tier`).
     ///
     /// # Errors
     ///
     /// [`FeeError::VisitTierAboveCap`] for $199, [`FeeError::NotATier`] for any other amount
     /// that is not $25 or $75.
-    pub const fn from_dollars(dollars: i32) -> Result<Self, FeeError> {
-        match dollars {
-            25 => Ok(Self(Tier::Small)),
-            75 => Ok(Self(Tier::Medium)),
-            199 => Err(FeeError::VisitTierAboveCap),
-            _ => Err(FeeError::NotATier),
+    pub fn from_dollars(dollars: i32) -> Result<Self, FeeError> {
+        match Tier::of_dollars(dollars)? {
+            Tier::Large => Err(FeeError::VisitTierAboveCap),
+            tier @ (Tier::Small | Tier::Medium) => Ok(Self(tier)),
         }
     }
 
@@ -128,7 +141,7 @@ pub struct FeeJob {
 pub enum Fee {
     /// Charged at a tier; `basis` is none for a diagnostic-visit quote's set tier.
     Charged {
-        /// The fee basis in whole cents, rounded down (D-033).
+        /// The fee basis in whole cents, rounded down.
         basis: Option<u64>,
         /// The tier charged.
         tier: Tier,
@@ -172,17 +185,17 @@ pub enum FeeError {
     /// A low above its high, or a rate times hours too large to hold.
     #[error("the quote amounts do not make a price")]
     Amounts,
-    /// A diagnostic-visit set tier of $199 (FEE-004, D-418).
+    /// A diagnostic-visit set tier of $199 (FEE-004).
     #[error("a diagnostic-visit set tier can never be above $75")]
     VisitTierAboveCap,
     /// A set tier that is not one of the fees.
     #[error("not an introduction fee tier")]
     NotATier,
     /// A recurring-service quote with no period goes back to the business to state one
-    /// (REC-010, D-159).
+    /// (REC-010).
     #[error("a recurring-service quote needs a period")]
     NeedsPeriod,
-    /// A period on a quote in a category that is not recurring (D-037).
+    /// A period on a quote in a category that is not recurring.
     #[error("a period is not taken in a category that is not recurring")]
     PeriodNotRecurring,
     /// A period on an hourly or diagnostic-visit quote: only a price or a range recurs.
@@ -191,9 +204,9 @@ pub enum FeeError {
 }
 
 /// How often a recurring price is stated; a per-visit price with a weekly visit schedule is
-/// `Weekly` (REC-004, REC-010, D-010, D-159). Only these five are taken: a per-visit price on
-/// any other schedule is converted by the caller to a monthly amount and passed as `Monthly`
-/// (D-1407).
+/// `Weekly` (REC-004, REC-010). Only these five are taken: a per-visit price on
+/// any other schedule is converted by the caller
+/// to a monthly amount and passed as `Monthly`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Period {
     /// Per week, or per visit with weekly visits: × 52 ÷ 12 a month.
@@ -209,7 +222,7 @@ pub enum Period {
 }
 
 impl Period {
-    /// REC-004, D-010: the monthly amount is the price × the first ÷ the second.
+    /// REC-004: the monthly amount is the price × the first ÷ the second.
     const fn per_month(self) -> (u128, u128) {
         match self {
             Self::Weekly => (52, 12),
@@ -221,13 +234,13 @@ impl Period {
     }
 }
 
-/// What the job's category and job type make of a period (REC-001, REC-010, FEE-039, D-037).
+/// What the job's category and job type make of a period (REC-001, REC-010, FEE-039).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Service {
     /// The category is not recurring: a period is an error.
     NotRecurring,
     /// A recurring category's job type listed in its `one_time_job_types`: no period is face
-    /// value, a period is 4 months, and it is never capped (D-265).
+    /// value, a period is 4 months, and it is never capped.
     OneTimeJobType,
     /// Any other job type in a recurring category: a period is required and the fee is capped.
     RecurringJobType,
@@ -246,12 +259,12 @@ impl Service {
     }
 }
 
-/// The highest tier a recurring job type pays, a setting: $75 by default (FEE-039, D-196).
+/// The highest tier a recurring job type pays, a setting: $75 by default (FEE-039).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RecurringCap(Tier);
 
 impl RecurringCap {
-    /// FEE-039, D-196: the default cap, $75.
+    /// FEE-039: the default cap, $75.
     pub const DEFAULT: Self = Self(Tier::Medium);
 
     /// FEE-039: the cap setting in dollars; it is always one of the fees.
@@ -259,13 +272,8 @@ impl RecurringCap {
     /// # Errors
     ///
     /// [`FeeError::NotATier`] for an amount that is not $25, $75 or $199.
-    pub const fn from_dollars(dollars: i32) -> Result<Self, FeeError> {
-        match dollars {
-            25 => Ok(Self(Tier::Small)),
-            75 => Ok(Self(Tier::Medium)),
-            199 => Ok(Self(Tier::Large)),
-            _ => Err(FeeError::NotATier),
-        }
+    pub fn from_dollars(dollars: i32) -> Result<Self, FeeError> {
+        Tier::of_dollars(dollars).map(Self)
     }
 }
 
@@ -280,12 +288,12 @@ pub struct PeriodJob {
     pub cap: RecurringCap,
 }
 
-/// FEE-003, D-033: the midpoint of `low` to `high`, a half cent rounded down; never overflows.
+/// FEE-003: the midpoint of `low` to `high`, a half cent rounded down; never overflows.
 const fn midpoint(low: u64, high: u64) -> u64 {
     low / 2 + high / 2 + (low % 2 + high % 2) / 2
 }
 
-/// REC-002, REC-004, REC-005, D-010, D-033: 4 months of a fixed price or of a range's midpoint,
+/// REC-002, REC-004, REC-005: 4 months of a fixed price or of a range's midpoint,
 /// worked exactly and rounded down to the cent once, at the end.
 fn four_months(quote: FeeQuote, period: Period) -> Result<u64, FeeError> {
     let (sum, halves) = match quote {
@@ -300,24 +308,24 @@ fn four_months(quote: FeeQuote, period: Period) -> Result<u64, FeeError> {
     u64::try_from(sum * times * RECURRING_MONTHS / (per * halves)).map_err(|_| FeeError::Amounts)
 }
 
-/// FEE-003, FEE-043, D-033: the fee basis of a priced quote, or none for a set-tier visit.
+/// FEE-003, FEE-043: the fee basis of a priced quote, or none for a set-tier visit.
 fn basis_of(quote: FeeQuote, job: FeeJob) -> Result<Option<u64>, FeeError> {
-    let range = |low: u64, high: u64| {
-        if low <= high {
-            Ok(Some(midpoint(low, high)))
-        } else {
-            Err(FeeError::Amounts)
-        }
-    };
     match quote {
         FeeQuote::Fixed(amount) => Ok(Some(amount)),
-        FeeQuote::Range { low, high } => range(low, high),
+        FeeQuote::Range { low, high } if low <= high => Ok(Some(midpoint(low, high))),
+        FeeQuote::Range { .. } => Err(FeeError::Amounts),
         FeeQuote::Hourly {
             rate,
             hours: Some((lo, hi)),
         } => {
+            // Check the hours first. At a zero rate even an inverted estimate
+            // would produce two equal prices.
+            if lo > hi {
+                return Err(FeeError::Amounts);
+            }
             let times = |h: u32| rate.checked_mul(u64::from(h)).ok_or(FeeError::Amounts);
-            range(times(lo)?, times(hi)?)
+            let (low, high) = (times(lo)?, times(hi)?);
+            Ok(Some(midpoint(low, high)))
         }
         FeeQuote::Hourly { hours: None, .. } if !job.diagnostic_visit => Err(FeeError::NeedsHours),
         FeeQuote::DiagnosticVisit { .. } if !job.diagnostic_visit => {
@@ -327,7 +335,7 @@ fn basis_of(quote: FeeQuote, job: FeeJob) -> Result<Option<u64>, FeeError> {
     }
 }
 
-/// FEE-001 to FEE-004, FEE-008, FEE-043, FEE-045, D-009, D-033, D-399, D-403: the introduction
+/// FEE-001 to FEE-004, FEE-008, FEE-043, FEE-045: the introduction
 /// fee by job size of a chosen one-time quote. A range (and an hourly quote with hours, read as
 /// rate times the low to rate times the high hours) is priced at its midpoint rounded down to the
 /// cent; a diagnostic-visit quote, and an hourly quote with no hours, pays the category's set
@@ -346,7 +354,7 @@ pub fn fee_for(quote: FeeQuote, job: FeeJob) -> Result<Fee, FeeError> {
     Ok(Fee::Charged { basis, tier })
 }
 
-/// FEE-039, FEE-044, REC-002 to REC-006, REC-010, D-037, D-159, D-196, D-265: the introduction
+/// FEE-039, FEE-044, REC-002 to REC-006, REC-010: the introduction
 /// fee by job size of a chosen quote and its period. With no period: a recurring job type goes
 /// back for one, any other is [`fee_for`]'s one-time face value. With a period: an error outside
 /// a recurring category, else the tier of 4 months of the monthly price, a recurring job type
@@ -386,7 +394,7 @@ pub fn period_fee_for(
     })
 }
 
-/// How the introduction fee is set, an owner-portal switch (FEE-007, D-072).
+/// How the introduction fee is set, an owner-portal switch (FEE-007).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FeeMode {
     /// The fee is the tier of the chosen quote's basis (FEE-001).
@@ -406,8 +414,8 @@ impl FeeMode {
     }
 }
 
-/// FEE-007, D-072: the fee mode in force and the card-authorization version a business must have
-/// accepted before Ask Hava may charge it under that mode. Every mode change raises the version.
+/// FEE-007: the fee mode in force and the card-authorization version a business must have
+/// accepted before Laftly may charge it under that mode. Every mode change raises the version.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FeeTerms {
     mode: FeeMode,
@@ -436,7 +444,7 @@ impl FeeTerms {
         self.authorization_version
     }
 
-    /// FEE-007, D-072: the terms after switching to `to`, with the next authorization version, so
+    /// FEE-007: the terms after switching to `to`, with the next authorization version, so
     /// every business accepts again before its next charge; none when `to` is the mode in force
     /// or the version cannot rise.
     #[must_use]
@@ -449,7 +457,7 @@ impl FeeTerms {
     }
 }
 
-/// FEE-007, D-072: a job type's flat fee: the owner's edit, else its category's set tier.
+/// FEE-007: a job type's flat fee: the owner's edit, else its category's set tier.
 #[must_use]
 pub fn flat_tier(set_tier: VisitTier, edited: Option<Tier>) -> Tier {
     edited.unwrap_or(set_tier.tier())
@@ -484,7 +492,7 @@ impl PickedFee {
     }
 }
 
-/// FEE-005, FEE-007, FEE-039, D-009, D-072: fixes the fee at the pick from the chosen quote
+/// FEE-005, FEE-007, FEE-039: fixes the fee at the pick from the chosen quote
 /// alone (its amounts and period, the job's category and job type, the fee mode); no AI flag and
 /// no other quote is an input. In flat mode a charged fee becomes the job type's [`flat_tier`]
 /// (`flat_edit`, else the category's set tier), a recurring job type's never above its

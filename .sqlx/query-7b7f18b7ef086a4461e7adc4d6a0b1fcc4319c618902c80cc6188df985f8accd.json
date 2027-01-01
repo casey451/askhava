@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE businesses.signup SET waiting_on_record_since = $2, old_text_key = $3, old_mail_key = $4, old_letter_key = $5 WHERE business_id = $1 AND waiting_on_record_since IS NULL AND NOT code_done AND identity_step IS NOT DISTINCT FROM $6 AND identity_attempt = $7",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7b7f18b7ef086a4461e7adc4d6a0b1fcc4319c618902c80cc6188df985f8accd"
+}

@@ -6,21 +6,21 @@
 //! `jobs` queues its `jobs.homeowner_text` events the real way; each case runs
 //! `job_text_step` at a chosen instant and reads the outbox and the task queue.
 
-use askhava_core::api::{IdSecret, LinkToken, WorkerId, brand, claim, finish};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
-    JobStart, JobText, JobTextKeys, JobTextSkip, JobTextStep, Opened, TextIn, begin_job,
-    job_text_step, parse_job_text, receive_text,
-};
-use askhava_jobs::api::quote_token::resolve;
-use askhava_jobs::api::rules::Windows;
-use askhava_jobs::api::{JobStatus, TEXT_KIND, TIMER_KIND, all_windows_ended, move_to, run_timer};
-use askhava_messaging::api::{RevokeChannel, suppress};
-use askhava_ops::api::Actor;
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{IdSecret, LinkToken, WorkerId, brand, claim, finish};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
+    JobStart, JobText, JobTextKeys, JobTextSkip, JobTextStep, Opened, TextIn, begin_job,
+    job_text_step, parse_job_text, receive_text,
+};
+use laftly_jobs::api::quote_token::resolve;
+use laftly_jobs::api::rules::Windows;
+use laftly_jobs::api::{JobStatus, TEXT_KIND, TIMER_KIND, all_windows_ended, move_to, run_timer};
+use laftly_messaging::api::{RevokeChannel, suppress};
+use laftly_ops::api::Actor;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::types::Uuid;
@@ -50,7 +50,7 @@ const MORNING: &str = "2026-11-03T15:00:00Z";
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x54), &key(0x64), &url).expect("vault")
 }
 
@@ -65,10 +65,18 @@ fn keys() -> JobTextKeys {
 /// A homeowner with `phone` texts in, gets the consent text and a plumbing job, which walks to
 /// Quotes ready; returns her contact and the job.
 async fn quotes_ready(db: &mut PgConnection, phone: &str) -> (Uuid, Uuid) {
+    ready_with_email(db, phone, None).await
+}
+
+async fn ready_with_email(
+    db: &mut PgConnection,
+    phone: &str,
+    email: Option<SecretString>,
+) -> (Uuid, Uuid) {
     let new = NewContact {
         name: None,
         phone: Some(SecretString::from(phone.to_owned())),
-        email: None,
+        email,
         address: None,
         onsite_contact: None,
     };
@@ -160,7 +168,7 @@ async fn step(db: &mut PgConnection, text: &JobText, now: &str) -> JobTextStep {
 /// TD-JOB-03, TD-QH-01 (TXT-042, QH-001, QH-006, SEC-037, TXT-040): at 9 p.m. the all-quotes-in
 /// text is held and queued again for 8 a.m.; then exactly one text goes, with the counts and a
 /// quote-page link that opens her job; a second run queues nothing and keeps that link live.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_03_all_quotes_in_held_to_8_am_then_sent_once_with_her_link(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (her, job) = quotes_ready(&mut db, ARIZONA).await;
@@ -201,7 +209,7 @@ async fn td_job_03_all_quotes_in_held_to_8_am_then_sent_once_with_her_link(pool:
 
 /// TD-QH-01 (QH-001, QH-006): a Pacific number at 08:30 Arizona in January (07:30 Pacific) is
 /// held to 08:00 Pacific, the area-code zone `messaging` reads from the vault.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_qh_01_a_pacific_number_waits_for_8_am_pacific(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (her, job) = quotes_ready(&mut db, PACIFIC).await;
@@ -225,7 +233,7 @@ async fn fire(pool: &PgPool, now: Timestamp) {
 
 /// TD-JOB-03, QH-007 (JOB-012): once the 3-day close has run, the held all-quotes-in text is
 /// dropped, while the close text, held at night, still goes at 8 a.m. with the JOB-012 words.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_03_a_held_text_is_dropped_after_the_close_but_the_close_text_goes(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (her, job) = quotes_ready(&mut db, ARIZONA).await;
@@ -253,7 +261,7 @@ async fn td_job_03_a_held_text_is_dropped_after_the_close_but_the_close_text_goe
 
 /// CON-021, CON-028: a homeowner with no consent record, or whose number opted out, gets no
 /// job text; the opted-out job keeps going by email and the quote page.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn con_021_and_con_028_no_text_without_consent_or_after_an_opt_out(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (her, job) = quotes_ready(&mut db, ARIZONA).await;
@@ -271,4 +279,177 @@ async fn con_021_and_con_028_no_text_without_consent_or_after_an_opt_out(pool: P
     let none = JobTextStep::Skipped(JobTextSkip::NoConsent);
     assert_eq!(step(&mut db, &text, DAY).await, none);
     assert!(bodies(&mut db, her).await.is_empty());
+}
+
+fn queued_token(body: &str) -> LinkToken {
+    let (_, rest) = body.split_once(&page()).expect("quote page");
+    LinkToken::parse(rest.get(..64).expect("token length")).expect("token")
+}
+
+async fn held_notice(db: &mut PgConnection, job: Uuid, until: Timestamp) -> JobText {
+    let key = format!("{TEXT_KIND}.{job}.all_quotes_in.{}", until.as_microsecond());
+    let payload: Value = sqlx::query_scalar("SELECT payload FROM core.task WHERE dedupe_key = $1")
+        .bind(key)
+        .fetch_one(db)
+        .await
+        .expect("held task");
+    assert!(!payload.to_string().contains(&page()));
+    parse_job_text(&payload).expect("event")
+}
+
+/// L-1735, D-7605: two linked notices reach the morning window together. The second waits for
+/// the first carrier result, then carries the same link, which stays live.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn linked_job_notices_wait_for_dispatch_and_share_one_link(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let (her, job) = quotes_ready(&mut db, ARIZONA).await;
+    let all = all_quotes_in(&mut db, job).await;
+    let first = JobText {
+        job,
+        version: all.version,
+        template: "first_quote",
+        values: serde_json::json!({"job": all.values["job"]}),
+    };
+    for notice in [&first, &all] {
+        assert_eq!(
+            step(&mut db, notice, NIGHT).await,
+            JobTextStep::Held(ts(MORNING))
+        );
+    }
+    let JobTextStep::Queued(row) = step(&mut db, &first, MORNING).await else {
+        panic!("first quote");
+    };
+    let JobTextStep::Held(retry) = step(&mut db, &all, MORNING).await else {
+        panic!("all quotes must wait");
+    };
+    assert_eq!(step(&mut db, &all, MORNING).await, JobTextStep::Held(retry));
+    let pending = bodies(&mut db, her).await;
+    assert_eq!(pending.len(), 1);
+    let original = queued_token(&pending[0].1);
+    assert_eq!(resolve(&mut db, &original).await, Ok(Some(job)));
+    sqlx::query(
+        "UPDATE messaging.outbox SET status = 'sending', sending_since = now() WHERE id = $1",
+    )
+    .bind(row.outbox_id)
+    .execute(&mut *db)
+    .await
+    .expect("carrier claim");
+    let held = held_notice(&mut db, job, retry).await;
+    let Ok(JobTextStep::Held(next)) = job_text_step(&mut db, &keys(), &held, retry).await else {
+        panic!("carrier unsettled");
+    };
+    assert_eq!(resolve(&mut db, &original).await, Ok(Some(job)));
+    sqlx::query(
+        "UPDATE messaging.outbox SET status = 'sent', sent_at = now(), body = NULL, \
+                 provider_sid = 'SM11111111111111111111111111111111' WHERE id = $1",
+    )
+    .bind(row.outbox_id)
+    .execute(&mut *db)
+    .await
+    .expect("carrier accepted");
+    let held = held_notice(&mut db, job, next).await;
+    let Ok(JobTextStep::Queued(second)) = job_text_step(&mut db, &keys(), &held, next).await else {
+        panic!("second notice");
+    };
+    let body: String = sqlx::query_scalar("SELECT body FROM messaging.outbox WHERE id = $1")
+        .bind(second.outbox_id)
+        .fetch_one(&mut *db)
+        .await
+        .expect("second body");
+    assert_eq!(resolve(&mut db, &original).await, Ok(Some(job)));
+    assert_eq!(queued_token(&body), original);
+}
+
+/// INT-023: unknown area, consent present and no email. Replaying the event does not duplicate
+/// the request's internal alert. Opt-outs and missing consent never trigger a call-back.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn first_quote_callback_only_when_unreachable(pool: PgPool) {
+    let mut db = pool.acquire().await.unwrap();
+    for n in 0..5 {
+        let phone = format!("+1999555015{n}");
+        let email = (n == 1).then(|| SecretString::from("fake@example.test".to_owned()));
+        let (her, job) = ready_with_email(&mut db, &phone, email).await;
+        let all = all_quotes_in(&mut db, job).await;
+        let first = JobText {
+            job,
+            version: all.version,
+            template: "first_quote",
+            values: serde_json::json!({"job":all.values["job"]}),
+        };
+        let id: Uuid = sqlx::query_scalar("SELECT id FROM intake.conversation WHERE job_id=$1")
+            .bind(job)
+            .fetch_one(&mut *db)
+            .await
+            .unwrap();
+        let expected = set_reachability(&mut db, n, &phone, id).await;
+        for _ in 0..2 {
+            assert_eq!(
+                step(&mut db, &first, DAY).await,
+                JobTextStep::Skipped(expected)
+            );
+        }
+        let alerts: Vec<String> = sqlx::query_scalar(
+            "SELECT kind FROM ops.alert WHERE subject_id=$1 AND kind LIKE 'intake.call_back%'",
+        )
+        .bind(id)
+        .fetch_all(&mut *db)
+        .await
+        .unwrap();
+        match n {
+            0 => assert_eq!(alerts, ["intake.call_back"]),
+            4 => assert_eq!(alerts, ["intake.call_back_urgent"]),
+            _ => assert!(alerts.is_empty()),
+        }
+        assert!(bodies(&mut db, her).await.is_empty());
+    }
+    assert_urgent_push(&mut db).await;
+}
+
+async fn set_reachability(db: &mut PgConnection, n: u8, phone: &str, id: Uuid) -> JobTextSkip {
+    let mut expected = JobTextSkip::NotTextable;
+    if n == 2 {
+        suppress(
+            db,
+            &vault(),
+            phone,
+            (RevokeChannel::Portal, "portal"),
+            ts(DAY),
+        )
+        .await
+        .unwrap();
+        expected = JobTextSkip::OptedOut;
+    } else if n == 3 {
+        sqlx::query("DELETE FROM intake.consent_record")
+            .execute(&mut *db)
+            .await
+            .unwrap();
+        expected = JobTextSkip::NoConsent;
+    } else if n == 4 {
+        sqlx::query(
+            "INSERT INTO intake.intake_answer (conversation_id,question_id,choice,answered_at)
+                VALUES ($1,'how_soon','today',now())",
+        )
+        .bind(id)
+        .execute(&mut *db)
+        .await
+        .unwrap();
+    }
+
+    expected
+}
+
+async fn assert_urgent_push(db: &mut PgConnection) {
+    let slot = laftly_ops::api::push_slot(Timestamp::now() + SignedDuration::from_hours(24));
+    let push = laftly_ops::api::daytime_push_due(db, slot)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        push.alerts
+            .iter()
+            .filter(|a| a.kind.starts_with("intake.call_back"))
+            .map(|a| a.kind.as_str())
+            .collect::<Vec<_>>(),
+        ["intake.call_back_urgent"]
+    );
 }

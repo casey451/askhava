@@ -2,7 +2,7 @@
 // WEB-021, WEB-022; D-409, D-3744, D-3890).
 //
 // The suite starts one binary with a fixed environment (tests/e2e/webserver.ts), which sets neither
-// ASKHAVA_LLC_RECORD_URL nor ASKHAVA_CITY_BUSINESS_LICENSE_NUMBER, so here every block (the home
+// LAFTLY_LLC_RECORD_URL nor LAFTLY_CITY_BUSINESS_LICENSE_NUMBER, so here every block (the home
 // page, the business page and their Spanish pages) leaves out the record link and the license line.
 // The set case, and the switch between the two, is the Rust render test
 // app/site/src/tests/who_runs.rs. Every paragraph of a block opens with a known line, so no personal

@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{#- The homeowner's photo upload page (T212; INT-044, PRIV-015, A11Y-027, A11Y-030, PRIV-025).
+{#- The homeowner's photo upload page (INT-044, PRIV-015, A11Y-027, A11Y-030, PRIV-025).
     One native file input with a visible label, no drag-and-drop; the PRIV-015 line before it.
     A refused upload gives an "Error: " title, a focused summary linking to the field and the
     same message by it. A stored photo shows as it will look on the card before she sends it; its form names
-    that photo's ID, so her answer acts on it and no other (D-6246). -#}
+    that photo's ID, so her answer acts on it and no other. -#}
 {% block title %}{% if error.is_some() %}Error: {% endif %}{% if preview.is_some() %}Check your photo for request {{ job_number }}{% else %}Add photos to request {{ job_number }}{% endif %}{% endblock %}
 {% block main %}
 {% if let Some(link) = preview %}
@@ -29,7 +29,7 @@
 <form method="post" enctype="multipart/form-data" novalidate>
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <label for="photo">Photo</label>
-<p id="photo-hint">A JPEG or PNG photo. Add one photo at a time.</p>
+<p id="photo-hint">A JPEG, PNG or WebP photo. Add one photo at a time.</p>
 {% if let Some(m) = error %}<p id="photo-error" class="field-error">Error: {{ m }}</p>
 {% endif %}<input type="file" id="photo" name="photo" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-hint{% if error.is_some() %} photo-error{% endif %}"{% if error.is_some() %} aria-invalid="true"{% endif %}>
 <button type="submit">Add photo</button>

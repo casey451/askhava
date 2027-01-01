@@ -54,7 +54,7 @@ Three layers, from the one that bites first:
 - **Twilio Advanced Opt-Out** [S16]: STOP, START, UNSTOP and HELP are reserved and can't be removed; you can add keywords and language-specific pairs (Spanish supported; Twilio doesn't translate, and a keyword can't sit in two languages for one country); Twilio blocks later sends to an opted-out number with error 21610 and sends its own confirmation, so the app must not send a second one; the webhook carries `OptOutType` (START, STOP, HELP). Once Advanced Opt-Out is on, only Twilio support can turn it off.
 - **HELP.** The reply must name the brand and give support contact (email, website or phone) [S13]. CON-018 does.
 - **Frequency and rates.** The opt-in confirmation must carry the program name, "Message and data rates may apply" (that wording, verbatim, for the US), help info, opt-out instructions and a frequency disclosure [S13][S10 5.1.2.1]. CON-031 says "Msg & data rates may apply". [inferred] carriers accept the abbreviation in messages (it is the common form); the campaign's message-flow field should use the full words.
-- **Sender ID.** The first message must identify the organization [S10 5.1.1]. WORD-008 starts every text "Ask Hava:".
+- **Sender ID.** The first message must identify the organization [S10 5.1.1]. WORD-008 starts every text "Laftly:".
 - **Quiet hours.** The federal 8 a.m. to 9 p.m. limit applies to telephone solicitations only (47 CFR 64.1200(c)(1)) [S2]; CTIA sets no time-of-day rule [S10]. Arizona's 2023 amendment (HB 2498) brought texts into its do-not-call law, again for solicitations [S11]. QH-001 (8 a.m. to 8 p.m. in both Arizona and area-code time) is stricter than any rule found; it is good practice, not a legal floor.
 
 ## 5. 10DLC registration
@@ -83,13 +83,13 @@ Three layers, from the one that bites first:
 ## 6. Carrier content filtering
 
 - **Forbidden categories** (Twilio, all number types; page last updated August 21, 2023): high-risk financial, third-party lead generation, debt collection or relief, get-rich-quick, cannabis/CBD/kratom (even 2FA), prescription drugs, gambling, phishing, SHAFT (Sex, Hate, Alcohol, Firearms, Tobacco) and vapes, academic fraud [S14]. No Laftly trade is in these. Watch free text that could quote a homeowner (AI-worded questions, AI-019): it must never echo a slur or firearm detail [inferred].
-- **URLs.** Shared public shorteners "will lead to filtering"; shortened links must be company-branded [S14]. Links must represent the registered brand; no third-party redirects [S13]. TXT-006 (only askhava.com, no shortener) meets this. CTIA asks that linked sites name the owner and give contact info including a mailing address [S10 5.3.2]: askhava.com needs the LLC mailing address live before registration (sms-terms section 10 still shows "[mailing address]").
+- **URLs.** Shared public shorteners "will lead to filtering"; shortened links must be company-branded [S14]. Links must represent the registered brand; no third-party redirects [S13]. TXT-006 (only laftly.com, no shortener) meets this. CTIA asks that linked sites name the owner and give contact info including a mailing address [S10 5.3.2]: laftly.com needs the LLC mailing address live before registration (sms-terms section 10 still shows "[mailing address]").
 - **Phone numbers in the body.** CTIA: no numbers that route to unpublished numbers "unless the owner ... of such phone numbers is unambiguously indicated" [S10 5.3.3]. TXT-027 and TXT-030 put the masked call number in the text next to the business name.
 
 **Mistakes that get a sender filtered or suspended** (each tied to a rule above):
 
 - A text whose content is not in the registered campaign (a business notice, a promotion, a "refer a friend") [S13][S17].
-- A link through bit.ly or any shared shortener, or a link that redirects off askhava.com [S14][S13].
+- A link through bit.ly or any shared shortener, or a link that redirects off laftly.com [S14][S13].
 - A phone number in the body with no owner named next to it [S10 5.3.3].
 - Sending again after STOP, or sending a second confirmation after Twilio's [S16][S3].
 - Consent reused for another purpose or passed to another business [S12][S10 5.1.4].
@@ -122,7 +122,7 @@ No federal rule requires Spanish [inferred]. What does apply: an opt-out in Span
 | Consent never shared; privacy phrase present | CON-023, TERMS-009, TERMS-010, privacy line 56 |
 | Campaign covers only homeowner traffic; samples are real templates; business texting needs its own campaign | TERMS-011, TERMS-013, TXT-035 |
 | Ask Twilio before registering; register only once the site is live | TERMS-014, D-305 |
-| No shorteners, askhava.com links only, full links | TXT-005, TXT-006 |
+| No shorteners, laftly.com links only, full links | TXT-005, TXT-006 |
 | No homeowner name or address in any text to a business | TXT-036 |
 | Quiet hours stricter than law | QH-001 to QH-009 |
 | Records kept 5 years | CON-022 |
@@ -133,10 +133,10 @@ No federal rule requires Spanish [inferred]. What does apply: an opt-out in Span
 
 These are proposals. A task may not add them on its own; they need a spec change logged in `docs/decisions.md`.
 
-1. **CON-001 vs TERMS-011/TERMS-013 (conflict).** CON-001 sends a business-intent first message "one text with the business sign-up link" from the homeowner number, while TERMS-011 tells carriers "Businesses get no texts on this number" and TERMS-013 fails the build if any business template can be sent from that number. Proposed: "A first message matching the business-intent list gets no text: it opens no job, is listed in the weekly digest, and the business sign-up link appears only on askhava.com and in the HELP reply; or else TERMS-011's description says 'A person who texts asking to join as a business gets one reply with the sign-up link.' and that template is one of the TERMS-013 samples."
+1. **CON-001 vs TERMS-011/TERMS-013 (conflict).** CON-001 sends a business-intent first message "one text with the business sign-up link" from the homeowner number, while TERMS-011 tells carriers "Businesses get no texts on this number" and TERMS-013 fails the build if any business template can be sent from that number. Proposed: "A first message matching the business-intent list gets no text: it opens no job, is listed in the weekly digest, and the business sign-up link appears only on laftly.com and in the HELP reply; or else TERMS-011's description says 'A person who texts asking to join as a business gets one reply with the sign-up link.' and that template is one of the TERMS-013 samples."
 2. **Embedded phone number missing from the samples.** TXT-027 and TXT-030 carry the masked number, but TERMS-013's samples (consent text, first quote, pick confirmation, STOP reply) carry none. Proposed (TERMS-013): "The homeowner campaign samples add the who's-calling text (TXT-027) with its masked number, and registration ticks 'Messages will include embedded links' and 'Messages will include phone numbers'." [S13]
 3. **Privacy-policy sharing sentence and 30871/30951.** Proposed (TERMS-025, TERMS-014): "Before registration, the privacy policy keeps the details-sharing sentence (TERMS-025) under its own heading 'When you pick a business', separate from the texting section, and the texting section says 'Your phone number, your texting permission and your messages are never shared with any business or third party.'; the wording Twilio's written answer asks for replaces it, logged in docs/decisions.md." [S14][S21]
-4. **Mailing address on askhava.com before registration.** Proposed (TERMS-014): "The campaign is registered only after askhava.com and the SMS terms show the Ask Hava LLC mailing address." [S10 5.3.2]
+4. **Mailing address on laftly.com before registration.** Proposed (TERMS-014): "The campaign is registered only after laftly.com and the SMS terms show the Laftly LLC mailing address." [S10 5.3.2]
 5. **Opt-out evidence after bodies are deleted.** TXT-020 and PRIV-027 delete bodies after 30 to 31 days. Proposed (CON-035): "Each opt-out event also stores how it was detected (the keyword matched, or 'natural language' with the matched phrase pattern ID), kept with the consent log." [S10 5.1.2]
 6. **Spanish disclosure when Spanish turns on.** Proposed (TXT-039): "Before 'Spanish conversations' is turned on, the homeowner campaign description says texts are in English or Spanish and a Spanish sample is added, or the campaign is updated in the Console if Twilio requires it." [inferred]
 7. **Segment check on every Spanish template.** Proposed (TXT-001 test): "The template test reports each template's encoding (GSM-7 or UCS-2) and segment count, and fails if the consent text, HELP reply or opt-out confirmation needs UCS-2." [inferred]
@@ -144,7 +144,7 @@ These are proposals. A task may not add them on its own; they need a spec change
 ## 11. Pre-registration checklist (Casey's hands; nothing is sent without his go, BUILD_BRIEF.md:61)
 
 1. LLC formed, EIN letter in hand, legal name matches the IRS letter exactly [S17].
-2. askhava.com live with request page, how-it-works, SMS terms, privacy policy, terms, help page and mailing address; no "under construction" page [S18].
+2. laftly.com live with request page, how-it-works, SMS terms, privacy policy, terms, help page and mailing address; no "under construction" page [S18].
 3. Twilio's written answer to the D-424 question filed; wording changes it asks for made and logged (TERMS-014).
 4. Brand: Low Volume Standard (or Standard if volume needs it), corporate email domain [S19].
 5. Campaign: brand type Low-Volume Standard, use case Low Volume Mixed; description as in section 5; one message flow (the inbound text after the public call-to-action page) with a public screenshot of that page [S13] (D-5278).
@@ -155,9 +155,9 @@ These are proposals. A task may not add them on its own; they need a spec change
 
 ## 12. Review checklist for any task that touches texting
 
-- [ ] Every new text starts "Ask Hava:", has English and Spanish templates, and is only about the recipient's own request (WORD-008, TXT-001, TXT-008).
+- [ ] Every new text starts "Laftly:", has English and Spanish templates, and is only about the recipient's own request (WORD-008, TXT-001, TXT-008).
 - [ ] No promotional content, no cross-sell, no "save this number" (TXT-008).
-- [ ] Links are full askhava.com links; no shortener; no third-party redirect (TXT-006) [S14].
+- [ ] Links are full laftly.com links; no shortener; no third-party redirect (TXT-006) [S14].
 - [ ] A new kind of text sent from the homeowner number goes to a homeowner only; if it changes the campaign's traffic, the campaign description and samples are updated first (TERMS-011, TERMS-013) [S17].
 - [ ] No homeowner name, address, email or photo link in a text to anyone else (TXT-036).
 - [ ] Suppression list checked before every send, whatever Twilio blocks (CON-035); 21610 never retried (CON-014).

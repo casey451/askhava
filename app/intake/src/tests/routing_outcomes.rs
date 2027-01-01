@@ -38,10 +38,7 @@ fn td_int_19_the_towns_list_holds_arizona_towns_only() {
     assert_eq!(check_towns(&good), Ok(()));
     for (name, state) in [("Needles", "CA"), ("Laughlin", "NV")] {
         let err = check_towns(&[Town { name, state }]).expect_err("refused");
-        assert!(
-            err.to_string()
-                .ends_with("needs a new legal review (D-382)")
-        );
+        assert!(err.to_string().ends_with("needs a new legal review"));
         assert!(matches!(err, TownRefused::NotArizona { .. }));
     }
 }
@@ -139,4 +136,49 @@ fn td_lic_07_home_watch_for_rent_or_leasing_is_refused() {
         "my tenant says it leaks",
     );
     assert_eq!(route(&other), Outcome::Continue);
+}
+
+/// LIC-018, L-1858: refuse leasing and tenant placement for both covered categories.
+/// A change of tenants alone is ordinary turnover work.
+#[test]
+fn td_lic_07_leasing_and_new_tenants_are_property_management() {
+    for trade in ["home_watch", "turnover_cleaning"] {
+        let outcome = |words| route(&request(AREA[0], trade, true, words));
+        for words in [
+            "Please lease out my house",
+            "LEASE-OUT my home",
+            "lease my property",
+            "rent out the unit",
+            "find new tenants",
+            "help finding new renters",
+            "find a new tenant",
+            "tenant placement",
+            "I rent out the house and need you to find new tenants",
+            "I lease out one unit, please lease out the other",
+            "quiero alquilar mi casa",
+            "alquilar mi apartamento",
+            "buscar nuevos inquilinos",
+            "encontrar un nuevo inquilino",
+            "encontrar inquilinos nuevos",
+        ] {
+            assert_eq!(
+                outcome(words),
+                Outcome::NotCovered(Why::PropertyManagement),
+                "{trade}: {words}"
+            );
+        }
+        for words in [
+            "clean after the lease ends",
+            "I rent out my house and need turnover cleaning",
+            "We lease out our cabin and need a house check",
+            "clean before the new tenants move in",
+            "check the house after renters leave",
+            "limpiar mi casa para los nuevos inquilinos",
+            "limpieza después del alquiler",
+        ] {
+            assert_eq!(outcome(words), Outcome::Continue, "{trade}: {words}");
+        }
+    }
+    let unrelated = request(AREA[0], "plumbing_repair", true, "find new tenants");
+    assert_eq!(route(&unrelated), Outcome::Continue);
 }

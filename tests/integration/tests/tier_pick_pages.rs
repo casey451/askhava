@@ -6,20 +6,6 @@
 
 use std::sync::Arc;
 
-use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_core::api::{IdSecret, ManualClock};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
-use askhava_jobs::api::quote_token::issue;
-use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{Fee, Tier, pick_fee};
-use askhava_picks::api::ChosenTier;
-use askhava_portals::api::{
-    ConfirmFacts, PRE_SESSION_COOKIE, PickCodeKeys, confirm_page_with_tier, pick_flow_routes,
-    quote_page_routes,
-};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
@@ -27,12 +13,30 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_core::api::{IdSecret, ManualClock};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
+use laftly_integration::{executed, one_connection};
+use laftly_jobs::api::quote_token::issue;
+use laftly_jobs::api::{JobStatus, move_to, record_job_facts};
+use laftly_messaging::api::{SpanishRecords, spanish_template_versions, turn_spanish_on};
+use laftly_ops::api::Actor;
+use laftly_payments::api::pick_fee;
+use laftly_portals::api::{PRE_SESSION_COOKIE, PickCodeKeys, pick_flow_routes, quote_page_routes};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
+#[path = "support/confirm_page.rs"]
+mod confirm_page;
+use confirm_page::confirm_page_served;
+
+/// The business that sent the tiers quote.
+const TIERS_BUSINESS: Uuid = Uuid::from_u128(0xb440_0001);
 const PHONE: &str = "+19285550162";
 const CODE: &str = "123456";
 const COOKIE: &str = "fake-pre-session-cookie-value-0440";
@@ -45,7 +49,7 @@ fn ts(s: &str) -> Timestamp {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x44), &key(0x40), &url).expect("vault")
 }
 
@@ -81,11 +85,17 @@ struct Page {
 
 impl Page {
     fn new(pool: &PgPool, token: String) -> Self {
+        Self::with_launch(pool, token, None)
+    }
+
+    /// The same with texting to homeowners launched at `launch` and no number live.
+    fn with_launch(pool: &PgPool, token: String, launch: Option<Timestamp>) -> Self {
         let terms = (
             "2026-11-01".to_owned(),
             "Sample homeowner terms for tests only.",
         );
         let keys = PickCodeKeys::new(FakeVerify, vault(), secret(), terms);
+        let keys = keys.with_homeowner_texting(None, launch);
         let clock = Arc::new(ManualClock::new(ts(DAY)));
         let app = pick_flow_routes(pool.clone(), clock.clone(), Some(keys))
             .merge(quote_page_routes(pool.clone(), clock));
@@ -98,7 +108,7 @@ impl Page {
 
     /// Posts `pairs` to `/q/<token><tail>` as the browser would, keeping a package cookie set.
     async fn post(&mut self, tail: &str, pairs: &[(&str, &str)]) -> (StatusCode, String) {
-        let csrf: String = Sha256::digest(format!("askhava.csrf.pre\0{COOKIE}").as_bytes())
+        let csrf: String = Sha256::digest(format!("laftly.csrf.pre\0{COOKIE}").as_bytes())
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect();
@@ -110,8 +120,8 @@ impl Page {
             cookies.push_str(&format!("; {tier}"));
         }
         let request = Request::post(format!("/q/{}{tail}", self.token))
-            .header(header::HOST, "askhava.test")
-            .header(header::ORIGIN, "https://askhava.test")
+            .header(header::HOST, "laftly.test")
+            .header(header::ORIGIN, "https://laftly.test")
             .header("sec-fetch-site", "same-origin")
             .header(header::COOKIE, cookies)
             .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
@@ -128,7 +138,7 @@ impl Page {
     /// The quote page as she sees it, with `query`.
     async fn quote_page(&self, query: &str) -> String {
         let request = Request::get(format!("/q/{}{query}", self.token))
-            .header(header::HOST, "askhava.test")
+            .header(header::HOST, "laftly.test")
             .body(Body::empty())
             .expect("request");
         read(self.app.clone().oneshot(request).await.expect("response"))
@@ -178,7 +188,7 @@ async fn ready(db: &mut PgConnection) -> (Uuid, String) {
     let Ok(Opened::Created(job)) = begin_job(db, &start).await else {
         panic!("a new job");
     };
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let kinds = ["leak repair".to_owned()];
@@ -238,7 +248,7 @@ async fn quotes(db: &mut PgConnection, job: Uuid) {
          ($1, $3, 'firm', NULL, NULL, 19000, false, '', 'Sample wording', false, true, $5)",
     )
     .bind(job)
-    .bind(Uuid::from_u128(0xb440_0001))
+    .bind(TIERS_BUSINESS)
     .bind(Uuid::from_u128(0xb440_0002))
     .bind((ts(DAY) + jiff::SignedDuration::from_mins(1)).to_sqlx())
     .bind((ts(DAY) + jiff::SignedDuration::from_mins(2)).to_sqlx())
@@ -280,7 +290,7 @@ fn assert_choose_error_summary(shown: &str) {
 /// TD-FEE-70 (PICK-053): quote #1's Pick offers its three packages, none preselected; the firm
 /// quote #2 offers none. No package, a forged one or one the business changed since is the card
 /// again with its error, and no pick is stored.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_70_no_or_stale_package_shows_the_choices_and_stores_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (job, token) = ready(&mut db).await;
@@ -327,6 +337,9 @@ async fn td_fee_70_no_or_stale_package_shows_the_choices_and_stores_nothing(pool
         StatusCode::SEE_OTHER,
         "a passed code with a stale package"
     );
+    let mut reviewed = finish.to_vec();
+    reviewed.push(("reviewed_package", plus.as_str()));
+    assert_eq!(page.post("/code", &reviewed).await.0, StatusCode::SEE_OTHER);
     let (status, _) = page
         .post("/pick", &[("quote", "1"), ("share", "yes")])
         .await;
@@ -337,7 +350,7 @@ async fn td_fee_70_no_or_stale_package_shows_the_choices_and_stores_nothing(pool
 
 /// TD-FEE-70 (PICK-053, PICK-021): picking package 2 (Plus, $800) stores it on the pick with the
 /// $75 introduction fee by job size, and the Confirm page shows that package with the fee basis.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_70_package_two_reaches_the_confirm_page(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (job, token) = ready(&mut db).await;
@@ -356,30 +369,192 @@ async fn td_fee_70_package_two_reaches_the_confirm_page(pool: PgPool) {
     assert_eq!((index, name.as_str(), cents), (1, "Plus", 80_000));
     let fee = pick_fee(&mut db, pick).await.expect("fee").expect("stored");
     assert_eq!(fee.cents, 7_500);
-    let tier = ChosenTier {
-        index: 1,
-        name,
-        cents: 80_000,
-    };
-    let facts = ConfirmFacts {
-        pick,
-        job_number: 1,
-        fee: Fee::Charged {
-            basis: Some(80_000),
-            tier: Tier::Medium,
-        },
-        waived: None,
-        terms_version: fee.terms_version,
-        paused: false,
-        press: Uuid::from_u128(0x440),
-        csrf: "fake-csrf".to_owned(),
-        stripe_key: "pk_test_fake".to_owned(),
-    };
-    let confirm = confirm_page_with_tier(&facts, None, Some(&tier)).expect("page");
+    drop(db);
+    let confirm = confirm_page_served(&pool, (TIERS_BUSINESS, pick), ts(DAY)).await;
     assert!(
         confirm.contains("The homeowner chose: Plus, $800.00."),
         "{confirm}"
     );
     assert!(confirm.contains("Your $800.00 quote makes this a medium job."));
     assert!(confirm.contains("Confirm and pay $75"));
+}
+
+/// PICK-053, D-7712: a second tab changes the cookie after the first shows its code form.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn finish_keeps_the_package_on_its_own_code_form(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (job, token) = ready(&mut db).await;
+    let mut page = Page::new(&pool, token);
+    let card = page.quote_page("").await;
+    let (basic, plus) = (radio(&card, 1), radio(&card, 2));
+    let (status, _) = page.post("", &[("quote", "1"), ("tier", &basic)]).await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, code) = page
+        .post(
+            "/pick",
+            &[("quote", "1"), ("share", "yes"), ("tier", &basic)],
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(code.contains(&format!(r#"name="reviewed_package" value="{basic}""#)));
+    let first = page.tier.clone();
+    let (status, _) = page.post("", &[("quote", "1"), ("tier", &plus)]).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_ne!(first, page.tier);
+    let form = [
+        ("quote", "1"),
+        ("code", CODE),
+        ("reach", "call"),
+        ("send", "pick"),
+        ("reviewed_package", &basic),
+    ];
+    let (status, body) = page.post("/code", &form).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains(DONE));
+    let stored: (String, i64) =
+        sqlx::query_as("SELECT tier_name, tier_cents FROM picks.pick WHERE job_id = $1")
+            .bind(job)
+            .fetch_one(&mut *db)
+            .await
+            .expect("pick");
+    assert_eq!(stored, (String::from("Basic"), 10_000));
+}
+
+/// PICK-047, PICK-053: an automatic backup must not decide a package for the homeowner.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn only_a_quote_without_packages_can_be_an_automatic_backup(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (job, token) = ready(&mut db).await;
+    let mut page = Page::new(&pool, token);
+    let plus = radio(&page.quote_page("").await, 2);
+    let (_, tiered) = page.post("", &[("quote", "1"), ("tier", &plus)]).await;
+    assert!(tiered.contains("or reply 1 YES to get a link. Use the link to choose a package."));
+    assert!(tiered.contains(r#"<option value="2">Quote #2</option>"#));
+
+    let (_, firm) = page.post("", &[("quote", "2")]).await;
+    assert!(firm.contains("Amount: $190"));
+    assert!(firm.contains("or reply 2 YES</p>"));
+    assert!(!firm.contains(r#"name="backup""#));
+
+    // A stale review may still offer quote 1. It cannot bind that choice.
+    let posted = [("quote", "2"), ("backup", "1"), ("share", "yes")];
+    let (status, code) = page.post("/pick", &posted).await;
+    assert_eq!(status, StatusCode::OK, "{code}");
+    let backup = sqlx::query_scalar::<_, Option<i32>>(
+        "SELECT backup_quote FROM picks.backup_choice WHERE job_id = $1 AND for_quote = 2",
+    )
+    .bind(job)
+    .fetch_one(&mut *db)
+    .await
+    .expect("recorded choice");
+    assert_eq!(backup, None);
+}
+
+/// PICK-002, PICK-017, PICK-053: the review step says what the quote costs: the chosen package's
+/// price alone, a firm quote's amount, and both again when the share box comes back unticked. A
+/// Spanish request reads it in Spanish.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn the_review_step_shows_what_the_quote_costs(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (_, token) = ready(&mut db).await;
+    let mut page = Page::new(&pool, token);
+    let plus = radio(&page.quote_page("").await, 2);
+    let (_, chosen) = page.post("", &[("quote", "1"), ("tier", &plus)]).await;
+    let (_, unticked) = page.post("/pick", &[("quote", "1")]).await;
+    assert!(unticked.contains("share-error"), "{unticked}");
+    for review in [&chosen, &unticked] {
+        assert!(review.contains("<p>Type: Packages</p>"), "{review}");
+        assert!(review.contains("<p>Amount: Plus $800</p>"), "{review}");
+        assert!(!review.contains("Basic") && !review.contains("Premium"));
+    }
+    let (_, firm) = page.post("", &[("quote", "2")]).await;
+    assert!(firm.contains("<p>Type: Firm price</p>"), "{firm}");
+    assert!(firm.contains("<p>Amount: $190</p>"), "{firm}");
+    speak_spanish(&mut db).await;
+    let (_, spanish) = page.post("", &[("quote", "2")]).await;
+    assert!(spanish.contains("<div id=\"pick-price\" lang=\"es\">"));
+    assert!(spanish.contains("<p>Monto: $190</p>"), "{spanish}");
+}
+
+/// Makes every request's language Spanish and turns Spanish conversations on (TXT-039), with a
+/// fake review of every Spanish template.
+async fn speak_spanish(db: &mut PgConnection) {
+    let records = SpanishRecords {
+        reviewed_on: Some("2026-11-02".parse().expect("date")),
+        reviewer: "FAKE-REVIEWER".to_owned(),
+        reviewed: spanish_template_versions().expect("versions"),
+        note_on: Some("2026-11-03".parse().expect("date")),
+        note_reference: "FAKE-CAMPAIGN".to_owned(),
+        sample: "FAKE-SAMPLE Hola, recibimos su solicitud.".to_owned(),
+    };
+    let on = turn_spanish_on(db, Uuid::from_u128(0x440), &records, ts(DAY)).await;
+    assert!(on.is_ok(), "switch on");
+    sqlx::query("UPDATE intake.conversation SET language = 'es'")
+        .execute(db)
+        .await
+        .expect("language");
+}
+
+/// PICK-029: once texting has launched with no homeowner number live, her code goes by email, so
+/// the review step promises a code and news, never a text.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn the_review_step_promises_a_text_only_when_one_can_go(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (_, token) = ready(&mut db).await;
+    let mut page = Page::new(&pool, token.clone());
+    let (_, texted) = page.post("", &[("quote", "2")]).await;
+    assert!(texted.contains("we text a 6-digit code to your phone"));
+    let mut off = Page::with_launch(&pool, token, Some(ts("2026-11-01T07:00:00Z")));
+    let (_, sent) = off.post("", &[("quote", "2")]).await;
+    assert!(sent.contains("we send you a 6-digit code"), "{sent}");
+    assert!(
+        sent.contains("tell you when it's accepted") || sent.contains("tell you when it&#39;s")
+    );
+    let main = sent.split("<main").nth(1).expect("main");
+    let steps = main.split("</form>").next().expect("form");
+    assert!(!steps.contains("text you"), "{steps}");
+}
+
+/// PICK-053, D-3645, L-0516: malformed duplicates do not clear the last
+/// numeric package prompt. The second quote is firm and has no packages.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn package_prompt_ignores_malformed_duplicate_choices(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (job, token) = ready(&mut db).await;
+    let page = Page::new(&pool, token);
+    for query in [
+        "?choose=1&choose=oops",
+        "?choose=oops&choose=1",
+        "?choose=1&lang=es&choose=oops",
+        "?lang=es&choose=2&choose=1&choose=",
+    ] {
+        let shown = page.quote_page(query).await;
+        assert_choose_error_summary(&shown);
+        assert!(shown.contains(r#"id="quote-1-tier-error""#), "{query}");
+        assert!(!shown.contains(r#"id="quote-2-tier-error""#), "{query}");
+    }
+    for query in ["?choose=oops", "?choose=1&choose=2"] {
+        let shown = page.quote_page(query).await;
+        assert!(!shown.contains("tier-summary"), "{query}");
+        assert!(!shown.contains("tier-error"), "{query}");
+    }
+    assert_eq!(picks(&mut db, job).await, 0);
+}
+
+/// PICK-013, PICK-053, L-0488 (D-7660): a Pick, on the card or the final one, reads the page's
+/// quotes once and answers from them, the package check included. The final Pick's third read is
+/// `picks::api::ask_backup`'s own, before it stores her backup.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l0488_a_pick_reads_the_shown_quotes_once(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (_, token) = ready(&mut db).await;
+    let plus = radio(&Page::new(&pool, token.clone()).quote_page("").await, 2);
+    let one = one_connection(&pool).await;
+    let mut page = Page::new(&one, token);
+    let shown = "SELECT business_id, received_at, withdrawn_at IS NOT NULL AS \"withdrawn!\"%";
+    for (reads, tail, field) in [(1, "", ("tier", &*plus)), (3, "/pick", ("share", "yes"))] {
+        let (status, body) = page.post(tail, &[("quote", "1"), field]).await;
+        assert_eq!(status, StatusCode::OK, "{tail}: {body}");
+        assert_eq!(executed(&one, shown).await, reads, "{tail}");
+    }
 }

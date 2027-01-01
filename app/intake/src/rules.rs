@@ -1,32 +1,41 @@
-//! Pure rules for the first reply to a request (CON-001 to CON-004, CON-026, CON-027, CON-031).
+//! The intake rules that need no database: what to send first, and how to read a reply.
 //!
-//! [`plan`] decides, from whether this request already had its consent text and what the new
-//! message is, which texts go now and what the conversation does next. The consent text is the
-//! first message of every request (after the 911 text on a 911-list match, INT-004, D-008), it asks
-//! for no reply (D-419), carries no fee line (CON-003, the template's words), and it goes at most
-//! once per request. A text that is only an opt-out word
-//! or HELP, INFO or AYUDA was already answered by `messaging` and never gets the consent text
-//! (D-131). Every later reply is a conversation step, never a wait for consent (CON-027).
-//!
-//! The conversation rules (T040) are pure too: what opens a job ([`opens_job`], INT-007, INT-008),
-//! the INT-010 join window ([`joins_open_job`]) and, after it, the same-trade word-share rule
-//! ([`follow_up_joins`], T042), exact answers ([`pick_option`], INT-011, INT-012),
-//! the under-18 check ([`age_stop`], INT-038) and the name-and-address split (INT-027).
+//! [`plan`] decides which texts a message gets. The consent text comes first, after a 911 text if
+//! there is one, goes once per request, asks for no reply and names no fee.
+//! The rest reads words: the language, what opens a job, a wish to close one, and names and
+//! addresses.
+//! Requirements: CON-001 to CON-004, CON-003, CON-026, CON-027, CON-031, INT-004, INT-007, INT-008,
+//! INT-010, INT-011, INT-012, INT-027, INT-038.
 
-use askhava_messaging::api::Language;
 use jiff::{SignedDuration, Timestamp};
+use laftly_messaging::api::Language;
+use std::collections::HashSet;
+
+use crate::reply_words;
+use crate::safety_text::safety_language;
 
 /// The CON-031 consent text's template ID (`messaging` templates).
 pub const CONSENT_TEMPLATE: &str = "consent";
 /// The consent text with CALL-022's recorded-call sentence, used only while the safety voice call
-/// is on (CALL-019, CALL-022, D-384).
+/// is on (CALL-019, CALL-022).
 pub const CONSENT_CALL_TEMPLATE: &str = "consent_safety_call";
-/// The INT-004 911 text's template ID, sent before the consent text on a 911-list match (D-436).
+/// The INT-004 911 text's template ID, sent before the consent text on a 911-list match.
 pub const SAFETY_TEMPLATE: &str = "emergency_911";
-/// The CON-027 line for "who is this?" or "is this a real person?", put before the next question.
+/// The INT-004 911 text's template ID for a person or pet hurt or trapped.
+pub const HURT_TEMPLATE: &str = "emergency_hurt";
+/// Whether `template` is one of the two INT-004 911 texts.
+#[must_use]
+pub fn is_safety_template(template: &str) -> bool {
+    matches!(template, SAFETY_TEMPLATE | HURT_TEMPLATE)
+}
+/// The CON-027 line for "who is this?" or "is this a real person?", to go before the next
+/// question ([`Then::DiscloseThenAsk`]).
 pub const DISCLOSURE_TEMPLATE: &str = "who_is_this";
 
 /// What `messaging` and the reader found in one inbound text (flags and scrubbed words only).
+///
+/// An opt-out or a HELP was already answered when this gets here, so no rule in this file replies
+/// to it again. The consent text never goes out on one (CON-008, CON-018).
 #[derive(Debug, Clone, Copy)]
 pub struct Inbound<'a> {
     /// The scrubbed words (`privacy::api::read_inbound`), never the raw text.
@@ -41,7 +50,8 @@ pub struct Inbound<'a> {
     pub ai_spanish: Option<bool>,
 }
 
-/// The owner settings the first reply reads.
+/// The owner settings the first reply reads. Both are off by default, so a missing
+/// setting never turns Spanish texts or safety calls on.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Settings {
     /// "Spanish conversations" (TXT-039), off by default.
@@ -53,7 +63,7 @@ pub struct Settings {
 /// A text to queue now, in order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Send {
-    /// The INT-004 911 text, in the language the message reads as (its Spanish stays on).
+    /// The INT-004 911 text of the entry that matched, in the language the message reads as (its Spanish stays on).
     Safety(Language),
     /// The consent text from `template`, in `language` (CON-026, CON-031).
     Consent {
@@ -71,7 +81,7 @@ pub enum Then {
     Nothing,
     /// A new request: the first intake question follows at once as its own text (CON-031).
     FirstQuestion,
-    /// A reply in the conversation: an intake answer, or the question asked again (T040).
+    /// A reply in the conversation: an intake answer, or the question asked again.
     IntakeReply,
     /// The [`DISCLOSURE_TEMPLATE`] line, then the next question, in one text (CON-027).
     DiscloseThenAsk,
@@ -86,7 +96,7 @@ pub struct Plan {
     pub then: Then,
 }
 
-/// The first reply rule (CON-001, CON-004, CON-026, CON-027, D-008, D-131, D-419): `consent_sent`
+/// The first reply rule (CON-001, CON-004, CON-026, CON-027): `consent_sent`
 /// says whether the open request already had its consent text. A new request gets the 911 text
 /// first on a 911-list match, then the consent text; nothing ever waits for a reply.
 #[must_use]
@@ -111,7 +121,11 @@ pub fn plan(consent_sent: bool, msg: &Inbound<'_>, settings: Settings) -> Plan {
     let wanted = wanted_language(msg.words, msg.ai_spanish);
     let mut texts = Vec::with_capacity(2);
     if msg.emergency {
-        texts.push(Send::Safety(wanted));
+        texts.push(Send::Safety(safety_language(
+            msg.words,
+            msg.ai_spanish,
+            None,
+        )));
     }
     texts.push(Send::Consent {
         template: consent_template(settings.safety_call_on),
@@ -123,7 +137,7 @@ pub fn plan(consent_sent: bool, msg: &Inbound<'_>, settings: Settings) -> Plan {
     }
 }
 
-/// The consent template: CALL-022's sentence only while the safety voice call is on (D-384).
+/// The consent template: CALL-022's sentence only while the safety voice call is on.
 #[must_use]
 pub fn consent_template(safety_call_on: bool) -> &'static str {
     if safety_call_on {
@@ -133,7 +147,7 @@ pub fn consent_template(safety_call_on: bool) -> &'static str {
     }
 }
 
-/// The consent text's language (CON-026, TXT-039, D-065, D-427): Spanish only when the first
+/// The consent text's language (CON-026, TXT-039): Spanish only when the first
 /// message reads as Spanish and Spanish conversations are on.
 #[must_use]
 pub fn consent_language(wanted: Language, spanish_conversations_on: bool) -> Language {
@@ -144,7 +158,7 @@ pub fn consent_language(wanted: Language, spanish_conversations_on: bool) -> Lan
     }
 }
 
-/// The language a message reads as (D-065): Spanish when the keyword rules find it or the AI
+/// The language a message reads as: Spanish when the keyword rules find it or the AI
 /// reading says so where the AI may run.
 #[must_use]
 pub fn wanted_language(words: &str, ai_spanish: Option<bool>) -> Language {
@@ -195,15 +209,15 @@ const SPANISH_WORDS: &[&str] = &[
     "huele",
 ];
 
-/// The keyword rule of D-065: two different Spanish words, or a letter only Spanish uses here.
+/// The keyword rule: two different Spanish words, or a letter only Spanish uses here.
 #[must_use]
 pub fn reads_spanish(words: &str) -> bool {
     if words.chars().any(|c| matches!(c, 'ñ' | 'Ñ' | '¿' | '¡')) {
         return true;
     }
     let folded = fold(words);
-    let mut found: Vec<&str> = folded
-        .split(' ')
+    let mut found: Vec<&str> = crate::street_words::without_street_articles(&folded)
+        .into_iter()
         .filter(|w| SPANISH_WORDS.contains(w))
         .collect();
     found.sort_unstable();
@@ -234,13 +248,43 @@ const WHO_PHRASES: &[&str] = &[
     "es un robot",
 ];
 
-/// Whether a reply asks who this is or whether it is a person (CON-027).
+/// The [`WHO_PHRASES`] that may go on about something else ("is this real estate covered").
+const OPEN_PHRASES: &[&str] = &[
+    "who is this",
+    "whos this",
+    "who are you",
+    "is this real",
+    "are you real",
+    "quien es",
+    "quien habla",
+    "es una persona",
+];
+/// The next words that keep an [`OPEN_PHRASES`] question about who is texting.
+#[rustfmt::skip]
+const WHO_TAILS: &[&str] = &[
+    "please", "and", "or", "again", "really", "exactly", "texting", "messaging", "contacting",
+    "from", "with", "guys", "people", "company", "number", "i", "im", "my", "usted", "ustedes",
+    "este", "esta", "esto", "ud", "uds", "ahi", "por", "y", "o", "real", "de", "que", "el que", "me",
+    "person", "human", "bot", "on", "what", "how", "why", "sending me", "calling", "lol", "now",
+    "then",
+];
+
+/// Whether a reply asks who this is or whether it is a person (CON-027). An [`OPEN_PHRASES`] phrase
+/// counts only at the end of its clause or before one of [`WHO_TAILS`].
 #[must_use]
 pub fn asks_who(words: &str) -> bool {
-    let folded = format!(" {} ", fold(words));
+    let owned = reply_words::fold_words(words);
+    let all: Vec<&str> = owned.iter().map(String::as_str).collect();
+    let about_us = |p: &str, at: usize| {
+        let rest = &all[at + p.split(' ').count()..];
+        let tail = |t: &&str| reply_words::starts_of(rest, t).next() == Some(0);
+        !OPEN_PHRASES.contains(&p)
+            || rest.first().is_none_or(|w| *w == reply_words::CLAUSE)
+            || WHO_TAILS.iter().any(tail)
+    };
     WHO_PHRASES
         .iter()
-        .any(|p| folded.contains(&format!(" {p} ")))
+        .any(|p| reply_words::starts_of(&all, p).any(|at| about_us(p, at)))
 }
 
 /// Lower case, Spanish accents folded, apostrophes dropped, every other non-letter a space, and
@@ -303,27 +347,37 @@ const CANCEL_WORDS: &[&str] = &[
     "nvm",
     "parar",
 ];
-/// Phrases that make a message cancel-like anywhere in it, folded.
-const CANCEL_PHRASES: &[&str] = &["never mind", "forget it", "olvidalo", "no quiero nada"];
+/// Phrases that make a message cancel-like anywhere in it, folded; [`forget_it`] reads one more.
+const CANCEL_PHRASES: &[&str] = &["never mind", "olvidalo", "no quiero nada"];
 /// The longest message that is cancel-like by holding a cancel word anywhere in it.
 const CANCEL_SHORT: usize = 4;
 
-/// Whether a message is cancel-like (INT-008): it starts with a cancel word, holds a cancel
-/// phrase, or is a short message holding a cancel word. "The leak will not stop" is a request.
+/// Whether the message says "forget it" and not "don't forget it" (INT-008), a
+/// negation in the clause before never reaching it ("if you don't, forget it").
+fn forget_it(words: &str) -> bool {
+    let owned = reply_words::fold_words(words);
+    let all: Vec<&str> = owned.iter().map(String::as_str).collect();
+    let reminder = |i: usize| all[..i].ends_with(&["dont"]) || all[..i].ends_with(&["do", "not"]);
+    reply_words::starts_of(&all, "forget it").any(|i| !reminder(i))
+}
+
+/// INT-008: cancellation phrases, leading cancel words and short messages with a cancel word.
+/// Keep a clear request to stop a physical problem eligible for a job, and one that says
+/// "don't forget it".
 #[must_use]
 pub fn cancel_like(words: &str) -> bool {
     let folded = fold(words);
     let tokens: Vec<&str> = folded.split(' ').filter(|t| !t.is_empty()).collect();
-    let has_word = tokens.iter().any(|t| CANCEL_WORDS.contains(t));
+    let short = tokens.len() <= CANCEL_SHORT && tokens.iter().any(|t| CANCEL_WORDS.contains(t));
     let first = tokens.first().is_some_and(|t| CANCEL_WORDS.contains(t));
     let padded = format!(" {folded} ");
     let phrase = CANCEL_PHRASES
         .iter()
         .any(|p| padded.contains(&format!(" {p} ")));
-    first || phrase || (has_word && tokens.len() <= CANCEL_SHORT)
+    phrase || forget_it(words) || ((first || short) && !repair_stop(words, &tokens))
 }
 
-/// Whether a message opens a new job (INT-007, INT-008, D-138): more than two words, or any length
+/// Whether a message opens a new job (INT-007, INT-008): more than two words, or any length
 /// with an emergency keyword, and never a cancel-like message. "ME", "86403" and "ok sure" open
 /// nothing.
 #[must_use]
@@ -351,24 +405,23 @@ const COMMON_WORDS: &[&str] = &[
 ];
 
 /// Whether at least `share_percent` of the message's distinct words, common words left out, also
-/// appear in the job's scrubbed `description` (INT-010, D-485): 5 of 10 joins at 50%, 49 of 100
+/// appear in the job's scrubbed `description` (INT-010): 5 of 10 joins at 50%, 49 of 100
 /// does not; a message of only common words never joins.
 #[must_use]
 pub fn shares_words(message: &str, description: &str, share_percent: u8) -> bool {
+    // Borrow both sets from their folded strings so each distinct word is counted once.
     let folded_description = fold(description);
-    let known: Vec<&str> = folded_description.split(' ').collect();
+    let known: HashSet<_> = folded_description.split_whitespace().collect();
     let folded = fold(message);
-    let mut words: Vec<&str> = folded
-        .split(' ')
-        .filter(|w| !w.is_empty() && !COMMON_WORDS.contains(w))
+    let words: HashSet<_> = folded
+        .split_whitespace()
+        .filter(|w| !COMMON_WORDS.contains(w))
         .collect();
-    words.sort_unstable();
-    words.dedup();
-    let found = words.iter().filter(|w| known.contains(w)).count();
+    let found = words.intersection(&known).count();
     !words.is_empty() && found * 100 >= words.len() * usize::from(share_percent)
 }
 
-/// Whether a follow-up joins the open job (INT-010, D-485): strictly inside `window` it joins
+/// Whether a follow-up joins the open job (INT-010): strictly inside `window` it joins
 /// whatever its trade ([`joins_open_job`]); from the window on (2:00:00 included) it joins only
 /// when it reads as the job's trade and [`shares_words`] holds; otherwise it opens a new job.
 #[must_use]
@@ -412,13 +465,13 @@ pub fn accepts_word_answer(words: &str) -> bool {
 
 pub use crate::age::{AgeStop, age_stop};
 
-/// Splits the raw name-and-address answer (INT-027, D-5400, D-6800, D-6818): the house number is the
+/// Splits the raw name-and-address answer (INT-027): the house number is the
 /// first word of 1 to 6 ASCII digits (punctuation trimmed), the name the digit-free words before it,
-/// and a street must follow ([`has_street`]); otherwise, or for a phone-shaped run (PICK-023, PRIV-020,
-/// D-6194 V03), `None` and the question is asked again. The caller keeps both in the vault only (D-146).
+/// and a street must follow ([`has_street`]); otherwise, or for a phone-shaped run (PICK-023,
+/// PRIV-020), `None` and the question is asked again. The caller keeps both in the vault only.
 #[must_use]
 pub fn split_name_address(raw: &str) -> Option<(String, String)> {
-    if askhava_privacy::api::phone_shaped(raw) {
+    if laftly_privacy::api::phone_shaped(raw) {
         return None;
     }
     let words: Vec<&str> = raw.split_whitespace().collect();
@@ -436,7 +489,7 @@ pub fn split_name_address(raw: &str) -> Option<(String, String)> {
     Some((words[..at].join(" "), words[at..].join(" ")))
 }
 
-/// Folded words that never name a street (INT-027, D-6800, D-6818 (frozen)): times, durations, weekdays,
+/// Folded words that never name a street (INT-027): times, durations, weekdays,
 /// connectors, polite filler and state names, English and Spanish, so "Zelda 5 y media",
 /// "Zelda 3 hrs", "Zelda 5 In the afternoon" or "Zelda 12 AZ 86403" is no address.
 const NOT_STREET: &[&str] = &[
@@ -606,7 +659,7 @@ const NOT_STREET: &[&str] = &[
     "less",
 ];
 
-/// Folded street-type words, English and Spanish (INT-027, D-6818, D-6802): D-6818's list (St, Ave,
+/// Folded street-type words, English and Spanish (INT-027): the usual ones (St, Ave,
 /// Blvd, Dr, Rd, Ln, Way, Ct, Pl, Cir, Pkwy, Hwy, Calle, Camino, Avenida) with their full forms and
 /// common Arizona types, so "12 sample st" and "12 Test Street" are streets in any case.
 const STREET_TYPE: &[&str] = &[
@@ -646,266 +699,7 @@ const STREET_TYPE: &[&str] = &[
     "way",
 ];
 
-/// Whether the words after the house number make a street (INT-027, D-6818, D-6802), a closed rule:
-/// they hold a [`STREET_TYPE`] word in any case ("12 test st.", "55 Calle Ejemplo"), or the house
-/// number has 3 or more digits and the next word is alphabetic and not on [`NOT_STREET`]
-/// ("2150 Example"). Anything else ("55 Example", "5 Sharp", "2 Bathrooms") is asked again
-/// (INT-015); a 3-digit non-street word ("100 Dollars") is the accepted residual, shown on the card
-/// before SEND (INT-043).
-fn has_street(number: &str, rest: &[&str]) -> bool {
-    let folded = fold(&rest.join(" "));
-    if folded.split(' ').any(|w| STREET_TYPE.contains(&w)) {
-        return true;
-    }
-    let next = rest
-        .first()
-        .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()))
-        .unwrap_or_default();
-    number.len() >= 3
-        && !next.is_empty()
-        && next.chars().all(char::is_alphabetic)
-        && !NOT_STREET.contains(&fold(next).as_str())
-}
-
-/// The name-and-address split without the phone check (INT-002, INT-027): only for deciding that a
-/// reply is her answer rather than a message to screen (`reads_as_address`); never stored.
-pub(crate) fn split_address_for_screen(raw: &str) -> Option<(String, String)> {
-    let words: Vec<&str> = raw.split_whitespace().collect();
-    let at = words
-        .iter()
-        .position(|w| w.chars().any(|c| c.is_ascii_digit()))?;
-    let name = words[..at].join(" ");
-    let address = words[at..].join(" ");
-    (!name.is_empty()).then_some((name, address))
-}
-
-/// Which jobs a CLOSE text names (JOB-019, JOB-021).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CloseTarget {
-    /// One request number: "CLOSE 1042", or "1042" alone in answer to "Close which?".
-    Number(i64),
-    /// Every open job: "CLOSE ALL", "CERRAR TODAS", or "all" alone in answer to "Close which?".
-    All,
-}
-
-/// How a message reads for closing (JOB-019 to JOB-023).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CloseReading {
-    /// CLOSE or CERRAR with a number or ALL, or the answer to "Close which?".
-    Close(CloseTarget),
-    /// A cancel-intent message ("please cancel my request", "never mind", "ya no"), or CLOSE alone.
-    Intent,
-    /// Mentions cancel without cancel intent ("I had to cancel the plumber", "cancel" alone).
-    Mention,
-    /// Nothing about closing.
-    Other,
-}
-
-/// Whole clauses that show cancel intent once filler words are trimmed (JOB-019, D-1200,
-/// D-1203), folded. They never match inside a longer clause, so "the plumber had to cancel the
-/// job" and "never mind the heater" are not intent.
-const INTENT_CLAUSES: &[&str] = &[
-    "never mind",
-    "nevermind",
-    "nvm",
-    "forget it",
-    "forget about it",
-    "no longer needed",
-    "cancel it",
-    "cancel this",
-    "cancel that",
-    "cancel my request",
-    "cancel the request",
-    "cancel this request",
-    "cancel my job",
-    "cancel the job",
-    "cancel this job",
-    "close my request",
-    "close the request",
-    "close this request",
-    "close my job",
-    "close it",
-    "olvidalo",
-    "olvidelo",
-    "no quiero nada",
-    "ya no hace falta",
-    "no hace falta",
-    "cancelalo",
-    "cancelala",
-    "cancelelo",
-    "cancela mi solicitud",
-    "cancele mi solicitud",
-    "cancelar mi solicitud",
-    "cancelar la solicitud",
-    "cerrar mi solicitud",
-    "cierre mi solicitud",
-    "cierra mi solicitud",
-];
-/// "I no longer need ..." clauses (JOB-019, D-1203): the phrase, and whether it may end the
-/// clause with no object. Anything after it but a word from [`NEED_OBJECTS`] ("today", "esperar")
-/// makes it a request: "I don't need it today", "ya no quiero esperar".
-const NEED_PHRASES: &[(&str, bool)] = &[
-    ("no longer need", false),
-    ("dont need", false),
-    ("do not need", false),
-    ("ya no necesito", true),
-    ("ya no lo necesito", true),
-    ("ya no la necesito", true),
-    ("ya no los necesito", true),
-    ("no lo necesito", true),
-    ("no la necesito", true),
-    ("ya no quiero", true),
-];
-/// The objects that may end a [`NEED_PHRASES`] clause, folded.
-const NEED_OBJECTS: &[&str] = &[
-    "it",
-    "this",
-    "that",
-    "them",
-    "help",
-    "the help",
-    "your help",
-    "quotes",
-    "the quotes",
-    "anything",
-    "anyone",
-    "the service",
-    "nada",
-    "ayuda",
-    "la ayuda",
-    "el servicio",
-];
-/// Words trimmed from the start of a clause before it is matched ("ok never mind", "we no longer
-/// need this", "can you cancel my request").
-const LEAD_FILLER: &[&str] = &[
-    "please", "pls", "plz", "ok", "okay", "actually", "sorry", "oh", "hi", "hey", "hello", "so",
-    "well", "yeah", "yes", "i", "we", "can", "could", "would", "you", "id", "like", "to", "want",
-    "just", "bueno", "pues", "hola", "si", "por", "favor", "porfa", "oye",
-];
-/// Words trimmed from the end of a clause before it is matched ("never mind thank you",
-/// "I don't need it anymore"). "now" and "today" are not here: "I don't need it now" is a request.
-const TAIL_FILLER: &[&str] = &[
-    "please", "pls", "plz", "thanks", "thank", "you", "thx", "ty", "gracias", "anymore", "after",
-    "all", "mas", "ya", "por", "favor", "porfa",
-];
-/// The trimmed words that make a bare cancel word intent: "please cancel", "cancelar por favor".
-const POLITE: &[&str] = &["please", "pls", "plz", "por", "favor", "porfa"];
-/// Bare cancel words that are intent only with a polite word ("cancel" alone is an opt-out word).
-const CANCEL_ALONE: &[&str] = &["cancel", "cancelar", "cancela", "cancele"];
-/// Messages that show cancel intent only as the whole message, after trimming: "ya no" alone,
-/// never "el aire ya no funciona" (JOB-019, D-1200).
-const INTENT_WHOLE: &[&str] = &["ya no", "close", "cerrar"];
-/// Words that mention cancelling (JOB-023), folded.
-const CANCEL_MENTIONS: &[&str] = &[
-    "cancel",
-    "canceled",
-    "cancelled",
-    "canceling",
-    "cancelling",
-    "cancellation",
-    "cancelar",
-    "cancela",
-    "cancele",
-    "cancelo",
-    "cancelacion",
-];
-/// The words for "all" in a CLOSE text or a "Close which?" answer, folded.
-const ALL_WORDS: &[&str] = &["all", "todo", "todos", "todas", "both", "ambos", "ambas"];
-
-/// Reads `words` for closing (JOB-019 to JOB-023, D-1200, D-1203). `asked` holds the open request
-/// numbers while the request's "Close which?" waits for an answer (empty otherwise): a lone
-/// number answers it only when it is one of them, and "all" only while it waits; anything else
-/// is left to the normal intake. "cancel" alone, and a message that only mentions cancelling, is
-/// [`CloseReading::Mention`] and never closes (JOB-020).
-#[must_use]
-pub fn close_reading(words: &str, asked: &[i64]) -> CloseReading {
-    let folded = fold(words);
-    let tokens: Vec<&str> = folded.split(' ').filter(|t| !t.is_empty()).collect();
-    if let Some(target) = close_target(&tokens, asked) {
-        CloseReading::Close(target)
-    } else if shows_intent(words) {
-        CloseReading::Intent
-    } else if tokens.iter().any(|t| CANCEL_MENTIONS.contains(t)) {
-        CloseReading::Mention
-    } else {
-        CloseReading::Other
-    }
-}
-
-/// "CLOSE <number>" or "CLOSE ALL", or a lone answer to a waiting "Close which?" (JOB-019,
-/// JOB-021, D-1203).
-fn close_target(tokens: &[&str], asked: &[i64]) -> Option<CloseTarget> {
-    let target = |t: &str| match t.parse::<i64>() {
-        Ok(n) if t.bytes().all(|b| b.is_ascii_digit()) => Some(CloseTarget::Number(n)),
-        _ => ALL_WORDS.contains(&t).then_some(CloseTarget::All),
-    };
-    match tokens {
-        ["close" | "cerrar", t] => target(t),
-        [t] => match target(t)? {
-            CloseTarget::Number(n) if asked.contains(&n) => Some(CloseTarget::Number(n)),
-            CloseTarget::All if !asked.is_empty() => Some(CloseTarget::All),
-            _ => None,
-        },
-        _ => None,
-    }
-}
-
-/// Whether the message shows cancel intent (JOB-019, D-1203): the whole message trims to one of
-/// [`INTENT_WHOLE`], or one of its clauses (split at , . ; : ! ? and new lines) trims to an
-/// intent clause, a need phrase with an allowed ending, or a polite bare cancel word.
-fn shows_intent(words: &str) -> bool {
-    let (whole, _) = trimmed(words);
-    INTENT_WHOLE.contains(&whole.as_str())
-        || words
-            .split([',', '.', ';', ':', '!', '?', '\n'])
-            .any(|clause| {
-                let (core, polite) = trimmed(clause);
-                INTENT_CLAUSES.contains(&core.as_str())
-                    || ends_in_need(&core)
-                    || (polite && CANCEL_ALONE.contains(&core.as_str()))
-            })
-}
-
-/// `words` folded with [`LEAD_FILLER`] and [`TAIL_FILLER`] trimmed, and whether a trimmed word
-/// was a polite one.
-fn trimmed(words: &str) -> (String, bool) {
-    let folded = fold(words);
-    let mut t: Vec<&str> = folded.split(' ').filter(|w| !w.is_empty()).collect();
-    let mut polite = false;
-    while let Some(first) = t.first().copied()
-        && LEAD_FILLER.contains(&first)
-    {
-        polite |= POLITE.contains(&first);
-        t.remove(0);
-    }
-    while let Some(last) = t.last().copied()
-        && TAIL_FILLER.contains(&last)
-    {
-        polite |= POLITE.contains(&last);
-        t.pop();
-    }
-    (t.join(" "), polite)
-}
-
-/// Whether a trimmed clause is a [`NEED_PHRASES`] phrase with nothing after it (where allowed)
-/// or one of [`NEED_OBJECTS`] (D-1203).
-fn ends_in_need(core: &str) -> bool {
-    NEED_PHRASES.iter().any(|(need, alone)| {
-        core.strip_prefix(need)
-            .is_some_and(|rest| match rest.strip_prefix(' ') {
-                Some(object) => NEED_OBJECTS.contains(&object),
-                None => rest.is_empty() && *alone,
-            })
-    })
-}
-
-/// The first open request number written in `words` ("cancel 1042"), so the JOB-023 line names
-/// the job the homeowner meant (D-1203).
-#[must_use]
-pub fn number_named(words: &str, open: &[i64]) -> Option<i64> {
-    fold(words)
-        .split(' ')
-        .filter(|t| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit()))
-        .filter_map(|t| t.parse::<i64>().ok())
-        .find(|n| open.contains(n))
-}
+mod reading;
+pub(crate) use reading::split_address_for_screen;
+pub use reading::{CloseReading, CloseTarget, close_reading, number_named};
+use reading::{has_street, repair_stop};

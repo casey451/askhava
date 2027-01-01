@@ -1,7 +1,7 @@
 //! Closing at the homeowner's word, pure cases (TD-JOB-05: JOB-018 to JOB-023). The database
 //! cases, the close button and "Close which?", are `tests/integration/tests/close_which.rs`.
 
-use askhava_messaging::api::{Language, render};
+use laftly_messaging::api::{Language, render};
 
 use crate::api::rules::{CloseReading, CloseTarget, close_reading, number_named};
 use crate::api::{
@@ -148,7 +148,7 @@ fn td_job_05_number_named_picks_an_open_number() {
 /// `text` with the brand file's names in place of its brand tokens, the Spanish names when
 /// `spanish` (WORD-001, WORD-008, D-1932).
 fn branded(text: &str, spanish: bool) -> String {
-    askhava_core::api::brand()
+    laftly_core::api::brand()
         .fill(text, spanish)
         .expect("the brand fills")
 }
@@ -190,5 +190,106 @@ fn td_job_05_texts_equal_the_spec() {
             es.body.contains("CERRAR") || es.body.contains("cerrada"),
             "{id}"
         );
+    }
+}
+
+/// JOB-019, D-1203, L-1884: an independent quantity keeps a need clause
+/// open. Only the complete phrase "after all" is trailing filler.
+#[test]
+fn td_job_05_partial_scope_is_not_cancellation() {
+    for words in [
+        "I don’t need it all, just the kitchen sink",
+        "I don't need it all thanks, just the kitchen sink",
+        "We no longer need them all",
+        "I don't need it all replaced",
+        "I don't need it after, just before",
+    ] {
+        assert_eq!(close_reading(words, &[]), CloseReading::Other, "{words}");
+    }
+    for words in [
+        "I don’t need it after all",
+        "We no longer need this after all thank you",
+        "I don't need it anymore after all",
+        "please cancel all",
+        "close all please",
+    ] {
+        assert_eq!(close_reading(words, &[]), CloseReading::Intent, "{words}");
+    }
+    assert_eq!(
+        close_reading("CLOSE ALL", &[]),
+        CloseReading::Close(CloseTarget::All)
+    );
+}
+
+/// JOB-019, L-1883: a condition does not withdraw a job. An affirmative can
+/// still introduce a cancellation, and a later explicit clause stands alone.
+#[test]
+fn td_job_05_conditional_si_is_not_an_affirmative() {
+    for words in [
+        "Si no lo necesito, te aviso",
+        "Hola si ya no lo necesito, te aviso",
+        "SI NO LA NECESITO, te llamaré",
+        "Si ya no hace falta, te avisaré",
+    ] {
+        assert_eq!(close_reading(words, &[]), CloseReading::Other, "{words}");
+    }
+    for words in [
+        "Ya no lo necesito, gracias",
+        "Sí no lo necesito",
+        "SÍ ya no lo necesito",
+        "Si\u{301} ya no lo necesito",
+        "Si no lo necesito, te aviso. Cancela mi solicitud",
+    ] {
+        assert_eq!(close_reading(words, &[]), CloseReading::Intent, "{words}");
+    }
+}
+
+/// L-1881, JOB-019, JOB-020, JOB-023: only one polite command may span a comma.
+#[test]
+fn polite_cancel_across_a_comma() {
+    for words in [
+        "Cancel, please.",
+        "Please, cancel!",
+        "Cancelar, por favor",
+        "Por favor, cancele.",
+    ] {
+        assert_eq!(close_reading(words, &[]), CloseReading::Intent, "{words}");
+    }
+    for words in [
+        "CANCEL",
+        "Cancel, please send quotes",
+        "Please, the plumber had to cancel",
+        "Por favor, no quiero cancelar",
+        "Cancel? Please.",
+        "Please, can you? Cancel",
+        "Cancel, 1042 please",
+    ] {
+        assert_eq!(close_reading(words, &[]), CloseReading::Mention, "{words}");
+    }
+}
+
+/// JOB-019, JOB-020. Long filler runs preserve politeness, including when
+/// the only polite word sits between two runs of ordinary filler.
+#[test]
+fn long_filler_keeps_its_original_intent() {
+    let lead = "ok ".repeat(5_000);
+    let spanish = "hola ".repeat(5_000);
+    for (words, reading) in [
+        (
+            format!("{lead}please {lead}cancel all thanks"),
+            CloseReading::Intent,
+        ),
+        (format!("{lead}cancel"), CloseReading::Mention),
+        (
+            format!("{spanish}por favor {spanish}cancelar gracias"),
+            CloseReading::Intent,
+        ),
+        (
+            format!("{spanish}no quiero cancelar"),
+            CloseReading::Mention,
+        ),
+        (lead, CloseReading::Other),
+    ] {
+        assert_eq!(close_reading(&words, &[]), reading);
     }
 }

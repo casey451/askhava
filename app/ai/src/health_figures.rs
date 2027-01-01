@@ -1,13 +1,12 @@
-//! The AI figures of the owner health page (OPS-008; T475, D-3753).
+//! Counts AI calls and failed AI calls for the owner's health page.
 //!
-//! [`ai_figures`] counts, for a window `[from, to)`, the AI calls made and the calls that ended
-//! in an error, from `ai.call_stat` (`migrations/0040_ai_adapter.sql`), in one query. A call is
-//! any row but a daily-cap refusal (no request went out); an error is any outcome but `ok` and
-//! `daily_cap`, the rule `weekly_counts` uses. Counts only, never a subject or a
-//! request ID (PRIV-005).
+//! A call refused by the daily cap is not counted, because no request left. An answer that no trade
+//! fits is not an error. These are counts only, never a person or a request ID.
+//! Requirements: OPS-008, PRIV-005.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 
 use crate::models::AiError;
@@ -17,7 +16,7 @@ use crate::models::AiError;
 pub struct AiFigures {
     /// Calls made in the window (daily-cap refusals excluded).
     pub calls: i64,
-    /// Of those, the calls that ended without a reading (any outcome but `ok`).
+    /// Of those, the calls that ended in an error (any outcome but `ok` and `no_trade`).
     pub errors: i64,
 }
 
@@ -33,14 +32,14 @@ pub async fn ai_figures(
 ) -> Result<AiFigures, AiError> {
     let r = sqlx::query!(
         r#"SELECT count(*) FILTER (WHERE outcome <> 'daily_cap') AS "calls!",
-                  count(*) FILTER (WHERE outcome NOT IN ('ok', 'daily_cap')) AS "errors!"
+                  count(*) FILTER (WHERE outcome NOT IN ('ok', 'daily_cap', 'no_trade')) AS "errors!"
              FROM ai.call_stat WHERE at >= $1 AND at < $2"#,
         from.to_sqlx() as _,
         to.to_sqlx() as _,
     )
     .fetch_one(db)
     .await
-    .map_err(|_| AiError::Database)?;
+    .map_err(database_failure(AiError::Database))?;
     Ok(AiFigures {
         calls: r.calls,
         errors: r.errors,

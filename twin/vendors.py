@@ -1,5 +1,5 @@
 """
-Fake versions of every outside service Ask Hava would use.
+Fake versions of every outside service Laftly would use.
 Each one has the same shape as the real service (send/charge/lookup/webhook), charges realistic prices,
 and fails the way the real one can (delays, duplicates, declines, outages, CAPTCHAs, misreads).
 Nothing here contacts any real service.

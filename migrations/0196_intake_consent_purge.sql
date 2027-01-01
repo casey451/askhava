@@ -22,8 +22,8 @@ CREATE TABLE intake.consent_phone_wait (
   contact_id uuid PRIMARY KEY,
   since timestamptz NOT NULL
 );
-REVOKE ALL ON intake.consent_phone_wait FROM askhava_app;
-GRANT SELECT, INSERT, DELETE ON intake.consent_phone_wait TO askhava_app;
+REVOKE ALL ON intake.consent_phone_wait FROM laftly_app;
+GRANT SELECT, INSERT, DELETE ON intake.consent_phone_wait TO laftly_app;
 
 CREATE FUNCTION intake.purge_expired_consent(contact uuid) RETURNS SETOF uuid
   LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = intake, pg_temp AS $$
@@ -36,7 +36,7 @@ CREATE FUNCTION intake.purge_expired_consent(contact uuid) RETURNS SETOF uuid
   RETURNING r.id
 $$;
 REVOKE ALL ON FUNCTION intake.purge_expired_consent(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION intake.purge_expired_consent(uuid) TO askhava_app;
+GRANT EXECUTE ON FUNCTION intake.purge_expired_consent(uuid) TO laftly_app;
 
 CREATE FUNCTION intake.consent_phone_due(contact uuid) RETURNS boolean
   LANGUAGE sql STABLE SECURITY DEFINER SET search_path = intake, pg_temp AS $$
@@ -46,4 +46,4 @@ CREATE FUNCTION intake.consent_phone_due(contact uuid) RETURNS boolean
   )
 $$;
 REVOKE ALL ON FUNCTION intake.consent_phone_due(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION intake.consent_phone_due(uuid) TO askhava_app;
+GRANT EXECUTE ON FUNCTION intake.consent_phone_due(uuid) TO laftly_app;

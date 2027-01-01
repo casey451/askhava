@@ -1,18 +1,13 @@
-//! TD-WEB-10 (WEB-021, WEB-022; D-409, D-3744, D-3890): the "Who runs Laftly" blocks show the
-//! LLC's public-record link and the city business license number only while their settings,
-//! `ASKHAVA_LLC_RECORD_URL` and `ASKHAVA_CITY_BUSINESS_LICENSE_NUMBER`, are set, and never a
-//! personal name.
+//! Checks the "Who runs Laftly" blocks: their links show only while the settings are set.
 //!
-//! The end-to-end suite starts one binary with a fixed environment, so it checks only the unset
-//! case (`tests/e2e/who_runs_links.spec.ts`); this test sets and unsets both settings through
-//! `Settings::from_pairs` and `SitePages::from_settings` and renders every page holding the block
-//! (the home page, the business page and their Spanish pages) through the page router, so each
-//! block is rendered by the page function that reads the settings, never a hand-built template
-//! struct. Fake values only.
+//! The end-to-end tests run with one fixed environment, so they see only the unset case. This one
+//! sets and unsets both settings and renders every page that has the block. No personal name may
+//! ever show. Fake values only.
+//! Requirements: WEB-021, WEB-022.
 
-use askhava_core::api::{Settings, brand};
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
+use laftly_core::api::{Settings, brand};
 use sqlx::PgPool;
 use tower::ServiceExt;
 
@@ -53,17 +48,17 @@ const LINE_STARTS: [&str; 14] = [
 /// The site settings with the record link and license number `set` or left out.
 fn pages(set: bool) -> SitePages {
     let mut pairs = vec![
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
-        ("ASKHAVA_STORAGE_BASE_URL", "file:///tmp/fake-t161"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_STORAGE_BASE_URL", "file:///tmp/fake-t161"),
         (
-            "ASKHAVA_ID_SECRET",
+            "LAFTLY_ID_SECRET",
             "test-only-id-secret-for-t161-not-a-real-key",
         ),
     ];
     if set {
-        pairs.push(("ASKHAVA_LLC_RECORD_URL", RECORD_URL));
-        pairs.push(("ASKHAVA_CITY_BUSINESS_LICENSE_NUMBER", LICENSE));
+        pairs.push(("LAFTLY_LLC_RECORD_URL", RECORD_URL));
+        pairs.push(("LAFTLY_CITY_BUSINESS_LICENSE_NUMBER", LICENSE));
     }
     let pairs = pairs.into_iter().map(|(k, v)| (k.to_owned(), v.to_owned()));
     SitePages::from_settings(&Settings::from_pairs(pairs).expect("settings"))
@@ -113,7 +108,7 @@ fn assert_no_personal_line(block: &str, path: &str) {
 /// TD-WEB-10 (WEB-021, WEB-022, D-409): with both settings set, every "Who runs" block links the
 /// record and shows the license number; with both unset, neither appears, nor the record line's
 /// wording; no block holds a personal name or photo either way.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_web_10_record_link_and_license_follow_their_settings(pool: PgPool) {
     for set in [true, false] {
         for (path, heading) in PAGES {
@@ -128,7 +123,48 @@ async fn td_web_10_record_link_and_license_follow_their_settings(pool: PgPool) {
                 "{path} record line, set {set}"
             );
             assert_eq!(html.matches(LICENSE).count(), usize::from(set), "{path}");
+            match path {
+                "/" => assert!(block.contains("or someone hurt or trapped")),
+                "/es" => assert!(block.contains("o a alguien herido o atrapado")),
+                _ => {}
+            }
             assert_no_personal_line(block, path);
+        }
+    }
+}
+
+/// WEB-022: both languages on Help use the same optional public facts as the home pages.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn bilingual_help_uses_the_configured_business_facts(pool: PgPool) {
+    use crate::pages::help_routes_with;
+    use laftly_core::api::Environment;
+    for set in [true, false] {
+        let app = help_routes_with(pool.clone(), Environment::Dev, &pages(set));
+        let request = Request::get("/help").body(Body::empty()).expect("request");
+        let reply = app.oneshot(request).await.expect("help");
+        assert_eq!(reply.status(), StatusCode::OK);
+        let body = to_bytes(reply.into_body(), 1 << 21).await.expect("body");
+        let html = String::from_utf8(body.to_vec()).expect("utf-8");
+        assert!(html.contains("no es contratista"));
+        assert!(html.contains("ha revisado esta traducción"));
+        assert!(html.contains(r#"class="section who" lang="es""#));
+        for (heading, work, warning) in [
+            (
+                "Who runs ",
+                "full-time day job",
+                "or someone hurt or trapped",
+            ),
+            (
+                "Quién opera ",
+                "trabajo de tiempo completo",
+                "o a alguien herido o atrapado",
+            ),
+        ] {
+            let section = block(&html, heading).split("</section>").next().unwrap();
+            assert!(section.contains(work) && section.contains(warning));
+            assert_eq!(section.contains(RECORD_URL), set);
+            assert_eq!(section.contains(LICENSE), set);
+            assert_no_personal_line(section, "/help");
         }
     }
 }

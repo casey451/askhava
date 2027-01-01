@@ -9,23 +9,23 @@
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::AccountStatus;
-use askhava_catalog::api::{Catalog, parse};
-use askhava_core::api::{Guarded, brand};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
+use jiff::Timestamp;
+use laftly_businesses::api::AccountStatus;
+use laftly_catalog::api::{Catalog, parse};
+use laftly_core::api::{Guarded, brand};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
     COUNT_MANY_TEMPLATE, COUNT_ONE_TEMPLATE, JobStart, NOT_COVERED_TEMPLATE, Opened, Request,
     Routing, SPLIT_TEMPLATE, TextIn, begin_job, receive_text, recruiting_demand, split_request,
     tell_coverage,
 };
-use askhava_jobs::api::{JobStatus, create, current, move_to};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_ops::api::Actor;
-use askhava_quotes::api::{
+use laftly_jobs::api::{JobStatus, create, current, move_to};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_ops::api::Actor;
+use laftly_quotes::api::{
     CardBusiness, CardJob, OfferTown, OwnerPauses, Pool, Pooled, coverage, send_job_cards,
     send_late_cards,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 
@@ -123,7 +123,7 @@ async fn sent_at(db: &mut Db, job: Uuid, business: u128) -> Timestamp {
 /// TD-CARD-05 (CARD-016, CARD-018): a paused business, a pending one and one under an owner
 /// switch get nothing; unpaused or newly active while Open, or newly ticked while No quotes yet,
 /// each gets its card then; in Intake or once cancelled, nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_05_late_eligible_business_gets_its_card_then(mut db: Db) {
     let map = ClassMap::shipped().expect("map");
     let ac = card_job(&[AC]);
@@ -299,7 +299,7 @@ async fn tell(
     let routing = Routing {
         conversation,
         msg,
-        language: askhava_messaging::api::Language::En,
+        language: laftly_messaging::api::Language::En,
         spanish_on: false,
         label: "AC",
         job_type: None,
@@ -321,9 +321,9 @@ async fn tell(
 /// TD-INT-29 (INT-017, CARD-001, INT-032): 5 businesses covering the job get the plural count, 1
 /// the singular; nobody covering it in town moves the request to Not covered with a demand row;
 /// a business licensed for only one of plumbing and electrical gets no card.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_29_the_count_line_is_the_match(mut db: Db) {
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let five: Vec<Pooled> = (1..=5)
@@ -399,9 +399,9 @@ async fn td_int_29_the_count_line_is_the_match(mut db: Db) {
 
 /// TD-INT-25 (INT-032): plumbing and electrical with no business licensed for both gets the SPLIT
 /// offer; SPLIT (or DIVIDIR) opens the second trade's job, so each goes out as its own request.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_25_split_offer_and_split_makes_two_requests(mut db: Db) {
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let parts = [
@@ -456,9 +456,9 @@ async fn td_int_25_split_offer_and_split_makes_two_requests(mut db: Db) {
 /// TD-INT-25, TD-INT-29 (INT-032, INT-017, D-1020): after SPLIT each part is told its own
 /// coverage; plumbing is covered and goes Open, electrical is not, so only the electrical job
 /// moves to Not covered and the plumbing job and the request stay as they were.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_25_a_split_part_nobody_covers_leaves_the_other_part_alone(mut db: Db) {
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let plumber = [business(6, AccountStatus::Active, "R-37", &[PIPE])];

@@ -13,36 +13,40 @@ use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
-use askhava_businesses::api::{
-    AccountDirectory, Acting, Checks, Event, Returned, Roles, SenderLink, SignUpForm, TeamError,
-    add_member, add_owner, apply, create, link_phone, mark_returned, may_get_cards,
-    request_welcome, sign_up, verified_by_link,
-};
-use askhava_core::api::{Clock, Lease, MIGRATOR, Settings, SystemClock, WorkerId, claim};
-use askhava_licensing::api::ClassMap;
-use askhava_ops::api::{Actor, export_audit};
-use askhava_picks::api::ConfirmSettings;
-use askhava_privacy::api::{Vault, mailbox_for};
-use askhava_server::account_directory::VaultAccountDirectory;
-use askhava_server::business_signup::{
-    SIGNUP_EMAIL_CODES_PER_BUSINESS, provider_mail, send_signup_code,
-};
-use askhava_server::email_provider::email_provider;
-use askhava_server::{offdb_stream::OffDbStream, worker_registry};
 use axum::Router;
 use axum::extract::State;
 use axum::routing::post;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use laftly_businesses::api::{
+    AccountDirectory, Acting, Checks, Event, Returned, Roles, SenderLink, SignUpForm, TeamError,
+    add_member, add_owner, apply, approve_phone, create, link_pending_phone, link_phone,
+    mark_returned, may_get_cards, request_welcome, sign_up, verified_by_link, waiting_phones,
+};
+use laftly_core::api::{Clock, Lease, MIGRATOR, Settings, SystemClock, WorkerId, brand, claim};
+use laftly_licensing::api::ClassMap;
+use laftly_ops::api::{Actor, export_audit};
+use laftly_picks::api::ConfirmSettings;
+use laftly_privacy::api::{Vault, mailbox_for};
+use laftly_server::account_directory::VaultAccountDirectory;
+use laftly_server::business_signup::{
+    SIGNUP_EMAIL_CODES_PER_BUSINESS, provider_mail, send_signup_code,
+};
+use laftly_server::email_provider::email_provider;
+use laftly_server::{offdb_stream::OffDbStream, worker_registry};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
+#[path = "support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
+
 const SECRET: &str = "test-only-id-secret-not-a-real-key-0001";
 const API_KEY: &str = "re_stand_in_fake_key_0001";
-const DB_URL: &str = "postgres://askhava_app@db.invalid/askhava";
+const DB_URL: &str = "postgres://laftly_app@db.invalid/laftly";
 const POSTAL: &str = "PO Box 1234, Faketown, AZ 00000";
 const OWNER: &str = "owner@x.example";
 const MEMBER: &str = "member@x.example";
@@ -96,18 +100,18 @@ fn pairs(base: &str, keyed: bool) -> Vec<(String, String)> {
     let storage = format!("file://{}", dir.display());
     let (seal, index) = (key(0x53), key(0x63));
     let mut all = vec![
-        ("ASKHAVA_APP_ENV", "ci"),
-        ("ASKHAVA_DATABASE_URL", DB_URL),
-        ("ASKHAVA_STORAGE_BASE_URL", storage.as_str()),
-        ("ASKHAVA_RESEND_DOMAIN", "testfake.example.com"),
-        ("ASKHAVA_RESEND_BASE_URL", base),
-        ("ASKHAVA_ID_SECRET", SECRET),
-        ("ASKHAVA_POSTAL_ADDRESS", POSTAL),
+        ("LAFTLY_APP_ENV", "ci"),
+        ("LAFTLY_DATABASE_URL", DB_URL),
+        ("LAFTLY_STORAGE_BASE_URL", storage.as_str()),
+        ("LAFTLY_RESEND_DOMAIN", "testfake.example.com"),
+        ("LAFTLY_RESEND_BASE_URL", base),
+        ("LAFTLY_ID_SECRET", SECRET),
+        ("LAFTLY_POSTAL_ADDRESS", POSTAL),
         ("VAULT_KEY", seal.as_str()),
         ("VAULT_INDEX_KEY", index.as_str()),
     ];
     if keyed {
-        all.push(("ASKHAVA_RESEND_API_KEY", API_KEY));
+        all.push(("LAFTLY_RESEND_API_KEY", API_KEY));
     }
     all.iter()
         .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
@@ -115,7 +119,7 @@ fn pairs(base: &str, keyed: bool) -> Vec<(String, String)> {
 }
 
 /// The worker's registry as `worker.rs` builds it over `pairs`.
-fn registry(pairs: Vec<(String, String)>) -> askhava_core::api::Registry {
+fn registry(pairs: Vec<(String, String)>) -> laftly_core::api::Registry {
     let settings = Settings::from_pairs(pairs.clone()).expect("fake settings");
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let stream = OffDbStream::from_settings(&settings, pairs.clone(), clock).expect("stream");
@@ -124,7 +128,7 @@ fn registry(pairs: Vec<(String, String)>) -> askhava_core::api::Registry {
 }
 
 /// Claims and runs every due task once.
-async fn run_due(pool: &PgPool, registry: &askhava_core::api::Registry) {
+async fn run_due(pool: &PgPool, registry: &laftly_core::api::Registry) {
     let owner = WorkerId::new(pool).await.expect("owner");
     let tasks = claim(pool, owner, Timestamp::now(), Lease::WORKER.length, 10).await;
     for task in tasks.expect("claim") {
@@ -242,33 +246,77 @@ async fn vault_reads(pool: &PgPool) -> usize {
         .count()
 }
 
-/// D-4587: a phone-linked email whose member name is unknown (D-3186) sends nothing and reads
-/// no address: the owner's mailbox is never opened, so no `vault_read` audit row is written.
+/// A business with its owner at [`OWNER`] (verified) and a member at [`MEMBER`] who can confirm.
+async fn owner_and_member(db: &mut PgConnection, now: Timestamp) -> (Acting, Acting) {
+    let owner_box = mailbox_for(db, &vault(), OWNER).await.expect("box");
+    let member_box = mailbox_for(db, &vault(), MEMBER).await.expect("box");
+    let business = create(db, false, now).await.expect("business");
+    let owner = add_owner(db, business, owner_box, now).await;
+    let acting = Acting {
+        business,
+        member: owner.expect("owner"),
+    };
+    let verified = verified_by_link(db, acting, owner_box, now).await;
+    verified.expect("verified");
+    let added = add_member(db, acting, member_box, Roles::BOTH, now).await;
+    let by = Acting {
+        business,
+        member: added.expect("member"),
+    };
+    (acting, by)
+}
+
+/// L-2868, D-7657 (BIZ-033, CALL-012, PRIV-002): a member's "Link this phone", which stores no
+/// digit, sends the owner one email through the worker's own parts: who linked it, the business,
+/// that it waits, and the Approve link. A repeat sends nothing.
 #[sqlx::test(migrator = "MIGRATOR")]
-async fn a_phone_linked_email_with_no_name_reads_no_address(pool: PgPool) {
+async fn l2868_a_phone_linked_with_no_digits_is_emailed_to_the_owner(pool: PgPool) {
     let seen = Seen::default();
     let base = recorder(Arc::clone(&seen)).await;
     let registry = registry(pairs(&base, true));
     let now = Timestamp::now();
     let mut db = pool.acquire().await.expect("db");
-    let owner_box = mailbox_for(&mut db, &vault(), OWNER).await.expect("box");
-    let member_box = mailbox_for(&mut db, &vault(), MEMBER).await.expect("box");
-    let business = create(&mut db, false, now).await.expect("business");
-    let owner = add_owner(&mut db, business, owner_box, now).await;
-    let acting = Acting {
-        business,
-        member: owner.expect("owner"),
-    };
-    let verified = verified_by_link(&mut db, acting, owner_box, now).await;
-    verified.expect("verified");
-    let added = add_member(&mut db, acting, member_box, Roles::BOTH, now).await;
-    let by = Acting {
-        business,
-        member: added.expect("member"),
-    };
+    let (owner, by) = owner_and_member(&mut db, now).await;
+    let linked = link_pending_phone(&mut db, by, now).await.expect("linked");
+    let line = linked.expect("a phone").line;
+    run_due(&pool, &registry).await;
+    run_due(&pool, &registry).await;
+    let emails = sent(&seen);
+    assert_eq!(emails.len(), 1, "one email: {emails:?}");
+    assert_eq!(emails[0].0, OWNER);
+    let words = format!(
+        "{MEMBER} linked a new phone to your business on {}. It works only after you approve it: \
+         https://{}/b/a/approve/{line}/",
+        brand().display_name(),
+        brand().domain()
+    );
+    let text = emails[0].1.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(text.contains(&words), "{text}");
+    let waiting = waiting_phones(&mut db, owner.business)
+        .await
+        .expect("waiting");
+    assert_eq!(waiting[0].number_end, None, "no digit is stored");
+}
+
+/// D-4587, D-7657: a phone-linked email whose phone the owner decided meanwhile sends nothing and
+/// reads no address: no mailbox is opened, so no `vault_read` audit row is written.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn a_phone_linked_email_no_longer_due_reads_no_address(pool: PgPool) {
+    let seen = Seen::default();
+    let base = recorder(Arc::clone(&seen)).await;
+    let registry = registry(pairs(&base, true));
+    let now = Timestamp::now();
+    let mut db = pool.acquire().await.expect("db");
+    let (owner, by) = owner_and_member(&mut db, now).await;
     let number = SecretString::from("928-555-0142".to_owned());
     let linked = link_phone(&mut db, &NoSenders, (by, false), &number, now).await;
     linked.expect("linked");
+    let waiting = waiting_phones(&mut db, owner.business)
+        .await
+        .expect("waiting");
+    let phone = (waiting[0].line, waiting[0].number_set_at);
+    let approved = approve_phone(&mut db, owner, phone, now).await;
+    approved.expect("approved");
     let before = vault_reads(&pool).await;
     run_due(&pool, &registry).await;
     assert_eq!(vault_reads(&pool).await, before, "no address was read");
@@ -316,17 +364,20 @@ async fn signed_up(pool: &PgPool, db: &mut PgConnection) -> Uuid {
 
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn a_sign_up_code_email_per_admitted_request_and_none_past_the_cap(pool: PgPool) {
+    clear_of_the_hour().await;
     let seen = Seen::default();
     let base = recorder(Arc::clone(&seen)).await;
     let mail = provider_mail(&pairs(&base, true)).expect("mail");
     let mut db = pool.acquire().await.expect("db");
     let business = signed_up(&pool, &mut db).await;
+    drop(db);
     let secret = SecretString::from(SECRET.to_owned());
     let cap = usize::try_from(SIGNUP_EMAIL_CODES_PER_BUSINESS.max).expect("cap");
     for n in 1..=cap + 1 {
         let ip = IpAddr::V4(Ipv4Addr::new(203, 0, 113, u8::try_from(n).expect("n")));
         let parts = (&secret, &mail);
-        let done = send_signup_code(parts, &mut db, business, (ip, Timestamp::now())).await;
+        let on = (&pool, pool.acquire().await.expect("db"));
+        let done = send_signup_code(parts, on, business, (ip, Timestamp::now())).await;
         done.expect("sent or capped");
         assert_eq!(
             sent(&seen).len(),
@@ -357,10 +408,10 @@ async fn a_sign_up_code_email_goes_on_a_pool_of_one(pool: PgPool) {
         .expect("pool of one");
     let mail = provider_mail(&pairs(&base, true)).expect("mail");
     let secret = SecretString::from(SECRET.to_owned());
-    let mut db = one.acquire().await.expect("db");
+    let on = (&one, one.acquire().await.expect("db"));
     let ip = IpAddr::V4(Ipv4Addr::new(203, 0, 113, 7));
     let parts = (&secret, &mail);
-    let done = send_signup_code(parts, &mut db, business, (ip, Timestamp::now())).await;
+    let done = send_signup_code(parts, on, business, (ip, Timestamp::now())).await;
     done.expect("sent");
     assert_eq!(sent(&seen).len(), 1, "the code is emailed on a pool of one");
 }

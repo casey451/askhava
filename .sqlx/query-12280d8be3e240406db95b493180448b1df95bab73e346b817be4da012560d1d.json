@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT is_owner, step_up_at FROM businesses.team_member WHERE id = $1 AND business_id = $2 AND removed_at IS NULL FOR NO KEY UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "is_owner",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "businesses.team_member",
+            "name": "is_owner"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "step_up_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "businesses.team_member",
+            "name": "step_up_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "12280d8be3e240406db95b493180448b1df95bab73e346b817be4da012560d1d"
+}

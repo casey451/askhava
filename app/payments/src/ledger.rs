@@ -1,11 +1,13 @@
-//! The append-only money ledger, `payments.ledger_entry` (FEE-028, FEE-032, D-092, D-491).
+//! Writes the money ledger, which only ever grows.
 //!
-//! [`ledger_append`] is the only code that writes a ledger row: the free-win, refund, dispute,
-//! charge and reconcile tasks each build a checked [`LedgerEntry`] and append it inside their own
-//! transaction. The app role can insert and select, never update or delete, so a mistake is fixed
-//! by a new entry, never an edit. Amounts are whole cents, never negative; the [`EntryKind`] says
-//! which way the money went. The caller's idempotency key makes a repeated task append once.
+//! [`ledger_append`] is the only code that writes a `payments.ledger_entry` row, inside the
+//! caller's transaction. The app's database role can add and read rows, never change or delete one,
+//! so a mistake is fixed with a new entry. Amounts are whole cents and never negative; the
+//! [`EntryKind`] says which way the money went. The caller's key makes a repeated task write once.
+//! Requirements: FEE-028, FEE-032.
 
+use laftly_core::api::database_failure;
+use laftly_core::api::sha256_hex;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -32,17 +34,17 @@ pub enum EntryKind {
     CounteringFeeReturn,
     /// Stripe's processing fee on a balance transaction (FEE-051).
     ProcessingFee,
-    /// A Stripe payout to Ask Hava's bank; it names no business and no job.
+    /// A Stripe payout to Laftly's bank; it names no business and no job.
     Payout,
 }
 
-/// FEE-028 as changed by D-1753, D-2068: the stored kind of a refund Stripe failed or canceled
-/// after it succeeded. It is not an [`EntryKind`] variant yet (a new variant breaks the
-/// exhaustive match in `portals`' business statement, which this task does not own); only
-/// [`LedgerEntry::reversal`] makes one, and the ledger readers fold it as a negative refund.
+/// The stored kind of a refund that Stripe failed or canceled after it succeeded (FEE-028). It is
+/// not an [`EntryKind`] variant, so the business statement in `portals` never lists it as a line of
+/// its own; only [`LedgerEntry::reversal`] makes one, and the ledger readers fold it as a negative
+/// refund.
 pub const REFUND_REVERSAL_CODE: &str = "refund-reversal";
 
-/// FEE-028 as changed by D-2625: the stored kind of a won dispute's returned amount. Like
+/// The stored kind of the amount a won dispute gives back (FEE-028). Like
 /// [`REFUND_REVERSAL_CODE`] it is not an [`EntryKind`] variant; only
 /// [`LedgerEntry::dispute_reversal`] makes one, and the ledger readers fold it as a negative
 /// dispute.
@@ -192,7 +194,7 @@ impl LedgerEntry {
         })
     }
 
-    /// FEE-028, D-1753: the `refund-reversal` of this `refund` entry: the same business, job,
+    /// FEE-028: the `refund-reversal` of this `refund` entry: the same business, job,
     /// amount and Stripe ID under `key` ([`REFUND_REVERSAL_CODE`]; [`Self::kind`] stays `Refund`).
     ///
     /// # Errors
@@ -212,7 +214,7 @@ impl LedgerEntry {
         })
     }
 
-    /// FEE-028, FEE-050, D-2625: the `dispute-reversal` of a won dispute: `amount_cents`, the
+    /// FEE-028, FEE-050: the `dispute-reversal` of a won dispute: `amount_cents`, the
     /// disputed amount without Stripe's dispute fee, back to the business's job, naming the
     /// dispute `dp_…` (or `du_…`) under `key` ([`DISPUTE_REVERSAL_CODE`]; [`Self::kind`] is
     /// `Dispute`).
@@ -274,11 +276,26 @@ fn stripe_id_ok(id: &str) -> bool {
         && rest.bytes().all(|b| b.is_ascii_alphanumeric())
 }
 
+/// The longest idempotency key `payments.ledger_entry` stores.
+const KEY_MAX: usize = 200;
+
 fn key_ok(key: &str) -> bool {
-    (1..=200).contains(&key.len())
+    (1..=KEY_MAX).contains(&key.len())
         && key
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b".:_-".contains(&b))
+}
+
+/// The ledger key of `step` for `dispute`, the same on every resend (JOB-006, SEC-018). A dispute ID
+/// too long for a ledger key beside its step gives its SHA256 instead, so an ID the dispute table
+/// takes always posts (FEE-027); every shorter ID keeps the key it always had.
+pub(crate) fn dispute_key(step: &str, dispute: &str) -> String {
+    let key = format!("{step}.{dispute}");
+    if key.len() <= KEY_MAX {
+        key
+    } else {
+        format!("{step}.sha256.{}", sha256_hex(dispute))
+    }
 }
 
 /// What [`ledger_append`] did.
@@ -292,8 +309,8 @@ pub enum Appended {
 
 /// Appends one entry to `payments.ledger_entry`, the only writer of the ledger (FEE-028, FEE-032).
 ///
-/// Runs on the caller's connection so the entry commits with the caller's state change (R11).
-/// A key already used by the identical entry returns [`Appended::Already`] and writes nothing.
+/// Runs on the caller's connection so the entry commits with the caller's state change. A key
+/// already used by the identical entry returns [`Appended::Already`] and writes nothing.
 ///
 /// # Errors
 /// [`LedgerError::KeyReused`] when the key holds a different entry; [`LedgerError::Database`]
@@ -317,7 +334,7 @@ pub async fn ledger_append(
     )
     .fetch_optional(&mut *conn)
     .await
-    .map_err(|_| LedgerError::Database)?;
+    .map_err(database_failure(LedgerError::Database))?;
     if let Some(id) = inserted {
         return Ok(Appended::New(id));
     }
@@ -328,7 +345,7 @@ pub async fn ledger_append(
     )
     .fetch_one(&mut *conn)
     .await
-    .map_err(|_| LedgerError::Database)?;
+    .map_err(database_failure(LedgerError::Database))?;
     let same = row.kind == entry.code()
         && row.business_id == entry.business
         && row.job_id == entry.job

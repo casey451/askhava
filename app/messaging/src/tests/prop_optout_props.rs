@@ -1,5 +1,6 @@
-//! Property tests for opt-outs (TD-CON-04 property, TD-CON-05 property over all later events;
-//! CON-008, CON-011, CON-013, CON-015, D-131, D-162).
+//! Property tests: an opt-out holds whatever comes after it, until a START.
+//!
+//! Requirements: CON-008, CON-011, CON-013, CON-015, TD-CON-04, TD-CON-05.
 
 use jiff::{SignedDuration, Timestamp};
 use proptest::prelude::*;

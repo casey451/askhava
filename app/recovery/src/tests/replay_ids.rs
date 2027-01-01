@@ -1,8 +1,10 @@
-//! TD-OPS-04 (OPS-015, OPS-016, OPS-017): the replay against the served stand-in (texts) and a
-//! fake Stripe list (charges). A text sent before the restore whose outbox row lost its `sent`
-//! state is found in Twilio's sent log by recipient, sender, body digest and send time, never by a
-//! key, and marked sent, never resent; an ambiguous one is listed for Casey; an unreachable Stripe
-//! is waited for; unmatched and refunded charges are flagged. Fake data only.
+//! Tests the replay against the texting stand-in and a fake list of Stripe charges.
+//!
+//! A text sent before the restore is found by its contents and marked sent, never sent again. A
+//! text that fits two rows is listed for the owner. An unreachable Stripe is waited for. Fake data
+//! only.
+//! Test design: TD-OPS-04.
+//! Requirements: OPS-015, OPS-016, OPS-017.
 
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
@@ -10,16 +12,16 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
-use askhava_adapters::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{
     AdapterError, IdempotencyKey, SmsAdapter, SmsSentLog, TwilioConfig, TwilioSms, twilio_clients,
 };
-use askhava_core::api::Settings;
-use askhava_messaging::api::{
+use laftly_core::api::Settings;
+use laftly_messaging::api::{
     LaunchChannel, Line, Lines, NewText, Relation, SendingNumber, enqueue,
 };
-use askhava_payments::api::{ChargePage, Rebuilt, StripeCharge};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use jiff::{SignedDuration, Timestamp};
+use laftly_payments::api::{ChargePage, Rebuilt, StripeCharge};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -29,6 +31,8 @@ use crate::models::RecoveryError;
 use crate::replay::tally;
 
 const FROM: &str = "+15005550006";
+/// The stand-in's other sending number, not in [`lines`].
+const OTHER_FROM: &str = "+12025550199";
 const HER: &str = "+15005550142";
 const HIM: &str = "+15005550177";
 const QUICK: Retry = Retry {
@@ -66,20 +70,20 @@ fn sms(base: &str) -> TwilioSms {
     let api = format!("{base}/twilio");
     let pool: Vec<String> = (0..10).map(|i| format!("+1500555{:04}", 100 + i)).collect();
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "ci"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "ci"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_NUMBERS", &pool.join(",")),
-        ("ASKHAVA_TWILIO_BASE_URL", &api),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", &api),
+        ("LAFTLY_MASKED_NUMBERS", &pool.join(",")),
+        ("LAFTLY_TWILIO_BASE_URL", &api),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", &api),
     ]
     .iter()
     .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
@@ -95,7 +99,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |k: &str| SecretString::from(format!("1:{k}"));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     let (a, b) = ("UVFR".repeat(10) + "UVE=", "YWFh".repeat(10) + "YWE=");
     Vault::new(&key(&a), &key(&b), &url).expect("vault")
 }
@@ -212,7 +216,15 @@ async fn run(
     pool: &PgPool,
     (sms, stripe): (&TwilioSms, &FakeStripe),
 ) -> Result<crate::api::ReplayReport, RecoveryError> {
-    let (vault, lines) = (vault(), lines());
+    run_on(pool, (sms, stripe), lines()).await
+}
+
+async fn run_on(
+    pool: &PgPool,
+    (sms, stripe): (&TwilioSms, &FakeStripe),
+    lines: Lines,
+) -> Result<crate::api::ReplayReport, RecoveryError> {
+    let vault = vault();
     let from = ReplaySources {
         sms,
         stripe,
@@ -228,7 +240,7 @@ async fn run(
 /// TD-OPS-04 (OPS-017, D-2764, D-3155): a text Twilio sent whose outbox row the restore lost as
 /// `queued` is found without any key filter and marked sent, never resent; a second run changes
 /// nothing; a row Twilio has no text for is left to the sender.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_04_a_text_sent_before_the_restore_is_found_and_not_resent(pool: PgPool) {
     let server = stand_in();
     let sms = sms(&server.1);
@@ -247,13 +259,13 @@ async fn td_ops_04_a_text_sent_before_the_restore_is_found_and_not_resent(pool: 
     assert_ne!(first.run, again.run);
     let day = SignedDuration::from_hours(24);
     let window = (Timestamp::now() - day, Timestamp::now() + day);
-    let log = sms.list_sent(FROM, window).await.expect("sent log");
+    let log = sms.list_sent(None, window).await.expect("sent log");
     assert_eq!(log.len(), 1, "nothing was sent twice");
 }
 
-/// TD-OPS-04 (OPS-017, D-2764): one listed text that fits two outbox rows is listed for Casey
+/// TD-OPS-04 (OPS-017, D-2764): one listed text that fits two outbox rows is listed for the owner
 /// for both and resends neither.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_04_an_ambiguous_match_is_listed_for_casey_and_not_resent(pool: PgPool) {
     let server = stand_in();
     let sms = sms(&server.1);
@@ -272,15 +284,62 @@ async fn td_ops_04_an_ambiguous_match_is_listed_for_casey_and_not_resent(pool: P
             subject: row.to_string(),
         };
         assert!(report.items.contains(&it));
+        let again = run(&pool, (&sms, &stripe)).await.expect("repeat replay");
+        assert!(again.items.contains(&it));
+        let mut conn = pool.acquire().await.expect("fresh sender");
+        let destination = laftly_messaging::api::To::Homeowner {
+            vault: &vault(),
+            relation: Relation::OpenRequest,
+        };
+        let result =
+            laftly_messaging::api::send(&mut conn, (&secret(), &sms), row, (destination, FROM))
+                .await
+                .expect("direct send");
+        assert!(result.is_none());
     }
+}
+
+/// TD-OPS-04 (OPS-017, L-2251): the whole account's sent log is asked for, so a text that went out
+/// from a number no longer set is listed for the owner, not left to be sent again; with no number set
+/// every row is listed for him and Twilio is not asked.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_ops_04_a_changed_or_unset_number_never_calls_a_text_unsent(pool: PgPool) {
+    let server = stand_in();
+    let sms_client = sms(&server.1);
+    let her = contact(&pool, HER).await;
+    let row = queued(&pool, (her, "Fake quote one"), 5).await;
+    let key = IdempotencyKey::derive(&secret(), "sms.send", &["fake-row-5"]);
+    let sent = sms_client
+        .send_text(&key, HER, OTHER_FROM, "Fake quote one")
+        .await;
+    sent.expect("sent from the older number");
+    let stripe = fake_stripe(0, Vec::new());
+    let checked = [ReplayItem {
+        kind: ItemKind::TextAmbiguous,
+        subject: row.to_string(),
+    }];
+    let report = run(&pool, (&sms_client, &stripe)).await.expect("replay");
+    assert_eq!((report.texts_marked, report.texts_unsent), (0, 0));
+    assert_eq!(report.items, checked);
+    let unset = Lines {
+        homeowner: Line::at_launch(LaunchChannel::Sms, None),
+        business: Line::at_launch(LaunchChannel::Sms, None),
+    };
+    let unreachable = sms("http://127.0.0.1:1");
+    let report = run_on(&pool, (&unreachable, &stripe), unset)
+        .await
+        .expect("replay");
+    assert_eq!((report.texts_marked, report.texts_unsent), (0, 0));
+    assert_eq!(report.items, checked);
 }
 
 /// TD-OPS-04 (OPS-016, D-3889): Stripe unreachable is waited for and retried; an unmatched and a
 /// refunded charge are booked nowhere and flagged in `recovery.replay_item`, which the app role
 /// cannot change; Stripe unreachable through every retry fails the run.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_04_stripe_is_retried_and_unmatched_charges_are_flagged(pool: PgPool) {
-    let sms = sms("http://127.0.0.1:1");
+    let server = stand_in();
+    let sms = sms(&server.1);
     let charges = vec![
         charge("ch_fakeunmatched", 0),
         charge("ch_fakerefunded", 7500),
@@ -300,7 +359,7 @@ async fn td_ops_04_stripe_is_retried_and_unmatched_charges_are_flagged(pool: PgP
         ]
     );
     let mut db = pool.acquire().await.expect("connection");
-    sqlx::query!("SET ROLE askhava_app")
+    sqlx::query!("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("role");
@@ -320,9 +379,10 @@ async fn td_ops_04_stripe_is_retried_and_unmatched_charges_are_flagged(pool: PgP
 
 /// TD-OPS-04 (OPS-016, D-3753): charges on every page of Stripe's list reach
 /// `rebuild_charge`, and the list starts `CHARGE_MARGIN` before the restored backup's time.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_04_every_page_is_replayed_from_before_the_backup(pool: PgPool) {
-    let sms = sms("http://127.0.0.1:1");
+    let server = stand_in();
+    let sms = sms(&server.1);
     let pages = vec![
         vec![charge("ch_FakeT110One", 0)],
         vec![charge("ch_FakeT110Two", 7500)],
@@ -346,4 +406,41 @@ fn td_ops_04_booked_then_already_booked_are_counted_apart() {
     tally(&mut report, Rebuilt::AlreadyBooked);
     assert_eq!((report.charges_booked, report.charges_already), (1, 1));
     assert!(report.items.is_empty());
+}
+
+/// JOB-024. The backup need not contain any outbox row for jobs created after it.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn replay_reserves_texted_numbers_even_with_an_empty_outbox(pool: PgPool) {
+    let server = stand_in();
+    let sms = sms(&server.1);
+    let stripe = fake_stripe(0, Vec::new());
+    for (id, body) in [
+        ("one", "Laftly: Request 1234 is closed."),
+        (
+            "two",
+            "Laftly: Las solicitudes 1235, 1240 y 1492 están cerradas.",
+        ),
+        ("three", "Laftly: Your code is 987654."),
+    ] {
+        let key = IdempotencyKey::derive(&secret(), "sms.send", &[id]);
+        sms.send_text(&key, HER, FROM, body).await.expect("sent");
+    }
+    for _ in 0..2 {
+        run(&pool, (&sms, &stripe)).await.expect("replay");
+    }
+    let mut db = pool.acquire().await.expect("connection");
+    let id = laftly_jobs::api::create(
+        &mut db,
+        Timestamp::now(),
+        false,
+        laftly_ops::api::Actor::System,
+    )
+    .await
+    .expect("next job");
+    assert_eq!(
+        laftly_jobs::api::job_number(&mut db, id)
+            .await
+            .expect("job number"),
+        1493
+    );
 }

@@ -1,39 +1,15 @@
-//! The served owner's waiting-phones page (IC-95; BIZ-033, BIZ-038, SEC-038, SEC-004, SEC-009,
-//! SEC-034, SEC-042, SEC-048; T397, D-3081, D-3744, D-3889, D-4726).
+//! Serves the page where a business owner approves a teammate's phone.
 //!
-//! [`routes`] serves `GET` [`PHONES_ROUTE`] and the two `POST`s [`APPROVE_PHONE_ROUTE`] and
-//! [`REJECT_PHONE_ROUTE`] over `portals`' `phone_approval_page` and `businesses`' `waiting_phones`,
-//! `approve_phone` and `reject_phone`. Every response is `no-store`. A `POST` passes, in this order,
-//! `refuse_cross_site`, the CSRF form check (each refusal a security event), `business_principal`
-//! (none: `signed_out`), the owner check (anyone else, another business's line or an unknown line:
-//! the one not-found answer and an `authz_denied` event, nothing changed), then `require_step_up`
-//! with `SensitiveChange::ApprovePhone` on its own connection before the change's transaction (no
-//! fresh code: a 303 to the step-up page and back to the list). The line and the `number_set_at`
-//! the owner was shown travel in the form body; a number a member changed since is the page again
-//! with the new digits and the changed-number line, nothing changed (D-3081).
-//!
-//! The member's sign-in address is opened from the vault by the member's `mailbox_id` with
-//! `privacy::api::read_business_mailbox` under `BusinessPurpose::PhoneApproval` on a bare
-//! connection (D-1848, D-3262): the vault is `main`'s own (`RouterParts::with_vault`), else the
-//! Twilio webhooks', as `owner_portal` takes it (D-4726). Without either, or for a removed member
-//! (`sign_in_lines` answers `None`) or an address the vault no longer holds, the page shows one
-//! fixed line in its place. No address, number or token is logged (PRIV-016, R15).
+//! An approved phone can call homeowners for the business, so only the owner decides, with a code
+//! from the last 5 minutes. The form carries when the number was set: if the teammate changed it
+//! since, nothing is approved and the new number is shown. Another business's phone and an unknown
+//! one get the same not-found page. Never log a number or an address.
+//! Requirements: BIZ-033, BIZ-038, PRIV-016, SEC-004, SEC-009, SEC-034, SEC-038, SEC-042, SEC-048.
 
+use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
 use std::sync::Arc;
 
-use askhava_businesses::api::{
-    Acting, TeamError, WaitingPhone, approve_phone, reject_phone, sign_in_lines, waiting_phones,
-};
-use askhava_core::api::{Clock, SystemClock};
-use askhava_portals::api::{
-    APPROVE_PHONE_ROUTE, BUSINESS_STEP_UP_ROUTE, BusinessPrincipal, CookieJar, CsrfField, CsrfForm,
-    PHONES_ROUTE, PhonesNote, REJECT_PHONE_ROUTE, SecurityEvent, SecurityEventKind,
-    SensitiveChange, ShownPhone, StepUpError, WebSecurity, admit_security_event,
-    business_principal, csrf_token, no_store, phone_approval_page, posted_phone,
-    record_security_event, refuse_cross_site, require_step_up, security_event_client, signed_out,
-};
-use askhava_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_business_mailbox};
 use axum::Router;
 use axum::extract::{Extension, FromRef, Request, State};
 use axum::http::header::LOCATION;
@@ -41,8 +17,21 @@ use axum::http::{HeaderValue, StatusCode};
 use axum::middleware::{Next, from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
+use laftly_businesses::api::{
+    Acting, TeamError, WaitingPhone, approve_phone, members, reject_phone, waiting_phones,
+};
+use laftly_core::api::{Clock, SystemClock};
+use laftly_portals::api::{
+    APPROVE_PHONE_ROUTE, BUSINESS_STEP_UP_ROUTE, BusinessPrincipal, CookieJar, CsrfField, CsrfForm,
+    PHONES_ROUTE, PhonesNote, REJECT_PHONE_ROUTE, Refusal, SecurityEventKind, SensitiveChange,
+    ShownPhone, StepUpError, WebSecurity, business_principal, csrf_token, no_store,
+    phone_approval_page, posted_phone, record_refusal, refuse_cross_site, require_step_up,
+    security_event_client, signed_out,
+};
+use laftly_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_business_mailbox};
 use secrecy::ExposeSecret;
-use sqlx::PgPool;
+use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool};
 
 use crate::business_portal::not_found;
 use crate::inbound_text::Webhooks;
@@ -85,7 +74,7 @@ impl FromRef<Phones> for WebSecurity {
 struct ClientIp(IpAddr);
 
 /// The page and its two forms over `pool`, reading addresses from `vault`, else the webhooks'
-/// vault, else none (BIZ-033, D-4726).
+/// vault, else none (BIZ-033).
 pub fn routes(pool: PgPool, vault: Option<Arc<Vault>>, webhooks: Option<&Arc<Webhooks>>) -> Router {
     let vault = match (vault, webhooks) {
         (Some(vault), _) => PhoneVault::Own(vault),
@@ -117,7 +106,7 @@ async fn note_client(mut request: Request, next: Next) -> Response {
     next.run(request).await
 }
 
-/// A failed read, render or change: a bare 500, logged once here without values (R5).
+/// A failed read, render or change: a bare 500, logged once here without values.
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "phone approval failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
@@ -143,45 +132,44 @@ async fn signed_in(state: &Phones, jar: &CookieJar) -> Result<BusinessPrincipal,
     }
 }
 
-/// SEC-019, SEC-048: one `authz_denied` event for `who` on `route`, under the per-client cap, and
-/// the one not-found answer; a failure to record is logged once and never changes the answer.
+/// One `authz_denied` event for `who` on `route`, under the per-client cap, and the one not-found
+/// answer; a failure to record is logged once and never changes the answer (SEC-019, SEC-048).
 async fn denied(state: &Phones, (ip, route): (IpAddr, &str), who: &BusinessPrincipal) -> Response {
-    let now = state.clock.now();
-    if admit_security_event(SecurityEventKind::AuthzDenied, ip, route, now) {
-        let event = SecurityEvent {
-            kind: SecurityEventKind::AuthzDenied,
-            route,
-            request_id: None,
-            actor_ref: Some(who.member()),
-        };
-        let recorded = match state.pool.acquire().await {
-            Ok(mut db) => record_security_event(&mut db, &event, now).await.is_ok(),
-            Err(_) => false,
-        };
-        if !recorded {
-            tracing::error!(route, "security event not recorded");
-        }
-    }
+    let refusal = Refusal {
+        kind: SecurityEventKind::AuthzDenied,
+        route: route.to_owned(),
+        request_id: None,
+        client: ip,
+        actor_ref: Some(who.member()),
+    };
+    record_refusal(&state.pool, refusal, state.clock.now()).await;
     not_found()
 }
 
-/// BIZ-033, D-3744, D-3889: the sign-in address of the member who set `phone`'s number, read on
-/// a bare connection under `PhoneApproval`; `None` with no vault, a removed member or an address
-/// the vault no longer holds.
-async fn set_by(state: &Phones, phone: &WaitingPhone) -> Result<Option<String>, ()> {
-    let Some(vault) = state.vault.get() else {
-        return Ok(None);
+/// BIZ-033: the sign-in address of each current member of `business` who set one of
+/// the `waiting` numbers, by member. Each is read once under `PhoneApproval` however many phones
+/// they set, all on the bare connection `db`; none with no vault, and a removed
+/// member or one whose address the vault no longer holds is absent.
+async fn addresses(
+    (db, vault): (&mut PgConnection, Option<&Vault>),
+    business: Uuid,
+    waiting: &[WaitingPhone],
+) -> Result<HashMap<Uuid, String>, ()> {
+    let mut found = HashMap::new();
+    let Some(vault) = vault.filter(|_| !waiting.is_empty()) else {
+        return Ok(found);
     };
-    let mut db = state.pool.acquire().await.map_err(|_| ())?;
-    let Some(lines) = sign_in_lines(&mut db, phone.set_by).await.map_err(|_| ())? else {
-        return Ok(None);
-    };
-    let purpose = BusinessPurpose::PhoneApproval;
-    match read_business_mailbox(&mut db, vault, purpose, lines.mailbox).await {
-        Ok(address) => Ok(Some(address.expose_secret().to_owned())),
-        Err(BusinessContactError::NotFound) => Ok(None),
-        Err(_) => Err(()),
+    let setters: HashSet<Uuid> = waiting.iter().map(|phone| phone.set_by).collect();
+    let team = members(db, business).await.map_err(|_| ())?;
+    for member in team.iter().filter(|m| setters.contains(&m.id)) {
+        let purpose = BusinessPurpose::PhoneApproval;
+        match read_business_mailbox(db, vault, purpose, member.mailbox).await {
+            Ok(address) => found.insert(member.id, address.expose_secret().to_owned()),
+            Err(BusinessContactError::NotFound) => None,
+            Err(_) => return Err(()),
+        };
     }
+    Ok(found)
 }
 
 /// BIZ-033: the owner's page with `note` as `status`: the business's waiting phones, each with
@@ -200,17 +188,17 @@ async fn shown(
     let Ok(waiting) = waiting_phones(&mut db, who.business()).await else {
         return failed("waiting phones");
     };
+    let vault = state.vault.get();
+    let Ok(known) = addresses((&mut db, vault), who.business(), &waiting).await else {
+        return failed("member address");
+    };
     drop(db);
-    let mut phones = Vec::with_capacity(waiting.len());
-    for phone in waiting {
-        let Ok(address) = set_by(state, &phone).await else {
-            return failed("member address");
-        };
-        phones.push(ShownPhone {
+    let phones: Vec<ShownPhone> = (waiting.into_iter())
+        .map(|phone| ShownPhone {
+            set_by: known.get(&phone.set_by).cloned(),
             phone,
-            set_by: address,
-        });
-    }
+        })
+        .collect();
     match phone_approval_page(&phones, note, &csrf) {
         Ok(html) => (status, Html(html)).into_response(),
         Err(_) => failed("phones page"),
@@ -279,8 +267,8 @@ async fn reject(
     pressed(&state, (ip, &jar), &form, Press::Reject).await
 }
 
-/// BIZ-033, SEC-004, SEC-038, SEC-048, D-3889: after the cross-site and CSRF checks, the
-/// principal, then the owner check, then a step-up in the last 5 minutes, then the change.
+/// After the cross-site and CSRF checks, the principal, then the owner check, then a step-up in the
+/// last 5 minutes, then the change (BIZ-033, SEC-004, SEC-038, SEC-048).
 async fn pressed(
     state: &Phones,
     (ip, jar): (IpAddr, &CookieJar),

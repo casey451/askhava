@@ -5,7 +5,7 @@
 // does; the page opens at /f/<token>. Each POST goes with the browser's own headers
 // (`Sec-Fetch-Site: same-origin`, `Origin: null` under `Referrer-Policy: no-referrer`; D-4292). The stored
 // row is read back through psql to check the words and the tick were kept as sent; which feedback
-// may reach askhava.com (ticked only, a negative one like a positive one, the four removal reasons,
+// may reach laftly.com (ticked only, a negative one like a positive one, the four removal reasons,
 // never the owner's, a relative's or a business's) is checked on the database in
 // app/portals/src/feedback.rs. Fake data only.
 import { createHash, randomBytes } from "node:crypto";

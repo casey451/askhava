@@ -9,25 +9,25 @@
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::{
-    Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
-    set_job_types, set_towns, welcome_sent,
-};
-use askhava_catalog::api::load_embedded;
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
-    CARD_EDIT_TEMPLATE, CARD_SHOWN_TEMPLATE, CARDS_APPROVED_KIND, CHOICE_TEMPLATE,
-    COUNT_ONE_TEMPLATE, Handled, NOT_COVERED_KIND, NOT_COVERED_TEMPLATE, Queued, RawReply, Reply,
-    TextIn, keyword_reading, receive_raw_reply,
-};
-use askhava_integration::set_app_role;
-use askhava_licensing::api::import_city_list;
-use askhava_ops::api::Actor;
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::civil::date;
 use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::{
+    Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
+    set_job_types, set_towns, welcome_sent,
+};
+use laftly_catalog::api::load_embedded;
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
+    CARD_EDIT_TEMPLATE, CARDS_APPROVED_KIND, CHOICE_TEMPLATE, COUNT_ONE_TEMPLATE, Handled,
+    NOT_COVERED_KIND, NOT_COVERED_TEMPLATE, Queued, RawReply, Reply, TextIn, keyword_reading,
+    receive_raw_reply,
+};
+use laftly_integration::set_app_role;
+use laftly_licensing::api::import_city_list;
+use laftly_ops::api::Actor;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -51,7 +51,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x75), &key(0x76), &url).expect("vault")
 }
 
@@ -122,7 +122,7 @@ async fn setup(db: &mut PgConnection) {
     let allowed: BTreeSet<_> = choices.iter().cloned().collect();
     let ticked = set_job_types(db, b, &choices, &allowed, actor).await;
     ticked.expect("job types");
-    set_app_role(db).await.expect("SET ROLE askhava_app");
+    set_app_role(db).await.expect("SET ROLE laftly_app");
 }
 
 /// A new fake homeowner with 555 number `n`; returns her contact.
@@ -200,6 +200,29 @@ impl Left {
     }
 }
 
+/// INT-041: longer summaries use the same approved preview through a link.
+async fn expected_preview(db: &mut PgConnection, her: Uuid) -> &'static str {
+    let job: Uuid = sqlx::query_scalar(
+        "SELECT c.job_id FROM intake.conversation c JOIN intake.homeowner h ON h.id = c.homeowner_id WHERE h.contact_id = $1",
+    ).bind(her).fetch_one(&mut *db).await.expect("job");
+    let number = laftly_jobs::api::job_number(db, job)
+        .await
+        .expect("number")
+        .to_string();
+    let card = laftly_intake::api::pending_card(db, job)
+        .await
+        .expect("preview")
+        .expect("shown");
+    laftly_intake::api::preview_text(
+        (&number, &card),
+        "",
+        laftly_intake::api::AUTO_SEND_AFTER,
+        laftly_messaging::api::Language::En,
+    )
+    .expect("preview")
+    .0
+}
+
 /// Reads [`Left`] for `her` one request.
 async fn left(db: &mut PgConnection, her: Uuid) -> Left {
     let (request, job): (Uuid, Uuid) = sqlx::query_as(
@@ -249,7 +272,7 @@ async fn left(db: &mut PgConnection, her: Uuid) -> Left {
 /// LIC-017, LIC-018, INT-016, INT-017 (D-5081, D-1008): a move leaving Arizona and a home watch
 /// request asking for rent collection, English and Spanish, get the one not-covered reply at the
 /// trade step: the job Not covered, no card and no recruiting-demand row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn lic_017_lic_018_a_first_text_is_refused_at_the_trade_step(mut db: Db) {
     setup(&mut db).await;
     let texts = [
@@ -274,7 +297,7 @@ async fn lic_017_lic_018_a_first_text_is_refused_at_the_trade_step(mut db: Db) {
 /// LIC-017, LIC-018 (D-5081, D-5178): an out-of-state place or a property-management phrase that
 /// first appears after EDIT gets the not-covered reply: the job Not covered, no further card
 /// shown, nothing approved or sent and no demand row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn lic_017_lic_018_words_after_edit_are_refused_before_a_new_card(mut db: Db) {
     setup(&mut db).await;
     let cases = [
@@ -291,7 +314,11 @@ async fn lic_017_lic_018_words_after_edit_are_refused_before_a_new_card(mut db: 
     for (n, (first, edit)) in (311..).zip(cases) {
         let her = homeowner(&mut db, n).await;
         let walked = to_card(&mut db, her, first, 4).await;
-        assert_eq!(walked.last(), Some(&CARD_SHOWN_TEMPLATE), "{first}");
+        assert_eq!(
+            walked.last(),
+            Some(&expected_preview(&mut db, her).await),
+            "{first}"
+        );
         assert!(
             !walked.contains(&NOT_COVERED_TEMPLATE),
             "{first}: {walked:?}"
@@ -324,7 +351,7 @@ async fn add_words(db: &mut PgConnection, her: Uuid, words: &str) {
 /// LIC-017, LIC-018 (D-5081, D-5143 point 4): a shown card whose request picked up refused words
 /// without EDIT is not approved by SEND, OK, YES or ENVIAR: the not-covered reply, the job Not
 /// covered, no `cards_approved` task and no card sent.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn lic_017_lic_018_a_reply_to_a_shown_card_is_refused_before_it_is_read(mut db: Db) {
     setup(&mut db).await;
     let cases = [
@@ -344,7 +371,11 @@ async fn lic_017_lic_018_a_reply_to_a_shown_card_is_refused_before_it_is_read(mu
     for (n, (first, extra, reply)) in (341..).zip(cases) {
         let her = homeowner(&mut db, n).await;
         let walked = to_card(&mut db, her, first, 4).await;
-        assert_eq!(walked.last(), Some(&CARD_SHOWN_TEMPLATE), "{first}");
+        assert_eq!(
+            walked.last(),
+            Some(&expected_preview(&mut db, her).await),
+            "{first}"
+        );
         add_words(&mut db, her, extra).await;
         let told = walk(&mut db, her, &[reply], 20).await;
         assert_eq!(told, [NOT_COVERED_TEMPLATE], "{extra}: {reply}");
@@ -355,7 +386,7 @@ async fn lic_017_lic_018_a_reply_to_a_shown_card_is_refused_before_it_is_read(mu
 /// LIC-017 (D-5081): on the emergency path, a request whose kept words name a move out of Arizona
 /// by the time the emergency-or-regular choice is answered is refused there: no card is stored,
 /// shown or sent.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn lic_017_the_emergency_or_regular_choice_is_refused(mut db: Db) {
     setup(&mut db).await;
     for (n, choice) in (351..).zip(["Emergency", "Regular"]) {
@@ -372,7 +403,7 @@ async fn lic_017_the_emergency_or_regular_choice_is_refused(mut db: Db) {
 
 /// LIC-017, INT-016 (D-5081): after a first text naming no trade, the trade answer "movers to Las
 /// Vegas" is refused at the trade step.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn lic_017_a_trade_answer_naming_a_move_out_is_refused(mut db: Db) {
     setup(&mut db).await;
     let her = homeowner(&mut db, 321).await;
@@ -385,7 +416,7 @@ async fn lic_017_a_trade_answer_naming_a_move_out_is_refused(mut db: Db) {
 
 /// LIC-017, LIC-018, INT-017 (D-1011, D-5178): a move inside Arizona, a bed size and turnover
 /// cleaning "after the renters check out" still get the coverage line and their card.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn int_017_in_arizona_texts_still_get_the_coverage_line_and_a_card(mut db: Db) {
     setup(&mut db).await;
     let cases = [
@@ -397,7 +428,11 @@ async fn int_017_in_arizona_texts_still_get_the_coverage_line_and_a_card(mut db:
         let her = homeowner(&mut db, n).await;
         let walked = to_card(&mut db, her, first, options).await;
         assert!(walked.contains(&COUNT_ONE_TEMPLATE), "{first}: {walked:?}");
-        assert_eq!(walked.last(), Some(&CARD_SHOWN_TEMPLATE), "{first}");
+        assert_eq!(
+            walked.last(),
+            Some(&expected_preview(&mut db, her).await),
+            "{first}"
+        );
         assert!(
             !walked.contains(&NOT_COVERED_TEMPLATE),
             "{first}: {walked:?}"
@@ -415,7 +450,7 @@ async fn int_017_in_arizona_texts_still_get_the_coverage_line_and_a_card(mut db:
 /// D-5160, D-5178: each new phrase reads its trade and its rule's job type, which the catalog
 /// lists for the category; "moving an outlet" reads electrical only and house cleaning's
 /// "limpieza de mudanza" does not read local moving.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn d_5160_the_keyword_rules_read_the_three_trades(mut db: Db) {
     load_embedded(&mut db).await.expect("catalog");
     let phrases: [&[&str]; 3] = [
@@ -461,4 +496,28 @@ async fn d_5160_the_keyword_rules_read_the_three_trades(mut db: Db) {
     assert_eq!(keyword_reading("moving an outlet").trades, ["electrical"]);
     let cleaning = keyword_reading("limpieza de mudanza");
     assert!(!cleaning.trades.contains(&"local_moving"), "{cleaning:?}");
+}
+
+/// A request opened in Spanish keeps its language on file even when Spanish is switched off.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn card_refusal_uses_english_when_spanish_is_off(mut db: Db) {
+    setup(&mut db).await;
+    let her = homeowner(&mut db, 341).await;
+    let walked = to_card(&mut db, her, "Need movers next week", 4).await;
+    assert_eq!(walked.last(), Some(&expected_preview(&mut db, her).await));
+    add_words(&mut db, her, "the truck goes to Vegas").await;
+    sqlx::query("UPDATE intake.conversation SET language = 'es'")
+        .execute(&mut *db)
+        .await
+        .expect("Spanish request");
+    let texts = sent(&mut db, her, "SEND", 20).await;
+    assert_eq!(texts.len(), 1);
+    assert_eq!(texts[0].template, NOT_COVERED_TEMPLATE);
+    let body: String = sqlx::query_scalar("SELECT body FROM messaging.outbox WHERE id = $1")
+        .bind(texts[0].outbox_id)
+        .fetch_one(&mut *db)
+        .await
+        .expect("refusal");
+    assert!(body.contains("We don't cover"), "{body}");
+    assert_eq!(left(&mut db, her).await, Left::refused(1));
 }

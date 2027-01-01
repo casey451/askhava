@@ -40,22 +40,21 @@ type Allowed = (&'static str, &'static str, usize, &'static str);
 /// Every kept site, each reviewed for D-7412.
 const ALLOWED: &[Allowed] = &[
     (
-        "server/src/lib.rs",
+        "server/src/registry_calls.rs",
         "ok-flatten",
-        3,
+        2,
         "two owner-call alert reads (`alert_facts`) where none and a failed read both end the call \
-         as OWNER_CALL_FAILED, an error; and NoticeChecks::accept_by, L-1477, which PR #2181 \
-         changes to return its error (drop to 2 once it merges)",
+         as OWNER_CALL_FAILED, an error",
     ),
     (
-        "server/src/lib.rs",
+        "server/src/registry_notices.rs",
         "err-to-ok-none",
         1,
         "fee_due: the waiver check's refusals (an empty entity key, the ledger, the no-fee \
          release) after its read errors (join dates, the free-win database) are returned as errors",
     ),
     (
-        "server/src/lib.rs",
+        "server/src/registry_notices.rs",
         "err-return-ok-none",
         1,
         "pick_email: a refused mint (ended window, role without the action, no hold) after the \
@@ -69,10 +68,17 @@ const ALLOWED: &[Allowed] = &[
          refused either way",
     ),
     (
-        "intake/src/order_dispatch.rs",
+        "intake/src/order_dispatch/follow_up.rs",
         SKIP_ON_ERROR,
         1,
         "a stored job ID that does not parse as a UUID is skipped; no read fails there",
+    ),
+    (
+        "portals/src/pick_flow/codes.rs",
+        "unwrap-or-none",
+        1,
+        "worded: which channel her last code took only chooses the page's words; a failed read is \
+         logged and falls to the words that name no channel (L-3234)",
     ),
     (
         "portals/src/owner_auth.rs",
@@ -82,7 +88,7 @@ const ALLOWED: &[Allowed] = &[
          the read of the keys itself returns its error",
     ),
     (
-        "server/src/business_signup.rs",
+        "server/src/business_signup/identity.rs",
         "ok-question-question",
         2,
         "the sign-up done page's facts: None (a failed read or no row) shows the failure page, \

@@ -15,45 +15,6 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{
-    AdapterError, AdapterMode, Charge, IdempotencyKey, IntentMetadata, MaskedPool, PaymentIntent,
-    PaymentsAdapter, TwilioConfig,
-};
-use askhava_businesses::api::{
-    AccountStatus, Checks, Event, PauseReason, SignUpForm, add_owner, apply, sign_up,
-};
-use askhava_core::api::{
-    Claimed, ClientIpPolicy, Guarded, MIGRATOR, ManualClock, Settings, SystemClock, WorkerId, claim,
-};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{Answer, TextIn, receive_text, record_answer};
-use askhava_jobs::api::{JobStatus, TEXT_KIND, create, current, move_to, record_job_facts};
-use askhava_licensing::api::{
-    CityListStanding, ClassMap, DailyCheck, Holder, Job, LicenseKind, arizona_day, check_license,
-    import_roc_list,
-};
-use askhava_ops::api::{Actor, Switch, set_switch};
-use askhava_payments::api::{
-    AUTHORIZATION_TEXT, BusinessId, FeeJob, FeeMode, FeeQuote, IntentStripe, PeriodJob,
-    RecurringCap, Service, StripeAccount, StripeWebhook, VisitTier, accept_authorization,
-    end_pick_intent, ensure_customer, fee_at_pick, fee_terms_in_force,
-};
-use askhava_picks::api::{
-    ConfirmSettings as Window, INACTIVE_TEMPLATE, PagePick, cant_take_job, notice_sent, page_pick,
-    pick_numbers,
-};
-use askhava_portals::api::{
-    ApprovalSecret, ConfirmFee, ConfirmRoute, ConfirmSettings, ConfirmedPick, CookieJar,
-    PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SecretAnswer, SignIn, SignInAddress, SignInMail,
-    confirm_routes, csrf_token, decide_at_confirm, ensure_pre_session, security_headers,
-    signin_post, signin_request,
-};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
-    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, Submitted, parse_quote,
-    send_cards, submit_quote,
-};
-use askhava_server::release_sink::PickReleaser;
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -63,12 +24,51 @@ use axum::routing::post;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{
+    AdapterError, AdapterMode, Charge, IdempotencyKey, IntentMetadata, MaskedPool, PaymentIntent,
+    PaymentsAdapter, TwilioConfig,
+};
+use laftly_businesses::api::{
+    AccountStatus, Checks, Event, PauseReason, SignUpForm, add_owner, apply, sign_up,
+};
+use laftly_core::api::{
+    Claimed, ClientIpPolicy, Guarded, MIGRATOR, ManualClock, Settings, SystemClock, WorkerId, claim,
+};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{Answer, TextIn, receive_text, record_answer};
+use laftly_jobs::api::{JobStatus, TEXT_KIND, create, current, move_to, record_job_facts};
+use laftly_licensing::api::{
+    CityListStanding, ClassMap, DailyCheck, Holder, Job, LicenseKind, arizona_day, check_license,
+    import_roc_list,
+};
+use laftly_ops::api::{Actor, Switch, set_switch};
+use laftly_payments::api::{
+    AUTHORIZATION_TEXT, BusinessId, FeeJob, FeeMode, FeeQuote, IntentStripe, PeriodJob,
+    RecurringCap, Service, StripeAccount, StripeWebhook, VisitTier, accept_authorization,
+    end_pick_intent, ensure_customer, fee_at_pick, fee_terms_in_force,
+};
+use laftly_picks::api::{
+    ConfirmSettings as Window, INACTIVE_TEMPLATE, PagePick, cant_take_job, notice_sent, page_pick,
+    pick_numbers,
+};
+use laftly_portals::api::{
+    ApprovalSecret, ConfirmFee, ConfirmRoute, ConfirmSettings, ConfirmedPick, CookieJar,
+    PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SecretAnswer, SignIn, SignInAddress, SignInMail,
+    confirm_routes, csrf_token, decide_at_confirm, ensure_pre_session, security_headers,
+    signin_post, signin_request,
+};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
+    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, Submitted, parse_quote,
+    send_cards, submit_quote,
+};
+use laftly_server::release_sink::PickReleaser;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const ID_SECRET: &str = "test-only-id-secret-not-a-real-key-t664";
 
 fn now() -> Timestamp {
@@ -77,25 +77,25 @@ fn now() -> Timestamp {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x61), &key(0x62), &url).expect("vault")
 }
 
 fn masked() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -268,7 +268,7 @@ impl Counted {
         let (method, body) = match card {
             Some(card) => (
                 Method::POST,
-                format!("&press={}&payment_method={card}", Uuid::new_v4()),
+                with_terms(format!("&press={}&payment_method={card}", Uuid::new_v4())),
             ),
             None => (Method::GET, String::new()),
         };
@@ -338,7 +338,8 @@ async fn signed_in(pool: &PgPool, to: SignInAddress) -> CookieJar {
         .route(SIGNIN_ROUTE, post(signin_request::<OneMail>))
         .route(SIGNIN_LINK_ROUTE, post(signin_post::<OneMail>));
     let app =
-        SignIn::new(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail)).into_router(routes);
+        SignIn::new_link_only_for_tests(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail))
+            .into_router(routes);
     let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
     let asked = request(
         (&Method::POST, SIGNIN_ROUTE),
@@ -364,15 +365,19 @@ async fn signed_in(pool: &PgPool, to: SignInAddress) -> CookieJar {
     CookieJar::from_headers(&headers)
 }
 
+/// A fake phone no earlier call in this program gave: a random one can come twice in one test.
+fn next_phone() -> SecretString {
+    static LAST: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = LAST.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % 10_000;
+    SecretString::from(format!("+1928555{n:04}"))
+}
+
 /// Her contact and request naming `job` (fake data); returns her contact.
 async fn her_request(pool: &PgPool, job: Uuid) -> Uuid {
     let mut db = pool.acquire().await.expect("db");
     let new = NewContact {
         name: Some(SecretString::from("Dana Testperson")),
-        phone: Some(SecretString::from(format!(
-            "+1928555{:04}",
-            Uuid::new_v4().as_u128() % 10_000
-        ))),
+        phone: Some(next_phone()),
         email: None,
         address: Some(SecretString::from("100 Example Way, Lake Havasu City")),
         onsite_contact: None,
@@ -461,13 +466,13 @@ fn card(business: Uuid, handyman: bool) -> (CardJob, CardBusiness) {
 }
 
 /// A $325 firm quote, so the fee fixed at the pick is $25 (FEE-005).
-async fn quoted(pool: &PgPool, business: Uuid, handyman: bool) -> Uuid {
+async fn quoted(pool: &PgPool, business: Uuid, handyman: bool, other: Option<Uuid>) -> Uuid {
     let (category, job_type, license) = trade(handyman);
     let mut db = pool.acquire().await.expect("db");
     let job = create(&mut db, now(), false, Actor::System)
         .await
         .expect("job");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let types = [job_type.to_owned()];
@@ -484,7 +489,9 @@ async fn quoted(pool: &PgPool, business: Uuid, handyman: bool) -> Uuid {
     assert_eq!(moved.await.expect("open"), Guarded::Applied(()));
     let (to_job, to) = card(business, handyman);
     let map = ClassMap::shipped().expect("map");
-    send_cards(&mut db, map, job, &to_job, &[to], now())
+    let mut recipients = vec![to];
+    recipients.extend(other.map(|id| card(id, handyman).1));
+    send_cards(&mut db, map, job, &to_job, &recipients, now())
         .await
         .expect("cards");
     let form = QuoteForm {
@@ -502,8 +509,10 @@ async fn quoted(pool: &PgPool, business: Uuid, handyman: bool) -> Uuid {
         certified: handyman,
     };
     let quote = parse_quote(form, &rules).expect("quote");
-    let saved = submit_quote(&mut db, (job, business), &quote, now()).await;
-    assert_eq!(saved.expect("saved"), Submitted::Saved);
+    for id in std::iter::once(business).chain(other) {
+        let saved = submit_quote(&mut db, (job, id), &quote, now()).await;
+        assert_eq!(saved.expect("saved"), Submitted::Saved);
+    }
     job
 }
 
@@ -532,7 +541,7 @@ async fn new_business(pool: &PgPool, signup: bool, mailbox: Uuid) -> Uuid {
         up.expect("signed up").business
     } else {
         let mut db = pool.acquire().await.expect("db");
-        let made = askhava_businesses::api::create(&mut db, false, now()).await;
+        let made = laftly_businesses::api::create(&mut db, false, now()).await;
         made.expect("business")
     }
 }
@@ -594,6 +603,25 @@ async fn seeded(db: &mut PgConnection, business: Uuid, seed: Seed) {
 
 /// [`Picked`] as `seed` says, with the card authorization accepted.
 async fn picked(pool: &PgPool, seed: Seed) -> Picked {
+    picked_with(pool, seed, None).await
+}
+
+/// JOB-025: after the first quote fails beyond the window, a second offer keeps
+/// the job in Quotes ready so the homeowner can receive the PICK-046 notice.
+async fn picked_with_alternative(pool: &PgPool, seed: Seed) -> Picked {
+    let mailbox = Uuid::new_v4();
+    let other = new_business(pool, false, mailbox).await;
+    let mut db = pool.acquire().await.expect("db");
+    add_owner(&mut db, other, mailbox, now())
+        .await
+        .expect("owner");
+    // Make the other account Active without changing the press case's ROC list.
+    seeded(&mut db, other, Seed::NoCheck).await;
+    drop(db);
+    picked_with(pool, seed, Some(other)).await
+}
+
+async fn picked_with(pool: &PgPool, seed: Seed, other: Option<Uuid>) -> Picked {
     let (secret, mailbox) = (SecretString::from(ID_SECRET), Uuid::new_v4());
     let business = new_business(pool, seed == Seed::SignedUp, mailbox).await;
     let mut db = pool.acquire().await.expect("db");
@@ -601,7 +629,7 @@ async fn picked(pool: &PgPool, seed: Seed) -> Picked {
     owner.expect("owner");
     seeded(&mut db, business, seed).await;
     drop(db);
-    let job = quoted(pool, business, seed == Seed::Handyman).await;
+    let job = quoted(pool, business, seed == Seed::Handyman, other).await;
     her_request(pool, job).await;
     let mut tx = pool.begin().await.expect("tx");
     let made = page_pick(&mut tx, (job, false), 1, Actor::System, now()).await;
@@ -708,7 +736,7 @@ async fn win_unused(pool: &PgPool, business: Uuid) -> bool {
         pick: Uuid::new_v4(),
         business: BusinessId(business),
         job: Uuid::new_v4(),
-        picked: &fee,
+        fee_cents: fee.cents(),
         same_customer_jobs: &[],
     };
     let mut tx = pool.begin().await.expect("tx");
@@ -734,7 +762,7 @@ async fn td_job_19_an_ineligible_first_press_is_refused_before_any_charge(pool: 
         (Seed::Inactive, NONE, false),
     ];
     for (n, (seed, ahead, over)) in cases.into_iter().enumerate() {
-        let p = picked(&pool, seed).await;
+        let p = picked_with_alternative(&pool, seed).await;
         let ahead = if over {
             window_over(&pool, &p, 240).await
         } else {
@@ -793,7 +821,7 @@ async fn td_job_19_a_category_with_no_roc_class_needs_no_stored_check(pool: PgPo
 /// to Quotes ready with her text.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_job_19_a_press_with_a_card_moves_the_job_and_a_retry_is_never_expired(pool: PgPool) {
-    let p = picked(&pool, Seed::Eligible).await;
+    let p = picked_with_alternative(&pool, Seed::Eligible).await;
     let over = window_over(&pool, &p, 1).await;
     let before = counted(&pool, OLD, NONE);
     before.send(&p, None).await;
@@ -888,3 +916,7 @@ async fn td_job_19_a_zero_press_moves_first_and_a_cancelled_job_ends_the_pick(po
     assert!(win_unused(&pool, gone_free.business).await);
     assert_eq!(c.confirms(), 0);
 }
+
+#[path = "support/confirm_post.rs"]
+mod confirm_post;
+use confirm_post::with_terms;

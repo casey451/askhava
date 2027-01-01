@@ -1,5 +1,8 @@
-//! Each person's open-cards email times (CARD-022, D-491, D-492; T085), on a fresh database with
-//! fake IDs only: 5 p.m. by default, at most two times, off, per person, own business only.
+//! Checks each person's open-cards email times, on a fresh database.
+//!
+//! 5 p.m. by default, at most two times, off, one person at a time, and only in their own business.
+//! Fake IDs only.
+//! Requirements: CARD-022.
 
 use jiff::Timestamp;
 use sqlx::types::Uuid;
@@ -29,7 +32,7 @@ fn card_022_at_most_two_times_and_a_repeat_counts_once() {
 }
 
 /// CARD-022, D-492: each person keeps their own times; another business's member is refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn card_022_times_are_stored_per_person(mut db: Db) {
     let business = create(&mut db, false, at(0)).await.expect("business");
     let owner = add_owner(&mut db, business, Uuid::from_u128(0xc1), at(0))

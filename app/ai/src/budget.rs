@@ -1,18 +1,15 @@
-//! AI-028's per-step call budgets below the AI-021 daily cap, and the pool-taking reading entry
-//! the app calls (AI-021, AI-028, AI-029, D-1154, D-1757, D-2038, D-7244).
+//! Keeps AI calls inside their budgets, and is the way the app asks for a reading.
 //!
-//! A call is for one [`CallScope`]: the request (conversation), its job, the homeowner's vault
-//! contact and the [`Step`]. [`admit`] reserves the step's budgets (and the per-day and per-job
-//! backstops) in one short transaction, each reservation one statement that adds a use only while
-//! the budget has room, so concurrent calls (a replayed webhook among them) never pass a budget
-//! together; a refusal rolls back every reservation, makes no call and records outcome `budget`.
-//! Only then is the AI-021 slot of the Arizona day reserved, so a `budget` refusal never takes a
-//! cap slot. The card call has no budget but its EDIT count and no backstop; a quote read has its
-//! own budget per business per job and no backstop. [`read_scoped`] reads the AI-008 switch, the
-//! budgets and the cap each on its own short connection, awaits the provider with no connection
-//! held, then takes one again to record the call (AI-029).
+//! Each step of a request has its own small budget below the daily cap, and so do each job and day.
+//! [`admit`] reserves them in one short transaction, so calls at the same moment can't pass a
+//! budget together. A refusal makes no call and records the outcome `budget`. The daily cap is
+//! reserved last, so a refused call never uses up a place in it. [`read_scoped`] holds no database
+//! connection while it waits for the AI provider.
+//!
+//! Requirements: AI-008, AI-021, AI-028, AI-029.
 
-use askhava_core::api::{Environment, SettingsError};
+use laftly_core::api::database_failure;
+use laftly_core::api::{Environment, SettingsError};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 
@@ -21,31 +18,31 @@ use crate::service::{self, AiOff, Intake, IntakeCall, Origin};
 use crate::switch::{AiMode, ai_mode};
 
 /// Readings per inbound message (AI-028, AI-011); default 2.
-pub const READINGS_KEY: &str = "ASKHAVA_AI_READINGS_PER_MESSAGE";
+pub const READINGS_KEY: &str = "LAFTLY_AI_READINGS_PER_MESSAGE";
 /// Rewords per question-bank question (AI-028); default 1.
-pub const REWORDS_PER_QUESTION_KEY: &str = "ASKHAVA_AI_REWORDS_PER_QUESTION";
+pub const REWORDS_PER_QUESTION_KEY: &str = "LAFTLY_AI_REWORDS_PER_QUESTION";
 /// Rewords per request (AI-028, INT-039); default 8.
-pub const REWORDS_KEY: &str = "ASKHAVA_AI_REWORDS";
+pub const REWORDS_KEY: &str = "LAFTLY_AI_REWORDS";
 /// Follow-ups per request (AI-028); default 1.
-pub const FOLLOW_UPS_KEY: &str = "ASKHAVA_AI_FOLLOW_UPS";
+pub const FOLLOW_UPS_KEY: &str = "LAFTLY_AI_FOLLOW_UPS";
 /// EDITs of the card and project file per job (AI-028, INT-041); default 3.
-pub const CARD_EDITS_KEY: &str = "ASKHAVA_AI_CARD_EDITS";
+pub const CARD_EDITS_KEY: &str = "LAFTLY_AI_CARD_EDITS";
 /// Concept-image prompts per request (AI-028, INT-046); default 4.
-pub const CONCEPT_PROMPTS_KEY: &str = "ASKHAVA_AI_CONCEPT_PROMPTS";
+pub const CONCEPT_PROMPTS_KEY: &str = "LAFTLY_AI_CONCEPT_PROMPTS";
 /// Screening calls per photo (AI-028, AI-016); default 2.
-pub const PHOTO_CALLS_KEY: &str = "ASKHAVA_AI_PHOTO_CALLS";
+pub const PHOTO_CALLS_KEY: &str = "LAFTLY_AI_PHOTO_CALLS";
 /// Screened photos per request (AI-028, AI-016); default 3.
-pub const PHOTOS_KEY: &str = "ASKHAVA_AI_PHOTOS";
+pub const PHOTOS_KEY: &str = "LAFTLY_AI_PHOTOS";
 /// Calls per homeowner contact per Arizona day, the card excepted (AI-028); default 40.
-pub const DAY_CALLS_KEY: &str = "ASKHAVA_AI_DAY_CALLS";
+pub const DAY_CALLS_KEY: &str = "LAFTLY_AI_DAY_CALLS";
 /// Calls per job, the card and quote reads excepted (AI-028); default 60.
-pub const JOB_CALLS_KEY: &str = "ASKHAVA_AI_JOB_CALLS";
+pub const JOB_CALLS_KEY: &str = "LAFTLY_AI_JOB_CALLS";
 /// Quote reads per business per job (AI-028, PICK-006); default 3.
-pub const QUOTE_READS_KEY: &str = "ASKHAVA_AI_QUOTE_READS";
+pub const QUOTE_READS_KEY: &str = "LAFTLY_AI_QUOTE_READS";
 /// Characters of a scrubbed message sent to the AI (AI-028); default 1,600.
-pub const TEXT_CHARS_KEY: &str = "ASKHAVA_AI_TEXT_CHARS";
+pub const TEXT_CHARS_KEY: &str = "LAFTLY_AI_TEXT_CHARS";
 
-/// AI-028's numbers, every one a setting (D-1154).
+/// AI-028's numbers, every one a setting.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Budgets {
     readings: i32,
@@ -173,7 +170,7 @@ impl Step<'_> {
     }
 }
 
-/// What one AI call is for, passed beside [`IntakeCall`] (AI-028, D-7244).
+/// What one AI call is for, passed beside [`IntakeCall`] (AI-028).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CallScope<'a> {
     /// The request (conversation) the call is for.
@@ -268,7 +265,7 @@ pub enum Admission {
 }
 
 /// Adds one use to `key` only while it is below `limit`, in one statement; answers the new count,
-/// or none when the budget had no room (AI-028, AI-029, D-1757).
+/// or none when the budget had no room (AI-028, AI-029).
 pub(crate) async fn reserve_one(
     db: &mut PgConnection,
     key: &str,
@@ -279,7 +276,7 @@ pub(crate) async fn reserve_one(
         r#"INSERT INTO ai.call_budget (key, used)
            VALUES ($1 || CASE WHEN $3 THEN ':' || (now() AT TIME ZONE 'America/Phoenix')::date::text
                                 ELSE '' END, 1)
-           ON CONFLICT (key) DO UPDATE SET used = ai.call_budget.used + 1
+           ON CONFLICT (key) DO UPDATE SET used = ai.call_budget.used + 1, last_used_at = now()
              WHERE ai.call_budget.used < $2
            RETURNING used"#,
         key,
@@ -288,12 +285,15 @@ pub(crate) async fn reserve_one(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| AiError::Database)
+    .map_err(database_failure(AiError::Database))
 }
 
 /// Reserves every item of `list` in one short transaction, or none of them (AI-028, AI-029).
 async fn reserve_all(db: &mut PgConnection, list: &[Reserve]) -> Result<bool, AiError> {
-    let mut tx = db.begin().await.map_err(|_| AiError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(AiError::Database))?;
     let mut last = 1;
     for item in list {
         if item.first_only && last != 1 {
@@ -301,18 +301,50 @@ async fn reserve_all(db: &mut PgConnection, list: &[Reserve]) -> Result<bool, Ai
         }
         match reserve_one(&mut tx, &item.key, item.limit, item.daily).await? {
             Some(used) => last = used,
-            None => return Ok(false),
+            None => {
+                tx.rollback()
+                    .await
+                    .map_err(database_failure(AiError::Database))?;
+                touch(db, list).await?;
+                return Ok(false);
+            }
         }
     }
-    tx.commit().await.map_err(|_| AiError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(AiError::Database))?;
     Ok(true)
+}
+
+/// A refused call is a use too, so a spent budget that is still asked for never ages out
+/// (PRIV-010) and starts again. Marks every budget of `list` as used now, on its own, at most once
+/// a day per row, so a flood of refused calls writes nothing more; a row another call holds is
+/// skipped, never waited for. A `daily` key ends with its day and needs no mark.
+async fn touch(db: &mut PgConnection, list: &[Reserve]) -> Result<(), AiError> {
+    let keys: Vec<String> = list
+        .iter()
+        .filter(|item| !item.daily)
+        .map(|item| item.key.clone())
+        .collect();
+    sqlx::query!(
+        "UPDATE ai.call_budget SET last_used_at = now() WHERE key IN \
+         (SELECT key FROM ai.call_budget WHERE key = ANY ($1) \
+         AND last_used_at < now() - interval '1 day' FOR UPDATE SKIP LOCKED)",
+        &keys
+    )
+    .execute(db)
+    .await
+    .map(drop)
+    .map_err(database_failure(AiError::Database))
 }
 
 /// Takes one pool connection for a short step (AI-029).
 pub(crate) async fn connection(
     pool: &PgPool,
 ) -> Result<sqlx::pool::PoolConnection<sqlx::Postgres>, AiError> {
-    pool.acquire().await.map_err(|_| AiError::Database)
+    pool.acquire()
+        .await
+        .map_err(database_failure(AiError::Database))
 }
 
 /// The record of a call that was not made, with its scope (AI-024, AI-028).
@@ -329,7 +361,7 @@ fn refused<'a>(config: &'a AiConfig, scope: &CallScope<'_>, cap: bool) -> CallRo
 
 /// Reserves the call's AI-028 budgets, then its AI-021 slot, each on its own short connection;
 /// a refusal makes no call and is recorded (`budget` or `daily_cap`, the latter alerting once a
-/// day). Every AI call the app makes passes here first (AI-021, AI-028, AI-029, D-1757).
+/// day). Every AI call the app makes passes here first (AI-021, AI-028, AI-029).
 ///
 /// # Errors
 ///

@@ -1,24 +1,24 @@
 //! T736 / TD-INT-58; INT-010, INT-022, INT-043; D-485, D-4441, D-4727, D-5567, D-5670.
 //! Real SMS entry, PostgreSQL, fixed clock; fake data only. TD-INT-35 stays unchanged.
-use askhava_businesses::api::{
-    Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
-    set_job_types, set_towns, welcome_sent,
-};
-use askhava_catalog::api::load_embedded;
-use askhava_intake::api::rules::{Inbound, Settings, shares_words};
-use askhava_intake::api::{
-    CARD_LINK_TEMPLATE, CARD_SHOWN_TEMPLATE, COUNT_MANY_TEMPLATE, COUNT_ONE_TEMPLATE, Handled,
-    NOT_COVERED_TEMPLATE, PHOTO_ASK_TEMPLATE, Queued, RawReply, Reply, SPLIT_TEMPLATE, TextIn,
-    ZIP_QUESTION_TEMPLATE, keyword_reading, receive_raw_reply,
-};
-use askhava_integration::set_app_role;
-use askhava_licensing::api::import_city_list;
-use askhava_ops::api::Actor;
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::civil::date;
 use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::{
+    Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
+    set_job_types, set_towns, welcome_sent,
+};
+use laftly_catalog::api::load_embedded;
+use laftly_intake::api::rules::{Inbound, Settings, shares_words};
+use laftly_intake::api::{
+    CARD_LINK_TEMPLATE, CARD_SHOWN_TEMPLATE, COUNT_MANY_TEMPLATE, COUNT_ONE_TEMPLATE, Handled,
+    NOT_COVERED_TEMPLATE, PHOTO_ASK_TEMPLATE, Queued, RawReply, Reply, SPLIT_TEMPLATE, TextIn,
+    ZIP_QUESTION_TEMPLATE, keyword_reading, receive_raw_reply,
+};
+use laftly_integration::set_app_role;
+use laftly_licensing::api::import_city_list;
+use laftly_ops::api::Actor;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -37,7 +37,7 @@ fn secret() -> SecretString {
 /// Fake vault keys.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x75), &key(0x76), &url).expect("vault")
 }
 /// The texts `words` from fake homeowner `her` queued, in order, `second` seconds after 11:00
@@ -106,7 +106,7 @@ async fn setup(db: &mut PgConnection) {
     let allowed: BTreeSet<_> = [choice.clone()].into();
     let ticked = set_job_types(db, b, &[choice], &allowed, actor).await;
     ticked.expect("job types");
-    set_app_role(db).await.expect("SET ROLE askhava_app");
+    set_app_role(db).await.expect("SET ROLE laftly_app");
 }
 /// Create a contact and take the real SMS path to the approved card, at second 540.
 async fn approved(db: &mut PgConnection) -> (Uuid, Uuid, Uuid) {
@@ -195,7 +195,7 @@ async fn overlap(
     message.extend(known);
     message.extend(words(100, 100 + total - shared));
     let message = message.join(" ");
-    let kept = askhava_quotes::api::description(db, job)
+    let kept = laftly_quotes::api::description(db, job)
         .await
         .expect("description")
         .expect("kept words")
@@ -287,7 +287,7 @@ async fn opens(
             "covered door repair"
         );
         assert!(
-            askhava_intake::api::job_answers(db, new)
+            laftly_intake::api::job_answers(db, new)
                 .await
                 .expect("new answers")
                 .is_empty()
@@ -295,7 +295,7 @@ async fn opens(
     } else {
         assert!(texts.iter().any(|q| q.template == NOT_COVERED_TEMPLATE));
         assert_eq!(
-            askhava_jobs::api::current(db, new)
+            laftly_jobs::api::current(db, new)
                 .await
                 .expect("new job")
                 .status
@@ -305,7 +305,7 @@ async fn opens(
     }
 }
 /// TD-INT-58: 1:59:59 after the last heard message joins even another trade.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_58_other_trade_inside_window_joins(mut db: Db) {
     let ids = approved(&mut db).await;
     let words = "the toilet runs and it is loud";
@@ -313,21 +313,21 @@ async fn td_int_58_other_trade_inside_window_joins(mut db: Db) {
     joins(&mut db, ids, words, 540 + 7199).await;
 }
 /// TD-INT-58: exactly 2:00:00, five of ten non-common words and same trade join.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_58_exact_boundary_half_joins(mut db: Db) {
     let ids = approved(&mut db).await;
     let message = overlap(&mut db, ids.1, ids.2, 5, 10).await;
     joins(&mut db, ids, &message, 540 + 7200).await;
 }
 /// TD-INT-58: exactly 2:00:00, 49 of 100 opens a separate same-trade job.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_58_exact_boundary_below_half_opens(mut db: Db) {
     let ids = approved(&mut db).await;
     let message = overlap(&mut db, ids.1, ids.2, 49, 100).await;
     opens(&mut db, ids, &message, 540 + 7200, "handyman").await;
 }
 /// TD-INT-58/D-5670: another trade outside the window opens; the current heard row is excluded.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_58_other_trade_outside_window_opens(mut db: Db) {
     let ids = approved(&mut db).await;
     opens(
@@ -340,7 +340,7 @@ async fn td_int_58_other_trade_outside_window_opens(mut db: Db) {
     .await;
 }
 /// TD-INT-58: a pending ZIP question still consumes the answer rather than opening a job.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_58_waiting_question_keeps_precedence(mut db: Db) {
     setup(&mut db).await;
     let her = store_contact(
@@ -370,7 +370,7 @@ async fn td_int_58_waiting_question_keeps_precedence(mut db: Db) {
 }
 /// TD-INT-58: a trade-bearing free-text answer belongs to the pending details question,
 /// even after the join window. The real question bank consumes it and advances to photos.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_58_trade_text_answers_open_details_question(mut db: Db) {
     setup(&mut db).await;
     let new = NewContact {
@@ -390,7 +390,7 @@ async fn td_int_58_trade_text_answers_open_details_question(mut db: Db) {
     assert_eq!(keyword_reading(answer).trades, ["plumbing_repair"]);
     let texts = sent(&mut db, her, answer, 300 + 7201).await;
     assert_eq!(links(&mut db, id).await, before);
-    let answers = askhava_intake::api::job_answers(&mut db, before[0])
+    let answers = laftly_intake::api::job_answers(&mut db, before[0])
         .await
         .expect("answers");
     assert!(
@@ -402,7 +402,7 @@ async fn td_int_58_trade_text_answers_open_details_question(mut db: Db) {
     assert!(!texts.iter().any(coverage));
 }
 /// INT-010/D-5670: the previous heard row, not the opening or approval time, restarts the window.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_58_previous_heard_restarts_window(mut db: Db) {
     let ids = approved(&mut db).await;
     joins(&mut db, ids, "the door rubs against its frame", 540 + 7100).await;
@@ -416,7 +416,7 @@ async fn td_int_58_previous_heard_restarts_window(mut db: Db) {
 }
 /// TD-INT-58, INT-022: a not-covered follow-up job is final, so a later covered text inside the
 /// window joins the request's open job, never the closed one, and tells no new coverage.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_58_closed_follow_up_job_is_never_joined(mut db: Db) {
     let (her, id, old) = approved(&mut db).await;
     let toilet = "the toilet runs and it is loud";

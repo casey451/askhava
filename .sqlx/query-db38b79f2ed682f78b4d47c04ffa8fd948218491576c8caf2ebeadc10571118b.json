@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE ops.alert SET kind = 'intake.call_back_urgent'\n         WHERE kind = 'intake.call_back' AND subject_kind = 'intake.conversation'\n         AND subject_id = $1 AND resolved_at IS NULL RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "ops.alert",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "db38b79f2ed682f78b4d47c04ffa8fd948218491576c8caf2ebeadc10571118b"
+}

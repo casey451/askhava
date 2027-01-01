@@ -1,23 +1,25 @@
-//! The held release (OPS-001, OPS-024, FEE-017, FEE-021, PICK-022, SEC-030; T408, D-133, D-3144,
-//! D-3263, D-4020, D-4419). In safe mode `PickReleaser::settle_and_release` calls [`hold`], which
-//! queues one [`HELD_RELEASE_KIND`] task per pick. [`run_held_release`] re-enqueues itself
-//! [`HOLD_EVERY`] after its own due time while safe mode lasts (a rerun's same key is refused);
-//! once it ends, `payments::api::held_release` clears the pick again (the only way, SEC-030) and
-//! the releaser's settle (FEE-017) and release (the row is the once) run.
+//! Holds a paid job's release while safe mode is on, and releases it afterwards.
+//!
+//! Safe mode stops contact details going out while something is wrong. Each held pick gets one
+//! [`HELD_RELEASE_KIND`] task that looks again every [`HOLD_EVERY`]. When safe mode ends,
+//! `payments::api::held_release` must clear the pick again. Nothing else may, so a refunded or
+//! disputed pick is not released.
+//! Requirements: FEE-017, FEE-021, OPS-001, OPS-024, PICK-022, SEC-030.
 
-use askhava_adapters::api::PaymentsAdapter;
-use askhava_core::api::{HandlerError, NewTask, Registry, enqueue};
-use askhava_ops::api::safe_mode_on;
-use askhava_payments::api::{ReleaseError, StripeWebhook, held_release};
-use askhava_picks::api::{Released, is_released};
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::PaymentsAdapter;
+use laftly_core::api::database_failure;
+use laftly_core::api::{HandlerError, NewTask, Registry, enqueue};
+use laftly_ops::api::safe_mode_on;
+use laftly_payments::api::{ReleaseError, StripeWebhook, held_release};
+use laftly_picks::api::{Released, is_released};
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
 use crate::release_sink::{PickReleaser, StripeHooks};
 
-/// The held-release task: payload `{"pick", "run_at"}` (OPS-024, D-3144).
+/// The held-release task: payload `{"pick", "run_at"}` (OPS-024).
 pub const HELD_RELEASE_KIND: &str = "payments.held_release";
 /// How long a held release waits before it reads safe mode again (OPS-024).
 pub const HOLD_EVERY: SignedDuration = SignedDuration::from_mins(15);
@@ -39,7 +41,7 @@ pub(crate) async fn hold(
 ) -> Result<Released, ReleaseError> {
     if is_released(conn, pick)
         .await
-        .map_err(|_| ReleaseError::Database)?
+        .map_err(database_failure(ReleaseError::Database))?
     {
         return Ok(Released::Already);
     }
@@ -48,7 +50,7 @@ pub(crate) async fn hold(
     Ok(Released::MovedOn)
 }
 
-/// The held-release task's run (OPS-001, OPS-024, FEE-017, FEE-021, PICK-022, SEC-030, D-3263):
+/// The held-release task's run (OPS-001, OPS-024, FEE-017, FEE-021, PICK-022, SEC-030):
 /// see the module docs. `hooks` gives the Stripe client, the account and the releaser.
 ///
 /// # Errors

@@ -1,8 +1,8 @@
 //! Helpers the database tests share (D-092, D-481, D-491; JOB-004).
 //!
-//! Every database test is `#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]`: one fresh
+//! Every database test is `#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]`: one fresh
 //! database per test, created and migrated by the role in `DATABASE_URL`, the database's migration
-//! identity (`askhava_ci` in smoke and `Ci`, D-492). Test database names are a hash of the test path
+//! identity (`laftly_ci` in smoke and `Ci`, D-492). Test database names are a hash of the test path
 //! shared across the cluster, so every run on one cluster uses that one role; a database another role
 //! left behind fails with `must be owner of database _sqlx_test_…` (D-491). A test that checks what
 //! the app may do runs [`set_app_role`] on its connection first, so the rule is exercised, not assumed.
@@ -12,7 +12,7 @@ use sqlx::PgConnection;
 pub mod log_capture;
 
 /// The role `web` and `worker` connect as; it owns nothing (D-092, postgres brain P3).
-pub const APP_ROLE: &str = "askhava_app";
+pub const APP_ROLE: &str = "laftly_app";
 
 /// PostgreSQL's `insufficient_privilege` code, the error a forbidden statement gives (D-491).
 pub const PERMISSION_DENIED: &str = "42501";
@@ -24,7 +24,7 @@ pub const PERMISSION_DENIED: &str = "42501";
 ///
 /// The database's error, for example when the current role may not set the app role.
 pub async fn set_app_role(conn: &mut PgConnection) -> sqlx::Result<()> {
-    sqlx::query("SET ROLE askhava_app").execute(conn).await?;
+    sqlx::query("SET ROLE laftly_app").execute(conn).await?;
     Ok(())
 }
 
@@ -115,4 +115,36 @@ pub async fn wait_for_lock_waiters(pool: &sqlx::PgPool, n: i64) -> bool {
         nap.expect("pause between reads");
     }
     false
+}
+
+/// A new pool of one connection on `pool`'s database: every statement a page makes runs on that
+/// connection, so [`executed`] counts them all, apart from every other test's (D-7660).
+///
+/// # Panics
+///
+/// When the database refuses the connection.
+pub async fn one_connection(pool: &sqlx::PgPool) -> sqlx::PgPool {
+    sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(10))
+        .connect_with(pool.connect_options().as_ref().clone())
+        .await
+        .expect("a pool of one connection")
+}
+
+/// How many times the connection of `one` ([`one_connection`]) has run a prepared statement whose
+/// text is `LIKE` `pattern`; `%` counts every one, this read's own earlier runs included.
+///
+/// # Panics
+///
+/// When the count cannot be read.
+pub async fn executed(one: &sqlx::PgPool, pattern: &str) -> i64 {
+    sqlx::query_scalar(
+        "SELECT COALESCE(sum(generic_plans + custom_plans), 0)::bigint \
+         FROM pg_prepared_statements WHERE statement LIKE $1",
+    )
+    .bind(pattern)
+    .fetch_one(one)
+    .await
+    .expect("statement count")
 }

@@ -12,19 +12,6 @@
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_businesses::api::{add_owner, create};
-use askhava_core::api::{MIGRATOR, SystemClock, brand};
-use askhava_messaging::api::{MailboxKind, RevokeChannel, suppress};
-use askhava_ops::api::open_help_requests;
-use askhava_ops::api::{EXPORT_PAGE_MAX, digest_alerts, export_audit, help_request};
-use askhava_portals::api::{
-    CookieJar, HELP_FORM_ALL, PortalsError, Realm, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn,
-    SignInAddress, SignInMail, admit_help_form, csrf_token, ensure_pre_session, signin_post,
-    signin_request, start_session,
-};
-use askhava_privacy::api::{NewContact, Vault, mailbox_for, store_contact};
-use askhava_server::help_forms::HelpMail;
-use askhava_server::{Hooks, RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -33,12 +20,29 @@ use axum::routing::post;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::{add_owner, create};
+use laftly_core::api::{MIGRATOR, SystemClock, brand};
+use laftly_messaging::api::{MailboxKind, RevokeChannel, suppress};
+use laftly_ops::api::open_help_requests;
+use laftly_ops::api::{EXPORT_PAGE_MAX, digest_alerts, export_audit, help_request};
+use laftly_portals::api::{
+    CookieJar, HELP_FORM_ALL, PortalsError, Realm, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn,
+    SignInAddress, SignInMail, admit_help_form, csrf_token, ensure_pre_session, signin_post,
+    signin_request, start_session,
+};
+use laftly_privacy::api::{NewContact, Vault, mailbox_for, store_contact};
+use laftly_server::help_forms::HelpMail;
+use laftly_server::{Hooks, RouterParts, build_router};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+#[path = "support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
+
+const HOST: &str = "laftly.test";
 const GET_HELP: &str = "/b/help";
 const HELP: &str = "/help";
 const ASK: &str = "&topic=emails&job=1042&message=Fake%3A+no+card+emails+since+Monday.";
@@ -51,7 +55,7 @@ fn got_it() -> String {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x53), &key(0x63), &url).expect("vault")
 }
 
@@ -205,7 +209,8 @@ async fn owner(pool: &PgPool) -> (Uuid, CookieJar) {
         .route(SIGNIN_ROUTE, post(signin_request::<OneMail>))
         .route(SIGNIN_LINK_ROUTE, post(signin_post::<OneMail>));
     let app =
-        SignIn::new(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail)).into_router(routes);
+        SignIn::new_link_only_for_tests(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail))
+            .into_router(routes);
     let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
     let asked = (Site::Own, "&email=owner%40help.example");
     answer(
@@ -431,6 +436,7 @@ fn too_many(reply: &Reply) -> bool {
 /// listed; another /64 is still admitted.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_sec_51_the_sixth_post_from_one_64_is_refused(pool: PgPool) {
+    clear_of_the_hour().await;
     let app = app(&pool);
     let jar = visitor(&app).await;
     for host in 1..=5 {
@@ -457,6 +463,7 @@ async fn td_sec_51_the_sixth_post_from_one_64_is_refused(pool: PgPool) {
 /// refused before anything opens, and the first refusal raises one High alert, once.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_sec_51_the_201st_post_of_the_day_is_refused(pool: PgPool) {
+    clear_of_the_hour().await;
     let app = app(&pool);
     let now = Timestamp::now();
     for net in 1..=200 {

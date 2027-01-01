@@ -22,5 +22,5 @@ CREATE TABLE messaging.notice_log (
 );
 CREATE INDEX notice_log_job ON messaging.notice_log (business_id, job_id);
 
-GRANT SELECT, INSERT, UPDATE ON messaging.notice_log TO askhava_app;
-REVOKE DELETE, TRUNCATE ON messaging.notice_log FROM askhava_app;
+GRANT SELECT, INSERT, UPDATE ON messaging.notice_log TO laftly_app;
+REVOKE DELETE, TRUNCATE ON messaging.notice_log FROM laftly_app;

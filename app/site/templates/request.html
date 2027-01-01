@@ -1,24 +1,24 @@
 {% extends "site_layout.html" %}
-{#- The request page and web chat, /request (T489; CON-025, WEB-014, WEB-006, AI-026, A11Y-035,
-    D-3878, D-3882, D-4044). The consent texts come from intake::api::web_chat_consent_text; none is
+{#- The request page and web chat, /request (CON-025, WEB-014, WEB-006, AI-026, A11Y-035).
+    The consent texts come from intake::api::web_chat_consent_text; none is
     typed here. The English sits above the Spanish draft; there is no agree button. CON-025's 18-or-older line
-    follows the Spanish draft, plain copy, on every step (T595). AI-026's line
+    follows the Spanish draft, plain copy, on every step. AI-026's line
     shows while `ai_on`. One question per page, the chat so far above it. `csrf` is the token
-    server's chat layer sets; `message` is this form's PRIV-008 message ID (D-3189). The typed
-    number is echoed, escaped, in the code form's hidden field (D-4044) and, after a refused
-    number, in #chat-number (T656). `words` is the home request box's text carried into the chat
-    box, or her words after a refused or failed message step, escaped, never stored (T593, T656).
+    server's chat layer sets; `message` is this form's PRIV-008 message ID. The typed
+    number is echoed, escaped, in the code form's hidden field and, after a refused
+    number, in #chat-number. `words` is the home request box's text carried into the chat
+    box, or her words after a refused or failed message step, escaped, never stored.
     A refusing notice (`error`) is the error summary first in main: role="alert", focused by
     autofocus, its line a link to the field; "Error: " starts the title; a progress notice stays
-    in the role="status" region (A11Y-030, T656). The form sits on a paper card, a field in error
-    takes aria-invalid and its 2 px alert border, her lines sit on `band` and ours on `surface`
-    (T609, D-4246, D-4252 (b)); "Send" has no arrow (docs/for-casey-review.md).
+    in the role="status" region (A11Y-030). The form sits on a paper card, a field in error
+    takes aria-invalid and its 2 px alert border, her lines sit on `band` and ours on `surface`;
+    "Send" has no arrow (docs/for-casey-review.md).
     `chat-intro` and `chat-form` scope the start screen's compact spacing so the words box never
-    spans the fold at 900 px tall (T831, A11Y-005, D-5535). A request already open by text shows
-    the `web_existing_text_request` line, `existing`, in the chat's language (D-5997 ruling 5). -#}
+    spans the fold at 900 px tall (A11Y-005). A request already open by text shows
+    the `web_existing_text_request` line, `existing`, in the chat's language. -#}
 {% block title %}{% if error %}Error: {% endif %}Get quotes{% endblock %}
 {% block content %}
-{%- let brand = askhava_core::api::brand().display_name() %}
+{%- let brand = laftly_core::api::brand().display_name() %}
 {%- if error %}
 <div id="chat-notice" role="alert" tabindex="-1" autofocus>
 <p><a href="#{{ self.field() }}">{{ notice }}</a></p>
@@ -28,7 +28,7 @@
 {%- if live_number.is_empty() %}
 <h1 class="chat-intro">Your chat with {{ brand }}</h1>
 <p id="chat-existing" lang="{{ existing.0 }}">{{ existing.1 }}</p>
-<p><a href="/help">{{ askhava_core::api::brand().domain() }}/help</a></p>
+<p><a href="/help">{{ laftly_core::api::brand().domain() }}/help</a></p>
 {%- else if turn.said.is_empty() %}
 <h1 class="chat-intro">Text {{ live_number }} from your phone to continue.</h1>
 {%- else %}
@@ -47,7 +47,7 @@
 <h2>How we'll text you</h2>
 <p data-fixed="WEB-014">{{ consent_en }}</p>
 <div lang="es">
-<p><strong>Borrador en español, pendiente de revisión por un hablante nativo.</strong></p>
+<p><strong>Nadie que tenga el español como lengua materna ha revisado esta traducción todavía.</strong></p>
 <p>{{ consent_es }}</p>
 </div>
 <p>You must be 18 or older to use {{ brand }}.</p>
@@ -57,7 +57,7 @@
 {%- if live_number.is_empty() %}<h2>Your chat with {{ brand }}</h2>{%- endif %}
 <ol>
 {%- for s in turn.displayed_said() %}
-<li class="{% if s.ours %}said-ours{% else %}said-hers{% endif %}">{% if s.ours %}{{ brand }}{% else %}You{% endif %}: {% if s.leading_warning %}{% for part in s.warning_parts() %}{% if !loop.first %}'{% endif %}{{ part }}{% endfor %}{% else %}{{ s.text }}{% endif %}</li>
+<li{% if loop.last && turn.answering() %} id="chat-question"{% endif %} class="{% if s.ours %}said-ours{% else %}said-hers{% endif %}">{% if s.ours %}{{ brand }}{% else %}You{% endif %}: {% if s.leading_warning %}{% for part in s.warning_parts() %}{% if !loop.first %}'{% endif %}{{ part }}{% endfor %}{% else %}{{ s.shown() }}{% endif %}</li>
 {%- endfor %}
 </ol>
 {%- endif %}
@@ -71,7 +71,7 @@
 {%- endif %}
 {%- if !live_number.is_empty() || ask == Ask::Live %}
 {%- if verified %}
-<form class="card form-card chat-form" method="post" action="/request">
+<form class="card form-card chat-form" method="post" action="/request" novalidate>
 <input type="hidden" name="csrf" value="{{ turn.csrf }}">
 <input type="hidden" name="chat" value="{{ turn.chat }}">
 <input type="hidden" name="message" value="{{ message }}">
@@ -89,9 +89,11 @@
 {%- match ask %}
 {%- when Ask::Message %}
 <input type="hidden" name="step" value="message">
-<p><label for="chat-words">What job do you need done?</label></p>
-<p id="chat-words-hint">Say what's wrong and where in the house. Leave out your name, phone and address.</p>
-<p><textarea id="chat-words" name="words" rows="3" maxlength="{{ crate::chat::WORDS_MAX_CHARS }}" aria-describedby="chat-words-hint{% if error %} chat-notice{% endif %}"{% if error %} aria-invalid="true"{% endif %}>{{ words }}</textarea></p>
+<p><label for="chat-words">{% if turn.answering() %}Your answer{% else %}What job do you need done?{% endif %}</label></p>
+{% if !turn.answering() %}<p id="chat-words-hint">Say what's wrong and where in the house. Leave out your name, phone and address.</p>{% endif %}
+<p class="note-911" data-fixed="WEB-009">If anyone is hurt or in danger, call 911 now. <span lang="es">Si alguien está herido o en peligro, llame al 911 ahora.</span></p>
+<p><textarea id="chat-words" name="words" rows="3" maxlength="{{ crate::chat::WORDS_MAX_CHARS }}" aria-describedby="{% if turn.answering() %}chat-question{% else %}chat-words-hint{% endif %}{% if error %} chat-notice{% endif %}"{% if error %} aria-invalid="true"{% endif %}>
+{{ words }}</textarea></p>
 <p><button class="button" type="submit">Send</button></p>
 {%- when Ask::Number %}
 <input type="hidden" name="step" value="number">
@@ -115,7 +117,7 @@
 {% if !photo.form.path.is_empty() %}
 <p>Businesses will see this photo. Make sure it shows no people, house numbers or license plates.</p>
 <img src="{{ photo.form.path }}" alt="Your photo as businesses will see it" referrerpolicy="no-referrer">
-<form method="post" action="/request/photos" enctype="multipart/form-data">
+<form method="post" action="/request/photos" enctype="multipart/form-data" novalidate>
 <input type="hidden" name="csrf" value="{{ turn.csrf }}">
 <input type="hidden" name="chat" value="{{ turn.chat }}">
 <input type="hidden" name="request" value="{{ photo.request }}">
@@ -126,15 +128,15 @@
 <button type="submit" name="answer" value="remove">Take it off</button>
 </form>
 {% endif %}
-<form method="post" action="/request/photos" enctype="multipart/form-data">
+<form method="post" action="/request/photos" enctype="multipart/form-data" novalidate>
 <input type="hidden" name="csrf" value="{{ turn.csrf }}">
 <input type="hidden" name="chat" value="{{ turn.chat }}">
 <input type="hidden" name="request" value="{{ photo.request }}">
 <input type="hidden" name="job" value="{{ photo.form.job }}">
 <input type="hidden" name="message" value="{{ message }}">
 <input type="hidden" name="photo_id" value="{{ photo.form.photo_id }}">
-<label for="chat-photo">Choose a photo (JPEG or PNG)</label>
-<input id="chat-photo" type="file" name="photo" accept="image/jpeg,image/png" required>
+<label for="chat-photo">Choose a photo (JPEG, PNG or WebP)</label>
+<input id="chat-photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp">
 <button type="submit">Upload photo</button>
 </form>
 </section>

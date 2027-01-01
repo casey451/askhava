@@ -1,30 +1,26 @@
-//! Business sign-up (BIZ-001, BIZ-019, BIZ-020, BIZ-021, BIZ-024, BIZ-026, BIZ-027, BIZ-030,
-//! BIZ-031, BIZ-053, FEE-011, TERMS-016, TERMS-033; D-145, D-175, D-176, D-457, D-492, D-493).
+//! Signs a business up: its trades, email, terms and Stripe customer.
 //!
-//! Sign-up starts from the category list, each "Open now" or "Coming later" by `licensing`'s
-//! `launch_open` map (LIC-046), before any license number; only coming-later choices put the
-//! business on the waitlist. It needs an email (by its `privacy` mailbox ID), asks the optional
-//! source question, stores the business and its sign-up row with an audit row in one transaction,
-//! and then, outside it, creates the Stripe customer with no card (R11). The identity chain and
-//! activation are in `identity`.
-//!
-//! T193 adds what the sign-up screens need from the records: the masked record contact and its
-//! kind ([`MaskedContact`], BIZ-026), the "That number is old" wait that the next daily list with
-//! a new record contact ends ([`number_is_old`], [`resume_on_new_record`]), the 4-day review
-//! target ([`review_target`], BIZ-027), the plain-words fee summary ([`fee_summary`], BIZ-030),
-//! the trade count of the done screen ([`trade_count`]) and the one launch notice's sent-once
-//! claim ([`claim_launch_notice`], BIZ-031). The screens themselves are `portals`'.
+//! It starts from the list of trades, before any license number. If every trade chosen opens later,
+//! the business goes on the waitlist. The sign-up is stored in one transaction, and the Stripe
+//! customer is made after it, with no card.
+//! The words and facts the pages need are here too: the masked record contact, the wait for a new
+//! record, the fee summary ([`fee_summary`]) and the review target ([`review_target`]). `identity`
+//! sends the code and activates.
+//! Not connected yet: [`claim_launch_notice`], for the one email that says requests in a trade have
+//! started (see `docs/status.md`).
+//! Requirements: BIZ-001, BIZ-019, BIZ-020, BIZ-021, BIZ-024, BIZ-026, BIZ-027, BIZ-030, BIZ-031,
+//! BIZ-053, FEE-011, LIC-046, TERMS-016, TERMS-033.
 
 use std::collections::BTreeSet;
 
-use askhava_adapters::api::PaymentsAdapter;
-use askhava_core::api::{SettingsError, brand};
-use askhava_licensing::api::{ClassMap, Opening};
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
-use askhava_payments::api::{
+use jiff::{SignedDuration, Timestamp, tz};
+use laftly_adapters::api::PaymentsAdapter;
+use laftly_core::api::{Cents, SettingsError, brand, dollars};
+use laftly_licensing::api::{ClassMap, Opening};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
+use laftly_payments::api::{
     BusinessId, EntityKey, EntityKind, ensure_customer, record_entity_keys,
 };
-use jiff::{SignedDuration, Timestamp, tz};
 use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
@@ -35,8 +31,8 @@ use crate::identity::{RecordContacts, Step};
 use crate::models::{self, BusinessesError, db};
 use crate::status::AccountStatus;
 
-/// The waitlist line shown when only coming-later categories were chosen (BIZ-021, D-175, D-288),
-/// naming the brand's display name (WORD-001, D-1932).
+/// The waitlist line shown when only coming-later categories were chosen (BIZ-021),
+/// naming the brand's display name (WORD-001).
 #[must_use]
 pub fn waitlist_line() -> String {
     format!(
@@ -46,7 +42,7 @@ pub fn waitlist_line() -> String {
     )
 }
 
-/// Why a sign-up step failed. No variant carries a value (rust brain R5, R6).
+/// Why a sign-up step failed. No variant carries a value, so none can reach a log.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum SignupError {
     /// No sign-up email was given (BIZ-019).
@@ -72,7 +68,11 @@ pub enum SignupError {
     Businesses(#[from] BusinessesError),
 }
 
-/// "Where did you hear about Ask Hava?" (BIZ-053): never shown, never routed.
+/// "Where did you hear about Laftly?" (BIZ-053): never shown, never routed.
+///
+/// The question is optional, and the answer is only ever
+/// counted: it never changes what a business sees or which
+/// cards it gets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HeardFrom {
     /// A Facebook group.
@@ -104,7 +104,7 @@ impl HeardFrom {
     }
 }
 
-/// BIZ-021, LIC-046, D-176: the sign-up category list, in the order given, each with its "Open
+/// BIZ-021, LIC-046: the sign-up category list, in the order given, each with its "Open
 /// now" or "Coming later" label; switched-off categories are left out. Pest control is a plain
 /// item like any other (LIC-012 limits who may tick it later). A repeated code is listed once.
 #[must_use]
@@ -116,7 +116,7 @@ pub fn category_list(map: &ClassMap, codes: &[&str]) -> Vec<(String, &'static st
     })
 }
 
-/// BIZ-021, LIC-002, LIC-003, LIC-046, D-3101: [`category_list`] by the stored switch: a category
+/// BIZ-021, LIC-002, LIC-003, LIC-046: [`category_list`] by the stored switch: a category
 /// is listed only when `enabled` (the stored switched-on codes, `capability::stored_enabled`) has
 /// it, labelled "Open now" when the file marks it launch-open and "Coming later" otherwise; a
 /// category with no stored row is off. What the served sign-up calls.
@@ -144,14 +144,12 @@ fn labelled(
     codes: &[&str],
     label: impl Fn(&str) -> Option<&'static str>,
 ) -> Vec<(String, &'static str)> {
-    let mut seen: Vec<&str> = Vec::new();
+    let mut seen: BTreeSet<&str> = BTreeSet::new();
     let mut out = Vec::new();
     for c in codes {
-        if seen.contains(c) {
-            continue;
+        if seen.insert(c) {
+            out.extend(label(c).map(|l| ((*c).to_owned(), l)));
         }
-        seen.push(c);
-        out.extend(label(c).map(|l| ((*c).to_owned(), l)));
     }
     out
 }
@@ -165,16 +163,17 @@ pub struct SignUpForm {
     pub mailbox_id: Option<Uuid>,
     /// The optional source answer.
     pub heard_from: Option<HeardFrom>,
-    /// The `g` code of the askhava.com link the person arrived on, if any.
+    /// The `g` code of the laftly.com link the person arrived on, if any.
     pub g_code: Option<String>,
 }
 
-/// BIZ-019, BIZ-021, BIZ-053: checks the form; `true` when every choice is coming later, so the
-/// business joins the waitlist.
-///
-/// # Errors
-/// [`SignupError::NoEmail`], [`SignupError::BadCategories`] or [`SignupError::BadSourceCode`].
-pub fn waitlisted(map: &ClassMap, form: &SignUpForm) -> Result<bool, SignupError> {
+/// The same mailbox, source and category checks for both sources of switch state.
+/// A repeated choice counts once, but every distinct choice must still be listed.
+/// Only a form whose choices are all coming later belongs on the waitlist.
+fn check(
+    form: &SignUpForm,
+    list: impl FnOnce(&[&str]) -> Vec<(String, &'static str)>,
+) -> Result<bool, SignupError> {
     if form.mailbox_id.is_none() {
         return Err(SignupError::NoEmail);
     }
@@ -190,11 +189,11 @@ pub fn waitlisted(map: &ClassMap, form: &SignUpForm) -> Result<bool, SignupError
     let mut codes: Vec<&str> = form.categories.iter().map(String::as_str).collect();
     codes.sort_unstable();
     codes.dedup();
-    let listed = category_list(map, &codes);
+    let listed = list(&codes);
     if listed.is_empty() || listed.len() != codes.len() {
         return Err(SignupError::BadCategories);
     }
-    Ok(listed.iter().all(|(_, l)| *l == "Coming later"))
+    Ok(listed.iter().all(|(_, l)| *l == COMING_LATER))
 }
 
 /// The new business and whether its Stripe customer exists yet.
@@ -204,7 +203,7 @@ pub struct SignedUp {
     pub business: Uuid,
     /// On the waitlist (show [`waitlist_line`]).
     pub waitlist: bool,
-    /// The Stripe customer was made; when false the caller retries `ensure_customer` (BIZ-001).
+    /// The Stripe customer was made; when false the Confirm press makes it (BIZ-001).
     pub customer_ready: bool,
 }
 
@@ -217,19 +216,18 @@ pub struct RecordedSignUp {
     pub waitlist: bool,
 }
 
-/// BIZ-001, BIZ-019, BIZ-021, BIZ-053 (L-0223, D-7423): writes the business, its sign-up row, its
-/// trades and the `businesses.signed_up` audit row on `tx`, the caller's transaction, committing
-/// nothing; the caller stores the rest and runs [`with_customer`] after its commit (R11).
+/// BIZ-001, BIZ-019, BIZ-021, BIZ-053: persist the classification from the checked form
+/// and write the sign-up audit in the caller's transaction. No provider calls here.
+/// Stored callers retain their category locks until that transaction commits.
 ///
 /// # Errors
-/// The [`waitlisted`] refusals (nothing written), or [`SignupError::Businesses`].
-pub async fn record_sign_up(
+/// A missing mailbox or a failure to store any part of the sign-up.
+async fn store_signup(
     tx: &mut PgConnection,
-    map: &ClassMap,
+    waitlist: bool,
     form: &SignUpForm,
     now: Timestamp,
 ) -> Result<RecordedSignUp, SignupError> {
-    let waitlist = waitlisted(map, form)?;
     let mailbox = form.mailbox_id.ok_or(SignupError::NoEmail)?;
     let status = if waitlist {
         AccountStatus::Waitlist
@@ -267,7 +265,7 @@ pub struct EntityValues<'a> {
     pub owner_name: Option<&'a SecretString>,
 }
 
-/// FEE-011, D-151: hands the sign-up's entity keys to `payments::api::record_entity_keys`.
+/// Used only by tests: stores the sign-up's entity keys through `payments` (FEE-011).
 ///
 /// # Errors
 /// [`SignupError::EntityKeys`].
@@ -315,7 +313,7 @@ pub struct TermsShown<'a> {
     pub assent_line: &'a str,
 }
 
-/// TERMS-016, TERMS-033, D-492: stores one business terms acceptance with channel "business
+/// TERMS-016, TERMS-033: stores one business terms acceptance with channel "business
 /// sign-up" and the business person's ID; append-only.
 ///
 /// # Errors
@@ -346,7 +344,8 @@ pub async fn review_due(
     models::review_due(db, now).await
 }
 
-/// BIZ-020: records that the waiting business was told its status at `now`.
+/// Not connected yet: no message tells them (see `docs/status.md`). Records that the waiting
+/// business was told its status at `now` (BIZ-020).
 ///
 /// # Errors
 /// [`BusinessesError::Database`].
@@ -376,7 +375,7 @@ async fn set_trades(
     db(q.execute(conn).await).map(|_| ())
 }
 
-/// BIZ-024, D-179, D-288: the line every sign-up screen shows; the code still goes only to the
+/// BIZ-024: the line every sign-up screen shows; the code still goes only to the
 /// record contact.
 pub const SOMEONE_ELSE_LINE: &str = "Someone else filling this in? Ask the owner to read you the \
 6 digits, or forward the text.";
@@ -384,14 +383,14 @@ pub const SOMEONE_ELSE_LINE: &str = "Someone else filling this in? Ask the owner
 /// BIZ-026: the button that saves the sign-up until the record shows a new contact.
 pub const NUMBER_OLD_BUTTON: &str = "That number is old";
 
-/// BIZ-026, D-254: the button before a letter that saves the sign-up instead of mailing.
+/// BIZ-026: the button before a letter that saves the sign-up instead of mailing.
 pub const STOP_FIX_BUTTON: &str = "Stop, I'll fix my record first";
 
-/// BIZ-026, D-254: the `messaging` template sent when a daily list shows a new record contact.
+/// BIZ-026: the `messaging` template sent when a daily list shows a new record contact.
 pub const RECORD_UPDATED_TEMPLATE: &str = "signup_record_updated";
 
-/// BIZ-030, WORD-002, D-356: the business statement of the plain-words box; WORD-002's exact words
-/// around the brand's display name (WORD-001, D-1932).
+/// BIZ-030, WORD-002: the business statement of the plain-words box; WORD-002's exact words
+/// around the brand's display name (WORD-001).
 #[must_use]
 pub fn business_statement() -> String {
     let name = brand().display_name();
@@ -405,292 +404,23 @@ pub fn business_statement() -> String {
 /// BIZ-030, FEE-013: days after a job closes that repeat picks from the same homeowner are free.
 pub const REPEAT_FREE_DAYS: u32 = 180;
 
-/// The kind of record contact a code would go to (BIZ-026).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ContactKind {
-    /// A record phone that gets texts.
-    Mobile,
-    /// A record phone that is a landline: never called (BIZ-046, D-366).
-    Landline,
-    /// The record email.
-    Email,
-    /// The record mailing address.
-    MailingAddress,
-}
-
-impl ContactKind {
-    /// The words the screen uses for the kind.
-    #[must_use]
-    pub const fn word(self) -> &'static str {
-        match self {
-            Self::Mobile => "mobile phone",
-            Self::Landline => "landline",
-            Self::Email => "email",
-            Self::MailingAddress => "mailing address",
-        }
-    }
-}
-
-/// A record contact as sign-up shows it before any code (BIZ-026): its kind and a masked value.
-/// It holds no full contact: a phone shows its last 4 digits, an email its first letter and
-/// domain, an address its town and ZIP.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MaskedContact {
-    kind: ContactKind,
-    shown: String,
-}
-
-impl MaskedContact {
-    /// BIZ-026: the record contact the chain's `step` sends to; `place` is the record address's
-    /// town and ZIP. `None` when the record has no contact for the step.
-    #[must_use]
-    pub fn for_step(record: &RecordContacts, step: Step, place: (&str, &str)) -> Option<Self> {
-        match step {
-            Step::Text => record.texting_phone.as_ref().map(|p| Self::phone(p, false)),
-            Step::Email => record.email.as_ref().map(Self::email),
-            Step::Letter => record.has_address.then(|| Self {
-                kind: ContactKind::MailingAddress,
-                shown: format!("{} {}", place.0, place.1),
-            }),
-        }
-    }
-
-    /// BIZ-026, BIZ-046: a record phone, masked; `landline` marks one that is never texted or called.
-    #[must_use]
-    pub fn phone(value: &SecretString, landline: bool) -> Self {
-        let digits: Vec<char> = value
-            .expose_secret()
-            .chars()
-            .filter(char::is_ascii_digit)
-            .collect();
-        let last: String = digits[digits.len().saturating_sub(4)..].iter().collect();
-        let kind = if landline {
-            ContactKind::Landline
-        } else {
-            ContactKind::Mobile
-        };
-        Self {
-            kind,
-            shown: format!("(•••) •••-{last}"),
-        }
-    }
-
-    fn email(value: &SecretString) -> Self {
-        let v = value.expose_secret();
-        let shown = match (v.chars().next(), v.rsplit_once('@')) {
-            (Some(first), Some((_, domain))) => format!("{first}•••@{domain}"),
-            _ => "•••".to_owned(),
-        };
-        Self {
-            kind: ContactKind::Email,
-            shown,
-        }
-    }
-
-    /// The contact's kind.
-    #[must_use]
-    pub const fn kind(&self) -> ContactKind {
-        self.kind
-    }
-
-    /// The masked value.
-    #[must_use]
-    pub fn shown(&self) -> &str {
-        &self.shown
-    }
-
-    /// BIZ-026, D-366: the line shown before a code; a landline is never called, so its line
-    /// points to the email or letter step instead.
-    #[must_use]
-    pub fn line(&self) -> String {
-        match self.kind {
-            ContactKind::Landline => format!(
-                "The phone on your record, {}, is a landline, so we can't text it, and we never \
-call. Your code goes to the email on your record, or by letter if there's no email.",
-                self.shown
-            ),
-            ContactKind::MailingAddress => format!(
-                "We'll mail a letter with your 6-digit code to the address on your record in {}.",
-                self.shown
-            ),
-            ContactKind::Mobile => format!(
-                "We'll text your 6-digit code to the mobile phone on your ROC or city license \
-record: {}.",
-                self.shown
-            ),
-            ContactKind::Email => format!(
-                "We'll email your 6-digit code to the address on your ROC or city license record: \
-{}.",
-                self.shown
-            ),
-        }
-    }
-}
-
-/// BIZ-026, D-288: the "That number is old" and "Stop, I'll fix my record first" explanation,
-/// with the typical delay (a setting) before the daily list shows a change.
-#[must_use]
-pub fn fix_record_lines(delay_days: u32) -> [String; 3] {
-    [
-        "To change it, update your contact details with the Arizona Registrar of Contractors \
-(ROC). If you only have a city business license, update it with the city."
-            .to_owned(),
-        format!("Changes usually reach us about {delay_days} days after you make them."),
-        "Once we see the change, we'll email you a link to finish. Your code will go to your new \
-number or email."
-            .to_owned(),
-    ]
-}
-
-/// The record contacts a daily list shows, with the record's mailing address, so a change to any
-/// of the three is seen (BIZ-026). `address` is the full record address as `licensing` reads it.
-#[derive(Debug, Clone, Copy)]
-pub struct RecordSeen<'a> {
-    /// The texting phone and email from the record.
-    pub contacts: &'a RecordContacts,
-    /// The record's mailing address, if any.
-    pub address: Option<&'a SecretString>,
-}
-
-/// The keyed digests of the record's phone, email and address, in chain order, so a change is
-/// seen with no contact stored (PRIV-001). A missing contact digests as empty.
-fn contact_keys(secret: &SecretString, business: Uuid, seen: RecordSeen<'_>) -> [String; 3] {
-    let c = seen.contacts;
-    let id = business.to_string();
-    let values = [
-        ("phone", c.texting_phone.as_ref()),
-        ("email", c.email.as_ref()),
-        ("address", seen.address),
-    ];
-    values.map(|(kind, value)| {
-        let value = value.map(ExposeSecret::expose_secret).unwrap_or_default();
-        let parts = [
-            secret.expose_secret(),
-            "businesses.record_contacts",
-            &id,
-            kind,
-            value,
-        ];
-        let mut hash = Sha256::new();
-        for part in parts {
-            hash.update((part.len() as u64).to_be_bytes());
-            hash.update(part.as_bytes());
-        }
-        hash.finalize().iter().map(|b| format!("{b:02x}")).collect()
-    })
-}
-
-/// BIZ-026, D-178: "That number is old": saves the sign-up as waiting on its record, keyed to the
-/// record contacts it said were old. Only a sign-up whose code is not yet done waits.
-///
-/// # Errors
-/// [`BusinessesError::Refused`] for no such waiting sign-up; [`BusinessesError::Database`].
-pub async fn number_is_old(
-    conn: &mut PgConnection,
-    secret: &SecretString,
-    (business, seen): (Uuid, RecordSeen<'_>),
-    now: Timestamp,
-) -> Result<(), BusinessesError> {
-    let [phone, email, address] = contact_keys(secret, business, seen);
-    let q = sqlx::query!(
-        "UPDATE businesses.signup SET waiting_on_record_since = $2, old_text_key = $3, \
-         old_mail_key = $4, old_letter_key = $5 WHERE business_id = $1 AND NOT code_done",
-        business,
-        jiff_sqlx::ToSqlx::to_sqlx(now) as _,
-        phone,
-        email,
-        address
-    );
-    let done = db(q.execute(conn).await)?;
-    if done.rows_affected() == 1 {
-        Ok(())
-    } else {
-        Err(BusinessesError::Refused)
-    }
-}
-
-/// BIZ-026, D-1712: the first chain step whose record contact is present and differs from the one
-/// the business said was old, or `None` when no present contact changed.
-fn first_changed(seen: RecordSeen<'_>, old: &[String; 3], new: &[String; 3]) -> Option<Step> {
-    let present = [
-        (Step::Text, seen.contacts.texting_phone.is_some()),
-        (Step::Email, seen.contacts.email.is_some()),
-        (Step::Letter, seen.address.is_some()),
-    ];
-    present
-        .into_iter()
-        .zip(old.iter().zip(new))
-        .find(|((_, there), (o, n))| *there && o != n)
-        .map(|((step, _), _)| step)
-}
-
-/// BIZ-026, D-178, D-254, D-1712: run for a waiting sign-up when a daily list is read. When a
-/// present record contact differs from the one it said was old, the wait ends and the identity
-/// chain restarts at the first changed contact (an email-only change resumes at the email step,
-/// an address-only change at the letter), so the next `send_code` goes to the new record contact,
-/// never to the old one or a typed one; the caller then sends [`RECORD_UPDATED_TEMPLATE`].
-/// Returns whether it resumed.
-///
-/// # Errors
-/// [`BusinessesError::Database`].
-pub async fn resume_on_new_record(
-    conn: &mut PgConnection,
-    secret: &SecretString,
-    (business, seen): (Uuid, RecordSeen<'_>),
-) -> Result<bool, BusinessesError> {
-    let q = sqlx::query!(
-        "SELECT old_text_key AS \"p!\", old_mail_key AS \"e!\", old_letter_key AS \"a!\" \
-         FROM businesses.signup WHERE business_id = $1 AND waiting_on_record_since IS NOT NULL",
-        business
-    );
-    let Some(row) = db(q.fetch_optional(&mut *conn).await)? else {
-        return Ok(false);
-    };
-    let old = [row.p, row.e, row.a];
-    let Some(step) = first_changed(seen, &old, &contact_keys(secret, business, seen)) else {
-        return Ok(false);
-    };
-    let before = match step {
-        Step::Text => None,
-        Step::Email => Some(Step::Text.code()),
-        Step::Letter => Some(Step::Email.code()),
-    };
-    let q = sqlx::query!(
-        "UPDATE businesses.signup SET waiting_on_record_since = NULL, old_text_key = NULL, \
-         old_mail_key = NULL, old_letter_key = NULL, identity_step = $3 \
-         WHERE business_id = $1 AND old_text_key = $2",
-        business,
-        old[0],
-        before
-    );
-    Ok(db(q.execute(conn).await)?.rows_affected() == 1)
-}
-
-/// BIZ-026: whether the sign-up is waiting on its record.
-///
-/// # Errors
-/// [`BusinessesError::Database`].
-pub async fn waiting_on_record(
-    conn: &mut PgConnection,
-    business: Uuid,
-) -> Result<bool, BusinessesError> {
-    let q = sqlx::query_scalar!(
-        "SELECT waiting_on_record_since IS NOT NULL AS \"w!\" FROM businesses.signup \
-         WHERE business_id = $1",
-        business
-    );
-    Ok(db(q.fetch_optional(conn).await)?.unwrap_or(false))
-}
+mod records;
+pub(crate) use records::record_wait;
+pub use records::{
+    ContactKind, MaskedContact, RecordSeen, fix_record_lines, number_is_old, resume_on_new_record,
+    waiting_on_record,
+};
+use records::{contact_keys, first_changed};
 
 /// The setting for [`SignupSettings::review_target_days`] (BIZ-027).
-pub const REVIEW_TARGET_KEY: &str = "ASKHAVA_BIZ_REVIEW_TARGET_DAYS";
+pub const REVIEW_TARGET_KEY: &str = "LAFTLY_BIZ_REVIEW_TARGET_DAYS";
 /// The setting for [`SignupSettings::list_delay_days`] (BIZ-026).
-pub const LIST_DELAY_KEY: &str = "ASKHAVA_BIZ_LIST_DELAY_DAYS";
+pub const LIST_DELAY_KEY: &str = "LAFTLY_BIZ_LIST_DELAY_DAYS";
 
-/// The sign-up screens' settings (BIZ-026, BIZ-027, D-223).
+/// The sign-up screens' settings (BIZ-026, BIZ-027).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SignupSettings {
-    /// Calendar days for Casey's needs-review decision, a target that blocks nothing (default 4).
+    /// Calendar days for the owner's needs-review decision, a target that blocks nothing (default 4).
     pub review_target_days: u32,
     /// The typical days until the daily list shows a record change (default 3).
     pub list_delay_days: u32,
@@ -736,7 +466,7 @@ impl SignupSettings {
     }
 }
 
-/// BIZ-027, D-204, D-223: the decision target of a sign-up in needs review since `since`, in
+/// BIZ-027: the decision target of a sign-up in needs review since `since`, in
 /// calendar days; it blocks nothing.
 #[must_use]
 pub fn review_target(since: Timestamp, days: u32) -> Timestamp {
@@ -753,7 +483,7 @@ pub fn review_target_line(since: Timestamp, days: u32) -> String {
     )
 }
 
-/// The numbers of the plain-words fee box, read from the fee settings (BIZ-030, D-173).
+/// The numbers of the plain-words fee box, read from the fee settings (BIZ-030).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FeeNumbers {
     /// The three introduction fees by job size, in cents (`payments::api::Tier::cents`).
@@ -764,7 +494,7 @@ pub struct FeeNumbers {
     pub emergency_minutes: i64,
 }
 
-/// The Confirm window in words: whole business hours, with any leftover minutes (D-1709).
+/// The Confirm window in words: whole business hours, with any leftover minutes.
 fn business_hours(minutes: u32) -> String {
     let (h, m) = (minutes / 60, minutes % 60);
     match (h, m) {
@@ -774,20 +504,11 @@ fn business_hours(minutes: u32) -> String {
     }
 }
 
-/// Whole dollars, or dollars and cents.
-fn dollars(cents: u64) -> String {
-    if cents.is_multiple_of(100) {
-        format!("${}", cents / 100)
-    } else {
-        format!("${}.{:02}", cents / 100, cents % 100)
-    }
-}
-
-/// BIZ-030, D-173, D-205, D-248, D-349, D-357, D-380, D-406, D-1494: the plain-words summary of
+/// BIZ-030: the plain-words summary of
 /// fees, refunds and card use, every number from `n`, in the spec's order.
 #[must_use]
 pub fn fee_summary(n: &FeeNumbers) -> Vec<String> {
-    let [s, m, l] = n.tier_cents.map(dollars);
+    let [s, m, l] = n.tier_cents.map(|c| dollars(c, Cents::IfAny));
     vec![
         format!("Free to join. Pay only when you confirm a pick: {s} / {m} / {l} by job size. Refund if you can't reach them."),
         format!("Picks must be confirmed within {} (8 a.m. to 8 p.m., every day), or within {} minutes for an emergency job. If you check email only once or twice a day, add a backup address for someone who checks more often.", business_hours(n.confirm_minutes), n.emergency_minutes),
@@ -804,7 +525,7 @@ pub fn fee_summary(n: &FeeNumbers) -> Vec<String> {
     ]
 }
 
-/// BIZ-031, CARD-019, D-187: the done screen's <n> for `category`: the active businesses with a
+/// BIZ-031, CARD-019: the done screen's <n> for `category`: the active businesses with a
 /// job type in it (the businesses a card in that trade goes to), or with `waitlist` the waitlisted
 /// businesses that chose it at sign-up, always counting `business` itself.
 ///
@@ -830,9 +551,9 @@ pub async fn trade_count(
     u32::try_from(n).map_err(|_| BusinessesError::Database)
 }
 
-/// BIZ-031, CON-019, D-187, D-312: claims the one launch notice email ("requests in your trade
-/// start", or the waitlist's "it opens"), an account notice; `true` only the first time, so the
-/// caller sends it once.
+/// Not connected yet: nothing sends that email (see `docs/status.md`). Claims the one launch notice
+/// email (BIZ-031, CON-019) ("requests in your trade start", or the waitlist's "it opens"), an
+/// account notice; `true` only the first time, so the caller sends it once.
 ///
 /// # Errors
 /// [`BusinessesError::Database`].
@@ -850,8 +571,67 @@ pub async fn claim_launch_notice(
     Ok(db(q.execute(conn).await)?.rows_affected() == 1)
 }
 
-/// BIZ-001, BIZ-019, BIZ-021, BIZ-053: records the sign-up, then creates the Stripe customer with
-/// no card (FEE-036), after the transaction commits (R11).
+/// BIZ-019, BIZ-021, BIZ-053: checks the form; `true` when every choice is coming later, so the
+/// business joins the waitlist.
+///
+/// # Errors
+/// [`SignupError::NoEmail`], [`SignupError::BadCategories`] or [`SignupError::BadSourceCode`].
+pub fn waitlisted(map: &ClassMap, form: &SignUpForm) -> Result<bool, SignupError> {
+    check(form, |codes| category_list(map, codes))
+}
+
+/// BIZ-021, LIC-002: preflight the served form against the same switches as the page.
+///
+/// # Errors
+/// The form refusals from [`waitlisted`] or a database error.
+pub async fn check_stored_signup(
+    pool: &PgPool,
+    map: &ClassMap,
+    form: &SignUpForm,
+) -> Result<bool, SignupError> {
+    let mut conn = db(pool.acquire().await)?;
+    let enabled = crate::capability::stored_enabled(&mut conn).await?;
+    check(form, |codes| stored_category_list(map, &enabled, codes))
+}
+
+/// Writes the business, its sign-up row, its trades and the `businesses.signed_up` audit row on
+/// `tx`, the caller's transaction, committing nothing; the caller stores the rest and runs
+/// [`with_customer`] after its commit (BIZ-001, BIZ-019, BIZ-021, BIZ-053).
+///
+/// # Errors
+/// The [`waitlisted`] refusals (nothing written), or [`SignupError::Businesses`].
+pub async fn record_sign_up(
+    tx: &mut PgConnection,
+    map: &ClassMap,
+    form: &SignUpForm,
+    now: Timestamp,
+) -> Result<RecordedSignUp, SignupError> {
+    let waitlist = waitlisted(map, form)?;
+    store_signup(tx, waitlist, form, now).await
+}
+
+/// BIZ-021, LIC-002: revalidate under shared locks on the chosen switches in the same
+/// transaction as the sign-up. A missing or disabled choice refuses the whole form.
+///
+/// # Errors
+/// The form refusals from [`waitlisted`] or a database error.
+pub async fn record_stored_signup(
+    tx: &mut PgConnection,
+    map: &ClassMap,
+    form: &SignUpForm,
+    now: Timestamp,
+) -> Result<RecordedSignUp, SignupError> {
+    let enabled = laftly_catalog::api::lock_enabled_categories(tx, &form.categories)
+        .await
+        .map_err(|_| BusinessesError::Database)?
+        .into_iter()
+        .collect();
+    let waitlist = check(form, |codes| stored_category_list(map, &enabled, codes))?;
+    store_signup(tx, waitlist, form, now).await
+}
+
+/// Records the sign-up, then, after the transaction commits, creates the Stripe customer with no
+/// card (BIZ-001, BIZ-019, BIZ-021, BIZ-053, FEE-036).
 ///
 /// # Errors
 /// The [`waitlisted`] refusals, or [`SignupError::Businesses`].
@@ -870,8 +650,9 @@ pub async fn sign_up(
     Ok(with_customer(pool, (stripe, id_secret), recorded).await)
 }
 
-/// BIZ-001, FEE-036, R11: the Stripe customer with no card for a committed sign-up; when the call
-/// fails, `customer_ready` is false and the caller retries `ensure_customer`.
+/// Makes the Stripe customer, with no card, for a committed sign-up. When the call fails,
+/// `customer_ready` is false: the caller logs it and the Confirm press tries again (BIZ-001,
+/// FEE-036).
 pub async fn with_customer(
     pool: &PgPool,
     (stripe, id_secret): (&impl PaymentsAdapter, &SecretString),
@@ -884,4 +665,69 @@ pub async fn with_customer(
         waitlist: recorded.waitlist,
         customer_ready: customer.is_ok(),
     }
+}
+
+/// BIZ-026: the wait that a record lookup may resume. Not logged or queued.
+pub(crate) struct RecordWait {
+    pub(crate) business: Uuid,
+    since: jiff_sqlx::Timestamp,
+    keys: [String; 3],
+}
+
+/// BIZ-026: the restart decision and the write must concern the same
+/// wait. Repeating "That number is old" can update only the email or address,
+/// even within one clock tick. Losing this comparison must not send a code.
+pub(crate) async fn resume_wait(
+    conn: &mut PgConnection,
+    secret: &SecretString,
+    wait: &RecordWait,
+    seen: RecordSeen<'_>,
+) -> Result<bool, BusinessesError> {
+    let new = contact_keys(secret, wait.business, seen);
+    let Some(step) = first_changed(seen, &wait.keys, &new) else {
+        return Ok(false);
+    };
+    let before = match step {
+        Step::Text => None,
+        Step::Email => Some(Step::Text.code()),
+        Step::Letter => Some(Step::Email.code()),
+    };
+    let q = sqlx::query!(
+        "UPDATE businesses.signup SET waiting_on_record_since = NULL, old_text_key = NULL, \
+         old_mail_key = NULL, old_letter_key = NULL, identity_step = $3 \
+         WHERE business_id = $1 AND old_text_key = $2 AND old_mail_key = $4 \
+         AND old_letter_key = $5 AND waiting_on_record_since = $6 AND NOT code_done",
+        wait.business,
+        wait.keys[0],
+        before,
+        wait.keys[1],
+        wait.keys[2],
+        wait.since as _
+    );
+    Ok(db(q.execute(conn).await)?.rows_affected() == 1)
+}
+
+/// BIZ-026: puts back the wait [`resume_wait`] ended, because Verify did not send
+/// the code, so the retry or the next list resumes it again. Only while the sign-up is still as
+/// that resume left it (the step `tried`, the episode `attempt`): a press of the person's own
+/// since then wins. Returns whether it waits again.
+pub(crate) async fn wait_again(
+    conn: &mut PgConnection,
+    wait: &RecordWait,
+    (tried, attempt): (Option<Step>, i32),
+) -> Result<bool, BusinessesError> {
+    let q = sqlx::query!(
+        "UPDATE businesses.signup SET waiting_on_record_since = $2, old_text_key = $3, \
+         old_mail_key = $4, old_letter_key = $5 WHERE business_id = $1 \
+         AND waiting_on_record_since IS NULL AND NOT code_done \
+         AND identity_step IS NOT DISTINCT FROM $6 AND identity_attempt = $7",
+        wait.business,
+        wait.since as _,
+        wait.keys[0],
+        wait.keys[1],
+        wait.keys[2],
+        tried.map(Step::code),
+        attempt
+    );
+    Ok(db(q.execute(conn).await)?.rows_affected() == 1)
 }

@@ -11,38 +11,38 @@
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, pause_self, request_welcome,
     save_business_name, set_job_types, set_towns, welcome_sent,
 };
-use askhava_catalog::api::{category, load_embedded};
-use askhava_core::api::{Claimed, Guarded};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
+use laftly_catalog::api::{category, load_embedded};
+use laftly_core::api::{Claimed, Guarded};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
     AUTO_SEND_AFTER, CardStep, CardTimer, CardsOutKeys, CardsSent, EMERGENCY_RELEASED_KIND,
     HOLD_RECHECK, IntakeError, JobStart, Opened, Preview, Shown, TextIn, ZIP_AGAIN_TEMPLATE,
     ZIP_QUESTION_TEMPLATE, ZipStep, answer_card, answer_zip, ask_zip, begin_job, card_timer_step,
     receive_text, run_emergency_released, safe_hold, send_approved, send_emergency, show_card,
     zip_body,
 };
-use askhava_integration::set_app_role;
-use askhava_jobs::api::{JobStatus, current, job_facts, move_to};
-use askhava_licensing::api::import_city_list;
-use askhava_messaging::api::{Language, held_until};
-use askhava_ops::api::{Actor, Switch, set_switch};
-use askhava_privacy::api::{
+use laftly_integration::{executed, one_connection, set_app_role};
+use laftly_jobs::api::{JobStatus, current, job_facts, move_to};
+use laftly_licensing::api::import_city_list;
+use laftly_messaging::api::{Language, held_until};
+use laftly_ops::api::{Actor, Switch, set_switch};
+use laftly_privacy::api::{
     CommonWords, Known, NameMemory, NewContact, Vault, scrub, store_contact,
 };
 use std::sync::Arc;
 
-use askhava_quotes::api::{
-    CardFacts, CardParts, DEFAULT_MIN_WORDS, JobCard, Place, build_card, card_digest, keep_card,
-    keep_description, sent_card,
-};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use jiff::civil::date;
+use laftly_quotes::api::{
+    CardFacts, CardParts, DEFAULT_MIN_WORDS, JobCard, Place, build_card, card_digest, keep_card,
+    keep_description, sent_card,
+};
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::types::Uuid;
@@ -69,7 +69,7 @@ fn later(s: &str, minutes: i64) -> Timestamp {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x51), &key(0x61), &url).expect("vault")
 }
 
@@ -84,7 +84,7 @@ fn keys() -> CardsOutKeys {
 /// Keys whose vault cannot open her number, so the TXT-032 step fails after the cards committed.
 fn broken_keys() -> CardsOutKeys {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     let other = Vault::new(&key(0x52), &key(0x62), &url).expect("vault");
     CardsOutKeys::new(secret(), other)
 }
@@ -201,7 +201,7 @@ async fn show(db: &mut PgConnection, r: Request, card: &JobCard, at: Timestamp) 
         conversation: r.conversation,
         job: r.job,
         card,
-        link: "https://askhava.com/q/fake-token",
+        link: "https://laftly.com/q/fake-token",
         wait: AUTO_SEND_AFTER,
         at,
     };
@@ -305,7 +305,7 @@ async fn setup(pool: &PgPool) -> PgConnection {
     import_city_list(&mut db, date(2026, 11, 1), CITY)
         .await
         .expect("city list");
-    set_app_role(&mut db).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut db).await.expect("SET ROLE laftly_app");
     db
 }
 
@@ -365,7 +365,7 @@ async fn assert_facts(db: &mut PgConnection, job: Uuid) {
 /// TD-CARD-14 (CARD-025, INT-041, CARD-019, TXT-032, D-2330, D-3189): SEND and the end of the
 /// wait each record one card and one notice per selected business, send the card she was shown
 /// (marked sent), write the first facts row and queue one cards-out text; a rerun adds nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_14_send_and_the_end_of_the_wait_send_once(pool: PgPool) {
     let mut db = setup(&pool).await;
     let both = [
@@ -418,7 +418,7 @@ async fn td_card_14_send_and_the_end_of_the_wait_send_once(pool: PgPool) {
 
 /// TD-CARD-14 (CARD-007, D-3189): a stored card she did not approve is refused and sends nothing;
 /// a digest with no stored card sends nothing and fails, so the task retries.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_14_a_changed_card_is_refused(pool: PgPool) {
     let mut db = setup(&pool).await;
     let keys = keys();
@@ -462,7 +462,7 @@ async fn td_card_14_a_changed_card_is_refused(pool: PgPool) {
 /// card at once with no approval, through `queue_emergency_card` (`emergency: true`), and never the
 /// regular job's card waiting in its approval window; with no stored emergency card it sends
 /// nothing and fails.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_14_an_emergency_release_sends_at_once(pool: PgPool) {
     let mut db = setup(&pool).await;
     business(&mut db, 1, Shape::default()).await;
@@ -503,7 +503,7 @@ async fn td_card_14_an_emergency_release_sends_at_once(pool: PgPool) {
 /// TD-CARD-14 (INT-029, TXT-032, D-3182): when the emergency send fails after its cards committed
 /// (here the vault cannot open her number), the retry records nothing new and sends the one
 /// TXT-032 text the failed run left unsent; a further rerun adds no second text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_14_an_emergency_retry_still_sends_the_text(pool: PgPool) {
     let mut db = setup(&pool).await;
     business(&mut db, 1, Shape::default()).await;
@@ -527,7 +527,7 @@ async fn td_card_14_an_emergency_retry_still_sends_the_text(pool: PgPool) {
 /// TD-CARD-14 (INT-005, D-3182): while a 911 text waits for SAFE neither path sends a card, a
 /// notice or a text, and the handler queues the event again `HOLD_RECHECK` later; after SAFE the
 /// approved card goes and the job moves to Open (JOB-008).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_14_a_safe_hold_sends_nothing(pool: PgPool) {
     let mut db = setup(&pool).await;
     business(&mut db, 1, Shape::default()).await;
@@ -586,7 +586,7 @@ async fn td_card_14_a_safe_hold_sends_nothing(pool: PgPool) {
 
 /// TD-CARD-14 (JOB-008, JOB-018, D-3182): a job cancelled after its card was approved gets no
 /// card, notice or text on either path; the task is done.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_14_a_cancelled_job_gets_no_cards(pool: PgPool) {
     let mut db = setup(&pool).await;
     business(&mut db, 1, Shape::default()).await;
@@ -618,7 +618,7 @@ async fn td_card_14_a_cancelled_job_gets_no_cards(pool: PgPool) {
 /// a self-paused business, one with no welcome (`may_get_cards` false), one whose largest job is
 /// below the band floor and one that said no to recurring work get no card; one with no
 /// capability row does.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_14_skipped_businesses_get_no_card(pool: PgPool) {
     let mut db = setup(&pool).await;
     let gets = business(&mut db, 1, Shape::default()).await;
@@ -684,7 +684,7 @@ async fn td_card_14_skipped_businesses_get_no_card(pool: PgPool) {
 
 /// TD-CARD-14 (CARD-016, OPS-003): with the owner's "all" switch, then the trade's switch, on,
 /// nobody gets the card.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_14_an_owner_pause_sends_nothing(pool: PgPool) {
     let mut db = setup(&pool).await;
     business(&mut db, 1, Shape::default()).await;
@@ -722,7 +722,7 @@ async fn td_card_14_an_owner_pause_sends_nothing(pool: PgPool) {
 /// TD-CARD-14 (QH-005, D-042, TXT-032, D-241): a card approved at 21:00 Arizona is recorded and its
 /// notice queued (held whole to 8 a.m. by `messaging`, TD-CARD-15, whose 24 hours start at the
 /// send); the one TXT-032 text says it goes out at 8 a.m.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_14_night_cards_wait_for_8_am(pool: PgPool) {
     let mut db = setup(&pool).await;
     business(&mut db, 1, Shape::default()).await;
@@ -750,7 +750,7 @@ async fn td_card_14_night_cards_wait_for_8_am(pool: PgPool) {
 /// TD-INT-38 (INT-049, TXT-039, PRIV-016): a Spanish request gets the Spanish ZIP question and
 /// re-ask; the ZIP she sends is stored on the property and is in no answer, audit value, outbox
 /// text or task payload.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_38_spanish_zip_texts_and_the_zip_goes_nowhere_else(pool: PgPool) {
     let mut db = setup(&pool).await;
     let spanish = Settings {
@@ -814,7 +814,7 @@ async fn td_int_38_spanish_zip_texts_and_the_zip_goes_nowhere_else(pool: PgPool)
 /// card send is under way holds the cards. Her gas text is screened on a held transaction, so its
 /// hold is stored but not committed when the send's gate reads none; once it commits the send
 /// answers `Held` and no card, notice or text goes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_14_a_hold_landing_during_the_send_holds_the_cards(pool: PgPool) {
     let mut db = setup(&pool).await;
     business(&mut db, 1, Shape::default()).await;
@@ -823,7 +823,7 @@ async fn td_card_14_a_hold_landing_during_the_send_holds_the_cards(pool: PgPool)
     let mut texting = pool.begin().await.expect("her text");
     set_app_role(&mut texting)
         .await
-        .expect("SET ROLE askhava_app");
+        .expect("SET ROLE laftly_app");
     let gas = text(r.her, "I smell gas by the furnace", later(DAY, 1));
     receive_text(&mut texting, &secret(), &gas, Settings::default())
         .await
@@ -831,7 +831,7 @@ async fn td_card_14_a_hold_landing_during_the_send_holds_the_cards(pool: PgPool)
     let p = pool.clone();
     let sending = tokio::spawn(async move {
         let mut c = p.acquire().await.expect("conn").detach();
-        set_app_role(&mut c).await.expect("SET ROLE askhava_app");
+        set_app_role(&mut c).await.expect("SET ROLE laftly_app");
         send_emergency(&mut c, &keys(), r.conversation, later(DAY, 1)).await
     });
     let _ = lock_waiters(&pool, 1).await;
@@ -865,3 +865,158 @@ async fn lock_waiters(pool: &PgPool, n: i64) -> bool {
     }
     false
 }
+
+/// L-1622, CARD-023: an early first attempt rolls back every effect. The
+/// successful retry starts the window, and a later recipient keeps that stamp.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn dispatch_requires_a_sent_card_and_preserves_the_first_stamp(pool: PgPool) {
+    let mut db = setup(&pool).await;
+    business(&mut db, 1, Shape::default()).await;
+    let r = request(&mut db, "+19285550194", later(DAY, -5)).await;
+    let card = store(&mut db, r, r.job, false).await;
+    show(&mut db, r, &card, ts(DAY)).await;
+    send_word(&mut db, r, later(DAY, 1)).await;
+    let digest = card_digest(card.text());
+    let ids = (r.conversation, r.job, digest.as_str());
+    let before = current(&mut db, r.job).await.expect("job");
+    let early = send_approved(&mut db, &keys(), ids, later(DAY, -1)).await;
+    assert_eq!(early, Err(IntakeError::NoStoredCard));
+    assert_eq!(current(&mut db, r.job).await.expect("job"), before);
+    assert!(sent_card(&mut db, r.job).await.expect("read").is_none());
+    assert_eq!(counts(&mut db, r.job).await, (0, 0));
+    assert!(cards_out_texts(&mut db, r.her).await.is_empty());
+
+    let first = later(DAY, 2);
+    let sent = send_approved(&mut db, &keys(), ids, first).await;
+    assert!(matches!(sent, Ok(CardsSent::Sent { .. })));
+    assert_eq!(counts(&mut db, r.job).await, (1, 1));
+    let late = business(&mut db, 2, Shape::default()).await;
+    let replay = send_approved(&mut db, &keys(), ids, later(DAY, 3)).await;
+    let Ok(CardsSent::Sent { recipients, .. }) = replay else {
+        panic!("replay");
+    };
+    assert_eq!(recipients.len(), 1);
+    assert_eq!(recipients[0].business, late);
+    assert_eq!(counts(&mut db, r.job).await, (2, 2));
+    let stamp: jiff_sqlx::Timestamp = sqlx::query_scalar(
+        "SELECT sent_at FROM quotes.shown_card WHERE job_id = $1 AND sent_at IS NOT NULL",
+    )
+    .bind(r.job)
+    .fetch_one(&mut db)
+    .await
+    .expect("first stamp");
+    assert_eq!(stamp.to_jiff(), first);
+}
+
+/// CARD-007, L-1622: a stamp on a different version cannot authorize a stale event.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_different_sent_card_is_not_a_replay(pool: PgPool) {
+    let mut db = setup(&pool).await;
+    business(&mut db, 1, Shape::default()).await;
+    let r = request(&mut db, "+19285550195", ts(DAY)).await;
+    let card = store(&mut db, r, r.job, false).await;
+    show(&mut db, r, &card, ts(DAY)).await;
+    send_word(&mut db, r, later(DAY, 1)).await;
+    let other = build_card(&parts("Whole house cleaning every week, four bedrooms"), 5);
+    let facts = CardFacts {
+        category: CLEANING.to_owned(),
+        candidates: vec![REGULAR.to_owned()],
+        emergency: false,
+    };
+    let digest = card_digest(other.text());
+    let ids = (r.conversation, r.job);
+    keep_card(&mut db, ids, &digest, &other, &facts, ts(DAY))
+        .await
+        .expect("other card");
+    let marked = laftly_quotes::api::mark_card_sent(&mut db, r.job, &digest, later(DAY, 2));
+    assert_eq!(marked.await, Ok(true));
+    let approved = card_digest(card.text());
+    let stale = (r.conversation, r.job, approved.as_str());
+    let result = send_approved(&mut db, &keys(), stale, later(DAY, 3)).await;
+    assert_eq!(result, Ok(CardsSent::Refused));
+    assert_eq!(counts(&mut db, r.job).await, (0, 0));
+    assert!(cards_out_texts(&mut db, r.her).await.is_empty());
+}
+
+/// TD-CARD-14 (CARD-012, BIZ-006; L-1623): of three businesses sent a Spanish request's card at once,
+/// only the one that ticked "We speak Spanish" is told she prefers it.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_card_14_only_a_spanish_speaking_business_is_told(pool: PgPool) {
+    let mut db = setup(&pool).await;
+    let mut all = Vec::new();
+    for n in 1..=3 {
+        all.push(business(&mut db, n, Shape::default()).await);
+    }
+    sqlx::query("UPDATE businesses.business SET speaks_spanish = (id = $1)")
+        .bind(all[1])
+        .execute(&mut db)
+        .await
+        .expect("tick");
+    let r = request(&mut db, "+19285550157", ts(DAY)).await;
+    sqlx::query("UPDATE intake.conversation SET language = 'es' WHERE id = $1")
+        .bind(r.conversation)
+        .execute(&mut db)
+        .await
+        .expect("language");
+    store(&mut db, r, r.job, true).await;
+    send_emergency(&mut db, &keys(), r.conversation, ts(DAY))
+        .await
+        .expect("sent");
+    // The request stays Spanish for matching, but the switch is off for her count text.
+    let texts = cards_out_texts(&mut db, r.her).await;
+    assert_eq!(texts.len(), 1);
+    assert!(
+        texts[0].contains("is out to 3 House cleaning businesses."),
+        "{texts:?}"
+    );
+    let told: Vec<(bool, bool)> = notices(&mut db, r.job)
+        .await
+        .iter()
+        .map(|n| {
+            let whole = n.to_string();
+            let speaks = whole.contains(&all[1].to_string());
+            (speaks, whole.contains("prefers Spanish"))
+        })
+        .collect();
+    assert_eq!(told.len(), 3, "{told:?}");
+    assert!(told.iter().all(|(speaks, line)| speaks == line), "{told:?}");
+    assert!(told.contains(&(true, true)), "{told:?}");
+}
+
+/// CARD-012, INT-014 (L-1623, L-1791, D-7666): a card's notices read the new businesses in one
+/// statement, however many they are, and the send reads the request's stored job types once.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_send_reads_its_businesses_and_its_job_types_once(pool: PgPool) {
+    let mut db = setup(&pool).await;
+    for n in 1..=4 {
+        business(&mut db, n, Shape::default()).await;
+    }
+    let r = request(&mut db, "+19285550158", ts(DAY)).await;
+    sqlx::query(
+        "INSERT INTO intake.intake_answer (conversation_id, question_id, choice, answered_at) \
+         VALUES ($1, 'job_type.' || $2, $3, now())",
+    )
+    .bind(r.conversation)
+    .bind(CLEANING)
+    .bind("regular_cleaning")
+    .execute(&mut db)
+    .await
+    .expect("job type");
+    store(&mut db, r, r.job, true).await;
+    let one = one_connection(&pool).await;
+    let mut sending = one.acquire().await.expect("conn");
+    set_app_role(&mut sending).await.expect("app role");
+    send_emergency(&mut sending, &keys(), r.conversation, ts(DAY))
+        .await
+        .expect("sent");
+    drop(sending);
+    assert_eq!(counts(&mut db, r.job).await, (4, 4));
+    let businesses = "%FROM businesses.business WHERE id = ANY($1)%";
+    // Matching reads each of the four alone (`quotes::card_pool`); the notices read them together.
+    assert_eq!(executed(&one, businesses).await, 4 + 1, "the businesses");
+    let job_types = r"%starts\_with(a.question\_id, $2)%AND NOT EXISTS%";
+    assert_eq!(executed(&one, job_types).await, 1, "the job types");
+}
+
+#[path = "cards_out/callback.rs"]
+mod callback;

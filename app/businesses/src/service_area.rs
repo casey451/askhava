@@ -1,20 +1,16 @@
-//! Each business's service area: its base ZIP and how far it will travel for a job (BIZ-058,
-//! BIZ-049, INT-048; D-1515, D-1518, D-3116).
+//! Stores how far each business travels: its base ZIP code and a number of miles.
 //!
-//! [`ServiceArea::parse`] reads the two sign-up fields once at the edge: any well-formed 5-digit
-//! base ZIP and a whole number of miles from 1 to [`MAX_RADIUS_MILES`]. [`save_service_area`]
-//! writes or replaces the one `businesses.service_area` row with audit rows naming the fields
-//! only (PRIV-028). [`service_area`] reads it back with the base ZIP's centroid from the catalog's
-//! reviewed table, or no location for a ZIP the table lacks (an out-of-state base): its radius is
-//! then unused and its towns served alone decide its cards (BIZ-058). Matching by radius and the
-//! portal edit are T249's. [`businesses_in_towns`] lists the businesses serving any of a job's
-//! towns, the card pool's first read (T251, CARD-001, BIZ-010). [`service_areas`] reads every
-//! stored area in one statement, the card pool's radius reach (T601, D-4196).
+//! [`ServiceArea::parse`] checks both once. [`service_area`] adds the ZIP's location from the
+//! catalog; a ZIP the catalog lacks has none, so only the towns the business ticked decide its
+//! cards.
+//! `quotes` matches with [`businesses_in_towns`] and [`service_areas`]. The audit row names the
+//! fields only.
+//! Requirements: BIZ-010, BIZ-049, BIZ-058, CARD-001, INT-048, PRIV-028.
 
-use askhava_catalog::api::{Centroid, is_zip, zip_location};
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_catalog::api::{Centroid, is_zip, zip_location};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
@@ -117,6 +113,53 @@ pub async fn save_service_area(
     )
     .execute(&mut *tx)
     .await)?;
+    audit_area(&mut tx, business, actor).await?;
+    db(tx.commit().await)
+}
+
+/// BIZ-016, BIZ-058: take only the first sign-up area. Recheck the step under the business
+/// lock. Only a committed insert returns true and allows the first email code to be sent.
+///
+/// # Errors
+/// `MovedOn` outside the area step, `UnknownBusiness`, `Database` or `Audit`.
+pub async fn save_signup_area(
+    conn: &mut PgConnection,
+    business: Uuid,
+    area: &ServiceArea,
+    now: Timestamp,
+) -> Result<bool, BusinessesError> {
+    let mut tx = db(conn.begin().await)?;
+    models::lock_business(&mut tx, business).await?;
+    let account = models::read(&mut tx, business).await?;
+    let progress = crate::signup_view::signup_progress(&mut tx, business).await?;
+    if !account.status.takes_identity_code() || !progress.code_done() || progress.email_verified() {
+        return Err(BusinessesError::MovedOn);
+    }
+    let inserted = db(sqlx::query!(
+        "INSERT INTO businesses.service_area (business_id, base_zip, radius_miles, changed_at)
+         VALUES ($1, $2, $3, $4) ON CONFLICT (business_id) DO NOTHING",
+        business,
+        area.base_zip,
+        i16::from(area.radius_miles),
+        now.to_sqlx() as _
+    )
+    .execute(&mut *tx)
+    .await)?
+    .rows_affected()
+        == 1;
+    if inserted {
+        audit_area(&mut tx, business, Actor::Business(business)).await?;
+    }
+    db(tx.commit().await)?;
+    Ok(inserted)
+}
+
+/// PRIV-028: both area writers name the same fields without recording their values.
+async fn audit_area(
+    conn: &mut PgConnection,
+    business: Uuid,
+    actor: Actor,
+) -> Result<(), BusinessesError> {
     for field in ["base_zip", "service_radius"] {
         let entry = AuditEntry {
             actor,
@@ -125,11 +168,11 @@ pub async fn save_service_area(
             subject_id: business,
             change: Change::Field(field),
         };
-        audit(&mut tx, &entry)
+        audit(conn, &entry)
             .await
             .map_err(|_| BusinessesError::Audit)?;
     }
-    db(tx.commit().await)
+    Ok(())
 }
 
 /// BIZ-058: `business`'s base ZIP and radius with the base's centroid, or none before sign-up
@@ -151,7 +194,7 @@ pub async fn service_area(
         .transpose()
 }
 
-/// CARD-024, BIZ-058, D-3360, D-4196 (T601): every stored service area, each with its base's
+/// CARD-024, BIZ-058: every stored service area, each with its base's
 /// centroid as [`service_area`] reads it, paired with its business's ID and sorted by it, whatever
 /// the business's status or towns, in one statement; the card pool's radius reach.
 ///
@@ -185,7 +228,7 @@ fn stored(base_zip: String, radius: i16) -> Result<StoredServiceArea, Businesses
 }
 
 /// CARD-001, BIZ-010: the businesses serving any of `towns` (town codes), each once, sorted by
-/// ID; whatever their status, which the card pool checks next (T251).
+/// ID; whatever their status, which the card pool checks next.
 ///
 /// # Errors
 /// `Database`.

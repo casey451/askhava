@@ -6,7 +6,7 @@
 
 | Class | Examples | Where | Retention (requirement) | Protection |
 |---|---|---|---|---|
-| D1 Homeowner contact | Name, phone, email, address, on-site contact | Contact vault only (PRIV-001) | 180 days after job close unless held; phone with consent records 5 years (PRIV-007, CON-022) | Field encryption, audited reads, listed readers (PRIV-002 to PRIV-004) |
+| D1 Homeowner contact | Name, phone, email, address, on-site contact | Contact vault only (PRIV-001) | 180 days after job close unless held; phone with consent records 5 years (PRIV-007, CON-022); an otherwise unused web chat number, 48 hours from entry or latest verification, then daily cleanup (PRIV-032) | Field encryption, audited reads, listed readers (PRIV-002 to PRIV-004) |
 | D2 Homeowner photos | Job photos | Object storage, app-encrypted (PRIV-023) | 30 days after close (PRIV-009) | AES-GCM under the vault key; metadata stripped (PRIV-014) |
 | D3 Message bodies at the SMS provider | Texts sent and received | Twilio | Deleted through the API 31 days after receipt (PRIV-027) | Redaction job (T276 DONE) |
 | D4 Job text (contact removed) | Request description | Job records | 3 years (PRIV-008) | Scrubbed before storage and AI (PRIV-006) |
@@ -19,6 +19,7 @@
 | D11 Backups | Nightly encrypted export | Object storage | 30 days, object lock (OPS-013, PRIV-029) | Encrypted to an offline recipient key (PRIV-024) |
 | D12 Secrets | `VAULT_KEY`, `VAULT_INDEX_KEY`, `ID_SECRET`, photo-link key, export key, vendor keys | Host sealed variables; offline paper escrow | Until rotated | Inventory with owner, storage, escrow and rotation trigger in the runbook (PRIV-024, T117); never in the repo |
 | D13 Source and build state | Code, plan, runner state | GitHub | Indefinite | Public repo; fake data only (`BUILD_BRIEF.md:66`); gitleaks and PII scan |
+| D14 Short-lived technical records | PIN-try, LINK and AI-call counters, code challenges, web chat sessions | Database | 7 days; code challenges 30 days (PRIV-010, D-7658) | Digests, IDs, counts and times only |
 
 ## 2. Systems and environments
 
@@ -45,7 +46,11 @@
 | Anthropic API | AI reading of scrubbed text | D4 only, once switched on (AI-008) | Yes | Yes | **owner** | Zero-retention agreement or recorded terms (AI-008) |
 | Agency license lists | License verification | Public business license data | No | Yes (`license_sources`) | n/a (public data) | n/a |
 | GitHub | Source, CI, runner state, rulesets | D13 | **No** | Yes (s.9 CI) | **owner** | **owner** |
-| Anthropic (build agents) | Writes and reviews code | D13; fake data only | **No** | — | **owner** | **owner** |
+| Anthropic (build agents) | Writes and reviews code. Could read and change the repository, on cloud machines and GitHub Actions | D13; fake data only | **No** | — | **owner** | **owner** |
+| Hermes, a code review tool the owner runs, using ChatGPT and DeepSeek models | Read the code and wrote fixes. Could read the whole repository and push its own branches. The step that lets the build take in those fixes by itself is off (`hermes_intake` in `kit/runner.json`) | D13; fake data only | **No** | — | **owner** | **owner** |
+| OpenAI (ChatGPT and Codex) | Drafted code and tests, and checked reported bugs. Codex could push branches of its own | D13; fake data only | **No** | — | **owner** | **owner** |
+| Freebuff and Cursor (coding tools) | Wrote some fixes, which reached `main` through reviewed pull requests | D13; fake data only | **No** | — | **owner** | **owner** |
+| xAI (Grok) | Legal and market research, a simulation of the business, and reviews of plans and code | D13; fake data only | **No** | — | **owner** | **owner** |
 | Google (hand-run test) | Forms, sheet, mail | Hand-run test data | In s.4b and a sentence, not the table | — | **owner** | **owner** |
 | Domain registrar and DNS | laftly.com | — | **No** | — | **owner** | **owner** |
 

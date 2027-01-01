@@ -31,8 +31,8 @@ const SAFETY_TEXT = (JSON.parse(readFileSync("app/messaging/templates/en.json", 
 const JOB = "The kitchen faucet drips all night and the cabinet under it is damp.";
 
 /**
- * A fresh fake 928-555-01xx number in the E.164 form the vault and Verify use. The chat hands Verify
- * the number as typed, so a dashed one gets no code (D-4162, a known failure of the served chat).
+ * A fresh fake 928-555-01xx number in the E.164 form the vault and Verify use. The chat also takes a
+ * dashed number and turns it into this form (tests/integration/tests/web_chat.rs covers that).
  * It draws only 0101 to 0141, which no other spec fixes: j1_homeowner opts 0146 out with STOP, and an
  * opted-out number keeps the chat asking for a number, so the code label never shows (INT-001, D-4823).
  */
@@ -120,7 +120,7 @@ test("TD-CON-10 TD-WEB-01 CON-025 WEB-006 WEB-014 AI-026: the English consent te
   const form = html.indexOf("<form");
   expect(spanish).toBeGreaterThan(-1);
   expect([english < spanish, spanish < adult, adult < form, ai > -1 && ai < form]).toEqual([true, true, true, true]);
-  await expect(main.locator('[lang="es"]:not(footer *)')).toContainText(/revisión por un hablante nativo/);
+  await expect(main.locator('.chat-consent [lang="es"]')).toContainText("Nadie que tenga el español como lengua materna ha revisado esta traducción todavía.");
   await expect(main.locator('[data-fixed="WEB-014"]')).toContainText(/STOP/);
   await expect(main).toContainText(`You must be 18 or older to use ${BRAND.display_name}.`);
   await expect(main.getByRole("button", { name: /agree|^ok$|acepto/i })).toHaveCount(0);

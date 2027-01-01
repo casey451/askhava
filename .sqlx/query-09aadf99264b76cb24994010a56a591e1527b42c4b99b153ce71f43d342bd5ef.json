@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM ai.call_budget WHERE key IN (SELECT key FROM ai.call_budget WHERE last_used_at < $1::timestamptz - interval '7 days' LIMIT $2) AND last_used_at < $1::timestamptz - interval '7 days'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "09aadf99264b76cb24994010a56a591e1527b42c4b99b153ce71f43d342bd5ef"
+}

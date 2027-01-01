@@ -7,7 +7,7 @@
 -- or email from either list is stored, and nothing here is ever read to find businesses (LIC-010).
 -- `license_check` is one row per business per daily check, the result of matching its license number
 -- on the latest list (`active`, `inactive` or `not_listed`); a card needs the latest to be `active`
--- (CARD-015). All four tables are append-only for `askhava_app`. The tables are new and empty.
+-- (CARD-015). All four tables are append-only for `laftly_app`. The tables are new and empty.
 
 CREATE TABLE licensing.list_import (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -57,6 +57,6 @@ CREATE TABLE licensing.license_check (
 CREATE INDEX license_check_business_idx ON licensing.license_check (business_id, checked_at DESC);
 
 GRANT SELECT, INSERT ON licensing.list_import, licensing.agency_record,
-  licensing.city_license_entry, licensing.license_check TO askhava_app;
+  licensing.city_license_entry, licensing.license_check TO laftly_app;
 REVOKE UPDATE, DELETE, TRUNCATE ON licensing.list_import, licensing.agency_record,
-  licensing.city_license_entry, licensing.license_check FROM askhava_app;
+  licensing.city_license_entry, licensing.license_check FROM laftly_app;

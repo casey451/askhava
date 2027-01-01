@@ -1,0 +1,83 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT class, queued_at, not_before, waiting_for, sent_at, status = 'dropped' AS \"dropped!\" FROM messaging.email_outbox WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "class",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "messaging.email_outbox",
+            "name": "class"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "queued_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "messaging.email_outbox",
+            "name": "queued_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "not_before",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "messaging.email_outbox",
+            "name": "not_before"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "waiting_for",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "messaging.email_outbox",
+            "name": "waiting_for"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "sent_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "messaging.email_outbox",
+            "name": "sent_at"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "dropped!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "ec1f54425883888952d606d95eef0ba6a5f04f415a765302c80a3a7f8492d54a"
+}

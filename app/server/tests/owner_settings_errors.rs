@@ -15,16 +15,6 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
-use askhava_calls::api::Conditions;
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::MIGRATOR;
-use askhava_ops::api::{EXPORT_PAGE_MAX, export_audit};
-use askhava_portals::api::{
-    CookieJar, OWNER_OPT_OUT_ACTION, OWNER_STRIPE_ANSWER_ACTION, OwnerAuth, SecondFactor,
-    SettingsNotice, bootstrap_owner, csrf_token, owner_settings_page_with, owner_sign_in,
-};
-use askhava_privacy::api::{IndexPurpose, Vault};
-use askhava_server::{RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -33,6 +23,16 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::Timestamp;
+use laftly_calls::api::Conditions;
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::MIGRATOR;
+use laftly_ops::api::{EXPORT_PAGE_MAX, export_audit};
+use laftly_portals::api::{
+    CookieJar, OWNER_OPT_OUT_ACTION, OWNER_STRIPE_ANSWER_ACTION, OwnerAuth, SecondFactor,
+    SettingsNotice, bootstrap_owner, csrf_token, owner_settings_page_with, owner_sign_in,
+};
+use laftly_privacy::api::{IndexPurpose, Vault};
+use laftly_server::{RouterParts, build_router};
 use secrecy::{ExposeSecret, SecretString};
 use sha1::Sha1;
 use sqlx::PgPool;
@@ -40,7 +40,7 @@ use sqlx::types::Uuid;
 use totp_rs::Secret;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const TOKEN: &str = "fake-t738-bootstrap-token-0123456789";
 const PASSWORD: &str = "fake t738 owner pass phrase";
 const PHONE: &str = "+15205550142";
@@ -58,14 +58,15 @@ struct World {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x53), &key(0x63), &url).expect("vault")
 }
 
 async fn world(pool: &PgPool) -> World {
     let mut db = pool.acquire().await.expect("db");
     load_embedded(&mut db).await.expect("catalog");
-    let enrolment = bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, Timestamp::now()).await;
+    let enrolment =
+        bootstrap_owner(&mut db, (Some(TOKEN), &vault()), PASSWORD, Timestamp::now()).await;
     let base32 = enrolment.expect("bootstrap").totp_secret;
     let secret = Secret::try_from_base32(base32.expose_secret()).expect("base32");
     let parts = RouterParts::from((None, None, None, None)).with_vault(Some(vault()));
@@ -92,7 +93,9 @@ async fn owner(w: &World) -> Jar {
     let at = Timestamp::now();
     let mut db = w.pool.acquire().await.expect("db");
     let code = totp_code(&w.secret, at);
-    let auth = OwnerAuth::new("askhava.test", "https://askhava.test").expect("party");
+    let auth = OwnerAuth::new("laftly.test", "https://laftly.test")
+        .expect("party")
+        .with_vault(Some(std::sync::Arc::new(vault())));
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     let jar = owner_sign_in(&mut db, CookieJar::new(), factor, &auth, at).await;
     let jar = jar.expect("owner signed in");
@@ -258,6 +261,40 @@ async fn td_sec_81_the_refusal_notices_show_the_error_form(pool: PgPool) {
             "{path}"
         );
     }
+    let (status, safety) = post(
+        &w,
+        "/owner/safety-call",
+        &jar,
+        "&to=on&reference=fake-approval",
+    )
+    .await;
+    assert_eq!(status, 400);
+    assert!(control(&safety, "safety-reference").contains("fake-approval"));
+    let (status, spanish) = post(
+        &w,
+        "/owner/spanish-conversations",
+        &jar,
+        "&to=on&reviewer=Tester&versions=sample+v1&sample=Example&note_reference=fake-note",
+    )
+    .await;
+    assert_eq!(status, 400);
+    assert!(control(&spanish, "spanish-reviewer").contains("Tester"));
+    assert!(spanish.contains(">\nsample v1</textarea>"));
+    assert!(spanish.contains(">\nExample</textarea>"));
+    assert!(control(&spanish, "spanish-note-reference").contains("fake-note"));
+    let (status, business) = post(
+        &w,
+        "/owner/business-texting",
+        &jar,
+        "&to=file&reference=fake-ticket&answer=Example&allowed=no&campaign_reference=fake-campaign",
+    )
+    .await;
+    assert_eq!(status, 400);
+    assert_error_form(&business, "business-date", "missing date");
+    assert!(control(&business, "business-reference").contains("fake-ticket"));
+    assert!(business.contains(">\nExample</textarea>"));
+    assert!(control(&business, "business-no").contains("checked"));
+    assert!(control(&business, "business-campaign").contains("fake-campaign"));
     let unmet = Conditions {
         narrowed_trigger: false,
         recent_only: true,
@@ -274,6 +311,36 @@ async fn td_sec_81_the_refusal_notices_show_the_error_form(pool: PgPool) {
         .expect("page");
     assert_error_form(&page, "safety-on", "unmet");
     assert!(control(&page, "safety-on").contains("safety-on-error safety-call-missing"));
+}
+
+/// A11Y-030: a refused switch preserves a cleared review list and marks both radio choices
+/// when the owner has not selected an answer.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn refused_settings_keep_an_empty_review_and_name_both_choices(pool: PgPool) {
+    let w = world(&pool).await;
+    let jar = owner(&w).await;
+    let (status, spanish) =
+        post(&w, "/owner/spanish-conversations", &jar, "&to=on&versions=").await;
+    assert_eq!(status, 400);
+    let versions = control(&spanish, "spanish-versions");
+    assert!(spanish.contains(&format!("{versions}\n</textarea>")));
+    let (status, business) = post(
+        &w,
+        "/owner/business-texting",
+        &jar,
+        "&to=file&answered_on=2026-03-02&reference=fake-ticket&answer=Example",
+    )
+    .await;
+    assert_eq!(status, 400);
+    assert_error_form(&business, "business-yes", "missing answer");
+    for id in ["business-yes", "business-no"] {
+        let choice = control(&business, id);
+        assert!(choice.contains("aria-invalid=\"true\""), "{id}");
+        assert!(
+            choice.contains("aria-describedby=\"business-yes-error\""),
+            "{id}"
+        );
+    }
 }
 
 /// The owner's audit rows of `action`, oldest first, as their `Debug` text and subject IDs.
@@ -389,4 +456,40 @@ async fn td_sec_81_a_failed_audit_insert_leaves_no_record(pool: PgPool) {
     ] {
         assert_eq!(count(&w, table).await, 0, "{table} is empty");
     }
+}
+
+/// OPS-026: show the recorded date, reject invalid dates without changing it and clear it explicitly.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn owner_sets_and_clears_the_away_date(pool: PgPool) {
+    use laftly_ops::api::{AWAY_SET_ACTION, away_until};
+    let w = world(&pool).await;
+    let jar = owner(&w).await;
+    let path = "/owner/away";
+    let (code, page) = post(&w, path, &jar, "&until=2099-04-15").await;
+    assert_eq!(code, 200);
+    assert!(page.contains("value=\"2099-04-15\""));
+    assert!(page.contains("id=\"settings-done\""));
+    for bad in [
+        "2099-02-29",
+        "2000-01-01",
+        "tomorrow",
+        "2099-04-15T10:15:00",
+    ] {
+        let (code, page) = post(&w, path, &jar, &format!("&until={bad}")).await;
+        assert_eq!(code, 400);
+        assert!(page.contains("href=\"#away-until\""));
+        assert!(page.contains("id=\"away-error\""));
+    }
+    assert_eq!(post(&w, path, &jar, "").await.0, 422);
+    let mut db = pool.acquire().await.expect("connection");
+    assert_eq!(
+        away_until(&mut db).await.expect("date"),
+        Some(jiff::civil::date(2099, 4, 15))
+    );
+    assert_eq!(audit_rows(&w, AWAY_SET_ACTION).await.len(), 1);
+    let (code, page) = post(&w, path, &jar, "&until=").await;
+    assert_eq!(code, 200);
+    assert!(!page.contains("2099-04-15"));
+    assert_eq!(away_until(&mut db).await.expect("back"), None);
+    assert_eq!(audit_rows(&w, AWAY_SET_ACTION).await.len(), 2);
 }

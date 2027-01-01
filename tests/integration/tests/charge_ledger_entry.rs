@@ -16,11 +16,13 @@
 
 use std::sync::Mutex;
 
-use askhava_adapters::api::{
+use hmac::{Hmac, KeyInit, Mac};
+use jiff::Timestamp;
+use laftly_adapters::api::{
     AdapterError, Charge, Delivery, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
     WebhookVendor, verify_webhook,
 };
-use askhava_payments::api::{
+use laftly_payments::api::{
     BusinessId, CHARGE_FEE_MISMATCH_ALERT, CHECK_KIND, ChargeOutcome, EntryKind, FeeJob, FeeMode,
     FeeQuote, IntentStripe, JoinDates, LedgerEntry, NewEntry, PeriodJob, PickNow, PickedFee, Press,
     RECEIPT_KIND, ReconcileStripe, RecurringCap, ReleaseError, Service, StripeAccount,
@@ -28,9 +30,7 @@ use askhava_payments::api::{
     business_statement, confirm_and_pay, fee_at_pick, fix_fee_at_pick, ledger_append, money_view,
     no_fee_release, paid_release, reconcile, run_charge_check, waive_at_confirm,
 };
-use askhava_privacy::api::ReleaseBasis;
-use hmac::{Hmac, KeyInit, Mac};
-use jiff::Timestamp;
+use laftly_privacy::api::ReleaseBasis;
 use secrecy::SecretString;
 use serde_json::json;
 use sha2::Sha256;
@@ -51,6 +51,7 @@ struct FakeStripe {
     with_charge: bool,
     odd_charge: Option<String>,
     charges: Mutex<Vec<StripeCharge>>,
+    simultaneous_fetch: Option<tokio::sync::Barrier>,
 }
 
 fn fake(confirm: &'static str, fetch: &'static str) -> FakeStripe {
@@ -60,6 +61,7 @@ fn fake(confirm: &'static str, fetch: &'static str) -> FakeStripe {
         with_charge: true,
         odd_charge: None,
         charges: Mutex::new(Vec::new()),
+        simultaneous_fetch: None,
     }
 }
 
@@ -108,6 +110,9 @@ impl PaymentsAdapter for FakeStripe {
     }
 
     async fn fetch_payment_intent(&self, id: &str) -> Answer {
+        if let Some(barrier) = &self.simultaneous_fetch {
+            barrier.wait().await;
+        }
         self.answer(id, self.fetch)
     }
 
@@ -299,7 +304,7 @@ async fn alerts(pool: &PgPool, kind: &str) -> i64 {
 /// the check round or by the webhook leaves one `charge` row with the `ch_` ID and the stored
 /// cents under `charge.<pick>`, the evidence holds the same ID and one receipt task is queued;
 /// the replayed webhook and check add nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_64_each_success_writer_books_one_charge(pool: PgPool) {
     with_customer(&pool).await;
     assert_eq!(RECEIPT_KIND, "payments.receipt");
@@ -357,7 +362,7 @@ async fn td_fee_64_each_success_writer_books_one_charge(pool: PgPool) {
 /// TD-FEE-64 (FEE-042, PICK-022, D-3134): a succeeded intent with no `ch_` ID is no recorded
 /// success: the confirm and the check round leave the attempt undecided, the webhook is refused
 /// so Stripe resends it, and no evidence, ledger row or receipt is written.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_64_a_success_with_no_charge_id_releases_nothing(pool: PgPool) {
     with_customer(&pool).await;
     let mut bare = fake("succeeded", "succeeded");
@@ -389,7 +394,7 @@ async fn td_fee_64_a_success_with_no_charge_id_releases_nothing(pool: PgPool) {
 /// TD-FEE-64 (FEE-042, D-3134): a succeeded intent whose `latest_charge` is not a `ch_` ID of 1
 /// to 200 letters or digits (an empty tail, 201 characters, a stray sign, another prefix) is
 /// treated as no charge ID: the press stays undecided, the webhook is refused and nothing is booked.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_64_a_malformed_charge_id_releases_nothing(pool: PgPool) {
     with_customer(&pool).await;
     let odd = [
@@ -434,7 +439,7 @@ async fn waive(pool: &PgPool, job: Uuid, earlier: &[Uuid], picked: &PickedFee) -
     let check = WinCheck {
         business: BUSINESS,
         job,
-        picked,
+        fee_cents: picked.cents(),
         dates: &dates,
         same_customer_jobs: earlier,
     };
@@ -460,7 +465,7 @@ async fn refunded(pool: &PgPool, pick: Uuid, trigger: &str) {
 /// the same customer is a repeat; a charge refunded with nothing released (a late success or an
 /// unreleased fraud warning or a charge taken after the homeowner cancelled) is no introduction,
 /// so the next job is not waived; a refund after a release (unreachable) still counts.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_64_only_an_actual_introduction_makes_a_repeat(pool: PgPool) {
     with_customer(&pool).await;
     let paid = fake("succeeded", "succeeded");
@@ -508,7 +513,7 @@ fn listed(pick: Uuid, refunded: i64) -> StripeCharge {
 /// TD-FEE-64 (FEE-028, FEE-030): a charge, its full refund, a re-pick of the same business on
 /// the same job and a second charge leave two `charge` rows, each under its own pick's key, and
 /// a reconcile over both appends nothing and raises no `payments.unknown_charge`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_64_a_second_paid_pick_on_the_same_job_keeps_its_own_charge(pool: PgPool) {
     with_customer(&pool).await;
     let paid = fake("succeeded", "succeeded");
@@ -556,7 +561,7 @@ async fn td_fee_64_a_second_paid_pick_on_the_same_job_keeps_its_own_charge(pool:
 /// TD-FEE-64 (FEE-045, FEE-036, D-1419): a fee-free job-type pick of a business with no saved
 /// card gets its `fee-free-job-type` $0 entry from `waive_at_confirm`, once however often it
 /// runs, and `no_fee_release` clears it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_64_a_fee_free_pick_gets_its_entry_and_is_released(pool: PgPool) {
     let free = fee(40_000, true);
     assert_eq!(free.cents(), 0);
@@ -586,7 +591,7 @@ async fn td_fee_64_a_fee_free_pick_gets_its_entry_and_is_released(pool: PgPool) 
 /// TD-FEE-64 (FEE-028, FEE-042, D-3658): a success whose checked intent amount differs from the
 /// stored fee books the intent amount, the money Stripe took, and raises one High
 /// `payments.charge_fee_mismatch` naming the pick; a replay raises nothing more.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_64_a_fee_mismatch_books_the_intent_amount_and_alerts(pool: PgPool) {
     with_customer(&pool).await;
     fixed(&pool, (pick(1), job(1)), &fee(10_000, false)).await;
@@ -613,4 +618,75 @@ async fn td_fee_64_a_fee_mismatch_books_the_intent_amount_and_alerts(pool: PgPoo
     assert_eq!(alerts(&pool, CHARGE_FEE_MISMATCH_ALERT).await, 1);
     let subject = "SELECT count(*) FROM ops.alert WHERE subject_id::text = $1";
     assert_eq!(count(&pool, subject, &pick(1).to_string()).await, 1);
+}
+
+/// FEE-028, FEE-031, FEE-042: failing the last write must leave a retryable
+/// attempt, without a charge or evidence that could suppress the next receipt.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn receipt_queue_failure_rolls_back_the_booking(pool: PgPool) {
+    with_customer(&pool).await;
+    let stripe = fake("processing", "succeeded");
+    let id = pick(1);
+    assert_eq!(
+        press(&pool, &stripe, (id, job(1))).await,
+        ChargeOutcome::Pending
+    );
+    let status = "SELECT status FROM payments.charge_attempt WHERE pick_id = $1";
+    sqlx::query(
+        "ALTER TABLE core.task ADD CONSTRAINT refuse_receipt CHECK (kind <> 'payments.receipt')",
+    )
+    .execute(&pool)
+    .await
+    .expect("refuse receipt");
+    assert_eq!(
+        webhook(&pool, &stripe, id).await,
+        Err(ReleaseError::Database)
+    );
+    let after = sqlx::query_scalar::<_, String>(status)
+        .bind(id)
+        .fetch_all(&pool)
+        .await
+        .expect("attempt");
+    assert_eq!(after, ["processing"]);
+    assert_eq!(booked(&pool, id).await, (vec![], None, 0));
+    assert_eq!(ledger_rows(&pool).await, 0);
+    assert_eq!(
+        count(
+            &pool,
+            "SELECT count(*) FROM payments.charge_evidence WHERE pick_id::text = $1",
+            &id.to_string()
+        )
+        .await,
+        0
+    );
+    sqlx::query("ALTER TABLE core.task DROP CONSTRAINT refuse_receipt")
+        .execute(&pool)
+        .await
+        .expect("allow receipt");
+    assert_eq!(webhook(&pool, &stripe, id).await, Ok(id));
+    check_round(&pool, &stripe, id).await;
+    assert_eq!(booked(&pool, id).await, one_charge(id));
+    assert_eq!(ledger_rows(&pool).await, 1);
+}
+
+/// FEE-019, FEE-031, FEE-042: the scheduled check and webhook both observe
+/// the same pending attempt before either gets the provider's success.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn concurrent_success_writers_book_one_receipt(pool: PgPool) {
+    with_customer(&pool).await;
+    let mut stripe = fake("processing", "succeeded");
+    let id = pick(1);
+    assert_eq!(
+        press(&pool, &stripe, (id, job(1))).await,
+        ChargeOutcome::Pending
+    );
+    stripe.simultaneous_fetch = Some(tokio::sync::Barrier::new(2));
+    let (cleared, ()) = tokio::time::timeout(std::time::Duration::from_secs(15), async {
+        tokio::join!(webhook(&pool, &stripe, id), check_round(&pool, &stripe, id))
+    })
+    .await
+    .expect("webhook and scheduled check must both finish");
+    assert_eq!(cleared, Ok(id));
+    assert_eq!(booked(&pool, id).await, one_charge(id));
+    assert_eq!(ledger_rows(&pool).await, 1);
 }

@@ -1,11 +1,13 @@
-//! T466: the shared form stylesheet at `/static/portals/forms.css` answers 200 as `text/css`
-//! without a session, holding the native-box rules (A11Y-007, A11Y-009, D-3700).
+//! Checks that the shared form stylesheet is served without a session.
+//!
+//! It must answer 200 as `text/css` and hold the rules that keep checkboxes and radios visible.
+//! Requirements: A11Y-007, A11Y-009.
 
 use std::sync::Arc;
 
-use askhava_core::api::SystemClock;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
+use laftly_core::api::SystemClock;
 use sqlx::postgres::PgPoolOptions;
 use tower::ServiceExt;
 

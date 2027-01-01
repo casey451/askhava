@@ -8,14 +8,14 @@
 //! homeowner under separate derivations. Storage in `privacy.message_body` and the day-31 cut are
 //! TD-PRIV-11's later cases (D-801). All data, keys and secrets are fake.
 
-use askhava_privacy::api::{
-    CommonWords, EmailContext, InboundError, InboundWords, Known, NameMemory, SignedDelivery,
-    Standing, Vault, email_index, read_inbound, read_inbound_email,
-};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::Timestamp;
+use laftly_privacy::api::{
+    CommonWords, EmailContext, InboundError, InboundWords, Known, NameMemory, SignedDelivery,
+    Standing, Vault, email_index, read_inbound, read_inbound_email,
+};
 use secrecy::SecretString;
 use sha2::Sha256;
 
@@ -37,7 +37,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid:5432/askhava");
+    let url = SecretString::from("postgres://laftly_app@db.invalid:5432/laftly");
     Vault::new(&key(0x31), &key(0x41), &url).expect("vault keys")
 }
 
@@ -61,7 +61,7 @@ fn read(
     body: &[u8],
     stamp: i64,
     signature: Option<&str>,
-) -> Result<askhava_privacy::api::InboundEmail, InboundError> {
+) -> Result<laftly_privacy::api::InboundEmail, InboundError> {
     let (secret, vault, common) = (secret(), vault(), CommonWords::default());
     let stamp = stamp.to_string();
     let good = sign("msg_1", &stamp, body);
@@ -174,7 +174,7 @@ fn a_missing_auth_block_or_failed_sender_may_only_opt_out() {
 /// and quoted reply below it; "cancel" inside a sentence does not.
 #[test]
 fn an_email_opts_out_from_its_first_line() {
-    let reply = "Cancel\n\n--\nSent from my phone\n> On Monday Ask Hava wrote: your quotes";
+    let reply = "Cancel\n\n--\nSent from my phone\n> On Monday Laftly wrote: your quotes";
     let email = read(&body("a@example.com", reply, "pass"), NOW, None).expect("signed");
     assert!(email.flags.opt_out);
     let sentence = "cancel my visit tomorrow\nthanks";
@@ -227,4 +227,50 @@ fn the_email_index_matches_by_purpose() {
         email.sender.business,
         email_index(&vault, "other@example.com", true)
     );
+}
+
+/// L-0879 (PRIV-024, PRIV-026): outer whitespace around a bare or named sender does not change the
+/// email blind index; trailing non-whitespace junk after the closing bracket still does not match.
+#[test]
+fn the_email_index_trims_outer_whitespace_and_rejects_trailing_junk() {
+    let vault = vault();
+    for from in [
+        "office@example.com",
+        "  office@example.com  ",
+        "Biz Test <Office@Example.com>",
+        "  Biz Test <Office@Example.com>  ",
+        "\tBiz Test <Office@Example.com>\n",
+    ] {
+        let email = read(&body(from, "hi", "pass"), NOW, None).expect("signed");
+        assert_eq!(
+            email.sender.business,
+            email_index(&vault, "office@example.com", true),
+            "business match for {from:?}"
+        );
+        assert_eq!(
+            email.sender.homeowner,
+            email_index(&vault, "office@example.com", false),
+            "homeowner match for {from:?}"
+        );
+        assert_ne!(
+            email.sender.business, email.sender.homeowner,
+            "purpose separation for {from:?}"
+        );
+    }
+    for from in [
+        "Biz Test <Office@Example.com> extra",
+        "  Biz Test <Office@Example.com> extra  ",
+    ] {
+        let email = read(&body(from, "hi", "pass"), NOW, None).expect("signed");
+        assert_ne!(
+            email.sender.business,
+            email_index(&vault, "office@example.com", true),
+            "trailing junk must not match business for {from:?}"
+        );
+        assert_ne!(
+            email.sender.homeowner,
+            email_index(&vault, "office@example.com", false),
+            "trailing junk must not match homeowner for {from:?}"
+        );
+    }
 }

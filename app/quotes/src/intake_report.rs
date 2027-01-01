@@ -1,17 +1,12 @@
-//! The quotes half of the monthly intake accuracy report (OPS-040; T434, D-3155, D-3753).
+//! Lists the cards with no quote and the quotes that needed more facts, for the monthly report.
 //!
-//! [`intake_report_ids`] gives, for a window `[from, to)` (the page passes an Arizona month), the
-//! job of each job card sent in it whose own 24-hour window ([`QUOTE_WINDOW`]) is over by `now`
-//! (a card sent near the end of the window still counts there once its 24 hours are over) with no
-//! quote of its business on the job that is not withdrawn (a withdrawn quote
-//! counts as none, D-3155), and each quote received in it, not withdrawn, that said the business
-//! needed more information: `confirm_on_site` ticked or the `diagnostic_visit` format. That is
-//! derived from the two stored fields only; the notes are never read or parsed (D-3155). IDs only,
-//! never a business's or homeowner's name, contact or words (PRIV-005); `portals` groups them by
-//! the job's category and question set through `jobs::api::report_facts` and `catalog::api`.
+//! The report shows how well the questions worked. "Needed more facts" comes from two stored
+//! fields; the notes are never read. IDs only.
+//! Requirements: OPS-040, PRIV-005.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -27,7 +22,7 @@ pub struct MoreInfoQuote {
     pub job: Uuid,
 }
 
-/// The month's report IDs (OPS-040, D-3155).
+/// The month's report IDs (OPS-040).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct IntakeReportIds {
     /// The job of each card that got no quote (not withdrawn), once per card, oldest card first.
@@ -36,7 +31,7 @@ pub struct IntakeReportIds {
     pub more_info: Vec<MoreInfoQuote>,
 }
 
-/// OPS-040, D-3155: the [`IntakeReportIds`] of `[from, to)` as of `now`.
+/// OPS-040: the [`IntakeReportIds`] of `[from, to)` as of `now`.
 ///
 /// # Errors
 ///
@@ -59,7 +54,7 @@ pub async fn intake_report_ids(
     )
     .fetch_all(&mut *db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     let more_info = sqlx::query!(
         "SELECT id, job_id FROM quotes.quote
           WHERE received_at >= $1 AND received_at < $2 AND withdrawn_at IS NULL
@@ -70,7 +65,7 @@ pub async fn intake_report_ids(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| QuotesError::Database)?
+    .map_err(database_failure(QuotesError::Database))?
     .into_iter()
     .map(|r| MoreInfoQuote {
         quote: r.id,

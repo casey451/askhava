@@ -52,7 +52,7 @@ CREATE TABLE payments.fee_limit (
 );
 
 GRANT SELECT, INSERT, UPDATE ON payments.pick_intent, payments.charge_attempt, payments.pay_timer
-  TO askhava_app;
+  TO laftly_app;
 REVOKE DELETE, TRUNCATE ON payments.pick_intent, payments.charge_attempt, payments.pay_timer
-  FROM askhava_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON payments.fee_limit TO askhava_app;
+  FROM laftly_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON payments.fee_limit TO laftly_app;

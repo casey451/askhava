@@ -9,24 +9,24 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use askhava_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
-use askhava_core::api::IdSecret;
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
-    JobStart, JobTextKeys, JobTextSkip, JobTextStep, Opened, QuoteUpdateStep, TextIn, begin_job,
-    job_text_step, parse_job_text, quote_update_step, receive_text,
-};
-use askhava_jobs::api::{JobStatus, first_quote, move_to};
-use askhava_messaging::api::{
-    DailyLimit, EmailSent, EmailTo, MailboxKind, PostalAddress, RevokeChannel, UpdateChannel,
-    last_quote_text, send_email, set_update_channel, set_update_footer, suppress,
-};
-use askhava_ops::api::Actor;
-use askhava_privacy::api::{NewContact, UpdateAddress, Vault, store_contact, store_update_address};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
+use laftly_core::api::IdSecret;
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
+    JobStart, JobTextKeys, JobTextSkip, JobTextStep, Opened, QuoteUpdateStep, TextIn, begin_job,
+    job_text_step, parse_job_text, quote_update_step, receive_text,
+};
+use laftly_jobs::api::{JobStatus, first_quote, move_to};
+use laftly_messaging::api::{
+    DailyLimit, EmailSent, EmailTo, MailboxKind, PostalAddress, RevokeChannel, UpdateChannel,
+    last_quote_text, send_email, set_update_channel, set_update_footer, suppress,
+};
+use laftly_ops::api::Actor;
+use laftly_privacy::api::{NewContact, UpdateAddress, Vault, store_contact, store_update_address};
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::types::Uuid;
@@ -49,7 +49,7 @@ fn key() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x84), &key(0x40), &url).expect("vault")
 }
 
@@ -288,7 +288,7 @@ fn queued(step: &QuoteUpdateStep) -> bool {
 /// TXT-018, TXT-017, D-5639: an Email homeowner's first quote and second quote are update emails
 /// and never a text; after a hard bounce of the second and the reset to text, the next evaluation
 /// tells the current count, 2, by text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_email_update_is_no_text_and_after_a_bounce_the_count_goes_by_text(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (contact, _, job) = homeowner(&mut db, 1, UpdateChannel::Email).await;
@@ -316,7 +316,7 @@ async fn an_email_update_is_no_text_and_after_a_bounce_the_count_goes_by_text(po
 
 /// TXT-034, TXT-021, CON-035: a web-and-email homeowner with no texting consent, and an Email
 /// homeowner after STOP, get the update email and no text row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn no_consent_and_stop_still_get_the_email_and_no_text(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     for n in [2, 3] {
@@ -360,7 +360,7 @@ async fn no_consent_and_stop_still_get_the_email_and_no_text(pool: PgPool) {
 
 /// CON-035, D-5640: a Both homeowner after STOP gets the update by email alone, at once at 2:00
 /// a.m. Arizona; a Both homeowner who may be texted has the whole update held in quiet hours.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn both_after_stop_is_email_now_and_both_at_night_is_held(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     for n in [4, 5] {
@@ -395,7 +395,7 @@ async fn both_after_stop_is_email_now_and_both_at_night_is_held(pool: PgPool) {
 
 /// TXT-017, D-5639: a sent 2-quote update, a dropped 3-quote update, then a fourth quote: the
 /// next evaluation tells 4 at once, measured from the 2-quote update, not the dropped one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_dropped_update_is_not_counted_as_told(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (contact, _, job) = homeowner(&mut db, 6, UpdateChannel::Email).await;
@@ -446,7 +446,7 @@ async fn retries(db: &mut PgConnection, job: Uuid) -> Vec<Timestamp> {
 /// to text: the next evaluation queues the first-quote text and, with 2 quotes shown, the one
 /// retry 15 minutes later that tells the count; with no texting consent (web-and-email) no text
 /// row and no retry.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_bounced_first_quote_email_becomes_the_first_quote_text(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     for n in [7, 8] {
@@ -475,7 +475,7 @@ async fn a_bounced_first_quote_email_becomes_the_first_quote_text(pool: PgPool) 
 
 /// TXT-016, QH-001, D-4419, D-5640: the bounced first-quote email's text in quiet hours is held to
 /// the window's opening, and the count's retry is queued 15 minutes after it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_bounced_first_quote_email_at_night_holds_the_text_and_queues_the_retry(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (contact, _, job) = homeowner(&mut db, 10, UpdateChannel::Email).await;
@@ -495,7 +495,7 @@ async fn a_bounced_first_quote_email_at_night_holds_the_text_and_queues_the_retr
 
 /// TXT-017, D-5639: a Both homeowner's first-quote text and email queued in one instant tie, and
 /// the reader gives the text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn on_a_tie_the_text_wins(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (contact, _, job) = homeowner(&mut db, 11, UpdateChannel::Both).await;
@@ -517,7 +517,7 @@ async fn on_a_tie_the_text_wins(pool: PgPool) {
 
 /// Only `UPDATE_TEMPLATES` skip the text gates: a non-update job text to an Email homeowner with
 /// no texting consent sends nothing, by text or email.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_non_update_job_text_keeps_the_text_gates(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (contact, _, job) = homeowner(&mut db, 9, UpdateChannel::Email).await;
@@ -543,4 +543,161 @@ async fn a_non_update_job_text_keeps_the_text_gates(pool: PgPool) {
     .await
     .expect("rows");
     assert_eq!(rows, 0);
+}
+
+/// Holds the vault read for a send that comes after the next one until advisory lock 1846 is free.
+async fn hold_the_second_vault_read(db: &mut PgConnection) {
+    sqlx::raw_sql(
+        "CREATE TABLE public.reads_before AS SELECT count(*) AS n FROM ops.audit_log \
+         WHERE action = 'vault_read.messaging.send'; \
+         CREATE FUNCTION public.hold_read() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN \
+         IF (SELECT count(*) FROM ops.audit_log WHERE action = NEW.action) \
+         > (SELECT n FROM public.reads_before) THEN PERFORM pg_advisory_xact_lock(1846); END IF; \
+         RETURN NEW; END $$; \
+         CREATE TRIGGER hold_read BEFORE INSERT ON ops.audit_log FOR EACH ROW \
+         WHEN (NEW.action = 'vault_read.messaging.send') EXECUTE FUNCTION public.hold_read()",
+    )
+    .execute(db)
+    .await
+    .expect("fixture: the hold");
+}
+
+/// TXT-016, QH-007, L-1846. The worker reads the vault once before its first transaction and,
+/// having seen the bounced email there, again for the text gates. Hold that second read, so the
+/// first transaction's locks and checks are behind it, and close before its final job check.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn bounced_first_quote_rechecks_status_after_the_vault_read(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("worker");
+    let (contact, _, job) = homeowner(&mut db, 12, UpdateChannel::Email).await;
+    first(&mut db, (contact, job), at(0)).await;
+    let email = emails(&mut db, contact, "first_quote").await[0].0;
+    bounce(&mut db, (contact, email), at(60)).await;
+    quote(&mut db, job, 2).await;
+    hold_the_second_vault_read(&mut db).await;
+    let mut closer = pool.begin().await.expect("close transaction");
+    let blocker: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *closer)
+        .await
+        .expect("closer pid");
+    sqlx::query("SELECT pg_advisory_xact_lock(1846)")
+        .execute(&mut *closer)
+        .await
+        .expect("hold the second read");
+    let worker =
+        tokio::spawn(
+            async move { quote_update_step(&mut db, &keys(), (job, false), at(HOUR)).await },
+        );
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        loop {
+            let blocked: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)))",
+            )
+            .bind(blocker)
+            .fetch_one(&mut *closer)
+            .await
+            .expect("lock observation");
+            if blocked {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the worker reached the text gate's vault read");
+    let close = (JobStatus::QuotesReady, JobStatus::Closed);
+    let moved = move_to(&mut closer, job, close, at(HOUR), Actor::System).await;
+    assert!(moved.expect("close").applied().is_some());
+    closer.commit().await.expect("commit close");
+    let step = worker.await.expect("worker").expect("step");
+    assert_eq!(step, QuoteUpdateStep::Skipped(JobTextSkip::MovedOn));
+    let mut db = pool.acquire().await.expect("check");
+    assert!(texts(&mut db, contact, "first_quote").await.is_empty());
+    assert!(retries(&mut db, job).await.is_empty());
+}
+
+/// Wait for this specific sender to block on the transaction moving its job.
+async fn sender_blocked(closer: &mut PgConnection, sender: i32) {
+    loop {
+        let waiting: bool =
+            sqlx::query_scalar("SELECT pg_backend_pid() = ANY(pg_blocking_pids($1))")
+                .bind(sender)
+                .fetch_one(&mut *closer)
+                .await
+                .expect("observe job lock");
+        if waiting {
+            return;
+        }
+        tokio::task::yield_now().await;
+    }
+}
+
+/// QH-007, D-7605: her request's lock comes first now, so this holds the job alone: a count update
+/// that meets a pending close waits for it and sends nothing.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_count_update_waits_for_a_concurrent_job_move(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("worker");
+    let (contact, _, job) = homeowner(&mut db, 14, UpdateChannel::Email).await;
+    first(&mut db, (contact, job), at(0)).await;
+    quote(&mut db, job, 2).await;
+    let worker = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *db)
+        .await
+        .expect("worker pid");
+    let mut closer = pool.begin().await.expect("close transaction");
+    let close = (JobStatus::QuotesReady, JobStatus::Closed);
+    let moved = move_to(&mut closer, job, close, at(4 * HOUR), Actor::System).await;
+    assert!(moved.expect("close").applied().is_some());
+    let keys = keys();
+    let step = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        let update = quote_update_step(&mut db, &keys, (job, false), at(4 * HOUR));
+        tokio::pin!(update);
+        tokio::select! {
+            early = &mut update => panic!("update finished before the move committed: {early:?}"),
+            () = sender_blocked(&mut closer, worker) => {}
+        }
+        closer.commit().await.expect("commit close");
+        update.await
+    })
+    .await
+    .expect("the update observed the move")
+    .expect("step");
+    assert_eq!(step, QuoteUpdateStep::Skipped(JobTextSkip::MovedOn));
+    assert!(emails(&mut db, contact, "quote_update").await.is_empty());
+}
+
+/// L-1726: the email-only worker sees the old version until the pending
+/// closure commits. It must wait and suppress both the email and its link.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn first_quote_email_waits_for_a_concurrent_job_move(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("sender");
+    let (contact, _, job) = homeowner(&mut db, 13, UpdateChannel::Email).await;
+    let sender = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *db)
+        .await
+        .expect("sender pid");
+    let mut closer = pool.begin().await.expect("close transaction");
+    let close = (JobStatus::QuotesReady, JobStatus::Closed);
+    let moved = move_to(&mut closer, job, close, at(1), Actor::System).await;
+    assert!(moved.expect("close").applied().is_some());
+
+    let step = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        let worker = first(&mut db, (contact, job), at(2));
+        tokio::pin!(worker);
+        tokio::select! {
+            early = &mut worker => panic!("sender finished before the move committed: {early:?}"),
+            () = sender_blocked(&mut closer, sender) => {}
+        }
+        closer.commit().await.expect("commit close");
+        worker.await
+    })
+    .await
+    .expect("sender observed the move");
+    assert_eq!(step, JobTextStep::Skipped(JobTextSkip::MovedOn));
+    assert!(emails(&mut db, contact, "first_quote").await.is_empty());
+    let tokens: i64 = sqlx::query_scalar("SELECT count(*) FROM jobs.quote_token WHERE job_id = $1")
+        .bind(job)
+        .fetch_one(&mut *db)
+        .await
+        .expect("tokens");
+    assert_eq!(tokens, 0);
 }

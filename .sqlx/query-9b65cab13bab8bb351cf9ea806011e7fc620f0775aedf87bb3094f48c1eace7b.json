@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE privacy.typed_contact SET web_verified_at = GREATEST(web_verified_at, $2) WHERE contact_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9b65cab13bab8bb351cf9ea806011e7fc620f0775aedf87bb3094f48c1eace7b"
+}

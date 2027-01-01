@@ -1,39 +1,24 @@
-//! The public face of `askhava-calls`: everything other crates may call (D-481).
+//! The public face of `laftly-calls`: everything other crates may call.
 //!
-//! The masked-number pool (CALL-001, CALL-002, CALL-017): [`assign_number`] gives a connected
-//! job its [`Line`] from the fixed pool in settings, built on standard programmable voice only
-//! (CALL-021); and [`automated_call_gate`], the suppression-list check before an automated call
-//! (CON-035, CALL-014). T077: [`route_with`] and [`answer_call`], PIN routing and the paid-business
-//! read-back (CALL-003 to CALL-005, CALL-025). T078: [`dial_twiml`], never recorded (CALL-006);
-//! [`finished_call`], [`log_finished_call`] and [`call_log`], the call log, and the pure
-//! [`talked`] and [`business_attempt`] rules (CALL-007, CALL-008). T079: [`close_line`] and
-//! [`close_expired`] (CALL-009, CALL-010), [`gate`] and [`phone_works`] (CALL-012),
-//! [`request_link`] (CALL-011) and [`greeting_twiml`] (CALL-020). T080: [`PinWait`],
-//! [`pin_prompt_twiml`] and [`pin_heard`] (CALL-013, CALL-023); [`may_code_call`] and
-//! [`code_call_twiml`] (CALL-014, CALL-015); [`SafetySwitch`], [`place_safety_call`],
-//! [`safety_call_key`] and [`safety_call_answered`] (CALL-019, CALL-022, OPS-028); [`ring_owner`]
-//! and [`owner_bridge_twiml`] (OPS-028). T262: a random stored PIN per line ([`stored_pin`]),
-//! the stored per-day PIN tries and the inbound voice turn ([`voice_turn`], [`voice_confirm`],
-//! [`readback_twiml`], [`hangup_twiml`]) (CALL-003 to CALL-005, CALL-025, SEC-017, D-1755).
-//! T282: [`call_start_confirmed`] and each logged call's `started_at` (FEE-022, D-1836).
-//! T271: [`DIALED_STATUS_PATH`], [`voice_turn_reporting`], [`voice_confirm_reporting`],
-//! [`dialed_line`] and [`line_parties`], the dialed leg's status callbacks (CALL-008, D-3118).
-//! T390: [`link_after_dial`], the LINK notice and one pending link after a blocked call connected
-//! a line, and [`LINK_REQUEST_LIFE`] (CALL-011, CALL-003, D-3079). T571: [`queue_safety_key_retry`]
-//! and [`run_safety_key_retry`], the safety key kept through a database error (CON-035, D-4051).
-//! T407: [`safety_switch`], [`turn_safety_switch_on`] and [`turn_safety_switch_off`], the stored
-//! owner-portal switch and approval, gated by [`SAFETY_CONDITIONS`] (CALL-019, CALL-022, D-3134).
-//! T662: [`run_close_line`], `jobs`' queued line close after a cancel or a check-in PROBLEM or NO,
-//! and the daily [`CLOSE_EXPIRED_KIND`] sweep (CALL-009, CALL-010, D-4338). T484:
-//! [`place_owner_alert_call`], OPS-035's say-only call to Casey per critical alert, and
-//! [`bridge_owner`], the owner portal's bridge press, with [`alert_facts`] (OPS-028, D-3890).
+//! It gives a connected job its masked number and closes it again, answers a call to that number
+//! and routes it, asks for a PIN where it must, logs finished calls, links a staff phone after a
+//! blocked call, sends the text that says who will call, and places the safety call and the calls
+//! to the owner. No function here gives out a phone number: a caller gets a line, a script or a yes
+//! or no.
+//!
+//! Requirements: CALL-001, CALL-002, CALL-003, CALL-004, CALL-005, CALL-006, CALL-007, CALL-008,
+//! CALL-009, CALL-010, CALL-011, CALL-012, CALL-013, CALL-014, CALL-015, CALL-017, CALL-019,
+//! CALL-020, CALL-021, CALL-022, CALL-023, CALL-025, CON-035, FEE-022, OPS-028, OPS-035, SEC-017.
 
+pub use crate::call_back::{CallBack, call_back_dial, call_back_unavailable_twiml};
 pub use crate::close_tasks::{
     CLOSE_EXPIRED_KIND, run_close_expired_at, run_close_line, schedule_close_expired,
 };
+pub use crate::contact_records::contact_has_line;
+pub use crate::count_purge::purge_counts;
 pub use crate::handlers::{
-    DIALED_STATUS_PATH, FinishedCall, LoggedCall, call_log, call_start_confirmed, dial_twiml,
-    finished_call, line_parties, log_finished_call,
+    DIALED_STATUS_PATH, FinishedCall, HOMEOWNER_CALL_QUERY, LoggedCall, call_log,
+    call_start_confirmed, dial_twiml, finished_call, line_parties, log_finished_call,
 };
 pub use crate::lifecycle::{
     BUSINESS_NOTICE_KIND, CANCELLED_TEMPLATE, CloseReason, LINE_DAYS, LINK_TEMPLATE, LINK_TEXT_TO,
@@ -44,10 +29,10 @@ pub use crate::link_reply::{
     LINK_REFUSALS_PER_DAY, LinkAction, LinkReply, link_by_action, link_pin, link_reply,
     pending_link,
 };
-pub use crate::link_request::{LINK_REQUEST_LIFE, link_after_dial};
+pub use crate::link_request::{LINK_REQUEST_LIFE, link_after_dial, link_request_backlog};
 pub use crate::models::CallsError;
 pub use crate::owner_calls::{
-    OWNER_BRIDGE_KIND, OwnerDialer, alert_facts, bridge_owner, owner_alert_twiml,
+    OWNER_BRIDGE_KIND, OwnerCall, OwnerDialer, alert_facts, bridge_owner, owner_alert_twiml,
     owner_alert_words, place_owner_alert_call,
 };
 pub use crate::pick_line::pick_has_line;
@@ -67,7 +52,7 @@ pub use crate::rules::{
 };
 pub use crate::safety_key_retry::{
     SAFETY_KEY_LOST_ALERT, SAFETY_KEY_RETRY_ATTEMPTS, SAFETY_KEY_RETRY_KIND,
-    queue_safety_key_retry, run_safety_key_retry, safety_key_lost,
+    queue_safety_key_retry, recover_safety_key_alerts, run_safety_key_retry, safety_key_lost,
 };
 pub use crate::safety_switch::{
     SAFETY_CONDITIONS, SAFETY_SWITCH_ACTION, SwitchChange, safety_approval, safety_switch,
@@ -88,13 +73,14 @@ pub use crate::voice::{
     safety_script, safety_twiml,
 };
 pub use crate::whos_calling::{
-    JobLanguage, JobSms, LINE_WAIT_ATTEMPTS, WHOS_CALLING_EMAIL_TEMPLATE, WHOS_CALLING_KIND,
-    WHOS_CALLING_TEMPLATE, WhosCalling, WhosCallingSent, generic_name, her_language, her_sms,
-    queue_whos_calling, run_whos_calling, run_whos_calling_consented, run_whos_calling_in,
-    send_whos_calling,
+    CallRelease, JobLanguage, JobSms, LINE_WAIT_ATTEMPTS, WHOS_CALLING_EMAIL_TEMPLATE,
+    WHOS_CALLING_KIND, WHOS_CALLING_TEMPLATE, WhosCalling, WhosCallingSent, generic_name,
+    her_language, her_sms, page_call_notice, queue_whos_calling, run_whos_calling,
+    run_whos_calling_consented, run_whos_calling_in, send_whos_calling,
 };
+use laftly_core::api::database_failure;
 
-/// Whether job `job` ever had a masked line, open or closed (CALL-001, CALL-010, D-1688): the
+/// Whether job `job` ever had a masked line, open or closed (CALL-001, CALL-010): the
 /// release's line retry (`picks.line_retry`) opens one only when this is false, so a line closed
 /// after 30 days is never reopened.
 ///
@@ -111,12 +97,12 @@ pub async fn job_had_line(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| CallsError::Database)
+    .map_err(database_failure(CallsError::Database))
 }
 
 /// The newest masked line of job `job` between business `business` and homeowner contact
 /// `homeowner`, open or closed: its ID (for [`call_log`]) and its pool number (CALL-001, FEE-022,
-/// TXT-030, D-3486); `None` when they never had one. `picks`' unreachable steps read it for one
+/// TXT-030); `None` when they never had one. `picks`' unreachable steps read it for one
 /// pick's release (its job, business and bound contact), so a later pick's line on the same job is
 /// never read for an earlier pick.
 ///
@@ -136,5 +122,7 @@ pub async fn job_line(
     .fetch_optional(db)
     .await
     .map(|row| row.map(|r| (r.id, r.pool_number)))
-    .map_err(|_| CallsError::Database)
+    .map_err(database_failure(CallsError::Database))
 }
+
+pub use crate::voice::recover_safety_dials;

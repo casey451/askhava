@@ -8,20 +8,24 @@
 //! line); one with no check row keeps today's facts; a no-license category keeps its city line.
 //! Fake businesses, names and license numbers only.
 
-use askhava_businesses::api::{
-    Capability, CapabilityAnswers, JobTypeChoice, LargestJob, checklist_offer, create, pre_ticked,
-    reapply_license, save_capability,
-};
-use askhava_catalog::api::{Catalog, parse};
-use askhava_licensing::api::{
-    CardFacts, CardLanguage, CityRecord, ClassMap, HANDYMAN_CARD_LINE, NoLicenseFacts, card_facts,
-    no_license_lines,
-};
-use askhava_ops::api::{Actor, COVERAGE_ALERT};
 use jiff::Timestamp;
 use jiff::civil::Date;
+use laftly_businesses::api::{
+    Capability, CapabilityAnswers, JobTypeChoice, Known, LargestJob, checklist_offer, create,
+    pre_ticked, reapply_license, save_capability,
+};
+use laftly_catalog::api::{Catalog, parse};
+use laftly_licensing::api::{
+    CardFacts, CardLanguage, CityRecord, ClassMap, HANDYMAN_CARD_LINE, NoLicenseFacts, card_facts,
+    import_roc_list, no_license_lines,
+};
+use laftly_ops::api::{Actor, COVERAGE_ALERT};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
+
+#[path = "../../../app/server/tests/support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
 
 const TOWN: &str = "lake_havasu_city";
 const ELECTRICAL: &str = "electrical";
@@ -40,6 +44,18 @@ fn now() -> Timestamp {
 
 fn list_day() -> Date {
     "2026-11-10".parse().expect("fake date")
+}
+
+/// Records an ROC list with one R-11 license and answers what its holder is known by.
+async fn r11_known(db: &mut PgConnection) -> Known<'static> {
+    let list = "license_number,class,status,issued_on\nROC900011,R-11,Active,2014-02-03\n";
+    import_roc_list(db, "2026-11-09".parse().expect("fake date"), list)
+        .await
+        .expect("ROC list");
+    Known {
+        roc_license: Some("ROC900011"),
+        city_names: None,
+    }
 }
 
 /// An active R-11 business in [`TOWN`] with every electrical job type and window cleaning ticked,
@@ -61,7 +77,8 @@ async fn r11_business(db: &mut PgConnection) -> Uuid {
         },
         after_hours: false,
     };
-    save_capability(db, id, &offer, &answers, (Actor::System, now()))
+    let known = r11_known(db).await;
+    save_capability(db, id, known, &answers, (Actor::System, now()))
         .await
         .expect("saved");
     sqlx::query("UPDATE businesses.business SET status = 'active' WHERE id = $1")
@@ -75,7 +92,8 @@ async fn r11_business(db: &mut PgConnection) -> Uuid {
 /// The catalog stored and one electrical request this Arizona month, so an electrical count under
 /// 2 alerts (OPS-006, D-459); `report_edit` counts at the real clock.
 async fn setup(db: &mut PgConnection) {
-    askhava_catalog::api::load(db, &catalog())
+    clear_of_the_hour().await;
+    laftly_catalog::api::load(db, &catalog())
         .await
         .expect("catalog stored");
     sqlx::query(
@@ -121,7 +139,7 @@ const COUNT: &str = "SELECT active::bigint FROM ops.coverage WHERE scope = 'trad
 
 /// OPS-006 (TD-OPS-01's shape, D-4052): a class change that leaves the requested electrical trade
 /// with no active business records 0 active for it and alerts.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_class_change_leaving_a_trade_bare_alerts(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     setup(&mut db).await;
@@ -133,7 +151,7 @@ async fn a_class_change_leaving_a_trade_bare_alerts(pool: sqlx::PgPool) {
 
 /// OPS-006 (D-4052): a class change that leaves 2 active businesses in the trade and in the town
 /// counts them and raises no alert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_class_change_leaving_2_in_trade_and_town_is_quiet(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     setup(&mut db).await;
@@ -152,7 +170,7 @@ async fn a_class_change_leaving_2_in_trade_and_town_is_quiet(pool: sqlx::PgPool)
 
 /// A city list naming "Sample Lake Pipes" since 2019, and that business's own names.
 async fn city_list(db: &mut PgConnection) -> CityRecord {
-    askhava_catalog::api::load(db, &catalog())
+    laftly_catalog::api::load(db, &catalog())
         .await
         .expect("catalog stored");
     let list = Uuid::from_u128(0x585_0001);
@@ -190,7 +208,7 @@ fn city_card() -> CardFacts {
 
 /// LIC-038, LIC-024, PICK-041 (D-4064): a lapsed ROC check gives no-license facts with no city
 /// line, and a handyman's card still leads with LIC-024's line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_lapsed_roc_check_gives_no_city_line(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let names = city_list(&mut db).await;
@@ -215,7 +233,7 @@ async fn a_lapsed_roc_check_gives_no_city_line(pool: sqlx::PgPool) {
 
 /// D-4064, TD-PICK-62: with no ROC check row an ROC category keeps today's city facts, and a
 /// no-license category gives its city line even after a lapse.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn no_check_row_and_no_license_kinds_keep_the_city_line(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let names = city_list(&mut db).await;

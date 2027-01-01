@@ -1,12 +1,13 @@
-//! A job's own feedback for the homeowner's "Download my data" file (T820, D-5399, D-5526,
-//! D-5709; PRIV-031, JOB-017).
+//! Gives a job's feedback for the homeowner's "Download my data" file.
 //!
-//! `feedback::shown` gives only ticked, kept feedback for the public pages. [`of_job`] gives the
-//! one feedback of a job, shared or not and removed or not, with its share tick, so her file holds
-//! all she wrote; words blanked by the purge or "Delete my data" (`body_purged_at`) are not held
-//! and are left out. Reached as `jobs::api::feedback::of_job`.
+//! `feedback::shown` gives only shared feedback, for public pages. [`of_jobs`] gives all that the
+//! homeowner wrote, shared or not, except words already deleted.
+//! Requirements: JOB-017, PRIV-031.
+
+use std::collections::HashMap;
 
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -32,23 +33,30 @@ impl std::fmt::Debug for GivenFeedback {
     }
 }
 
-/// PRIV-031, JOB-017, D-5526: job `job`'s feedback with its share tick, or `None` when it has
-/// none or its words were blanked.
+/// PRIV-031, JOB-017: the feedback of each of `jobs` with its share tick, by job,
+/// read in one statement; a job with none, or whose words were blanked, is absent.
 ///
 /// # Errors
 /// [`JobsError::Database`].
-pub async fn of_job(db: &mut PgConnection, job: Uuid) -> Result<Option<GivenFeedback>, JobsError> {
-    let row = sqlx::query!(
-        "SELECT body, share, received_at FROM jobs.feedback \
-         WHERE job_id = $1 AND body_purged_at IS NULL",
-        job
+pub async fn of_jobs(
+    db: &mut PgConnection,
+    jobs: &[Uuid],
+) -> Result<HashMap<Uuid, GivenFeedback>, JobsError> {
+    let rows = sqlx::query!(
+        "SELECT job_id, body, share, received_at FROM jobs.feedback \
+         WHERE job_id = ANY($1) AND body_purged_at IS NULL",
+        jobs
     )
-    .fetch_optional(db)
+    .fetch_all(db)
     .await
-    .map_err(|_| JobsError::Database)?;
-    Ok(row.map(|r| GivenFeedback {
-        body: r.body,
-        share: r.share,
-        received_at: r.received_at.to_jiff(),
-    }))
+    .map_err(database_failure(JobsError::Database))?;
+    let given = rows.into_iter().map(|r| {
+        let feedback = GivenFeedback {
+            body: r.body,
+            share: r.share,
+            received_at: r.received_at.to_jiff(),
+        };
+        (r.job_id, feedback)
+    });
+    Ok(given.collect())
 }

@@ -1,0 +1,54 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id AS \"id!\", dedupe_key, payload->'health_failed' = 'true'::jsonb AS failed,\n                  payload->>'recover' AS recover\n           FROM (SELECT id, dedupe_key, payload, dead_at FROM core.task\n                 WHERE kind = $1 ORDER BY id DESC LIMIT 1) AS latest\n           WHERE dead_at IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "core.task",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "dedupe_key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "core.task",
+            "name": "dedupe_key"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "failed",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "recover",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "f9ab288179dee7f89111f35749e5f9177ea031db5211a1e47c463591c49f1af3"
+}

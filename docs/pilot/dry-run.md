@@ -1,4 +1,4 @@
-# Dry run: rehearse the hand-run test with fake businesses and fake homeowners (D-469)
+# Historical, October 2026: dry run for the hand-run test with fake businesses and fake homeowners (D-469). Not a current step. For where the product stands now, read [status.md](../status.md)
 
 **For:** Casey. **When:** after setup (`hand-run-test.md` section 4), before the first real post. **Time:** about 90 minutes, once. **Cost:** $0. Stripe test mode moves no real money.
 

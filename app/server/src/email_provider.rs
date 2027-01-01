@@ -1,32 +1,25 @@
-//! The one email provider, built from settings (SEC-001, SEC-002, SEC-025, SEC-032, SEC-036,
-//! OPS-038; T469, D-3750, D-3890).
+//! Builds the one email client every sender shares.
 //!
-//! [`email_provider`] builds an [`EmailProvider`]: the Resend client from
-//! `adapters::api::ResendConfig`, the email key (`ASKHAVA_ID_SECRET`, as `notice_senders` uses
-//! it), the footer postal line (`settings.postal_address()`) and one `messaging::api::DailyLimit`
-//! from `ASKHAVA_EMAIL_DAILY_LIMIT` (default 100, Resend's free-tier daily quota, SEC-025) and
-//! `ASKHAVA_EMAIL_BULK_HOLD_PERCENT` (default 90, OPS-038), plus `ASKHAVA_EMAIL_MONTHLY_LIMIT`
-//! (default 3,000, the free-tier monthly quota) for the health page. Every mailer built from it
-//! shares that one limit, so every email counts against the one daily quota (`send_email` reads
-//! the day's sent count). In dev and CI a missing API key, sending domain, ID secret or postal
-//! line answers `None` (nothing is sent); in test and live it is an error naming the key. A wrong
-//! value (a `live` mode outside live, `stand_in` or a stand-in URL in live, a bad limit) is an
-//! error everywhere. No error carries a value (SEC-001).
+//! All mail counts against one daily quota at the provider, so there must be only one client and
+//! one limit. Don't build a second client: its sends would not be counted. A bad or missing setting
+//! is an error that names the key, never its value. In dev and CI a missing one means no email is
+//! sent.
+//! Requirements: OPS-038, SEC-001, SEC-002, SEC-025, SEC-032, SEC-036.
 
 use std::io;
 
-use askhava_adapters::api::{ResendConfig, ResendEmail};
-use askhava_core::api::{Environment, Settings, SettingsError};
-use askhava_messaging::api::{DailyLimit, MailboxKind, PostalAddress, SignInLinkSender};
+use laftly_adapters::api::{ResendConfig, ResendEmail};
+use laftly_core::api::{Environment, Settings, SettingsError};
+use laftly_messaging::api::{DailyLimit, MailboxKind, PostalAddress, SignInLinkSender};
 use secrecy::SecretString;
 
-const ID_SECRET: &str = "ASKHAVA_ID_SECRET";
-const DAILY: &str = "ASKHAVA_EMAIL_DAILY_LIMIT";
-const MONTHLY: &str = "ASKHAVA_EMAIL_MONTHLY_LIMIT";
-const HOLD: &str = "ASKHAVA_EMAIL_BULK_HOLD_PERCENT";
+const ID_SECRET: &str = "LAFTLY_ID_SECRET";
+const DAILY: &str = "LAFTLY_EMAIL_DAILY_LIMIT";
+const MONTHLY: &str = "LAFTLY_EMAIL_MONTHLY_LIMIT";
+const HOLD: &str = "LAFTLY_EMAIL_BULK_HOLD_PERCENT";
 /// Resend's free-tier daily quota (SEC-025).
 const DEFAULT_DAILY: u32 = 100;
-/// Resend's free-tier monthly quota (SEC-025, D-3890).
+/// Resend's free-tier monthly quota (SEC-025).
 const DEFAULT_MONTHLY: u32 = 3_000;
 /// The share of the daily limit above which bulk email waits (OPS-038).
 const DEFAULT_HOLD: u8 = 90;
@@ -47,7 +40,7 @@ impl EmailProvider {
         &self.client
     }
 
-    /// The email key, `ASKHAVA_ID_SECRET` (SEC-018); never logged.
+    /// The email key, `LAFTLY_ID_SECRET` (SEC-018); never logged.
     #[must_use]
     pub fn secret(&self) -> &SecretString {
         &self.secret
@@ -65,7 +58,7 @@ impl EmailProvider {
         self.daily
     }
 
-    /// The provider's monthly quota, shown on the health page (SEC-025, D-3890).
+    /// The provider's monthly quota, shown on the health page (SEC-025).
     #[must_use]
     pub fn monthly_limit(&self) -> u32 {
         self.monthly
@@ -84,12 +77,12 @@ impl EmailProvider {
             (postal, kind),
             self.daily,
         )
-        .map_err(|_| invalid("ASKHAVA_POSTAL_ADDRESS"))
+        .map_err(|_| invalid("LAFTLY_POSTAL_ADDRESS"))
     }
 }
 
-/// SEC-002, SEC-025, SEC-032, OPS-038: the provider from `settings` and the same `pairs`; `None`
-/// in dev and CI when a key or the postal line is missing.
+/// The provider from `settings` and the same `pairs`; `None` in dev and CI when a key or the postal
+/// line is missing (SEC-002, SEC-025, SEC-032, OPS-038).
 ///
 /// # Errors
 ///
@@ -109,7 +102,7 @@ where
     };
     let client = config
         .client()
-        .map_err(|_| invalid("ASKHAVA_RESEND_BASE_URL"))?;
+        .map_err(|_| invalid("LAFTLY_RESEND_BASE_URL"))?;
     let kind = match PostalAddress::new(postal, MailboxKind::PoBox) {
         Ok(_) => MailboxKind::PoBox,
         Err(_) => MailboxKind::PrivateMailbox,

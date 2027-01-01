@@ -9,15 +9,15 @@
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::{
+use jiff::Timestamp;
+use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, ServiceArea, add_owner, apply, create, request_welcome,
     save_service_area, set_job_types, set_towns, welcome_sent,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_integration::set_app_role;
-use askhava_ops::api::Actor;
-use askhava_quotes::api::{CardFacts, CardPool, card_pool};
-use jiff::Timestamp;
+use laftly_catalog::api::load_embedded;
+use laftly_integration::set_app_role;
+use laftly_ops::api::Actor;
+use laftly_quotes::api::{CardFacts, CardPool, card_pool};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
@@ -117,11 +117,11 @@ async fn pool_and_reads(db: &mut PgConnection, zip: Option<&str>) -> (CardPool, 
 /// CARD-024, CARD-001, D-4196: with 300 businesses outside the job's town, the pool holds the
 /// in-town ones and those whose radius reaches the job, each once, and one call scans
 /// `businesses.service_area` once; a job with no location is towns only and never scans it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn card_pool_reads_every_service_area_in_one_statement(mut db: Db) {
     load_embedded(&mut db).await.expect("catalog");
     let (town, want) = seed(&mut db).await;
-    set_app_role(&mut db).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut db).await.expect("SET ROLE laftly_app");
     let (pool, reads) = pool_and_reads(&mut db, Some(JOB_ZIP)).await;
     let pooled: Vec<Uuid> = pool.businesses.iter().map(|p| p.card.id).collect();
     let mut sorted = pooled.clone();

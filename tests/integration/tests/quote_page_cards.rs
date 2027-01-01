@@ -11,26 +11,27 @@
 
 use std::sync::Arc;
 
-use askhava_businesses::api::{create as create_business, save_business_name};
-use askhava_core::api::{IdSecret, LinkToken, ManualClock, brand};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{JobStart, Opened, begin_job, receive_text};
-use askhava_jobs::api::quote_token::issue;
-use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
-use askhava_licensing::api::LicenseKind;
-use askhava_ops::api::Actor;
-use askhava_portals::api::{CARD_FALLBACK_NAME, quote_page_routes};
-use askhava_privacy::api::{Vault, mailbox_for, store_staff_phone};
-use askhava_quotes::api::{
-    DayPart, Format, Parts, Permit, Price, QuoteFacts, QuoteForm, QuoteRules, Spanish, Submitted,
-    TripFee, parse_quote, submit_quote_with_facts,
-};
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use jiff::civil::date;
+use laftly_businesses::api::{create as create_business, save_business_name};
+use laftly_core::api::{IdSecret, LinkToken, ManualClock, brand};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{JobStart, Opened, begin_job, receive_text};
+use laftly_integration::{executed, one_connection};
+use laftly_jobs::api::quote_token::issue;
+use laftly_jobs::api::{JobStatus, move_to, record_job_facts};
+use laftly_licensing::api::LicenseKind;
+use laftly_ops::api::Actor;
+use laftly_portals::api::{CARD_FALLBACK_NAME, quote_page_routes};
+use laftly_privacy::api::{Vault, mailbox_for, store_staff_phone};
+use laftly_quotes::api::{
+    DayPart, Format, Parts, Period, Permit, Price, QuoteFacts, QuoteForm, QuoteRules, Spanish,
+    Submitted, TripFee, parse_quote, submit_quote_with_facts,
+};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -52,7 +53,7 @@ fn secret() -> SecretString {
 /// A request from fake homeowner `seed` opening a job of `category`, moved to Open.
 async fn open_job(db: &mut Db, seed: u128, category: &str) -> Uuid {
     let words = "my kitchen sink is leaking under the cabinet";
-    let first = askhava_intake::api::TextIn {
+    let first = laftly_intake::api::TextIn {
         inbox_id: Uuid::from_u128((0x393 << 64) + seed),
         contact: Uuid::from_u128(0x393_0000 + seed),
         inbound: Inbound {
@@ -76,7 +77,7 @@ async fn open_job(db: &mut Db, seed: u128, category: &str) -> Uuid {
     let Ok(Opened::Created(job)) = begin_job(db, &start).await else {
         panic!("a new job");
     };
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let types = ["sample job type".to_owned()];
@@ -103,19 +104,24 @@ fn facts() -> QuoteFacts {
 
 /// A new business quoting on `job` at 9:<n> a.m. with "Sample wording <n>" and stored facts.
 async fn quote(db: &mut Db, job: Uuid, n: usize) -> Uuid {
+    priced_quote(db, job, n, (Price::Firm(19_000), Format::Firm)).await
+}
+
+/// [`quote`] with this `price` on a job quoted in `format`.
+async fn priced_quote(db: &mut Db, job: Uuid, n: usize, (price, format): (Price, Format)) -> Uuid {
     let id = create_business(db, false, at("01T09:00:00"))
         .await
         .expect("business");
     sql(db, "INSERT INTO quotes.job_card (job_id, business_id, handyman, sent_at) VALUES ($1, $2, false, '2026-11-03T08:00:00-07:00')", &[job, id]).await;
     let form = QuoteForm {
-        price: Price::Firm(19_000),
+        price,
         notes: String::new(),
         original: format!("Sample wording {n}"),
         ai_read: false,
         earliest_visit: Some((date(2026, 11, 9), DayPart::Evening)),
     };
     let rules = QuoteRules {
-        format: Format::Firm,
+        format,
         construction_type: false,
         license: LicenseKind::None,
         handyman: false,
@@ -147,7 +153,7 @@ async fn roc_license(db: &mut Db, id: Uuid) {
 /// Business `id`'s fake sealed email address and main phone (PICK-010: never on the page).
 async fn contacts(db: &mut Db, id: Uuid) {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid:5432/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid:5432/laftly".to_owned());
     let vault = Vault::new(&key(0x31), &key(0x41), &url).expect("vault keys");
     let mailbox = mailbox_for(db, &vault, "sample.pipes@example.com")
         .await
@@ -173,7 +179,7 @@ async fn page(pool: &PgPool, db: &mut Db, job: Uuid, query: &str) -> String {
     let token = token(db, job).await;
     let clock = Arc::new(ManualClock::new(at("03T12:00:00")));
     let request = Request::get(format!("/q/{}{query}", token.as_str()))
-        .header(header::HOST, "askhava.test")
+        .header(header::HOST, "laftly.test")
         .body(Body::empty())
         .expect("request");
     let response = quote_page_routes(pool.clone(), clock)
@@ -210,7 +216,7 @@ fn check_line() -> String {
 /// no review link and, off the city list, no city line; a no-license business shows the dated
 /// city line; the top sentence once, the check line once per card, no homeowner detail and no
 /// business phone or email address; a later Inactive check drops the ROC line (D-3646).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_62_roc_handyman_and_city_cards(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let job = open_job(&mut db, 1, "plumbing_repair").await;
@@ -308,7 +314,7 @@ async fn td_pick_62_roc_handyman_and_city_cards(pool: PgPool) {
 /// TD-PICK-62 (LIC-034, LIC-047): an inspector's card shows the Board's check line with its link;
 /// a pest attester's card shows the LIC-047 line with the Department's search and no check line,
 /// and no pest line once a homeowner's report paused it (D-3646).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_62_agency_and_pest_cards(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let inspection = open_job(&mut db, 2, "home_inspection").await;
@@ -356,7 +362,7 @@ async fn td_pick_62_agency_and_pest_cards(pool: PgPool) {
 /// Spanish card lines (ROC, fallback name, city, insurance) in a line list marked `lang="es"`,
 /// the LIC-024 line marked `lang="en"`, the Spanish check line once per card; a quote with no
 /// stored facts keeps the plain lines and its Pick button (D-3134).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_62_spanish_page_gives_spanish_lines(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let job = open_job(&mut db, 4, "plumbing_repair").await;
@@ -383,6 +389,7 @@ async fn td_pick_62_spanish_page_gives_spanish_lines(pool: PgPool) {
     sql(&mut db, "INSERT INTO licensing.list_import (id, source, list_date, rows_recorded, rows_skipped) VALUES ($1, 'city', '2026-11-01', 1, 0)", &[list]).await;
     sql(&mut db, "INSERT INTO licensing.city_license_entry (import_id, source, list_date, business_name, issued_on) VALUES ($1, 'city', '2026-11-01', 'SAMPLE LAKE CLEANERS', '2019-06-01')", &[list]).await;
     let body = page(&pool, &mut db, job, "?lang=es").await;
+    assert_eq!(body.matches("esta traducción todavía.").count(), 1);
     let card = item(&body, 1);
     assert!(
         card.contains("<ul class=\"card-lines\" lang=\"es\">"),
@@ -430,4 +437,200 @@ async fn td_pick_62_spanish_page_gives_spanish_lines(pool: PgPool) {
     );
     assert!(!card.contains("Sample Desert Pipes LLC"));
     assert_eq!(plain.matches(&check_line()).count(), 3);
+}
+
+/// Business `id` named "Sample Firm <n>"; a third of them insured, a third on the city list.
+async fn sample_firm(db: &mut Db, id: Uuid, n: usize) {
+    let name = format!("Sample Firm {n}");
+    save_business_name(db, id, (&name, None), None)
+        .await
+        .expect("name");
+    let extra = match n % 3 {
+        0 => "UPDATE businesses.business SET insured = true, after_hours = true WHERE id = $1",
+        1 => {
+            "INSERT INTO licensing.city_license_entry (import_id, source, list_date, \
+              business_name, issued_on) SELECT i.id, 'city', i.list_date, n.business_name, \
+              '2019-06-01' FROM licensing.list_import i, businesses.business_name n \
+              WHERE i.source = 'city' AND n.business_id = $1"
+        }
+        _ => {
+            "INSERT INTO businesses.review_link (business_id, google_url, changed_at) \
+              VALUES ($1, 'https://g.page/sample-pipes', now())"
+        }
+    };
+    sql(db, extra, &[id]).await;
+}
+
+/// PICK-041, L-0511 (D-7660): the page takes the same statements for 6 quotes as for 27, and each
+/// card keeps its own name, license lines, ticks and links; a quote with no stored facts keeps
+/// its number and has no card, and a withdrawn one has none either.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l0511_the_cards_take_a_fixed_number_of_statements(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let job = open_job(&mut db, 4, "plumbing_repair").await;
+    let list = Uuid::from_u128(0x393_0003);
+    sql(&mut db, "INSERT INTO licensing.list_import (id, source, list_date, rows_recorded, rows_skipped) VALUES ($1, 'city', '2026-11-01', 1, 0)", &[list]).await;
+    let mut counted = Vec::new();
+    for (from, to) in [(1, 6), (7, 27)] {
+        for n in from..=to {
+            let id = quote(&mut db, job, n).await;
+            sample_firm(&mut db, id, n).await;
+            match n {
+                3 | 9 => roc_license(&mut db, id).await,
+                4 | 10 => sql(&mut db, "INSERT INTO businesses.signup (business_id, mailbox_id, submitted_at, trades) VALUES ($1, $1, now(), '{handyman}')", &[id]).await,
+                5 | 11 => sql(&mut db, "DELETE FROM quotes.quote_facts WHERE business_id = $1", &[id]).await,
+                12 => sql(&mut db, "UPDATE quotes.quote SET withdrawn_at = received_at WHERE business_id = $1", &[id]).await,
+                _ => {}
+            }
+        }
+        let one = one_connection(&pool).await;
+        let body = page(&one, &mut db, job, "").await;
+        counted.push(executed(&one, "%").await);
+        for n in 1..=to {
+            assert_sample_card(item(&body, n), n);
+        }
+    }
+    assert_eq!(counted[0], counted[1], "statements for 6 and 27 quotes");
+}
+
+/// Quote `n`'s card holds only what [`sample_firm`] and its license gave it.
+fn assert_sample_card(card: &str, n: usize) {
+    let carded = ![5, 11, 12].contains(&n);
+    let has = |text: &str| card.contains(text);
+    let name = format!("<li>Sample Firm {n}</li>");
+    assert_eq!((has(&name), has("card-lines")), (carded, carded), "{n}");
+    let (roc, handyman) = ([3, 9].contains(&n), [4, 10].contains(&n));
+    assert_eq!(has(ROC_LINE), roc, "{n}: {card}");
+    assert_eq!(has("ROC license since 2015"), roc, "{n}");
+    assert_eq!(has("Not a licensed contractor."), handyman, "{n}: {card}");
+    let city = carded && n % 3 == 1;
+    assert_eq!(has("City business license on file since 2019"), city, "{n}");
+    let insured = carded && n.is_multiple_of(3);
+    assert_eq!(has("Gets emergency requests at night"), insured, "{n}");
+    assert_eq!(
+        has("Insurance (business-reported): Yes"),
+        insured && !roc,
+        "{n}: {card}"
+    );
+    assert_eq!(has(">Google</a>"), carded && n % 3 == 2, "{n}: {card}");
+}
+
+/// The type and amount a card shows for each of [`prices`], in English and in Spanish.
+const PRICE_WORDS: [([&str; 2], [&str; 2]); 6] = [
+    (
+        ["Type: Firm price", "Amount: $245"],
+        ["Tipo: Precio fijo", "Monto: $245"],
+    ),
+    (
+        [
+            "Type: Price range",
+            "Amount: $1,200 to $1,800.50, Range to be confirmed on site",
+        ],
+        [
+            "Tipo: Rango de precio",
+            "Monto: $1,200 a $1,800.50, rango por confirmar en el sitio",
+        ],
+    ),
+    (
+        [
+            "Type: Recurring price",
+            "Amount: $150 per month, plus $99 one-time setup",
+        ],
+        [
+            "Tipo: Servicio regular",
+            "Monto: $150 por mes, más $99 de instalación única",
+        ],
+    ),
+    (
+        ["Type: Packages", "Amount: Basic $100; Plus $800"],
+        ["Tipo: Paquetes", "Monto: Basic $100; Plus $800"],
+    ),
+    (
+        ["Type: Visit fee", "Amount: $89 visit fee"],
+        ["Tipo: Cargo por revisión", "Monto: $89 por la visita"],
+    ),
+    (
+        [
+            "Type: Hourly rate",
+            "Amount: $85 per hour, about 2 to 4 hours",
+        ],
+        [
+            "Tipo: Tarifa por hora",
+            "Monto: $85 por hora, unas 2 a 4 horas",
+        ],
+    ),
+];
+
+/// Every way to price a quote, with the job's format.
+fn prices() -> [(Price, Format); 6] {
+    let range = Price::Range {
+        low: 120_000,
+        high: 180_050,
+        on_site: true,
+    };
+    let monthly = Price::Monthly {
+        cents: 15_000,
+        period: Period::Month,
+        setup: Some(9_900),
+    };
+    let tiers = [("Basic", 10_000), ("Plus", 80_000)].map(|(n, c)| (n.to_owned(), c));
+    let hourly = Price::Hourly {
+        rate: 8_500,
+        hours: Some((2, 4)),
+    };
+    [
+        (Price::Firm(24_500), Format::Firm),
+        (range, Format::Range),
+        (monthly, Format::Monthly),
+        (Price::Tiers(tiers.to_vec()), Format::Tiers),
+        (Price::VisitFee(8_900), Format::DiagnosticVisit),
+        (hourly, Format::Range),
+    ]
+}
+
+/// PICK-002, PICK-053: each card says what kind of price it is and what it costs, right after the
+/// business's name, in English and on a Spanish card. A quote with no stored facts has no card and
+/// still shows both. A withdrawn quote shows neither.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn every_quote_shows_its_type_and_amount(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let job = open_job(&mut db, 7, "plumbing_repair").await;
+    let mut businesses = Vec::new();
+    for (i, price) in prices().into_iter().enumerate() {
+        businesses.push(priced_quote(&mut db, job, i + 1, price).await);
+    }
+    let after_name = |card: &str, name: &str, lines: [&str; 2]| {
+        let want = [name, lines[0], lines[1]].map(|line| format!("<li>{line}</li>"));
+        let flat = card.replace(">\n<", "><");
+        assert!(flat.contains(&want.concat()), "{want:?} in {card}");
+    };
+    let (english, spanish) = (
+        page(&pool, &mut db, job, "").await,
+        page(&pool, &mut db, job, "?lang=es").await,
+    );
+    for (i, (en, es)) in PRICE_WORDS.into_iter().enumerate() {
+        after_name(item(&english, i + 1), CARD_FALLBACK_NAME[0], en);
+        after_name(item(&spanish, i + 1), CARD_FALLBACK_NAME[1], es);
+    }
+    sql(
+        &mut db,
+        "DELETE FROM quotes.quote_facts WHERE job_id = $1",
+        &[job],
+    )
+    .await;
+    sql(
+        &mut db,
+        "UPDATE quotes.quote SET withdrawn_at = now() WHERE business_id = $1",
+        &[businesses[0]],
+    )
+    .await;
+    let bare = page(&pool, &mut db, job, "").await;
+    assert!(!item(&bare, 1).contains("Amount:"), "a withdrawn quote");
+    for (i, (en, _)) in PRICE_WORDS.into_iter().enumerate().skip(1) {
+        let card = item(&bare, i + 1);
+        assert!(!card.contains("card-lines"), "{card}");
+        for line in en {
+            assert!(card.contains(&format!("<p>{line}</p>")), "{line} in {card}");
+        }
+    }
 }

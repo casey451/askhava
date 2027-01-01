@@ -1,26 +1,25 @@
-//! The pilot scorecard's quote inputs and PICK-052's returned-note record (OPS-039, OPS-047,
-//! PICK-040, PICK-052; D-458, D-468, D-3753, D-3844, D-3877, D-3882, D-3883, D-3920, D-3921),
-//! read-only apart from [`record_note_returned`].
+//! Counts quotes for the owner's pilot scorecard, and records a note that was sent back.
 //!
-//! The trade of a job is the `category` of its first sent card (`quotes.shown_card`), and
-//! [`jobs_by_trade`] lists every job carded before `to` per trade, so the `payments` and `picks`
-//! readers, windowed on their own event times, see a pick or charge in the window on a job carded
-//! earlier. A request is one carded job; request-level inputs ([`request_quotes`],
-//! [`requests_with_quotes`]) are windowed on the job's first card `sent_at` (at or after `from`,
-//! before `to`) and count only quotes received before `to`. Business-level inputs are windowed on
-//! the quote's `received_at`. Counts and durations only; an empty window gives `None`.
+//! A request is one job whose cards went out, and its trade is the first card's. Figures about
+//! requests go by the day of the first card; figures about businesses go by the day of the quote.
+//! Only [`record_note_returned`] writes. Counts and times only.
+//!
+//! Requirements: OPS-039, OPS-047, PICK-040, PICK-052.
 
-use askhava_ops::api::{Actor, AuditEntry, Change, audit, audit_subjects};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_ops::api::{Actor, AuditEntry, Change, audit, audit_count};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
 use crate::models::QuotesError;
 use crate::notes::NoteProblem;
 
-/// The audit action of a note sent back to its business (PICK-052, D-3844).
+/// The audit action of a note sent back to its business (PICK-052).
 pub const NOTE_RETURNED_ACTION: &str = "quotes.note_returned";
+
+/// The subject kind of a returned note's row.
+const JOB_SUBJECT: &str = "jobs.job";
 
 const DB: QuotesError = QuotesError::Database;
 
@@ -35,7 +34,7 @@ fn problem_code(problem: NoteProblem) -> &'static str {
     }
 }
 
-/// PICK-052, OPS-039, PRIV-028, D-3844: records that `business`'s note on `job` went back for
+/// PICK-052, OPS-039, PRIV-028: records that `business`'s note on `job` went back for
 /// `problem`: one [`NOTE_RETURNED_ACTION`] audit row in its own transaction, the business the
 /// actor, the job (`jobs.job`) the subject and the reason's code name the field; never the note.
 ///
@@ -51,7 +50,7 @@ pub async fn record_note_returned(
     let entry = AuditEntry {
         actor: Actor::Business(business),
         action: NOTE_RETURNED_ACTION,
-        subject_kind: "jobs.job",
+        subject_kind: JOB_SUBJECT,
         subject_id: job,
         change: Change::Field(problem_code(problem)),
     };
@@ -59,8 +58,8 @@ pub async fn record_note_returned(
     tx.commit().await.map_err(|_| DB)
 }
 
-/// OPS-039, PICK-052, D-3844: notes returned to businesses on `jobs` in the window, from the
-/// audit log through `ops::api::audit_subjects`; `None` with none.
+/// OPS-039, PICK-052: notes returned to businesses on `jobs` in the window, from the
+/// audit log through `ops::api::audit_count`; `None` with none.
 ///
 /// # Errors
 ///
@@ -71,11 +70,10 @@ pub async fn notes_returned(
     from: Timestamp,
     to: Timestamp,
 ) -> Result<Option<i64>, QuotesError> {
-    let rows = audit_subjects(db, NOTE_RETURNED_ACTION, from, to)
+    let on = (JOB_SUBJECT, jobs);
+    let count = audit_count(db, NOTE_RETURNED_ACTION, on, (from, to))
         .await
         .map_err(|_| DB)?;
-    let count = rows.iter().filter(|r| jobs.contains(&r.subject_id)).count();
-    let count = i64::try_from(count).map_err(|_| DB)?;
     Ok((count > 0).then_some(count))
 }
 
@@ -88,7 +86,7 @@ pub struct TradeJobs {
     pub jobs: Vec<Uuid>,
 }
 
-/// OPS-039, D-3877, D-3920: every job whose first card was sent before `to`, per trade (the
+/// OPS-039: every job whose first card was sent before `to`, per trade (the
 /// first sent card's category), by trade name; the total is their union.
 ///
 /// # Errors
@@ -117,6 +115,35 @@ pub async fn jobs_by_trade(
         .collect())
 }
 
+/// OPS-039: the jobs whose card was sent at or after `from` and before `to`, per
+/// trade, by trade name: the list for the request-level readers, so what they read is bounded by the
+/// window, not by every job ever carded. A job has one sent card at most
+/// (`quotes.shown_card_one_sent_idx`), so that card is its first and its trade is the one
+/// [`jobs_by_trade`] gives.
+///
+/// # Errors
+///
+/// [`QuotesError::Database`].
+pub async fn jobs_carded_in(
+    db: &mut PgConnection,
+    (from, to): (Timestamp, Timestamp),
+) -> Result<Vec<TradeJobs>, QuotesError> {
+    let rows = sqlx::query!(
+        "SELECT category, array_agg(job_id ORDER BY job_id) AS \"jobs!\" FROM quotes.shown_card \
+         WHERE sent_at >= $1 AND sent_at < $2 GROUP BY category ORDER BY category",
+        from.to_sqlx(),
+        to.to_sqlx()
+    )
+    .fetch_all(db)
+    .await
+    .map_err(|_| DB)?;
+    let trades = rows.into_iter().map(|r| TradeJobs {
+        trade: r.category,
+        jobs: r.jobs,
+    });
+    Ok(trades.collect())
+}
+
 /// The window's requests and their quotes (OPS-039).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RequestQuotes {
@@ -129,11 +156,11 @@ pub struct RequestQuotes {
     pub median_first_quote: Option<SignedDuration>,
     /// The 75th-percentile time to the first quote.
     pub p75_first_quote: Option<SignedDuration>,
-    /// Requests with a photo on a sent card (D-3883).
+    /// Requests with a photo on a sent card.
     pub with_photo: i64,
 }
 
-/// OPS-039, D-458, D-468, D-3883, D-3921: the [`RequestQuotes`] of `jobs` whose first card was sent
+/// OPS-039: the [`RequestQuotes`] of `jobs` whose first card was sent
 /// in the window, counting only quotes received before `to`; `None` with no request.
 ///
 /// # Errors
@@ -176,7 +203,7 @@ pub async fn request_quotes(
     }))
 }
 
-/// OPS-039, D-468, D-3921: the IDs of `jobs` whose first card was sent in the window and that
+/// OPS-039: the IDs of `jobs` whose first card was sent in the window and that
 /// have `min` or more quotes received before `to`, for `picks::api::picked_requests`.
 ///
 /// # Errors
@@ -203,7 +230,7 @@ pub async fn requests_with_quotes(
     .map_err(|_| DB)
 }
 
-/// OPS-047, D-468: each business's quotes on `jobs` received in the window, by business ID, for
+/// OPS-047: each business's quotes on `jobs` received in the window, by business ID, for
 /// the caller to divide by its picks and wins; `None` with none.
 ///
 /// # Errors
@@ -229,7 +256,7 @@ pub async fn quotes_per_business(
     Ok((!counts.is_empty()).then_some(counts))
 }
 
-/// OPS-039, D-468: active businesses: those that quoted on `jobs` in the 30 days before `to`;
+/// OPS-039: active businesses: those that quoted on `jobs` in the 30 days before `to`;
 /// `None` with none.
 ///
 /// # Errors

@@ -8,10 +8,10 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_picks::api::rules::{CodeVia, SendAsk, SendRefused};
-use askhava_picks::api::{CodeSent, CodeTo, VERIFY_CAP_ALERT, send_code};
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_picks::api::rules::{CodeVia, SendAsk, SendRefused};
+use laftly_picks::api::{CodeSent, CodeTo, VERIFY_CAP_ALERT, send_code};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -112,7 +112,7 @@ async fn high_alerts(pool: &PgPool) -> i64 {
 
 /// TD-PICK-56 (PICK-055, D-2335): at the threshold less one, 40 concurrent sends to 40 different
 /// contacts accept exactly one; the rest are refused by the global cap; one High alert is raised.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_56_concurrent_sends_at_threshold_less_one_accept_at_most_one(pool: PgPool) {
     let v = Arc::new(FakeVerify::new(&pool));
     fill_to_one_below(&pool, &v).await;
@@ -145,7 +145,7 @@ async fn td_pick_56_concurrent_sends_at_threshold_less_one_accept_at_most_one(po
 
 /// TD-PICK-56 (PICK-055, D-2335): the contact's and the day's locks are released at the commit,
 /// so no advisory lock is held while Verify is called.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_56_no_lock_is_held_across_the_verify_call(pool: PgPool) {
     let v = FakeVerify::new(&pool);
     fill_to_one_below(&pool, &v).await;

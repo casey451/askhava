@@ -1,6 +1,6 @@
-# Ask Hava trade knowledge file: security_alarm
+# Laftly trade knowledge file: security_alarm
 # Schema: foundation/schema.yaml (v2). Items marked [judgment] are not from a cited source;
-# [unverified] = could not confirm in an official source. Ask Hava never diagnoses, prices, recommends or supervises work.
+# [unverified] = could not confirm in an official source. Laftly never diagnoses, prices, recommends or supervises work.
 trade: security_alarm
 display_name: Security & Alarm Systems
 summary: Burglar alarm installs and repairs, monitoring setup, cameras and video doorbells, smart-home security,

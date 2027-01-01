@@ -1,55 +1,45 @@
-//! The homeowner portal: sign-in by phone and texted code, her own record, the texts-off switch
-//! and the forms of "Download my data" (SEC-008, PRIV-012, PRIV-021, PRIV-031, SEC-046, CON-035,
-//! A11Y-032; T087, D-1934 to D-1939).
+//! The homeowner portal: sign-in by a texted code, their own record, and "stop texting me".
 //!
-//! [`send_sign_in_code`] texts a Verify code only to a number on file and answers the same either
-//! way (a failed vault read is logged and is an error, never "not on file"); the code page carries
-//! the typed number back to [`HOMEOWNER_CODE_ROUTE`], where [`finish_sign_in`] starts the 30-day
-//! homeowner session only after Verify says the code is right (a wrong code is an `auth_failed`
-//! event). Both keep the code bound to sign-in by her contact's local challenge
-//! (`crate::code_challenge`, SEC-055, T346): a check with no live challenge or no try left never
-//! reaches Verify, and both take the pool and hold no connection across Verify. Her record is read only through [`OnFile::read`],
-//! which takes her session's `HomeownerSessionProof` and opens her own contact alone (SEC-046).
-//! [`turn_texts_off`] puts her number on the one suppression list at once, logged with channel
-//! `portal` and the time, and [`TEXTS_OFF_LINE`] confirms it on screen, never by text (CON-035).
-//! [`homeowner_page`] renders every screen of `templates/homeowner_home.html`, which asks for no
-//! SSN, driver's license or tax ID image and has no file field (PRIV-012). [`HomeFacts::read`]
-//! reads the home's facts through her own proof alone, with `texts_on` from `messaging`'s
-//! suppression reader (D-4025). `server::homeowner_portal` serves the sign-in, home and texts-off
-//! routes (T307); the data routes wait on T561; address and language changes wait on a vault update
-//! and a stored language (D-1935).
+//! Never break: the sign-in form answers the same whether or not the number is on file. A record is
+//! read only through [`OnFile::read`], which needs that person's own session proof and opens that
+//! one contact. No connection is held while a code is sent or checked.
+//! The page asks for no tax ID, driver's license or ID photo. Changing an address or language here
+//! is not built yet. `server::homeowner_portal` serves it.
+//! Requirements: SEC-008, SEC-046, SEC-055, PRIV-012, PRIV-021, PRIV-031, CON-035, A11Y-032.
 
 use std::fmt;
 
 use askama::Template;
-use askhava_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_messaging::api::{RevokeChannel, suppress, texts_on};
-use askhava_picks::api::rules::parse_code;
-use askhava_privacy::api::{
-    Field, HomeownerSessionProof, UsPhone, Vault, VaultError, find_by_phone, read_own_contact,
-};
 use axum_extra::extract::cookie::CookieJar;
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_core::api::database_failure;
+use laftly_messaging::api::{RevokeChannel, suppress, texts_on};
+use laftly_picks::api::rules::parse_code;
+use laftly_privacy::api::{
+    Field, HomeownerSessionProof, UsPhone, Vault, VaultError, find_by_phone, keep_typed_contact,
+    read_own_contact,
+};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
 use crate::code_challenge::{Purpose, open_challenge, reserve_try, use_challenge};
 use crate::data_download::DataRequestKind;
-use crate::security::{SecurityEvent, SecurityEventKind, record_security_event};
+use crate::security::{SecurityEvent, SecurityEventKind, store_security_event};
 use crate::session::{Realm, start_session};
 
-/// The portal home's path (served by `server::homeowner_portal`, T307).
+/// The portal home's path (served by `server::homeowner_portal`).
 pub const HOMEOWNER_HOME_ROUTE: &str = "/h";
 
-/// The sign-in page's path (served by `server::homeowner_portal`, T307).
+/// The sign-in page's path (served by `server::homeowner_portal`).
 pub const HOMEOWNER_SIGNIN_ROUTE: &str = "/h/sign-in";
 
 /// The sign-in code step's path: the code page posts the code and the typed number here (served
-/// by `server::homeowner_portal`, T307).
+/// by `server::homeowner_portal`).
 pub const HOMEOWNER_CODE_ROUTE: &str = "/h/sign-in/code";
 
-/// The texts-off switch's path (served by `server::homeowner_portal`, T307).
+/// The texts-off switch's path (served by `server::homeowner_portal`).
 pub const TEXTS_OFF_ROUTE: &str = "/h/texts-off";
 
 /// A homeowner session lasts 30 days on its device (SEC-008).
@@ -70,13 +60,13 @@ impl OnFile {
     /// PRIV-021, SEC-046: reads the number on file of the contact `proof` names, and nothing else.
     ///
     /// # Errors
-    /// `None` when the contact has no phone; a [`askhava_privacy::api::VaultError`] when the read
+    /// `None` when the contact has no phone; a [`laftly_privacy::api::VaultError`] when the read
     /// is refused or fails.
     pub async fn read(
         db: &mut PgConnection,
         vault: &Vault,
         proof: &HomeownerSessionProof,
-    ) -> Result<Option<Self>, askhava_privacy::api::VaultError> {
+    ) -> Result<Option<Self>, laftly_privacy::api::VaultError> {
         let own = read_own_contact(db, vault, proof, &[Field::Phone]).await?;
         Ok(own.phone.map(|phone| Self {
             contact: own.id,
@@ -138,7 +128,10 @@ async fn contact_on_file(
     vault: &Vault,
     phone: &UsPhone,
 ) -> Result<Option<Uuid>, HomeownerError> {
-    let mut db = pool.acquire().await.map_err(|_| HomeownerError::Database)?;
+    let mut db = pool
+        .acquire()
+        .await
+        .map_err(database_failure(HomeownerError::Database))?;
     contact_of(&mut db, vault, phone).await
 }
 
@@ -146,7 +139,7 @@ async fn contact_on_file(
 /// number not on file gets nothing and the same answer, so the page never says whether it is on
 /// file. The sign-in challenge of her contact is opened or reused and committed first
 /// ([`open_challenge`]); the send key is that challenge. No connection is held across Verify.
-/// L-0107, D-7402: `phone` is read once ([`UsPhone`]), so the number that finds her contact is
+/// `phone` is read once ([`UsPhone`]), so the number that finds her contact is
 /// the one Verify texts.
 ///
 /// # Errors
@@ -163,7 +156,7 @@ pub async fn send_sign_in_code<V: VerifyAdapter>(
     let subject = (Purpose::HomeownerSignin, contact);
     let challenge = open_challenge(pool, subject, now)
         .await
-        .map_err(|_| HomeownerError::Database)?;
+        .map_err(database_failure(HomeownerError::Database))?;
     let ids = [contact.to_string(), challenge.to_string()];
     let idem = IdempotencyKey::derive(key, "verify.homeowner_signin", &[&ids[0], &ids[1]]);
     verify
@@ -178,7 +171,7 @@ pub async fn send_sign_in_code<V: VerifyAdapter>(
 /// called) and Verify says `code` is the one sent to `phone`; the challenge is used in the
 /// session's transaction, so two right checks start one session. Anything else is
 /// [`HomeownerError::Refused`], logged as an `auth_failed` event with the contact's ID (never the
-/// phone) when the number is on file. No connection is held across Verify. L-0107, D-7402: Verify
+/// phone) when the number is on file. No connection is held across Verify. Verify
 /// checks the same [`UsPhone`] that found her contact.
 ///
 /// # Errors
@@ -197,7 +190,7 @@ pub async fn finish_sign_in<V: VerifyAdapter>(
     };
     let subject = (Purpose::HomeownerSignin, contact);
     let reserved = reserve_try(pool, subject, now).await;
-    let Some(challenge) = reserved.map_err(|_| HomeownerError::Database)? else {
+    let Some(challenge) = reserved.map_err(database_failure(HomeownerError::Database))? else {
         return Err(refuse(pool, contact, now).await);
     };
     match verify.check_code(phone.e164(), code.digits()).await {
@@ -214,16 +207,27 @@ async fn start(
     (jar, contact, challenge): (CookieJar, Uuid, i64),
     now: Timestamp,
 ) -> Result<CookieJar, HomeownerError> {
-    let db = |_| HomeownerError::Database;
-    let mut tx = pool.begin().await.map_err(db)?;
-    if !use_challenge(&mut tx, challenge, now).await.map_err(db)? {
+    let mut tx = pool
+        .begin()
+        .await
+        .map_err(database_failure(HomeownerError::Database))?;
+    if !use_challenge(&mut tx, challenge, now)
+        .await
+        .map_err(database_failure(HomeownerError::Database))?
+    {
         return Err(HomeownerError::Refused);
     }
     let login = (Realm::Homeowner, contact);
     let jar = start_session(&mut tx, jar, login, HOMEOWNER_SESSION_LIFE, now)
         .await
         .map_err(|_| HomeownerError::Database)?;
-    tx.commit().await.map_err(db)?;
+    // PRIV-032: a number typed in the web chat is proven here, whatever became of that chat.
+    keep_typed_contact(&mut tx, contact)
+        .await
+        .map_err(|_| HomeownerError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(HomeownerError::Database))?;
     Ok(jar)
 }
 
@@ -237,8 +241,8 @@ async fn refuse(pool: &PgPool, contact: Uuid, now: Timestamp) -> HomeownerError 
     let Ok(mut db) = pool.acquire().await else {
         return HomeownerError::Database;
     };
-    match record_security_event(&mut db, &event, now).await {
-        Ok(_) => HomeownerError::Refused,
+    match store_security_event(&mut db, &event, now).await {
+        Ok(()) => HomeownerError::Refused,
         Err(_) => HomeownerError::Database,
     }
 }
@@ -276,7 +280,7 @@ pub struct HomeFacts {
 }
 
 impl HomeFacts {
-    /// PRIV-021, SEC-046, CON-035, D-4025: the home's facts of the contact `proof` names, and of
+    /// PRIV-021, SEC-046, CON-035: the home's facts of the contact `proof` names, and of
     /// no other: her phone and address through `read_own_contact` alone, `phone_last4` the
     /// number's last four digits, `texts_on` whether `messaging` finds the number off the
     /// suppression list, and `spanish` as the caller read it from her latest request.
@@ -397,10 +401,11 @@ mod tests {
     //! TD-PRIV-05, TD-CON-28, TD-A11Y-02, TD-SEC-25 (homeowner sign-in): the pages, the switch
     //! and the code-gated sign-in. Fake data only.
 
-    use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-    use askhava_privacy::api::{NewContact, UsPhone, Vault, store_contact};
     use axum_extra::extract::cookie::CookieJar;
     use jiff::Timestamp;
+    use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+    use laftly_messaging::api::optout_records;
+    use laftly_privacy::api::{NewContact, UsPhone, Vault, store_contact, store_typed_contact};
     use secrecy::SecretString;
     use sqlx::PgPool;
 
@@ -432,7 +437,7 @@ mod tests {
 
     fn vault() -> Vault {
         let key = |k: &str| SecretString::from(format!("1:{k}"));
-        let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+        let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
         let (seal, index) = ("UlJS".repeat(10) + "UlI=", "YmJi".repeat(10) + "YmI=");
         Vault::new(&key(&seal), &key(&index), &url).expect("vault")
     }
@@ -477,10 +482,13 @@ mod tests {
             assert!(page.contains("inputmode=\"numeric\""));
             assert!(page.contains("<title>Error: ") && page.contains("role=\"alert\""));
             assert!(!page.contains("disabled") && !page.contains("maxlength"));
-            assert!(page.find("<h1>") < page.find("role=\"alert\""));
-            assert!(page.find("role=\"alert\"") < page.find("<form"));
             assert!(page.contains("id=\"code-error\">Error: Type the 6-digit code"));
             assert!(page.contains("code-hint code-error\" aria-invalid=\"true\""));
+            let heading = page.find("<h1>").expect("heading must be present");
+            let alert = page.find("role=\"alert\"").expect("alert must be present");
+            let form = page.find("<form").expect("form must be present");
+            assert!(heading < alert, "heading must precede the alert");
+            assert!(alert < form, "alert must precede the form");
         }
     }
 
@@ -501,7 +509,9 @@ mod tests {
         let page = homeowner_page(&screen, "t").expect("page");
         assert!(page.contains("value=\"928 555 01\"") && page.contains("aria-invalid=\"true\""));
         assert!(page.contains("id=\"phone-error\">Error: Check your mobile number and try again"));
-        assert!(page.find("<h1>") < page.find("role=\"alert\""));
+        let heading = page.find("<h1>").expect("heading must be present");
+        let alert = page.find("role=\"alert\"").expect("alert must be present");
+        assert!(heading < alert, "heading must precede the alert");
         assert!(!format!("{screen:?}").contains("555"));
     }
 
@@ -539,7 +549,7 @@ mod tests {
     }
 
     /// TD-CON-28 (CON-035): the switch lists her number at once, once.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn texts_off_lists_the_number_at_once(pool: PgPool) {
         let (mut db, vault) = (pool.acquire().await.expect("db"), vault());
         let phone = Some(SecretString::from(PHONE.to_owned()));
@@ -549,14 +559,53 @@ mod tests {
         };
         let id = store_contact(&mut db, &vault, &new).await.expect("contact");
         let her = OnFile::new(id, PHONE);
-        let now = Timestamp::from_second(1_800_000_000).expect("time");
+        // After the database's own clock made her contact: an earlier opt-out isn't hers.
+        let now = Timestamp::from_second(Timestamp::now().as_second() + 60).expect("time");
         assert_eq!(turn_texts_off(&mut db, &vault, &her, now).await, Ok(true));
+        let logged = optout_records(&mut db, id).await.expect("records");
+        let logged: Vec<_> = logged
+            .iter()
+            .map(|r| (r.start, r.channel.as_str(), r.at))
+            .collect();
+        assert_eq!(logged, [(false, "portal", now)]);
         assert_eq!(turn_texts_off(&mut db, &vault, &her, now).await, Ok(false));
+        // Another module's table, read through `query_to_xml` as `server`'s tests do.
+        let texts = sqlx::query_scalar!(
+            r#"SELECT coalesce((xpath('/row/v/text()', query_to_xml($1::text, false, true, '')))[1]::text, '') AS "v!""#,
+            "SELECT count(*) AS v FROM messaging.outbox"
+        );
+        let texts = texts.fetch_one(&mut *db).await.expect("texts");
+        assert_eq!(texts, "0", "confirmed on screen, never by text");
+    }
+
+    /// PRIV-032: a number typed in the web chat and never proven there is proven by a sign-in: a wrong
+    /// code leaves its contact marked as only typed, the right one ends the mark for good.
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+    async fn a_sign_in_proves_a_typed_number(pool: PgPool) {
+        let (mut db, vault) = (pool.acquire().await.expect("db"), vault());
+        let her = UsPhone::parse(PHONE).expect("fake US number");
+        let stored = store_typed_contact(&mut db, &vault, &her).await;
+        stored.expect("contact");
+        let now = Timestamp::from_second(1_800_000_000).expect("time");
+        let key = SecretString::from("fake-key-for-tests".to_owned());
+        let send = send_sign_in_code(&pool, (&vault, &FakeVerify, &key), &her, now).await;
+        assert_eq!(send, Ok(()));
+        for (code, signs_in, marks) in [("654321", false, "1"), ("123456", true, "0")] {
+            let parts = (&vault, &FakeVerify);
+            let done = finish_sign_in(&pool, parts, (CookieJar::new(), &her, code), now).await;
+            assert_eq!(done.is_ok(), signs_in);
+            let left = sqlx::query_scalar!(
+                r#"SELECT coalesce((xpath('/row/v/text()', query_to_xml($1::text, false, true, '')))[1]::text, '') AS "v!""#,
+                "SELECT count(*) AS v FROM privacy.typed_contact"
+            );
+            assert_eq!(left.fetch_one(&mut *db).await.expect("marks"), marks);
+        }
     }
 
     /// SEC-008, SEC-055: only the right code, after a sign-in send, signs her in, to her own
-    /// contact in the homeowner realm.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    /// contact in the homeowner realm. A code that isn't 6 digits uses no try, and each refusal of
+    /// a number on file is one `auth_failed` event naming her contact.
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn only_the_right_code_signs_her_in(pool: PgPool) {
         let (mut db, vault) = (pool.acquire().await.expect("db"), vault());
         let phone = Some(SecretString::from(PHONE.to_owned()));
@@ -564,7 +613,7 @@ mod tests {
             phone,
             ..NewContact::default()
         };
-        store_contact(&mut db, &vault, &new).await.expect("contact");
+        let id = store_contact(&mut db, &vault, &new).await.expect("contact");
         let now = Timestamp::from_second(1_800_000_000).expect("time");
         let parts = (&vault, &FakeVerify);
         let key = SecretString::from("fake-key-for-tests".to_owned());
@@ -576,9 +625,23 @@ mod tests {
             let refused = finish_sign_in(&pool, parts, (CookieJar::new(), &phone, code), now);
             assert_eq!(refused.await.err(), Some(HomeownerError::Refused));
         }
+        let tries = sqlx::query_scalar!("SELECT tries FROM portals.code_challenge");
+        let tries = tries.fetch_all(&mut *db).await.expect("tries");
+        assert_eq!(tries, [1], "only the wrong 6 digits used a try");
+        let named = sqlx::query_scalar!(
+            "SELECT actor_ref FROM portals.security_event WHERE kind = 'auth_failed'"
+        );
+        let named = named.fetch_all(&mut *db).await.expect("events");
+        assert_eq!(
+            named,
+            [Some(id), Some(id)],
+            "her contact, no unknown number"
+        );
         let signed = finish_sign_in(&pool, parts, (CookieJar::new(), &her, "123456"), now);
         let jar = signed.await.expect("signed in");
         let session = current_session(&mut db, &jar, now).await.expect("db");
-        assert_eq!(session.map(|s| s.realm()), Some(Realm::Homeowner));
+        let session = session.expect("live session");
+        assert_eq!(session.realm(), Realm::Homeowner);
+        assert_eq!(session.homeowner_contact(), Some(id), "her own contact");
     }
 }

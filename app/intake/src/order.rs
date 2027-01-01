@@ -1,40 +1,28 @@
-//! INT-043's one intake order for the four text paths, and the steps of it that write the card's
-//! facts (T162; INT-043, TXT-041, INT-041, INT-029, PRIV-008, CARD-007; D-446, D-460, D-2330,
-//! D-3189).
+//! The one order of the intake steps, and the steps that write the job card's facts.
 //!
-//! [`order`] is the "Intake order" table of `docs/spec/intake.md` as data: regular, urgent, 911
-//! list and night (web chat is T103's, D-491). `conversation::after_questions` reads its steps 9
-//! to 11 from here. Step 4 is T251's `zip_step` (INT-049, D-1521).
-//!
-//! The database steps: [`keep_words`] stores each describing text's words through
-//! `quotes::api::keep_description` after scrubbing the already-scrubbed words again (it can only
-//! remove more, D-3118); [`answer_narrowing`] stores a trade answer and, in its transaction, the
-//! narrowing facts row (a refused row is logged with IDs only and changes nothing, D-2330);
-//! [`show_built_card`] builds the step-12 card from her stored words, stores it with `keep_card`
-//! and shows it in one transaction; [`choose_with_card`] stores the emergency path's card before
-//! `answer_choice` can release the job (INT-029); [`spanish_line`] sends TXT-041's line once;
-//! [`ask_last_question`] asks step 11, the name and address, once per request (INT-027, D-3702).
-//! [`bank_turn`] is step 8 for `order_dispatch` (T672, D-4360): `BankRun` cannot be rebuilt from
-//! rows, so each text replays the job's stored `bank.<question ID>` answers (`bank.<job, 32
-//! hex>.<question ID>` for a request's later job, D-5553) AI-off, keyed on the question ID,
-//! hears the reply and stores its answer through [`answer_narrowing`]; [`answer_day`] stores the
-//! day after "By a certain day" (INT-030, D-4831).
-//! No raw words are stored and none go into a log line.
+//! `order` is the "Intake order" table of `docs/spec/intake.md` as data. Change the order there and
+//! here together, nowhere else.
+//! Words are scrubbed again before they are kept, and none go in a log line. The card is stored
+//! before anything can release the job. The trade questions run without AI: each text replays the
+//! stored answers.
+//! Requirements: CARD-007, INT-027, INT-029, INT-030, INT-041, INT-043, INT-049, PRIV-008, TXT-041.
 
-use askhava_ai::api::WriteSources;
-use askhava_catalog::api::question_bank;
-use askhava_jobs::api::{FactsError, Recorded as Facts, record_job_facts};
-use askhava_messaging::api::Language;
-use askhava_privacy::api::{CommonWords, Known, NameMemory, scrub};
-use askhava_quotes::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_ai::api::WriteSources;
+use laftly_catalog::api::question_bank;
+use laftly_core::api::database_failure;
+use laftly_jobs::api::{FactsError, Recorded as Facts, record_job_facts};
+use laftly_messaging::api::Language;
+use laftly_privacy::api::{CommonWords, Known, NameMemory, ScrubbedText, scrub};
+use laftly_quotes::api::{
     CardFacts, CardParts, DEFAULT_MIN_WORDS, JobCard, build_card, description, keep_card,
     keep_description,
 };
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
+use crate::bank_answers::{bank_prefix, job_bank_answers};
 use crate::conversation::{
     ADDRESS_CONTACT, Answer, NAME_ADDRESS_ASKED, Recorded, ask_name_address_with, queue_text,
     record_answer,
@@ -47,8 +35,9 @@ use crate::routing::{Sink, ToOutbox, ToPage};
 use crate::rules::{Settings, wanted_language};
 use crate::service::{Answered, Queued, TextIn, answer_choice};
 use crate::summary_step::{Preview, Shown, card_digest, show_card};
+use crate::zip_step::strip_zip;
 
-/// TXT-041's fixed Spanish line, "Por ahora seguimos en inglés" (its Spanish stays on, D-492).
+/// TXT-041's fixed Spanish line, "Por ahora seguimos en inglés" (its Spanish stays on).
 pub const SPANISH_NOT_YET_TEMPLATE: &str = "spanish_not_yet";
 
 /// A text path of INT-043's "Intake order" table.
@@ -126,7 +115,7 @@ impl Step {
     }
 }
 
-/// INT-043, D-446, D-460: the steps of `path` in the table's order. `emergency` is her Emergency
+/// INT-043: the steps of `path` in the table's order. `emergency` is her Emergency
 /// choice; it counts only where the choice is offered (urgent, 911 list, night with N above 0),
 /// and then the cards go at once and steps 8 to 11 follow them (INT-029). Step 10 applies only in
 /// a design category (`conversation::after_questions`).
@@ -168,7 +157,7 @@ pub fn order(path: Path, emergency: bool) -> Vec<Step> {
     steps
 }
 
-/// PRIV-008, INT-041, D-3189, D-3118: stores the words of inbound `message` (a text describing
+/// PRIV-008, INT-041: stores the words of inbound `message` (a text describing
 /// `job` of `request`: the opening text or an EDIT's reply) through `keep_description`, scrubbed
 /// once more. `true` when stored, `false` for a repeat.
 ///
@@ -181,18 +170,28 @@ pub async fn keep_words(
     message: Uuid,
     (words, at): (&str, Timestamp),
 ) -> Result<bool, IntakeError> {
+    keep_description(db, (request, job), message, &scrubbed(words), at)
+        .await
+        .map_err(|_| IntakeError::Quotes)
+}
+
+/// `words` through the scrubber with the default common words and no known name (AI-002).
+pub(crate) fn scrubbed(words: &str) -> ScrubbedText {
     let common = CommonWords::default();
     let known = Known {
         common: &common,
         vault_name: None,
     };
-    let scrubbed = scrub(words, &known, &mut NameMemory::default());
-    keep_description(db, (request, job), message, &scrubbed, at)
-        .await
-        .map_err(|_| IntakeError::Quotes)
+    scrub(words, &known, &mut NameMemory::default())
 }
 
-/// INT-029, INT-039, D-2330: stores a trade-question answer and, when it is stored, `job`'s
+/// INT-049, AI-002, AI-028: `words` scrubbed, then with any ZIP cut, in that order: the
+/// scrubber finds a street by its house number and a phone by its digits, which the cut may take.
+pub(crate) fn without_zip(words: &str) -> String {
+    strip_zip(scrubbed(words).as_str())
+}
+
+/// INT-029, INT-039: stores a trade-question answer and, when it is stored, `job`'s
 /// narrowing facts row (`category` and the remaining `candidates`) in the same transaction. A
 /// row that does not narrow is refused by `jobs`, logged with the job ID only, and changes
 /// nothing; the answer stays.
@@ -205,16 +204,21 @@ pub async fn answer_narrowing(
     answer: &Answer<'_>,
     (job, category, candidates): (Uuid, &str, &[String]),
 ) -> Result<Recorded, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     let recorded = record_answer(&mut tx, answer).await?;
     if matches!(recorded, Recorded::Stored(_)) {
         narrow(&mut tx, job, (category, candidates)).await?;
     }
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     Ok(recorded)
 }
 
-/// D-2330: one narrowing row through `record_job_facts`; `true` when written.
+/// One narrowing row through `record_job_facts`; `true` when written.
 async fn narrow(
     tx: &mut PgConnection,
     job: Uuid,
@@ -246,7 +250,7 @@ pub struct CardIn {
     pub candidates: Vec<String>,
 }
 
-/// CARD-007, D-3189: builds the card from `quotes::api::description` and stores it with its digest
+/// CARD-007: builds the card from `quotes::api::description` and stores it with its digest
 /// and facts in the caller's transaction.
 async fn build_and_keep(
     tx: &mut PgConnection,
@@ -272,7 +276,7 @@ async fn build_and_keep(
     Ok(built)
 }
 
-/// INT-027, INT-029, INT-043, D-238, D-437, D-3702: step 11, just before step 12's
+/// INT-027, INT-029, INT-043: step 11, just before step 12's
 /// [`show_built_card`]. Asks `ask_name_address` once per request, under the homeowner lock: only
 /// in an open request with its consent record, no 911 text waiting for SAFE, this request's area
 /// check done (a property stored since it opened), and no earlier ask or answer. `None` when
@@ -313,20 +317,25 @@ async fn ask_last_with<S: Sink>(
     let Some((homeowner, true)) = models::conversation_state(db, conversation).await? else {
         return Ok(None);
     };
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     models::lock_homeowner(&mut tx, homeowner).await?;
     let state = models::release_state(&mut tx, conversation).await?;
     if !state.consented || state.waiting_safe || !due_to_ask(&mut tx, conversation).await? {
         return Ok(None);
     }
     let asked = ask_name_address_with(&mut tx, sink, msg, conversation, spanish_on).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     Ok(asked)
 }
 
 /// Whether request `conversation` reached step 11 and was never asked it: a property of its
 /// homeowner stored since the request opened (the area check, INT-049), and no
-/// `name_address_asked` or `address_contact` row (INT-027, D-3702).
+/// `name_address_asked` or `address_contact` row (INT-027).
 async fn due_to_ask(db: &mut PgConnection, conversation: Uuid) -> Result<bool, IntakeError> {
     sqlx::query_scalar!(
         r#"SELECT EXISTS (SELECT 1 FROM intake.property p WHERE p.homeowner_id = c.homeowner_id
@@ -341,10 +350,10 @@ async fn due_to_ask(db: &mut PgConnection, conversation: Uuid) -> Result<bool, I
     .fetch_optional(db)
     .await
     .map(|due| due.unwrap_or(false))
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
-/// INT-041, CARD-007, D-3189: step 12. Builds and stores the card, then `show_card` shows it, in
+/// INT-041, CARD-007: step 12. Builds and stores the card, then `show_card` shows it, in
 /// one transaction, so every shown digest has a stored card. When nothing is texted (an emergency
 /// job, no consent record, a card already approved) nothing is stored.
 ///
@@ -357,7 +366,10 @@ pub async fn show_built_card(
     card: &CardIn,
     (link, wait, at): (&str, SignedDuration, Timestamp),
 ) -> Result<Shown, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     let built = build_and_keep(&mut tx, card, false, at).await?;
     let preview = Preview {
         conversation: card.conversation,
@@ -369,12 +381,14 @@ pub async fn show_built_card(
     };
     let shown = show_card(&mut tx, secret, &preview).await?;
     if matches!(shown, Shown::Texted(_)) {
-        tx.commit().await.map_err(|_| IntakeError::Database)?;
+        tx.commit()
+            .await
+            .map_err(database_failure(IntakeError::Database))?;
     }
     Ok(shown)
 }
 
-/// INT-041, D-5997: build and commit the page revision, without marking it shown or
+/// INT-041: build and commit the page revision, without marking it shown or
 /// starting a timer. The caller supplies the prepared card from the shared refusal check.
 ///
 /// # Errors
@@ -385,7 +399,10 @@ pub async fn show_built_card_for_page(
     card: &CardIn,
     at: Timestamp,
 ) -> Result<Option<JobCard>, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     let id = card.conversation;
     crate::web_dispatch::lock_page_turn(&mut tx, (session, id), contact).await?;
     if !models::request_jobs(&mut tx, id).await?.contains(&card.job) {
@@ -396,11 +413,13 @@ pub async fn show_built_card_for_page(
         return Ok(None);
     }
     let built = build_and_keep(&mut tx, card, false, at).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     Ok(Some(built))
 }
 
-/// INT-029, INT-006, D-3189: the reply to the emergency-or-regular question. When it is a choice,
+/// INT-029, INT-006: the reply to the emergency-or-regular question. When it is a choice,
 /// the card is built and stored first (the emergency mark only on the Emergency choice), then
 /// `answer_choice` stores it and may release the job, all in one transaction.
 ///
@@ -412,17 +431,22 @@ pub async fn choose_with_card(
     msg: &TextIn<'_>,
     card: &CardIn,
 ) -> Result<Answered, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     if let Some(chosen) = choice(msg.inbound.words) {
         let emergency = chosen == Choice::Emergency;
         build_and_keep(&mut tx, card, emergency, msg.received_at).await?;
     }
     let answered = answer_choice(&mut tx, msg, card.conversation).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     Ok(answered)
 }
 
-/// TXT-041, TXT-039, D-492: while Spanish conversations are off, the request's first message
+/// TXT-041, TXT-039: while Spanish conversations are off, the request's first message
 /// read as Spanish gets the one `spanish_not_yet` text after the first reply (whose sending opened
 /// the request); once per request (the outbox key, TXT-011). `None` for any other message.
 ///
@@ -456,9 +480,7 @@ pub async fn spanish_line(
 pub const TRADE_QUESTION_TEMPLATE: &str = "trade_question";
 /// The question holding the day after "By a certain day" (INT-030, CARD-007).
 pub(crate) const NEEDED_BY: &str = "needed_by";
-/// The prefix of a stored trade-question answer's question ID (`bank.<question ID>`).
-const BANK: &str = "bank.";
-/// The weekdays read from the day answer as (stored code, phrase), English and Spanish (D-4831).
+/// The weekdays read from the day answer as (stored code, phrase), English and Spanish.
 const DAYS: [(&str, &str); 21] = [
     ("mon", "monday"),
     ("mon", "mon"),
@@ -483,7 +505,7 @@ const DAYS: [(&str, &str); 21] = [
     ("sun", "domingo"),
 ];
 
-/// INT-030, CARD-007, INT-012, D-4831: stores her reply to the day question as [`NEEDED_BY`]: a
+/// INT-030, CARD-007, INT-012: stores her reply to the day question as [`NEEDED_BY`]: a
 /// weekday's code (`wed`, the card's "Needed by Wed"), else the code `text` (her words stay in
 /// the inbox). `false` only for an empty reply: the day is then asked again.
 ///
@@ -523,57 +545,10 @@ pub(crate) enum BankTurn {
     Done,
 }
 
-/// D-5553: the question-ID prefix of `job`'s trade-question answers in request `conversation`:
-/// [`BANK`] for the request's first job (`conversation.job_id`, or none yet), `bank.<job, 32
-/// hex>.` for any later job (an INT-032 ALSO or SPLIT reply), so two jobs that both answer a
-/// question (`details`) keep their own answer.
-async fn bank_prefix(
-    db: &mut PgConnection,
-    (conversation, job): (Uuid, Uuid),
-) -> Result<String, IntakeError> {
-    let first = sqlx::query_scalar!(
-        r#"SELECT (job_id IS NULL OR job_id = $2) AS "first!" FROM intake.conversation
-           WHERE id = $1"#,
-        conversation,
-        job
-    )
-    .fetch_optional(db)
-    .await
-    .map_err(|_| IntakeError::Database)?;
-    Ok(match first {
-        Some(false) => format!("{BANK}{}.", job.simple()),
-        _ => BANK.to_owned(),
-    })
-}
-
-/// CARD-023, INT-039, D-5553: the stored trade-question answers of `job` in request
-/// `conversation` as (question ID, choice), oldest first, the `bank.` or `bank.<job hex>.` prefix
-/// stripped (the first job's read leaves out every `bank.<hex>.` row). `job_answers` and
-/// [`bank_turn`]'s replay both read through here.
-pub(crate) async fn job_bank_answers(
-    db: &mut PgConnection,
-    (conversation, job): (Uuid, Uuid),
-) -> Result<Vec<(String, String)>, IntakeError> {
-    let prefix = bank_prefix(db, (conversation, job)).await?;
-    let rows = sqlx::query!(
-        r#"SELECT substr(question_id, length($2) + 1) AS "id!", choice AS "choice!"
-           FROM intake.intake_answer
-           WHERE conversation_id = $1 AND starts_with(question_id, $2) AND choice IS NOT NULL
-             AND strpos(substr(question_id, length($2) + 1), '.') = 0
-           ORDER BY answered_at, id"#,
-        conversation,
-        prefix
-    )
-    .fetch_all(db)
-    .await
-    .map_err(|_| IntakeError::Database)?;
-    Ok(rows.into_iter().map(|r| (r.id, r.choice)).collect())
-}
-
-/// INT-039, D-4360: walks `run` AI-off over the `stored` answers, each found by its question ID
+/// INT-039: walks `run` AI-off over the `stored` answers, each found by its question ID
 /// (never by its place, so a stored AI follow-up the replay cannot ask shifts nothing), and
 /// returns the first question with no stored answer.
-fn replay(
+pub(crate) fn replay(
     run: &mut BankRun<'_>,
     stored: &[(String, String)],
     (words, sources): (&str, &WriteSources<'_>),
@@ -597,12 +572,24 @@ fn replay(
     }
 }
 
-/// INT-039, INT-029, CARD-007, D-4360: one turn of step 8 for `job` of `conversation` in
+/// Reconstruct the input to the question bank from the kept job description.
+pub(crate) async fn bank_words(
+    db: &mut PgConnection,
+    job: Uuid,
+) -> Result<(String, ScrubbedText), IntakeError> {
+    let kept = description(db, job).await;
+    let words = kept.map_err(|_| IntakeError::Quotes)?;
+    let words = words.map(|w| w.text()).unwrap_or_default();
+    let scrubbed = scrubbed(&words);
+    Ok((words, scrubbed))
+}
+
+/// INT-039, INT-029, CARD-007: one turn of step 8 for `job` of `conversation` in
 /// `category` (its set, with the remaining `candidates`; `emergency` asks only the questions
 /// marked for it, `spanish` the Spanish wording). The run is rebuilt by [`replay`]; with a `reply`
 /// the open question hears it and the answer (the option number, `not_sure` or `text`) is stored
 /// under `bank.<question ID>` (the request's first job) or `bank.<job, 32 hex>.<question ID>` (a
-/// later job, D-5553) through [`answer_narrowing`]; then the next question is returned.
+/// later job) through [`answer_narrowing`]; then the next question is returned.
 ///
 /// # Errors
 ///
@@ -618,15 +605,14 @@ pub(crate) async fn bank_turn(
         return Ok(BankTurn::Done);
     };
     let stored = job_bank_answers(db, (conversation, job)).await?;
-    let kept = description(db, job).await;
-    let words = kept.map_err(|_| IntakeError::Quotes)?;
-    let words = words.map(|w| w.text()).unwrap_or_default();
-    let common = CommonWords::default();
-    let known = Known {
-        common: &common,
-        vault_name: None,
-    };
-    let scrubbed = scrub(&words, &known, &mut NameMemory::default());
+    // OPS-040: the version of the question set is recorded when it opens. Once a reply or an answer
+    // is there it can't be told any more: the set may have changed since.
+    if reply.is_none() && stored.is_empty() {
+        laftly_jobs::api::record_question_set(db, job, category, set.version)
+            .await
+            .map_err(|_| IntakeError::Database)?;
+    }
+    let (words, scrubbed) = bank_words(db, job).await?;
     let sources = WriteSources {
         words: &scrubbed,
         answers: &[],
@@ -658,7 +644,7 @@ fn turn(next: Next) -> BankTurn {
     }
 }
 
-/// INT-039, INT-012, CARD-007, D-5553: stores the answer `given` to bank question `id` of `job`
+/// INT-039, INT-012, CARD-007: stores the answer `given` to bank question `id` of `job`
 /// as its code (the option number, `not_sure` or `text`, never her words), under the job's
 /// [`bank_prefix`], through [`answer_narrowing`].
 async fn store_given(
@@ -688,12 +674,12 @@ async fn store_given(
 
 #[cfg(test)]
 mod tests {
-    //! D-5553 (CARD-023, INT-039): a request's later job stores and replays its trade-question
+    //! CARD-023, INT-039: a request's later job stores and replays its trade-question
     //! answers under `bank.<job, 32 hex>.<question ID>`, apart from the first job's. Fake data only.
 
-    use askhava_jobs::api::create;
-    use askhava_ops::api::Actor;
     use jiff::Timestamp;
+    use laftly_jobs::api::create;
+    use laftly_ops::api::Actor;
     use sqlx::types::Uuid;
     use sqlx::{PgConnection, PgPool};
 
@@ -740,8 +726,27 @@ mod tests {
         }
     }
 
-    /// D-5553: the second job's reply is stored under its own prefix and replayed for it only.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    /// OPS-040: opening the first question captures this job's set even without a reply.
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+    async fn opening_a_bank_records_the_set_only_for_that_job(pool: PgPool) {
+        use laftly_jobs::api::{record_job_facts, report_facts};
+
+        let mut db = pool.acquire().await.expect("db");
+        let (request, first, second) = request_with_two_jobs(&mut db).await;
+        ask(&mut db, (request, second), None).await;
+        for job in [first, second] {
+            record_job_facts(&mut db, job, PLUMBING, &["leak".to_owned()])
+                .await
+                .expect("facts");
+        }
+        let facts = report_facts(&mut db, &[first, second]).await.expect("read");
+        let version = super::question_bank().expect("bank").sets[PLUMBING].version;
+        assert_eq!(facts[&first].question_version, None);
+        assert_eq!(facts[&second].question_version, Some(i64::from(version)));
+    }
+
+    /// The second job's reply is stored under its own prefix and replayed for it only.
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn a_later_job_stores_and_replays_its_own_bank_answers(pool: PgPool) {
         let mut db = pool.acquire().await.expect("db");
         let (request, first, second) = request_with_two_jobs(&mut db).await;

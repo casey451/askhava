@@ -1,15 +1,15 @@
 {% extends "site_layout.html" %}
-{#- The business page, /business (T202; WEB-018, WEB-020, WEB-021, WEB-024, WEB-025, WORD-002,
-    WORD-017, BIZ-030, REC-009, D-3880, D-4044). Every number comes from the spec: the fees from the
+{#- The business page, /business (WEB-018, WEB-020, WEB-021, WEB-024, WEB-025, WORD-002,
+    WORD-017, BIZ-030, REC-009). Every number comes from the spec: the fees from the
     fee tiers (`payments::api::Tier`), ongoing services count as four months. One fake sample card per
     switched-on trade; the city-license guide shows on no-license cards, each part only while its
     setting is set. A switched-off trade shows its waitlist count. WEB-024's line follows
-    `texting_on`, which the handler passes as false until T526 (D-3881). `facts.old_name` is the brand
-    file's forbidden_alone word, never typed (D-4044). Spanish twin: es_business.html. The fee table
-    and each sample job card sit on paper cards, the fees in tabular figures (T609, D-4246, D-4326). -#}
+    `texting_on`, which the handler reads with the page and is false while texting is off. `facts.old_name` is the brand
+    file's forbidden_alone word, never typed. Spanish twin: es_business.html. The fee table
+    and each sample job card sit on paper cards, the fees in tabular figures. -#}
 {% block title %}For businesses{% endblock %}
 {% block content %}
-{%- let brand = askhava_core::api::brand().display_name() %}
+{%- let brand = laftly_core::api::brand().display_name() %}
 <h1>Get Havasu job requests. Pay only when a homeowner picks you.</h1>
 <p>A Havasu homeowner tells us what needs fixing. If it's your kind of work, you get a job card with the details. Read it, then decide if you want to quote.</p>
 <p data-fixed="WORD-017">You quote once. No bidding rounds, no paid placement.</p>
@@ -91,18 +91,18 @@
 {%- endif %}
 
 <h2>Who runs {{ brand }}</h2>
-<p>{{ brand }} is run by {{ askhava_core::api::brand().legal_name() }}, a Lake Havasu City business. Its owner lives in Havasu.</p>
+<p>{{ brand }} is run by {{ laftly_core::api::brand().legal_name() }}, a Lake Havasu City business. Its owner lives in Havasu.</p>
 {%- if let Some(address) = facts.who.mailing_address %}
 <p>Mailing address: {{ address }}</p>
 {%- endif %}
 {%- if let Some(url) = facts.who.record_url %}
-<p><a href="{{ url }}">{{ askhava_core::api::brand().legal_name() }} on the Arizona Corporation Commission site</a></p>
+<p><a href="{{ url }}">{{ laftly_core::api::brand().legal_name() }} on the Arizona Corporation Commission site</a></p>
 {%- endif %}
 {%- if let Some(number) = facts.who.city_license %}
 <p>Lake Havasu City business license: {{ number }}</p>
 {%- endif %}
-<p>Help email: <a href="mailto:help@{{ askhava_core::api::brand().domain() }}">help@{{ askhava_core::api::brand().domain() }}</a></p>
-<p data-fixed="WEB-021">The owner has a full-time day job. Sign-up reviews are usually answered within 4 days, help and charge questions usually within 2 days, and this page shows when the owner is away.</p>
+<p>Help email: <a href="mailto:help@{{ laftly_core::api::brand().domain() }}">help@{{ laftly_core::api::brand().domain() }}</a></p>
+<p data-fixed="WEB-021">The owner has a full-time day job. Sign-up reviews are usually answered within 4 days, and help and charge questions usually within 2 days.</p>
 
 <h2>Is {{ brand }} part of a local business with {{ facts.old_name }} in its name?</h2>
 <p data-fixed="WEB-025">{{ brand }} isn't connected to any business with "{{ facts.old_name }}" in its name.</p>

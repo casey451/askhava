@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO privacy.business_mailbox_index (purpose, key_version, digest, mailbox_id) VALUES ('email', $1, $2, $3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Bytea",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cc79c76628fade8c48088619312b3883a9a743b3da94601622a53e76bc74b215"
+}

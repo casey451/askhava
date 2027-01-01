@@ -6,7 +6,7 @@
 //! fixed number of calls and prints one JSON line with the p50 and p95 per lookup in
 //! microseconds. It fails only when a lookup returns the wrong town, or a town for the unknown
 //! ZIP, never on time: the targets are goals (D-3292). It is `#[ignore]` so `Ci` stays fast; the
-//! route benchmark (T417) runs it with `cargo test -p askhava-integration --test perf_zip_scale
+//! route benchmark (T417) runs it with `cargo test -p laftly-integration --test perf_zip_scale
 //! -- --ignored`. Every code, name and ZIP is made up.
 //!
 //! Why 29,000 towns and not 30,000: `parse_markets` reads YAML with serde-saphyr's default budget
@@ -18,7 +18,7 @@ use std::fmt::Write as _;
 use std::hint::black_box;
 use std::time::Instant;
 
-use askhava_catalog::api::{Markets, parse_markets};
+use laftly_catalog::api::{Markets, parse_markets};
 use serde_json::{Value, json};
 
 /// Towns in the synthetic file: just under the YAML node budget (see the module comment).

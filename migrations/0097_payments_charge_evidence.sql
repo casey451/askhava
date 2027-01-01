@@ -24,5 +24,5 @@ CREATE TABLE payments.charge_evidence (
   FOREIGN KEY (pick_id, try_no) REFERENCES payments.charge_attempt (pick_id, try_no)
 );
 
-GRANT SELECT, INSERT ON payments.charge_evidence TO askhava_app;
-REVOKE UPDATE, DELETE, TRUNCATE ON payments.charge_evidence FROM askhava_app;
+GRANT SELECT, INSERT ON payments.charge_evidence TO laftly_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON payments.charge_evidence FROM laftly_app;

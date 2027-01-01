@@ -10,31 +10,31 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use askhava_businesses::api::AccountStatus;
+use laftly_businesses::api::AccountStatus;
 
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{Environment, Guarded, MIGRATOR, ManualClock};
-use askhava_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings};
-use askhava_intake::api::{
-    JobStart, Opened, RawReply, Reply, TextIn, begin_job, receive_raw_reply, receive_reply,
-    receive_text, terms_acceptances,
-};
-use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_ops::api::Actor;
-use askhava_picks::api::{DONE_TEMPLATE, WHICH_TEMPLATE, record_terms_line};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
-    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, parse_quote,
-    send_cards, submit_quote,
-};
-use askhava_server::inbound_text::{INBOUND_PATH, Webhooks, routes};
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{Environment, Guarded, MIGRATOR, ManualClock};
+use laftly_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings};
+use laftly_intake::api::{
+    JobStart, Opened, RawReply, Reply, TextIn, begin_job, receive_raw_reply, receive_reply,
+    receive_text, terms_acceptances,
+};
+use laftly_jobs::api::{JobStatus, move_to, record_job_facts};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_ops::api::Actor;
+use laftly_picks::api::{DONE_TEMPLATE, WHICH_TEMPLATE, record_terms_line};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
+    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, parse_quote,
+    send_cards, submit_quote,
+};
+use laftly_server::inbound_text::{INBOUND_PATH, Webhooks, routes};
 use secrecy::SecretString;
 use sha1::Sha1;
 use sqlx::PgPool;
@@ -54,7 +54,7 @@ fn now() -> Timestamp {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x43), &key(0x53), &url).expect("vault")
 }
 
@@ -393,4 +393,31 @@ async fn td_pick_71_web_chat_never_picks(pool: PgPool) {
     let reply = receive_raw_reply(&mut db, &secret(), (&msg, raw), settings).await;
     assert!(!matches!(reply.expect("reply"), Reply::Picked(_)));
     assert!(picks(&pool, jobs[0]).await.is_empty());
+}
+
+/// L-0150. Both jobs have the same two businesses and neither has a
+/// public name. A withdrawn business still belongs in the name lookup.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn list_names_for_linked_jobs_include_each_confirmed_business_once(pool: PgPool) {
+    use laftly_quotes::api::{Withdrawal, confirmed_businesses, withdraw_quote};
+
+    let (her, _, jobs) = ready(&pool, HER, &["plumbing", "electrical"]).await;
+    let mut db = pool.acquire().await.expect("db");
+    let first = Uuid::from_u128(0xb001);
+    for &job in &jobs {
+        let removed = withdraw_quote(&mut db, (job, first), now()).await;
+        assert_eq!(removed.expect("withdraw"), Withdrawal::Withdrawn);
+    }
+    let ids = confirmed_businesses(&mut db, &jobs).await.expect("names");
+    assert_eq!(ids, [first, Uuid::from_u128(0xb002)]);
+    assert!(
+        confirmed_businesses(&mut db, &[Uuid::new_v4()])
+            .await
+            .expect("unrelated job")
+            .is_empty()
+    );
+    drop(db);
+    let before = sent(&pool, her).await.len();
+    text(&pool, (HER, 1), "LIST").await;
+    assert_eq!(sent(&pool, her).await[before..], ["quote_list_which"]);
 }

@@ -12,5 +12,5 @@ CREATE TABLE businesses.open_cards_time (
   CONSTRAINT open_cards_time_at_most_two CHECK (at_8am::int + at_noon::int + at_5pm::int <= 2)
 );
 
-GRANT SELECT, INSERT, UPDATE ON businesses.open_cards_time TO askhava_app;
-REVOKE DELETE, TRUNCATE ON businesses.open_cards_time FROM askhava_app;
+GRANT SELECT, INSERT, UPDATE ON businesses.open_cards_time TO laftly_app;
+REVOKE DELETE, TRUNCATE ON businesses.open_cards_time FROM laftly_app;

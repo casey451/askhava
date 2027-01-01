@@ -1,33 +1,25 @@
-//! The request's question set, one question at a time (INT-039, CARD-007, AI-019; D-394, D-430,
-//! D-431, D-436, D-492).
+//! Asks a trade's questions one at a time, from the question bank.
 //!
-//! [`BankRun`] walks one `docs/catalog/question_bank.yaml` set in its order (step 8 of the INT-043
-//! table): it applies each `ask_if` on an earlier answer, never asks more than [`MAX_ASKED`] (the
-//! smell question aside, D-7440), adds "Not sure" ("No sé") to every numbered list and stores each
-//! answer for the card ([`BankRun::card_answers`]). With AI off it asks the fixed template and
-//! skips a question only when exactly one option's words (two or more) appear in her request
-//! ([`keyword_answer`]). With AI on (AI-008) the reworded text passes `ai::api::accept_question`
-//! or the template is asked, the options stay the bank's, one follow-up is allowed only from the
-//! set's `kb_trade`, and a question is skipped only when the reading's confidence reaches
-//! [`BankSettings::skip_threshold`], which is unset until a recorded real-model run (AI-027) sets
-//! it, so nothing is skipped. A numbered answer naming a smell of no stated kind is followed at
-//! once by the set's own smell list where it applies, else by [`SMELL_EN`]; its answers 1 and 2
-//! give [`Heard::Safety911`], the caller's INT-004 text and hold; a smell answer and the smell
-//! list are never skipped, so that check always runs. Nothing here sends or stores.
+//! `docs/catalog/question_bank.yaml` holds the sets. A question is skipped only when the
+//! homeowner's own words name exactly one of its options.
+//! The smell question is never skipped: gas or burning is an emergency. AI wording is built but not
+//! switched on (see `docs/status.md`). Nothing here sends or stores.
+//! Requirements: AI-008, AI-019, AI-027, CARD-007, INT-004, INT-039, INT-043.
 
-use askhava_ai::api::{WriteSources, accept_question};
-use askhava_catalog::api::{Question, QuestionSet};
-use askhava_core::api::brand;
+use laftly_ai::api::{WriteSources, accept_question};
+use laftly_catalog::api::{Question, QuestionSet};
+use laftly_core::api::brand;
+use std::fmt::Write as _;
 
 use crate::reply_words;
 use crate::rules::fold;
 
 /// The most questions one request is asked, follow-ups included, the smell question that a smell
-/// answer to the last one brings excepted (INT-039, D-7440).
+/// answer to the last one brings excepted (INT-039).
 pub const MAX_ASKED: usize = 8;
 /// The answer added to every numbered list, English and Spanish (INT-039).
 pub const NOT_SURE: [&str; 2] = ["Not sure", "No sé"];
-/// The smell follow-up, word for word (INT-039, D-436), English then Spanish.
+/// The smell follow-up, word for word (INT-039), English then Spanish.
 pub const SMELL_EN: &str = "What kind of smell?";
 /// The Spanish smell follow-up (the bank's `smell_kind` draft).
 pub const SMELL_ES: &str = "¿Qué tipo de olor?";
@@ -43,7 +35,7 @@ const FOLLOW_UP_ID: &str = "follow_up";
 pub struct BankSettings {
     /// Whether "AI on scrubbed text" is on (AI-008).
     pub ai_on: bool,
-    /// The INT-039 skip threshold; `None` until a recorded real-model run sets it (AI-027, D-492).
+    /// The INT-039 skip threshold; `None` until a recorded real-model run sets it (AI-027).
     pub skip_threshold: Option<f64>,
 }
 
@@ -87,7 +79,7 @@ pub struct Prompt {
 
 impl Prompt {
     /// The text as sent: "<short name>: <question> 1) <option> 2) <option>", the short name the
-    /// brand file's, Spanish for a Spanish conversation (WORD-008, D-1932).
+    /// brand file's, Spanish for a Spanish conversation (WORD-008).
     #[must_use]
     pub fn render(&self) -> String {
         let names = brand();
@@ -96,10 +88,12 @@ impl Prompt {
         } else {
             names.short_name()
         };
-        let numbered = self.options.iter().enumerate();
-        numbered.fold(format!("{short}: {}", self.text), |s, (i, o)| {
-            format!("{s} {}) {o}", i + 1)
-        })
+        let mut text = format!("{short}: {}", self.text);
+        for (i, option) in self.options.iter().enumerate() {
+            // Writing to a String is infallible and reuses the question's buffer.
+            let _ = write!(text, " {}) {option}", i + 1);
+        }
+        text
     }
 }
 
@@ -145,7 +139,7 @@ pub fn starts_now(emergency: bool, cards_out: bool) -> bool {
     !emergency || cards_out
 }
 
-/// INT-039, D-2638: the answer her own words give when exactly one option of two or more words
+/// INT-039: the answer her own words give when exactly one option of two or more words
 /// appears in them as whole words, the AI-off skip rule. A match with a negation among the three
 /// words before it ("not under a sink") skips nothing: the question is asked, so a card never
 /// states the opposite of what she said (CARD-007).
@@ -172,10 +166,10 @@ pub fn keyword_answer(options: &[String], words: &str) -> Option<u32> {
     }
 }
 
-/// How many words before an option a negation still reaches (D-2638).
+/// How many words before an option a negation still reaches.
 const NEGATION_REACH: usize = 3;
 
-/// How an option's words appear in hers (INT-039, D-2638).
+/// How an option's words appear in hers (INT-039).
 enum Appearance {
     Absent,
     Plain,
@@ -184,7 +178,7 @@ enum Appearance {
 
 /// Whether `option` appears in `said` as whole words, and whether any appearance has a negation
 /// (`reply_words::negation`: "no", "not", "didn't", "wasn't", "nunca", "sin", ...) among the
-/// [`NEGATION_REACH`] words before it (D-2638, D-2836, D-7406).
+/// [`NEGATION_REACH`] words before it.
 fn appearance(said: &[&str], option: &[&str]) -> Appearance {
     let mut found = Appearance::Absent;
     for (at, window) in said.windows(option.len()).enumerate() {
@@ -200,15 +194,46 @@ fn appearance(said: &[&str], option: &[&str]) -> Appearance {
     found
 }
 
-/// INT-039, D-436: a numbered answer that names a smell without naming its kind ("Strange noise
-/// or smell"); "Fuel smell" names its kind and gets nothing extra (TD-INT-24).
+/// A kind immediately before a smell word makes the follow-up redundant (TD-INT-24).
+const SMELL_KINDS: &[&str] = &[
+    "gas",
+    "fuel",
+    "propane",
+    "burning",
+    "burnt",
+    "burned",
+    "smoke",
+    "smoky",
+    "electrical",
+    "sewer",
+    "sewage",
+    "rotten",
+    "egg",
+    "eggs",
+    "musty",
+    "mold",
+    "moldy",
+    "mildew",
+    "chemical",
+    "exhaust",
+];
+
+/// INT-039: check each mention in a numbered answer. "Fuel smell" names its kind,
+/// but a new modifier like "persistent" should still bring the safety question.
 #[must_use]
 pub fn asks_smell_kind(option_en: &str) -> bool {
     let folded = fold(option_en);
-    let words: Vec<&str> = folded.split(' ').collect();
-    words.iter().position(|w| *w == "smell").is_some_and(|at| {
-        at == 0 || matches!(words[at - 1], "or" | "a" | "strange" | "odd" | "weird")
-    })
+    let mut previous = "";
+    for word in folded.split_whitespace() {
+        if matches!(word, "smell" | "odor" | "odour")
+            && !matches!(previous, "no" | "without")
+            && !SMELL_KINDS.contains(&previous)
+        {
+            return true;
+        }
+        previous = word;
+    }
+    false
 }
 
 fn is_smell(q: &Question) -> bool {
@@ -355,7 +380,7 @@ impl<'a> BankRun<'a> {
         }
     }
 
-    /// INT-039, INT-004, D-7440: the smell question right after a smell answer, past the cap if
+    /// INT-039, INT-004: the smell question right after a smell answer, past the cap if
     /// need be: the set's own smell list when it applies (its template), else [`SMELL_EN`].
     fn smell_prompt(&mut self, sources: &WriteSources<'_>) -> Option<Prompt> {
         if !std::mem::take(&mut self.smell_due) {
@@ -382,7 +407,7 @@ impl<'a> BankRun<'a> {
         })
     }
 
-    /// AI-019, D-431: one follow-up, AI on, drawn from this set's `kb_trade`, passing every check.
+    /// AI-019: one follow-up, AI on, drawn from this set's `kb_trade`, passing every check.
     fn follow_up(&mut self, ai: &AiTurn<'_>, sources: &WriteSources<'_>) -> Option<Prompt> {
         let (text, brief) = ai.follow_up?;
         let allowed = self.settings.ai_on && !self.followed_up && self.asked > 0;
@@ -471,7 +496,7 @@ impl<'a> BankRun<'a> {
 }
 
 /// A lone option number (the last one is "Not sure" on a bank list), the whole words of exactly
-/// one option, or "Not sure"/"No sé" (INT-011, INT-015, INT-039, D-7406). A not-sure reply
+/// one option, or "Not sure"/"No sé" (INT-011, INT-015, INT-039). A not-sure reply
 /// ("no lo sé", "no idea", "no estoy seguro") is "Not sure" even when it holds an option's word,
 /// unless it names an option that is itself not sure ("Not sure where", "No sé dónde");
 /// a question ("yes?"), a negated option ("not under a sink") or a one-word option that is not
@@ -479,6 +504,12 @@ impl<'a> BankRun<'a> {
 pub(crate) fn read_choice(options: &[String], reply: &str) -> Option<Given> {
     let folded = fold(reply);
     if let Ok(n) = folded.parse::<usize>() {
+        // Folding erases minus signs. Check the original prefix, including
+        // keyboard dashes and spaces, without changing option words or suffixes.
+        let mut prefix = reply.chars().take_while(|c| !c.is_ascii_digit());
+        if prefix.any(|c| matches!(c, '-' | '\u{2010}'..='\u{2015}' | '−' | '﹣' | '－')) {
+            return None;
+        }
         let option = n.checked_sub(1).and_then(|i| options.get(i))?;
         return Some(if is_not_sure(option) {
             Given::NotSure
@@ -524,7 +555,7 @@ fn option_said(said: &[&str], option: &str) -> bool {
     !matches!(appearance(said, &words), Appearance::Absent)
 }
 
-/// Whether the one option she named counts as her answer (D-7406): a one-word option ("Yes",
+/// Whether the one option she named counts as her answer: a one-word option ("Yes",
 /// "No", "Sí") only as her first word or her whole reply, a longer one only with no negation
 /// before it ([`appearance`]).
 fn option_counts(said: &[&str], option: &str) -> bool {

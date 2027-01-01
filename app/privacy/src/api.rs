@@ -1,20 +1,18 @@
-//! The public face of `askhava-privacy`: the contact vault and the capabilities that open it (D-481, D-488).
+//! The public face of `laftly-privacy`: the contact vault and the few ways to open it.
 //!
-//! Plaintext leaves the vault only through the read functions here, each audit-logged with its
-//! reader and purpose (PRIV-003, PRIV-004). `messaging` and `calls` read with [`read_contact`]
-//! under a registered grant; the release needs a [`ReleaseProof`] (SEC-030), the homeowner realm a
-//! [`HomeownerSessionProof`] and the owner realm an [`OwnerSessionProof`] with a purpose (SEC-046);
-//! `picks`' released view reads with [`read_released`] for a [`BusinessSessionProof`] (D-1739).
-//! The proofs have private fields and no `Clone` or `Default`, so no other crate can build one;
-//! each is made only by its mint, and each mint can be taken once per process: [`release_mint`]
-//! by `server` for `payments` (T189), [`session_mint`] by `server` for `portals`' session
-//! extractors. The architecture test fails any other crate that names a mint (TD-SEC-10, D-597).
-//! Raw homeowner text enters only through [`read_inbound`] and [`read_inbound_email`] (PRIV-026),
-//! and [`scrub`] is the only maker of [`ScrubbedText`] (AI-002 to AI-004, AI-020).
+//! A contact detail leaves the vault only through the read functions here, and each read is written
+//! to the audit log with its reader and purpose. The strongest reads also need a proof: a paid
+//! release, or a signed-in homeowner, business or owner. A proof can't be built outside this crate,
+//! and each kind has one maker that can be taken once per process; the architecture test fails any
+//! other use. A homeowner's raw words enter only through [`read_inbound`], and only [`scrub`] makes
+//! the [`ScrubbedText`] that the AI may see.
+//!
+//! Test design: TD-SEC-10.
+//! Requirements: AI-002, AI-003, AI-004, AI-020, PRIV-003, PRIV-004, PRIV-026, SEC-030, SEC-046.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use askhava_ops::api::Actor;
+use laftly_ops::api::Actor;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -22,10 +20,13 @@ use crate::vault;
 
 pub use crate::business_contacts::{
     BusinessContactError, BusinessPurpose, MAX_ADDRESS_LEN, forget_unused, mailbox_for,
-    mailboxes_of, read_business_mailbox, read_staff_phone, rotate_business_batch,
-    store_staff_phone,
+    mailboxes_of, read_business_mailbox, read_staff_phone, retain_old_mailbox,
+    rotate_business_batch, store_staff_phone,
 };
-pub use crate::consent_phone::{CONSENT_PHONE_CLEARED, PhoneClear, clear_consent_phone};
+pub use crate::consent_phone::{
+    CONSENT_PHONE_CLEARED, PhoneClear, clear_consent_phone, contacts_of_phone_digests,
+    held_phone_digests,
+};
 pub use crate::contact_fields::{CONTACT_FIELDS_SET, set_name_address};
 pub use crate::conversation_email::{
     CONVERSATION_EMAIL_STORED, ConversationAddress, keep_conversation_address,
@@ -41,6 +42,7 @@ pub use crate::media_fetch::{
     ProjectFile, Taken as PhotoTaken, delete_picture_text, fetch_twilio_media, make_concept,
     prepare_picture_text, shorter_side, store_prepared_picture, take_picture_text, take_upload,
 };
+pub use crate::media_fetch::{prepare_job_upload, prepare_upload};
 pub use crate::message_body::delete_job_words;
 pub use crate::message_body::{
     CUT_WORDS_KIND, ProblemWords, WORDS_KEPT_FOR, cut_problem_words, keep_problem_words,
@@ -51,6 +53,7 @@ pub use crate::models::{
     PhotoError, PurgeStage, Purpose, Reader, UsPhone, VaultError, grant_for, normalize_phone,
     phone_shaped,
 };
+pub use crate::photo_generation::{PhotoAdmission, admit_photo};
 pub use crate::photos::{
     CleanPhoto, DECODE_PERMITS, DECODE_TIMEOUT, LINK_TTL_SECS, MAX_ALLOC, MAX_PHOTO_BYTES,
     MAX_PIXELS, MAX_SIDE, PhotoKind, PhotoSeal, clean, delete_photo, issue_link, job_photos,
@@ -59,8 +62,8 @@ pub use crate::photos::{
 pub use crate::purge::{
     DELETE_CONFIRMATION, ORPHAN_MIN_AGE, ORPHAN_SWEEP_KIND, PHOTO_DELETE_FAILED_ALERT,
     PHOTO_DELETE_KIND, any_held, delete_my_data, is_held, lock_retention_for_purge, place_hold,
-    purge_contact, purge_photos, purge_photos_at, register_photo_deletes, release_hold,
-    run_photo_delete, schedule_orphan_sweep, sweep_orphans,
+    purge_contact, purge_photos, purge_photos_at, recover_photo_delete_alerts,
+    register_photo_deletes, release_hold, run_photo_delete, schedule_orphan_sweep, sweep_orphans,
 };
 pub use crate::readback_reader::{Readback, read_for_readback};
 pub use crate::reader::{
@@ -76,10 +79,16 @@ pub use crate::scrub::{
 };
 pub use crate::scrub_context::read_inbound_for;
 pub use crate::suppression_phone::phone_for_index;
+pub use crate::typed_contact::{
+    DueContact, IN_USE, TYPED_CONTACT_DELETED, TYPED_CONTACT_LIFE, claim_typed_contact,
+    delete_typed_contact, keep_typed_contact, store_typed_contact, typed_contacts_due,
+    verify_web_contact,
+};
 pub use crate::update_email::{
     UPDATE_EMAIL_BOUNCED, UPDATE_EMAIL_CONFIRMED, UPDATE_EMAIL_STORED, UpdateAddress, UpdateEmail,
     UpdateStatus, confirm_update_address, mark_update_bounced, read_update_address,
-    store_update_address, store_web_chat_address, update_status,
+    replaces_shared_email, replaces_update_address, store_update_address, store_web_chat_address,
+    update_status,
 };
 pub use crate::vault::{
     BASELINE_FLOOR, BASELINE_HOURS, IndexVersionsError, RATE_MULTIPLE, SHARED_AT_PICK, Vault,
@@ -90,7 +99,7 @@ pub use crate::vault::{
 static RELEASE_MINT_TAKEN: AtomicBool = AtomicBool::new(false);
 static SESSION_MINT_TAKEN: AtomicBool = AtomicBool::new(false);
 
-/// Why a release is allowed (PRIV-005, D-477).
+/// Why a release is allowed (PRIV-005).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReleaseBasis {
     /// A signature-checked Stripe event for a succeeded charge.
@@ -101,7 +110,7 @@ pub enum ReleaseBasis {
 
 /// Proof that pick `pick_id` may release the details of its homeowner's contact `contact_id`;
 /// only [`ReleaseMint::mint`] makes one, and only `payments` holds the mint. The proof names the
-/// contact, so it opens that contact and no other (SEC-030, D-481, D-753).
+/// contact, so it opens that contact and no other (SEC-030).
 #[derive(Debug)]
 pub struct ReleaseProof {
     pick_id: Uuid,
@@ -116,7 +125,7 @@ impl ReleaseProof {
         self.pick_id
     }
 
-    /// The homeowner contact this proof opens (D-753).
+    /// The homeowner contact this proof opens.
     #[must_use]
     pub fn contact_id(&self) -> Uuid {
         self.contact_id
@@ -130,7 +139,7 @@ impl ReleaseProof {
 }
 
 /// The one maker of [`ReleaseProof`]s, not `Clone`; `server` takes it once and hands it to
-/// `payments` (SEC-030, D-488).
+/// `payments` (SEC-030).
 #[derive(Debug)]
 pub struct ReleaseMint {
     _private: (),
@@ -138,8 +147,8 @@ pub struct ReleaseMint {
 
 impl ReleaseMint {
     /// A proof for pick `pick_id` and its homeowner's contact `contact_id`; `payments` calls it
-    /// only after a verified succeeded charge or a no-fee decision, never on a redirect (SEC-030,
-    /// D-753).
+    /// only after a verified succeeded charge or a
+    /// no-fee decision, never on a redirect (SEC-030).
     #[must_use]
     pub fn mint(&self, pick_id: Uuid, contact_id: Uuid, basis: ReleaseBasis) -> ReleaseProof {
         ReleaseProof {
@@ -150,7 +159,7 @@ impl ReleaseMint {
     }
 }
 
-/// Takes the release mint; once per process (SEC-030, D-488).
+/// Takes the release mint; once per process (SEC-030).
 ///
 /// # Panics
 ///
@@ -173,13 +182,13 @@ pub struct HomeownerSessionProof {
 
 impl HomeownerSessionProof {
     /// The signed-in homeowner's own contact, for `privacy`'s own-record reads outside this
-    /// module (SEC-046, D-5972); crate-only, so no other crate learns it from a proof.
+    /// module (SEC-046); crate-only, so no other crate learns it from a proof.
     pub(crate) const fn contact(&self) -> Uuid {
         self.contact_id
     }
 }
 
-/// Casey's signed-in owner session; only [`SessionMint::owner`] makes one, in `portals`' owner
+/// The owner's signed-in owner session; only [`SessionMint::owner`] makes one, in `portals`' owner
 /// session extractor (SEC-046).
 #[derive(Debug)]
 pub struct OwnerSessionProof {
@@ -188,7 +197,7 @@ pub struct OwnerSessionProof {
 
 /// A signed-in business person's session: the team member and the business signed in to; only
 /// [`SessionMint::business`] makes one, in `portals`' business session extractor, for a member
-/// still on the team (SEC-046, D-1739). It opens nothing by itself: only `picks`' released view
+/// still on the team (SEC-046). It opens nothing by itself: only `picks`' released view
 /// passes it to [`read_released`], after its own business and role checks.
 #[derive(Debug)]
 pub struct BusinessSessionProof {
@@ -211,7 +220,7 @@ impl BusinessSessionProof {
 }
 
 /// The one maker of session proofs, not `Clone`; `server` takes it once and hands it to `portals`
-/// (SEC-046, D-488).
+/// (SEC-046).
 #[derive(Debug)]
 pub struct SessionMint {
     _private: (),
@@ -224,21 +233,21 @@ impl SessionMint {
         HomeownerSessionProof { contact_id }
     }
 
-    /// The proof for Casey's verified owner session (SEC-046).
+    /// The proof for the owner's verified owner session (SEC-046).
     #[must_use]
     pub fn owner(&self, owner_id: Uuid) -> OwnerSessionProof {
         OwnerSessionProof { owner_id }
     }
 
-    /// The proof for a verified business session of team member `person` of `business` (SEC-046,
-    /// D-1739).
+    /// The proof for a verified business session of
+    /// team member `person` of `business` (SEC-046).
     #[must_use]
     pub fn business(&self, person: Uuid, business: Uuid) -> BusinessSessionProof {
         BusinessSessionProof { person, business }
     }
 }
 
-/// Takes the session mint; once per process (SEC-046, D-488).
+/// Takes the session mint; once per process (SEC-046).
 ///
 /// # Panics
 ///
@@ -275,9 +284,9 @@ pub async fn read_contact(
 }
 
 /// Reads the release fields of the contact `proof` names, for the pick it names, consuming the
-/// proof so it opens one release of one contact only (D-753); besides the per-field rows, an audit
+/// proof so it opens one release of one contact only; besides the per-field rows, an audit
 /// row with subject `picks.pick` and the proof's pick ID ties the read to its pick (SEC-030,
-/// PRIV-003, PRIV-005, D-752). The phone is never released (PICK-023).
+/// PRIV-003, PRIV-005). The phone is never released (PICK-023).
 ///
 /// # Errors
 ///
@@ -299,7 +308,7 @@ pub async fn read_for_release(
 }
 
 /// Reads only the phone of contact `id`, the job's homeowner, for `picks` to send or check the
-/// page pick's Verify code (PICK-013, PRIV-003, D-1516): audited and counted as
+/// page pick's Verify code (PICK-013, PRIV-003): audited and counted as
 /// `vault_read.picks.pick_code` like every read, and refused on a connection inside a transaction.
 /// Only `picks` may call it (the vault reader scan, `tests/security/tests/vault_readers.rs`).
 ///
@@ -341,7 +350,7 @@ pub async fn read_own_contact(
     gated(db, vault, access, proof.contact_id, fields).await
 }
 
-/// Reads `fields` of contact `id` for Casey's owner session and `purpose` (SEC-046, OPS-036).
+/// Reads `fields` of contact `id` for the owner's owner session and `purpose` (SEC-046, OPS-036).
 ///
 /// # Errors
 ///
@@ -380,13 +389,13 @@ async fn gated(
 ///
 /// Here, not in `src/tests/`, because only this module can build a proof without a mint: the
 /// mints are once per process and their names are banned outside `privacy`, `payments`, `server`
-/// and `portals` (D-597), and `release_mint()`'s once-test is T192's (D-749). No other test in
+/// and `portals`. `src/tests/release_mint_once.rs` tests `release_mint()`. No other test in
 /// this crate may call `session_mint()`.
 #[cfg(test)]
 mod realm_tests {
-    use askhava_ops::api::export_audit;
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
+    use laftly_ops::api::export_audit;
     use secrecy::{ExposeSecret, SecretString};
     use sqlx::PgPool;
 
@@ -394,7 +403,7 @@ mod realm_tests {
 
     fn vault() -> Vault {
         let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-        let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+        let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
         Vault::new(&key(0x31), &key(0x41), &url).expect("keys")
     }
 
@@ -409,7 +418,7 @@ mod realm_tests {
     }
 
     /// TD-SEC-25: a homeowner session reads its own record and no other, audited as that homeowner.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn a_homeowner_session_reads_only_its_own_record(pool: PgPool) {
         let (vault, mut db) = (vault(), pool.acquire().await.expect("connection"));
         let own = store_contact(&mut db, &vault, &contact("928-555-0111"))
@@ -436,7 +445,7 @@ mod realm_tests {
     }
 
     /// SEC-030, PICK-023: a release proof opens name, email, address and on-site contact, never the phone.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn a_release_never_opens_the_phone(pool: PgPool) {
         let (vault, mut db) = (vault(), pool.acquire().await.expect("connection"));
         let id = store_contact(&mut db, &vault, &contact("928-555-0113"))
@@ -461,9 +470,9 @@ mod realm_tests {
         assert_eq!(phone.err(), Some(VaultError::UnregisteredPurpose));
     }
 
-    /// SEC-030, PRIV-003, D-752, D-753: a release read is audited against the pick its proof names
+    /// SEC-030, PRIV-003: a release read is audited against the pick its proof names
     /// and opens only the contact the proof names.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn a_release_read_is_audited_against_its_pick(pool: PgPool) {
         let (vault, mut db) = (vault(), pool.acquire().await.expect("connection"));
         let id = store_contact(&mut db, &vault, &contact("928-555-0115"))
@@ -494,12 +503,12 @@ mod realm_tests {
             rows.iter()
                 .filter(|r| r.action.starts_with("vault_read."))
                 .all(|r| r.subject_id != other),
-            "a proof opens only the contact it names (D-753)"
+            "a proof opens only the contact it names"
         );
     }
 
     /// SEC-046, OPS-036: the owner realm reads with its purpose, audited as the owner, within its fields.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn the_owner_realm_reads_with_its_purpose(pool: PgPool) {
         let (vault, mut db) = (vault(), pool.acquire().await.expect("connection"));
         let id = store_contact(&mut db, &vault, &contact("928-555-0114"))
@@ -530,7 +539,7 @@ mod realm_tests {
         assert_eq!(owners, [Some(Uuid::max()); 2]);
     }
 
-    /// SEC-046, D-488: the session mint makes both proofs and can be taken once per process.
+    /// SEC-046: the session mint makes both proofs and can be taken once per process.
     #[test]
     fn the_session_mint_is_taken_once() {
         let mint = session_mint();
@@ -545,11 +554,11 @@ mod realm_tests {
         );
     }
 
-    /// TD-PICK-48 (PICK-023, PRIV-003, PRIV-007, SEC-046, D-1739, D-1893): a business session reads a
+    /// TD-PICK-48 (PICK-023, PRIV-003, PRIV-007, SEC-046): a business session reads a
     /// released contact's name, address and email, never the phone, audited per field with the
     /// person as actor plus one row naming the pick; inside a transaction it is refused; after the
     /// purge it opens and audits nothing.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn a_business_session_reads_a_released_contact(pool: PgPool) {
         let (vault, mut db) = (vault(), pool.acquire().await.expect("connection"));
         let id = store_contact(&mut db, &vault, &contact("928-555-0117"))
@@ -598,5 +607,50 @@ mod realm_tests {
             .filter(|r| r.action == "vault_read.picks.released_view")
             .count();
         assert_eq!(reads, 3, "a purged contact writes no read row");
+    }
+
+    /// PRIV-003, PRIV-007: a released read that meets a purge not yet committed
+    /// waits for it, then answers that nothing is left and leaves no read row.
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+    async fn a_released_read_during_a_purge_opens_nothing(pool: PgPool) {
+        let (vault, mut db) = (vault(), pool.acquire().await.expect("connection"));
+        let id = store_contact(&mut db, &vault, &contact("928-555-0118"))
+            .await
+            .expect("store");
+        let proof = BusinessSessionProof {
+            person: Uuid::from_u128(0x0253_0b01),
+            business: Uuid::from_u128(0x0253_0b03),
+        };
+        let mut purge = sqlx::Acquire::begin(&mut *db).await.expect("begin");
+        assert!(purge_contact(&mut purge, id).await.expect("purge"));
+        let mut other = pool.acquire().await.expect("second connection");
+        let read = tokio::spawn(async move {
+            let pick = Uuid::from_u128(0x0253_0b02);
+            let fields = [Field::Name, Field::Address];
+            read_released(&mut other, &vault, &proof, (pick, id), &fields).await
+        });
+        let blocked = async {
+            while !read.is_finished()
+                && !sqlx::query_scalar!(
+                    r#"SELECT EXISTS(SELECT 1 FROM pg_locks WHERE NOT granted
+           AND pg_backend_pid() = ANY(pg_blocking_pids(pid))) AS "waiting!""#
+                )
+                .fetch_one(&mut *purge)
+                .await
+                .expect("locks")
+            {
+                tokio::task::yield_now().await;
+            }
+        };
+        let waited = tokio::time::timeout(std::time::Duration::from_secs(10), blocked).await;
+        waited.expect("the read reached the purged row");
+        purge.commit().await.expect("commit");
+        let answer = read.await.expect("joined").expect("read");
+        assert!(answer.is_none(), "details of a purged contact were read");
+        let rows = export_audit(&mut db, 0, 100).await.expect("export");
+        let reads = rows
+            .iter()
+            .filter(|r| r.action == "vault_read.picks.released_view");
+        assert_eq!(reads.count(), 0, "a purged contact writes no read row");
     }
 }

@@ -103,7 +103,7 @@ Read this carefully:
 - Tell every losing business, once, that the job went elsewhere, how many quoted, and whether the picked quote was lower, about the same or higher. That's the feedback pay-per-lead sites never give [inferred]. Keep it short, no blame (voice guide rule 3). C11 in the hand-run asks whether "the picked quote was lower" makes them quote again or quit: let that answer set the wording.
 
 **Fee messaging (FEE-031, WORD-026).**
-- One charge, one job, one line: "Ask Hava introduction service, job <n>" (FEE-031). Never bundle, never add a line the business didn't press Confirm for; the FTC record shows what a hidden bundled line does to trust [C2 ¶59].
+- One charge, one job, one line: "Laftly introduction service, job <n>" (FEE-031). Never bundle, never add a line the business didn't press Confirm for; the FTC record shows what a hidden bundled line does to trust [C2 ¶59].
 - The "Why was I charged?" page answers in this order: you were picked for job <n> on <date>; you pressed Confirm at <time>; your quote was $<x>, so the fee is $<fee> (tier and how the basis was set); the refund rule and whether it applies; how to ask. Call it an "introduction fee for a homeowner who chose you" (BIZ-030), never a lead, purchase or "unlock" (WORD-026).
 - Never state or imply a pick-to-job or quote-to-win rate that isn't computed from the ledger with its date range [C1].
 
@@ -129,7 +129,7 @@ Read this carefully:
 Never answer an objection with a claim about how often cards turn into jobs: the FTC order bars exactly that kind of unsupported claim for HomeAdvisor [C1], and Laftly has no such number yet.
 
 **Proposed requirement sentences** (for Casey's decision; not yet in the spec):
-- **P-BIZ-1** Ask Hava never buys, imports, rents or resells requests from another site or list; every job card comes from a homeowner who contacted Ask Hava directly by text or web chat.
+- **P-BIZ-1** Laftly never buys, imports, rents or resells requests from another site or list; every job card comes from a homeowner who contacted Laftly directly by text or web chat.
 - **P-BIZ-2** No template, page, post or document for businesses says "ready to hire", "serious homeowners", "qualified", "pre-qualified", "high-intent" or "guaranteed jobs", or states a pick, hire or win rate that is not computed from the ledger and shown with its date range and count, and the WORD-003 scan checks for them.
 - **P-BIZ-3** Every job card page offers the business a one-tap "Not a fit for us" with the reasons not my trade, not my town, too big or too small, and other; the answer changes no routing or fee, and the monthly count per trade and reason appears on the pilot scorecard (OPS-039).
 - **P-BIZ-4** Every charge to a business is for exactly one confirmed pick and appears as its own line on the receipt and statement; there are no bundled charges, add-ons, memberships or automatic renewals.

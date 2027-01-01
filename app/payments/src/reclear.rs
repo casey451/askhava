@@ -1,16 +1,14 @@
-//! The re-clear of a pick whose release waited for an emergency address (INT-029, PICK-022,
-//! SEC-030; T255, D-1563, D-1739, D-3358, D-3384).
+//! Clears a pick again when an emergency job's missing address arrives.
 //!
-//! On an emergency job a release that comes before the address stores a `picks.address_wait` row
-//! and releases nothing; the proof it was given is consumed. When the address arrives, `server`'s
-//! `intake.address_in` handler first confirms that wait row (`picks::api::awaiting_address`), so
-//! the pick already had a proof `paid_release` or `no_fee_release` verified, and then calls
-//! [`reclear_release`] with the pick ID only. A pick with a `payments.pick_intent` row is cleared
-//! only from its own stored success (`Releasable::from_stored_success`); a pick with none only
-//! through `no_fee_release` with the pair of its own `payments.pick_fee` row (D-2302). No redirect,
-//! homeowner message, new event or caller value but the pick can clear a pick. `payments` cannot
-//! read `picks` tables, so the wait-row precondition is the caller's; a source scan below keeps
-//! the callers to `server`'s sink and its test.
+//! A release that comes before the address shows nothing and uses up its proof. When the address is
+//! in, `server` confirms the stored wait (`picks::api::awaiting_address`) and calls
+//! [`reclear_release`] with the pick's ID and nothing else.
+//!
+//! A pick is cleared only from its own stored success or its own recorded $0 decision, never from a
+//! page redirect or a value the caller brings. `payments` can't read the wait row, so that check is
+//! the caller's. A test at the end of this file keeps `server` as the only caller.
+//!
+//! Requirements: INT-029, PICK-022, SEC-030.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -18,10 +16,12 @@ use sqlx::types::Uuid;
 use crate::pick_fee::pick_fee;
 use crate::release_proof::{Releasable, ReleaseError, no_fee_release};
 
-/// Re-clears `pick` for the release that waited for its address (INT-029, PICK-022, SEC-030,
-/// D-3358): its stored charge success when it has a PaymentIntent, else its recorded $0 decision
+/// Re-clears `pick` for the release that waited for its address (INT-029, PICK-022, SEC-030):
+/// its stored charge success when it has a PaymentIntent, else its recorded $0 decision
 /// for its own `payments.pick_fee` business and job. Call it only after
 /// `picks::api::awaiting_address` found the pick's wait row, in the transaction that then settles.
+///
+/// The pick already had a proof once: that is what the wait row says.
 ///
 /// # Errors
 /// [`ReleaseError::PickEnded`] or [`ReleaseError::NotPaid`] for a paid pick (see
@@ -42,12 +42,12 @@ pub async fn reclear_release(
     no_fee_release(conn, pick, (stored.business.0, stored.job)).await
 }
 
-/// TD-INT-39's `payments` cases (T255, D-3358, D-3431): rows inserted directly, fake IDs only.
+/// TD-INT-39's `payments` cases: rows inserted directly, fake IDs only.
 #[cfg(test)]
 mod tests {
     use std::path::{Path, PathBuf};
 
-    use askhava_privacy::api::ReleaseBasis;
+    use laftly_privacy::api::ReleaseBasis;
     use sqlx::types::Uuid;
     use sqlx::{PgConnection, PgPool};
 
@@ -128,7 +128,7 @@ mod tests {
         reclear_release(db, pick).await
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_int_39_a_stored_success_clears_exactly_that_pick(pool: PgPool) {
         let mut db = pool.acquire().await.expect("connection");
         let (pick, other) = (Uuid::from_u128(1), Uuid::from_u128(2));
@@ -151,7 +151,7 @@ mod tests {
         );
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_int_39_an_ended_refunded_or_disputed_pick_is_not_cleared(pool: PgPool) {
         let mut db = pool.acquire().await.expect("connection");
         let ended = Uuid::from_u128(10);
@@ -200,7 +200,7 @@ mod tests {
         );
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_int_39_no_succeeded_latest_attempt_or_evidence_is_not_paid(pool: PgPool) {
         let mut db = pool.acquire().await.expect("connection");
         let none = Uuid::from_u128(30);
@@ -232,7 +232,7 @@ mod tests {
         );
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_int_39_the_first_failing_check_wins(pool: PgPool) {
         let mut db = pool.acquire().await.expect("connection");
         let pick = Uuid::from_u128(40);
@@ -256,7 +256,7 @@ mod tests {
         .expect("pick fee");
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_int_39_the_zero_fee_path_takes_only_the_picks_own_pair(pool: PgPool) {
         let mut db = pool.acquire().await.expect("connection");
         let (free, unrecorded) = (Uuid::from_u128(50), Uuid::from_u128(51));
@@ -280,7 +280,7 @@ mod tests {
         );
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_int_39_a_broken_connection_is_a_database_error(pool: PgPool) {
         let mut db = pool.acquire().await.expect("connection");
         let pick = Uuid::from_u128(60);
@@ -292,27 +292,48 @@ mod tests {
         assert_eq!(cleared(&mut db, pick).await, Err(ReleaseError::Database));
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    /// The same app role and pick first reach the fee lookup (`NoFeeDecision`); after
+    /// `pick_fee` SELECT is revoked, intent lookup still answers `WrongIntent` and the fee read
+    /// is `Database`, so an earlier grant failure cannot stand in for the fee-read error.
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_int_39_a_failed_fee_read_is_a_database_error(pool: PgPool) {
         let mut db = pool.acquire().await.expect("connection");
-        sqlx::query!("REVOKE SELECT ON payments.pick_fee FROM askhava_app")
-            .execute(&mut *db)
-            .await
-            .expect("revoke");
-        sqlx::query!("SET ROLE askhava_app")
+        let pick = Uuid::from_u128(61);
+        sqlx::query!("SET ROLE laftly_app")
             .execute(&mut *db)
             .await
             .expect("role");
-        let pick = Uuid::from_u128(61);
+        assert_eq!(
+            Releasable::from_stored_success(&mut db, pick).await,
+            Err(ReleaseError::WrongIntent)
+        );
+        assert_eq!(
+            cleared(&mut db, pick).await,
+            Err(ReleaseError::NoFeeDecision)
+        );
+        sqlx::query!("RESET ROLE")
+            .execute(&mut *db)
+            .await
+            .expect("reset");
+        sqlx::query!("REVOKE SELECT ON payments.pick_fee FROM laftly_app")
+            .execute(&mut *db)
+            .await
+            .expect("revoke");
+        sqlx::query!("SET ROLE laftly_app")
+            .execute(&mut *db)
+            .await
+            .expect("role");
+        assert_eq!(
+            Releasable::from_stored_success(&mut db, pick).await,
+            Err(ReleaseError::WrongIntent)
+        );
         assert_eq!(cleared(&mut db, pick).await, Err(ReleaseError::Database));
     }
 
     fn sources(dir: &Path, found: &mut Vec<PathBuf>) {
-        let Ok(entries) = std::fs::read_dir(dir) else {
-            return;
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
+        let entries = std::fs::read_dir(dir).unwrap_or_else(|e| panic!("read {dir:?}: {e}"));
+        for entry in entries {
+            let path = entry.unwrap_or_else(|e| panic!("read {dir:?}: {e}")).path();
             if path.is_dir() && !path.ends_with("target") {
                 sources(&path, found);
             } else if path.extension().is_some_and(|e| e == "rs") {
@@ -321,15 +342,173 @@ mod tests {
         }
     }
 
-    /// The source without its `//` comments: docs may name the re-clear, code may not (D-3349).
-    fn code_of(text: &str) -> String {
-        let code = text
-            .lines()
-            .map(|l| l.split("//").next().unwrap_or_default());
-        code.collect::<Vec<_>>().join("\n")
+    fn source(file: &Path) -> String {
+        std::fs::read_to_string(file).unwrap_or_else(|e| panic!("read {file:?}: {e}"))
     }
 
-    /// D-3358: only the re-clear, the `api` export, `server`'s sink and its test name
+    /// Comments and literals can name a helper. Replace each with a space to keep adjacent
+    /// identifiers separate. Keep unfinished tokens visible to the guard.
+    fn code_of(text: &str) -> String {
+        let (mut code, mut rest) = (String::new(), text);
+        while let Some(next) = rest.chars().next() {
+            if rest.starts_with("//") {
+                rest = &rest[rest.find('\n').unwrap_or(rest.len())..];
+                continue;
+            }
+            let in_word = code.ends_with(|c: char| c.is_alphanumeric() || c == '_');
+            match whole_len(rest, in_word) {
+                Some(Span::Closed(len)) => {
+                    code.push(' ');
+                    rest = &rest[len..];
+                }
+                Some(Span::Open) => {
+                    code.push_str(rest);
+                    break;
+                }
+                None => {
+                    code.push(next);
+                    rest = &rest[next.len_utf8()..];
+                }
+            }
+        }
+        code
+    }
+
+    /// A complete token covers a known number of bytes. An open one has no closing delimiter.
+    enum Span {
+        Closed(usize),
+        Open,
+    }
+
+    /// The string, character or block comment at the start of `rest`.
+    /// Returns `None` for anything else, including a lifetime. `in_word`: `rest` goes on
+    /// from a name, so an `r` there starts no raw string.
+    fn whole_len(rest: &str, in_word: bool) -> Option<Span> {
+        let to = |from: usize, close: &str| {
+            let found = rest.get(from..).and_then(|r| r.find(close));
+            Some(found.map_or(Span::Open, |at| Span::Closed(from + at + close.len())))
+        };
+        if rest.starts_with("/*") {
+            return Some(block_len(rest));
+        }
+        if let Some(body) = rest.strip_prefix('\'') {
+            let mut chars = body.chars();
+            let first = chars.next()?;
+            if first == '\\' {
+                return to(2 + chars.next().map_or(0, char::len_utf8), "'");
+            }
+            return chars
+                .as_str()
+                .starts_with('\'')
+                .then_some(Span::Closed(2 + first.len_utf8()));
+        }
+        if let Some(body) = rest.strip_prefix('"') {
+            let mut escaped = false;
+            let end = body.find(|c| {
+                let closes = c == '"' && !escaped;
+                escaped = c == '\\' && !escaped;
+                closes
+            });
+            return Some(end.map_or(Span::Open, |at| Span::Closed(at + 2)));
+        }
+        let prefix = ["r", "br", "cr"].into_iter().find(|p| {
+            let marks = rest.strip_prefix(p).unwrap_or_default();
+            !in_word && marks.trim_start_matches('#').starts_with('"')
+        })?;
+        let marks = &rest[prefix.len()..];
+        let hashes = marks.len() - marks.trim_start_matches('#').len();
+        let close = format!("\"{}", "#".repeat(hashes));
+        to(prefix.len() + hashes + 1, &close)
+    }
+
+    /// The length of the block comment `rest` starts with, the ones nested in it included.
+    fn block_len(rest: &str) -> Span {
+        let (mut at, mut depth) = (0, 0);
+        while at < rest.len() {
+            let mark = rest.as_bytes().get(at..at + 2).unwrap_or_default();
+            match mark {
+                b"/*" => (at, depth) = (at + 2, depth + 1),
+                b"*/" => (at, depth) = (at + 2, depth - 1),
+                _ => at += 1,
+            }
+            if depth == 0 {
+                return Span::Closed(at);
+            }
+        }
+        Span::Open
+    }
+
+    /// Count whole names, including qualified and raw identifiers.
+    fn names(code: &str, helper: &str) -> bool {
+        code.split(|c: char| !c.is_alphanumeric() && c != '_')
+            .any(|word| word == helper)
+    }
+
+    /// Both helpers are legal in documentation and literals, including nested block comments.
+    #[test]
+    fn the_scan_recognizes_only_code_identifiers() {
+        for helper in ["reclear_release", "from_stored_success"] {
+            let notes = format!("/** {helper} */ /*! outer /* {helper} */ */");
+            let text = format!(r##""{helper}" r#"{helper}"# {helper}_extra"##);
+            assert!(!names(&code_of(&format!("{notes} {text}")), helper));
+            let call = format!("{notes} crate::/* detail */r#{helper}()");
+            assert!(names(&code_of(&call), helper));
+            assert!(!names(&code_of(&helper.replace('_', "/* gap */_")), helper));
+        }
+    }
+
+    /// A `//` in a string, a raw string, a character or a block
+    /// comment ends nothing, so a call after it on the line is still read.
+    #[test]
+    fn the_scan_reads_code_after_a_literal_with_slashes() {
+        let call = "reclear_release(db, pick)";
+        for before in [
+            r#"let u = "https://x";"#,
+            r#"let u = "a \" // b";"#,
+            r#"let u = "a \\"; let v = "//";"#,
+            "let u = \"two\n// lines\";",
+            "let u = r\"\\\"; let v = \"//\";",
+            "let u = r##\"a \"# // b\"##;",
+            "let u = br#\"a \" // b\"#;",
+            r#"let u = b"//";"#,
+            r#"let u = ('"', "//");"#,
+            r#"let u = ('\'', '"', "//");"#,
+            r#"let u = ('\u{22}', "//");"#,
+            r#"fn f<'a>(u: &'a str) { g("//") }"#,
+            r#"let r#type = "//";"#,
+            r#"/* a " /* nested */ // */ let u = "//";"#,
+        ] {
+            let line = format!("{before} {call}");
+            assert!(code_of(&line).contains("reclear_release"), "{line}");
+            let line = format!("{before} // {call}\nnext()");
+            let code = code_of(&line);
+            assert!(!code.contains("reclear_release"), "{line}");
+            assert!(code.ends_with("\nnext()"), "{line}");
+        }
+        for comment in ["/// reclear_release", "//! reclear_release", "// it's \" x"] {
+            assert_eq!(code_of(comment), "", "{comment}");
+        }
+        for open in ["\"// open", "r#\"// open\"", "/* // open", "'\\// open"] {
+            assert_eq!(code_of(open), open, "an unfinished literal is kept");
+        }
+    }
+
+    /// A file or a folder the scan cannot read fails it.
+    #[test]
+    #[should_panic(expected = "no_such_file.rs")]
+    fn the_scan_fails_on_a_file_it_cannot_read() {
+        source(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src/no_such_file.rs"));
+    }
+
+    /// As above, for a folder.
+    #[test]
+    #[should_panic(expected = "no_such_folder")]
+    fn the_scan_fails_on_a_folder_it_cannot_read() {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/no_such_folder");
+        sources(&folder, &mut Vec::new());
+    }
+
+    /// Only the re-clear, the `api` export, `server`'s sink and its test name
     /// `reclear_release`, and only `payments`' own sources name `from_stored_success`.
     #[test]
     fn td_int_39_only_the_named_files_call_the_re_clear() {
@@ -347,13 +526,13 @@ mod tests {
         ];
         let mut wrong = Vec::new();
         for file in files {
-            let text = code_of(&std::fs::read_to_string(&file).unwrap_or_default());
+            let text = code_of(&source(&file));
             let name = file.strip_prefix(&root).unwrap_or(&file).to_string_lossy();
             let name = name.replace('\\', "/");
-            if text.contains("reclear_release") && !allowed.contains(&name.as_str()) {
+            if names(&text, "reclear_release") && !allowed.contains(&name.as_str()) {
                 wrong.push(name.clone());
             }
-            if text.contains("from_stored_success") && !name.starts_with("app/payments/src/") {
+            if names(&text, "from_stored_success") && !name.starts_with("app/payments/src/") {
                 wrong.push(name);
             }
         }

@@ -13,7 +13,7 @@ would do on its own (an inbound text, the code on the phone, a status callback, 
 letter's next tracking step, a signed webhook for an event), and so does Stripe's
 `/v1/payment_intents/{id}/stand_in_authenticate` (the bank's 3-D Secure answer, D-1754); a real
 vendor has none of them. The
-derived key of a text travels in the `X-Askhava-Message-Key` header; the Messages list takes
+derived key of a text travels in the `X-Laftly-Message-Key` header; the Messages list takes
 Twilio's own filters `To`, `From`, `DateSent`, `DateSent<` and `DateSent>` (`YYYY-MM-DD`, UTC,
 inclusive), which recovery matches on (OPS-017, D-2764), and the test-only `MessageKey`, which
 Twilio cannot store: only `core::test_control` uses it, never app code. The provider's own opt-out
@@ -138,7 +138,7 @@ def stripe_params(pairs: dict[str, str]) -> dict[str, Any]:
 def twilio_send(s: StandIns, req: Request, m: re.Match[str]) -> Out:
     """A message create; a sticky `twilio` fault answers Twilio's 500 or 21606 and stores nothing (D-3940)."""
     f = req.form()
-    key = req.headers.get("x-askhava-message-key")
+    key = req.headers.get("x-laftly-message-key")
     to, frm, body = f.get("To", ""), f.get("From", ""), f.get("Body", "")
     if s.faults.get("twilio") == "fail":
         return (*twilio.error(20500, "An internal server error has occurred", 500), {})
@@ -281,7 +281,10 @@ def control_dispute(s: StandIns, req: Request, m: re.Match[str]) -> Out:
     pi = req.json()["payment_intent"]
     if s.stripe.objects.get(pi, {}).get("object") != "payment_intent":
         return (*stripe.error("invalid_request_error", "resource_missing", "No such payment_intent", 404), {})
-    return 200, s.stripe.open_dispute(pi), {}
+    body = req.json()
+    if "escalate" in body:
+        return (*s.stripe.escalate_inquiry(pi, body["escalate"]), {})
+    return 200, s.stripe.open_dispute(pi, inquiry=body.get("inquiry") is True), {}
 
 
 def control_stripe_webhook(s: StandIns, req: Request, m: re.Match[str]) -> Out:
@@ -404,6 +407,8 @@ def stripe_create(s: StandIns, req: Request, m: re.Match[str]) -> Out:
 def stripe_intent_step(s: StandIns, req: Request, m: re.Match[str]) -> Out:
     """The on-session confirm, or the stand-in-only 3-D Secure answer (`result` pass or fail)."""
     params = stripe_params(req.form())
+    if m.group("step") == "cancel":
+        return (*s.stripe.cancel_intent(m.group("id"), req.headers.get("idempotency-key")), {})
     if m.group("step") == "confirm":
         return (*s.stripe.confirm_payment_intent(m.group("id"), params, req.headers.get("idempotency-key")), {})
     result = params.get("result")
@@ -441,13 +446,19 @@ def stripe_events(s: StandIns, req: Request, m: re.Match[str]) -> Out:
     return (*s.stripe.list_events(req.query.get("type")), {})
 
 
-def stripe_charges(s: StandIns, req: Request, m: re.Match[str]) -> Out:
-    """One page of the charges T405 stores, with `expand[]=data.balance_transaction` (D-2305)."""
+def stripe_list(s: StandIns, req: Request, m: re.Match[str]) -> Out:
+    """One page of the charges T405 stores, with `expand[]=data.balance_transaction` (D-2305), or of
+    a customer's PaymentIntents (FEE-047, D-7671)."""
     since, limit = req.query.get("created[gte]", "0"), req.query.get("limit", "10")
     if not since.isdigit() or not limit.isdigit() or not 1 <= int(limit) <= stripe.LIST_MAX:
         return (*stripe.error("invalid_request_error", "parameter_invalid_integer", "Bad created or limit", 400), {})
+    after = req.query.get("starting_after")
+    if m.group("kind") == "refunds":
+        return (*s.stripe.list_refunds(req.query.get("payment_intent"), int(limit)), {})
+    if m.group("kind") == "payment_intents":
+        return (*s.stripe.list_payment_intents(req.query.get("customer"), int(since), int(limit), after), {})
     expand = req.query.get("expand[]") == "data.balance_transaction"
-    return (*s.stripe.list_charges(int(since), int(limit), req.query.get("starting_after"), expand), {})
+    return (*s.stripe.list_charges(int(since), int(limit), after, expand), {})
 
 
 def stripe_charge(s: StandIns, req: Request, m: re.Match[str]) -> Out:
@@ -512,12 +523,12 @@ ROUTES: list[tuple[str, re.Pattern[str], Handler]] = [
         ("POST|DELETE", r"/_stand_in/stripe/confirm_fault", control_confirm_fault),
         ("GET", r"/_stand_in/stripe/confirm_attempts", control_confirm_attempts),
         ("POST", r"/stripe/v1/(?P<kind>customers|setup_intents|payment_intents|refunds)", stripe_create),
-        ("POST", PI + r"/(?P<step>confirm|stand_in_authenticate)", stripe_intent_step),
+        ("POST", PI + r"/(?P<step>confirm|cancel|stand_in_authenticate)", stripe_intent_step),
         ("GET", r"/stripe/v1/(payment_intents|setup_intents|customers|refunds)/(?P<id>\w+)", stripe_fetch),
         ("GET", r"/stripe/v1/payment_methods/(?P<id>pm_\w+)", stripe_payment_method),
         ("POST", r"/stripe/v1/payment_methods/(?P<id>pm_\w+)/detach", stripe_detach),
         ("GET", r"/stripe/v1/events", stripe_events),
-        ("GET", r"/stripe/v1/charges", stripe_charges),
+        ("GET", r"/stripe/v1/(?P<kind>charges|payment_intents|refunds)", stripe_list),
         ("GET", r"/stripe/v1/charges/(?P<id>(ch|py)_\w+)", stripe_charge),
         ("GET", r"/stripe/v1/disputes", stripe_disputes),
         ("POST", r"/stripe/v1/disputes/(?P<id>dp_\w+)", stripe_dispute_update),

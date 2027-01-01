@@ -14,26 +14,26 @@ use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{
-    AdapterError, IdempotencyKey, SentText, SmsAdapter, TwilioConfig, TwilioSms, twilio_clients,
-};
-use askhava_core::api::{Clock, Lease, ManualClock, Registry, Settings, WorkerId, brand, claim};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{
-    AUTO_SEND_AFTER, CARD_TIMER_KIND, JobStart, Opened, Preview, Shown, TextIn, begin_job,
-    card_timer_step, receive_text, show_card,
-};
-use askhava_integration::set_app_role;
-use askhava_messaging::api::{
-    DeliveryStatus, MailboxKind, NewText, OutboxSender, PostalAddress, Relation, SendingNumber,
-    Step, delivery_status, enqueue, record_failure, register_send_due, schedule_send_due,
-};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{CardParts, DEFAULT_MIN_WORDS, Place, Timing, build_card};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{
+    AdapterError, IdempotencyKey, SentText, SmsAdapter, TwilioConfig, TwilioSms, twilio_clients,
+};
+use laftly_core::api::{Clock, Lease, ManualClock, Registry, Settings, WorkerId, brand, claim};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{
+    AUTO_SEND_AFTER, CARD_TIMER_KIND, JobStart, Opened, Preview, Shown, TextIn, begin_job,
+    card_timer_step, receive_text, show_card,
+};
+use laftly_integration::set_app_role;
+use laftly_messaging::api::{
+    DeliveryStatus, MailboxKind, NewText, OutboxSender, PostalAddress, Relation, SendingNumber,
+    Step, delivery_status, enqueue, record_failure, register_send_due, schedule_send_due,
+};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{CardParts, DEFAULT_MIN_WORDS, Place, Timing, build_card};
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::PgPool;
@@ -56,7 +56,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x51), &key(0x61), &url).expect("vault")
 }
 
@@ -194,7 +194,7 @@ fn rate_limit(status: u16, code: Option<i64>) -> AdapterError {
 }
 
 /// TXT-013, INT-041 (D-4052 B4): every end state reads as failed, and `unknown` as sent.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn blocked_failed_and_expired_read_failed_and_unknown_reads_sent(pool: PgPool) {
     let stand_in = stand_in();
     let w = world(&pool, limited(stand_in.1, Vec::new()), az(10, 0)).await;
@@ -219,7 +219,7 @@ async fn blocked_failed_and_expired_read_failed_and_unknown_reads_sent(pool: PgP
 
 /// TXT-011, TXT-014 (D-4052 B20): a 429 holds the row a minute with no counted failure, and the
 /// next try sends it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_429_holds_the_row_uncounted_and_the_next_try_sends(pool: PgPool) {
     let stand_in = stand_in();
     let carrier = limited(stand_in.1, vec![rate_limit(429, None)]);
@@ -234,7 +234,7 @@ async fn a_429_holds_the_row_uncounted_and_the_next_try_sends(pool: PgPool) {
 
 /// D-4052 B20: three rate limits in a row (429, and Twilio 20429 on a 429 and on a 503) back off 1,
 /// 2 and 4 minutes, count nothing, and the text still goes once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn three_429s_then_a_send_send_once(pool: PgPool) {
     let stand_in = stand_in();
     let limits = vec![
@@ -260,7 +260,7 @@ async fn three_429s_then_a_send_send_once(pool: PgPool) {
 
 /// TXT-014, SEC-028 (D-4327): a 400 from the stand-in is still a counted failure, and once the
 /// retries are spent the email copy's manage link is the absolute portal link in both parts.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_400_counts_and_the_given_up_copy_links_the_portal_absolutely(pool: PgPool) {
     let stand_in = stand_in();
     let w = world(&pool, limited(stand_in.1, Vec::new()), az(10, 0)).await;
@@ -287,7 +287,7 @@ async fn a_400_counts_and_the_given_up_copy_links_the_portal_absolutely(pool: Pg
 /// TXT-014, TXT-015 (D-7417, L-2269): rate limits before a refusal count nothing, so two 429s and
 /// then four 400s still get the first send and 3 retries, 10, 20 and 30 minutes after the first
 /// refusal, before the text is given up. Counting the row's claims gave it up after one retry.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn rate_limits_before_a_refusal_leave_all_three_retries(pool: PgPool) {
     let stand_in = stand_in();
     let limits = vec![rate_limit(429, None), rate_limit(429, None)];
@@ -308,7 +308,7 @@ async fn rate_limits_before_a_refusal_leave_all_three_retries(pool: PgPool) {
 /// D-7417 class guard (TXT-014, TXT-015): however many claims ended in a rate limit first (0 to 3),
 /// the first refusal is failure 1 with its retry 10 minutes on, and counting the same claim again
 /// counts nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn only_refusals_count_whatever_claims_came_first(pool: PgPool) {
     let stand_in = stand_in();
     let carrier = limited(stand_in.1, Vec::new());
@@ -339,7 +339,7 @@ async fn only_refusals_count_whatever_claims_came_first(pool: PgPool) {
 }
 
 /// INT-041, D-1278 (D-4052 B4): a watching card timer whose card text failed stops: no new timer.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_card_timer_on_a_failed_text_stops(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let at = |m: i64| Timestamp::from_second(1_793_000_000 + m * 60).expect("time");
@@ -399,7 +399,7 @@ async fn a_card_timer_on_a_failed_text_stops(pool: PgPool) {
         .expect("failed");
     let (payload, before) = timers(&pool, job).await;
     assert_eq!(payload["watch"], Value::Bool(true));
-    let timer = askhava_intake::api::CardTimer {
+    let timer = laftly_intake::api::CardTimer {
         job,
         conversation,
         card: payload["card"].as_str().expect("card").to_owned(),
@@ -464,20 +464,20 @@ fn texting(port: u16) -> TwilioSms {
     let base = format!("http://127.0.0.1:{port}/twilio");
     let numbers: Vec<String> = (0..10).map(|i| format!("+1500555{:04}", 100 + i)).collect();
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "ci"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "ci"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_NUMBERS", &numbers.join(",")),
-        ("ASKHAVA_TWILIO_BASE_URL", &base),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", &base),
+        ("LAFTLY_MASKED_NUMBERS", &numbers.join(",")),
+        ("LAFTLY_TWILIO_BASE_URL", &base),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", &base),
     ]
     .iter()
     .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))

@@ -1,20 +1,17 @@
-//! The business text-consent page (CON-019, BIZ-036, TXT-035; T522, D-3879, D-3881).
+//! Where a team member agrees to get texts on their own phone.
 //!
-//! [`text_consent_page`] lists each phone the signed-in member linked (`businesses::api::
-//! member_text_lines`): its last 4 digits and either "Texts on" (the text box is ticked for its
-//! current number, `may_text`) or `businesses::api::consent_box`'s unticked text box, with the
-//! phone's current number version in a hidden field. While the business-texting switch is off
-//! (TXT-035) it says texts are off and shows no box. [`record_text_consent`] stores a ticked box
-//! through `record_consent_for` for one of the member's own lines only, refused for a box shown
-//! for an earlier number version (D-2707), and stores nothing while texting is off. The page
-//! extends `business_layout.html` (Get help link, BIZ-047). Only IDs and last 4 digits are shown.
+//! One box per phone they linked, never ticked for them, naming the last 4 digits.
+//! Never break: a tick counts only for the member's own phone and for the number that was shown, so
+//! a number changed since is refused. While business texting is switched off the page says so and
+//! stores nothing.
+//! Requirements: CON-019, BIZ-036, BIZ-047, TXT-035.
 
 use askama::Template;
-use askhava_businesses::api::{
+use jiff::Timestamp;
+use laftly_businesses::api::{
     ConsentChannel, ConsentError, MemberTextLine, consent_box, member_text_lines,
     record_consent_for,
 };
-use jiff::Timestamp;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -32,7 +29,7 @@ pub enum TextConsentNote {
     Saved(Option<String>),
     /// The box for this line was posted unticked; nothing stored.
     NotTicked(Uuid),
-    /// The phone's number changed after the box was shown; nothing stored (D-2707).
+    /// The phone's number changed after the box was shown; nothing stored.
     NumberChanged(Option<String>),
 }
 
@@ -141,11 +138,23 @@ pub fn text_consent_page(
             on: l.may_text,
         })
         .collect();
+    // A second tab may have enabled or removed this phone since the form was posted.
+    let (note, said) = match note {
+        TextConsentNote::NotTicked(id)
+            if !texting_on || !lines.iter().any(|l| l.line == *id && !l.may_text) =>
+        {
+            (
+                &TextConsentNote::Nothing,
+                "No changes were saved.".to_owned(),
+            )
+        }
+        _ => (note, said(note)),
+    };
     let view = TextConsentView {
         texting_on,
         phones,
         wording: consent_box(&[ConsentChannel::Text]).wording,
-        said: said(note),
+        said,
         note,
         csrf,
     };
@@ -167,7 +176,7 @@ async fn digits_now(
         .and_then(|l| l.number_end))
 }
 
-/// CON-019, BIZ-036, TXT-035, D-2707: stores the text box `ticked` by `who` for `phone` (its line
+/// CON-019, BIZ-036, TXT-035: stores the text box `ticked` by `who` for `phone` (its line
 /// ID and the number version the page showed) at `now`, only while `texting_on` and only for a
 /// phone `who` linked; another phone, no phone or an unticked box stores nothing, and a box
 /// shown for an earlier number version is refused with the new last 4 digits.
@@ -203,4 +212,51 @@ pub async fn record_text_consent(
         Err(_) => return Err(TextConsentError::Database),
     };
     Ok(TextConsentOutcome::Page(note))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn phone(line: Uuid, may_text: bool) -> MemberTextLine {
+        MemberTextLine {
+            line,
+            number_end: Some("0123".to_owned()),
+            number_version: 1,
+            may_text,
+        }
+    }
+
+    #[test]
+    fn unticked_summary_targets_only_the_current_checkbox() {
+        let line = Uuid::from_u128(1);
+        let note = TextConsentNote::NotTicked(line);
+        let phones = [phone(Uuid::from_u128(2), false), phone(line, false)];
+        let html = text_consent_page(&phones, true, &note, "csrf").expect("page");
+        assert_eq!(html.matches("href=\"#consent-").count(), 1);
+        assert!(html.contains(&format!("href=\"#consent-{line}\"")));
+        assert_eq!(html.matches(&format!("id=\"consent-{line}\"")).count(), 1);
+        assert!(html.contains(&format!("aria-describedby=\"consent-error-{line}\"")));
+        assert!(html.contains("Phone ending in 0123"));
+        assert!(!html.contains(" checked"));
+    }
+
+    #[test]
+    fn unticked_without_a_current_checkbox_reports_status() {
+        let line = Uuid::from_u128(1);
+        let note = TextConsentNote::NotTicked(line);
+        let other = Uuid::from_u128(2);
+        for (phones, on) in [
+            (vec![phone(line, true), phone(other, false)], true),
+            (vec![phone(other, false)], true),
+            (vec![phone(line, false)], false),
+        ] {
+            let html = text_consent_page(&phones, on, &note, "csrf").expect("page");
+            assert!(!html.contains("id=\"error-summary\""));
+            assert!(!html.contains("href=\"#consent-"));
+            assert!(!html.contains(NOT_TICKED));
+            assert!(!html.contains(&format!("id=\"consent-{line}\"")));
+            assert!(html.contains("role=\"status\">No changes were saved.</p>"));
+        }
+    }
 }

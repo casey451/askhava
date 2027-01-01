@@ -1,0 +1,116 @@
+# Laftly trade knowledge file: dog_waste_pickup
+# Schema: foundation/schema.yaml (v2), cut to job types, questions and photo asks (D-7587).
+# Taken from PR #55 (AI research, not verified facts). Laftly never diagnoses, prices, recommends or supervises work.
+trade: dog_waste_pickup
+display_name: Dog waste pickup
+job_types:
+- id: weekly_pickup
+  label: Ongoing pickup (weekly, twice a week or every other week)
+  site_visit_usually_needed: 'no'
+- id: one_time_cleanup
+  label: One-time cleanup of a built-up yard
+  site_visit_usually_needed: sometimes
+- id: multi_dog_large_yard
+  label: Three or more dogs, or a large yard or lot
+  site_visit_usually_needed: sometimes
+- id: commercial_hoa
+  label: HOA, apartment or RV park common area and pet stations
+  site_visit_usually_needed: 'yes'
+- id: turf_deodorize
+  label: Deodorizing artificial turf or dog areas (add-on to pickup)
+  site_visit_usually_needed: 'no'
+questions:
+- id: q1_service_kind
+  text: What do you need?
+  options:
+  - Weekly pickup
+  - Twice a week
+  - Every other week
+  - One-time cleanup
+  - HOA or common area
+  - Not sure
+  ask_if: always
+  changes_price: 'yes'
+- id: q2_dogs
+  text: How many dogs use the yard?
+  options:
+  - '1'
+  - '2'
+  - '3'
+  - 4 or more
+  ask_if: job_type != commercial_hoa
+  changes_price: 'yes'
+- id: q3_last_cleaned
+  text: About when was the yard last picked up?
+  options:
+  - In the last week
+  - 2 to 4 weeks ago
+  - 1 to 3 months ago
+  - Longer than that
+  - Not sure
+  ask_if: job_type != commercial_hoa
+  changes_price: 'yes'
+- id: q4_area_size
+  text: About how big is the area the dogs use?
+  options:
+  - Small (side yard or dog run)
+  - Medium (typical back yard)
+  - Large (big lot, over about a quarter acre)
+  - Front and back yards
+  - Not sure
+  ask_if: job_type != commercial_hoa
+  changes_price: 'yes'
+- id: q5_ground
+  text: What is the ground like where the dogs go?
+  options:
+  - Rock or gravel
+  - Grass
+  - Artificial turf
+  - Dirt
+  - A mix
+  - Not sure
+  ask_if: always
+  changes_price: 'yes'
+- id: q6_disposal
+  text: Where should the waste go?
+  options:
+  - Bagged in my trash can
+  - Hauled away by the business
+  - Either is fine
+  ask_if: always
+  changes_price: 'yes'
+- id: q7_common_area
+  text: How many pet stations or dog areas are there?
+  options:
+  - 1 or 2
+  - 3 to 5
+  - 6 or more
+  - Not sure
+  ask_if: job_type == commercial_hoa
+  changes_price: 'yes'
+photos_to_request:
+- id: p1_yard_overview
+  ask: A wide photo of the yard where the dogs go, in daylight.
+  for_job_types:
+  - all
+- id: p2_gate_access
+  ask: A photo of the gate or way into the yard, with no codes or house numbers showing.
+  for_job_types:
+  - weekly_pickup
+  - one_time_cleanup
+  - multi_dog_large_yard
+  - turf_deodorize
+- id: p3_heaviest_spot
+  ask: A photo of the spot with the most buildup.
+  for_job_types:
+  - one_time_cleanup
+  - multi_dog_large_yard
+- id: p4_turf_area
+  ask: A photo of the artificial turf or dog run area.
+  for_job_types:
+  - turf_deodorize
+  - weekly_pickup
+- id: p5_common_area
+  ask: A photo of the common area or one of the pet stations.
+  for_job_types:
+  - commercial_hoa

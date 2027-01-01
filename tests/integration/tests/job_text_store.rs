@@ -7,23 +7,23 @@
 //! `stored_card`, `unsent_cards`, `mark_card_sent` and `sent_card` read back only a card whose
 //! text still has its digest; no column holds a contact detail and no type's `Debug` holds the
 //! words; the PRIV-008 text stage and "Delete my data" (`portals::api::delete_her_data`) delete
-//! the rows. Every write runs as `askhava_app`. Every name, phone, email and address is fake.
+//! the rows. Every write runs as `laftly_app`. Every name, phone, email and address is fake.
 
-use askhava_core::api::Claimed;
-use askhava_integration::{PERMISSION_DENIED, set_app_role};
-use askhava_portals::api::delete_her_data;
-use askhava_privacy::api::{
-    CommonWords, Known, NameMemory, NewContact, PURGE_KIND, ScrubbedText, Vault, scrub,
-    store_contact,
-};
-use askhava_quotes::api::{
-    CardFacts, CardParts, DEFAULT_MIN_WORDS, JobCard, KeptCard, Place, build_card, card_digest,
-    description, keep_card, keep_description, mark_card_sent, run_text_purge, sent_card,
-    stored_card, unsent_cards,
-};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::Claimed;
+use laftly_integration::{PERMISSION_DENIED, set_app_role, wait_for_lock_waiters};
+use laftly_portals::api::delete_her_data;
+use laftly_privacy::api::{
+    CommonWords, Known, NameMemory, NewContact, PURGE_KIND, ScrubbedText, Vault, scrub,
+    store_contact,
+};
+use laftly_quotes::api::{
+    CardFacts, CardParts, DEFAULT_MIN_WORDS, JobCard, KeptCard, MAX_DESCRIPTION_TEXTS, Place,
+    build_card, card_digest, description, keep_card, keep_description, mark_card_sent,
+    run_text_purge, sent_card, stored_card, unsent_cards, whole_descriptions,
+};
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::postgres::PgPoolOptions;
@@ -83,7 +83,7 @@ fn facts(emergency: bool) -> CardFacts {
 
 async fn app(pool: &PgPool) -> PgConnection {
     let mut conn = pool.acquire().await.expect("connection").detach();
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
@@ -120,7 +120,7 @@ async fn keep_both(db: &mut PgConnection, (request, job): (Uuid, Uuid), words: &
 
 /// TD-PRIV-27 (PRIV-008): a repeat of one message and job stores one row; a SPLIT's two jobs from
 /// one text each keep a row; the words come back in time order and `Debug` hides them.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_27_words_are_kept_once_per_message_and_job(pool: PgPool) {
     let mut db = app(&pool).await;
     let (first, second) = (Uuid::from_u128(0x7411_00e1), Uuid::from_u128(0x7411_00e2));
@@ -151,12 +151,12 @@ async fn td_priv_27_words_are_kept_once_per_message_and_job(pool: PgPool) {
 /// TD-PRIV-27 (CARD-007): a card is stored only under its own digest, which equals
 /// `intake::api::card_digest`; once, with its category and candidates; read back only for its
 /// own job and digest, and never once its stored text no longer matches the digest.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_27_a_card_is_kept_and_read_only_under_its_own_digest(pool: PgPool) {
     let mut db = app(&pool).await;
     let shown = card("The kitchen faucet drips all day long");
     let digest = card_digest(shown.text());
-    assert_eq!(digest, askhava_intake::api::card_digest(shown.text()));
+    assert_eq!(digest, laftly_intake::api::card_digest(shown.text()));
     let other = card_digest("another card");
     let key = (REQUEST, JOB_A);
     let refused = keep_card(&mut db, key, &other, &shown, &facts(false), at(0)).await;
@@ -188,7 +188,7 @@ async fn td_priv_27_a_card_is_kept_and_read_only_under_its_own_digest(pool: PgPo
 /// TD-PRIV-27 (INT-029, CARD-023): `unsent_cards` gives each unsent job's newest card with its
 /// emergency mark, oldest job first; `mark_card_sent` sets `sent_at` once and `sent_card` then
 /// returns that card, and the sent job leaves the unsent list.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_27_unsent_cards_then_one_sent_card_per_job(pool: PgPool) {
     let mut db = app(&pool).await;
     let (b_card, a_old, a_new) = (
@@ -243,7 +243,7 @@ async fn td_priv_27_unsent_cards_then_one_sent_card_per_job(pool: PgPool) {
 /// TD-PRIV-27 (PRIV-006, PRIV-008): words and a card made from a text holding a fictional name,
 /// phone, email and street address leave none of them in any column, and nothing in the module
 /// logs (it has no logging call at all).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_27_no_column_holds_a_contact_detail_and_nothing_logs(pool: PgPool) {
     let mut db = app(&pool).await;
     keep_both(&mut db, (REQUEST, JOB_A), WITH_CONTACT).await;
@@ -278,7 +278,7 @@ fn purge_task(job: Uuid, stage: &str) -> Claimed {
 
 /// TD-PRIV-27 (PRIV-008): the text stage deletes the job's rows and leaves another job's; the
 /// photo and contact stages delete none; a rerun is harmless.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_27_the_text_stage_deletes_only_its_own_job(pool: PgPool) {
     let mut db = app(&pool).await;
     keep_both(
@@ -313,7 +313,7 @@ async fn td_priv_27_the_text_stage_deletes_only_its_own_job(pool: PgPool) {
 
 fn vault() -> Vault {
     let key = |byte: u8| SecretString::from(format!("1:{}", STANDARD.encode([byte; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid:5432/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid:5432/laftly".to_owned());
     Vault::new(&key(0x37), &key(0x47), &url).expect("vault keys")
 }
 
@@ -378,7 +378,7 @@ async fn photos(pool: &PgPool, job: Uuid) -> i64 {
 /// an open request with two jobs (the second linked only by its `job.%` answer) and a request
 /// closed before the delete (no `job.%` links left), whose later job's photos go too; another
 /// homeowner's rows stay; a rolled-back delete deletes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_27_delete_my_data_deletes_every_request_of_hers(pool: PgPool) {
     let (her, her_home) = homeowner(&pool, "(928) 555-0171").await;
     let (_, other_home) = homeowner(&pool, "(928) 555-0172").await;
@@ -434,7 +434,7 @@ async fn td_priv_27_delete_my_data_deletes_every_request_of_hers(pool: PgPool) {
 }
 
 /// TD-PRIV-27 (CARD-007): the app role cannot UPDATE any column but `shown_card.sent_at`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_27_the_app_role_updates_only_sent_at(pool: PgPool) {
     let mut db = app(&pool).await;
     keep_both(
@@ -457,4 +457,99 @@ async fn td_priv_27_the_app_role_updates_only_sent_at(pool: PgPool) {
         .execute(&mut db)
         .await
         .expect("sent_at");
+}
+
+/// TD-PRIV-27 (PRIV-011, L-3052): "Delete my data" waits for a turn that already holds the
+/// homeowner lock, so the words and card that turn commits go too, never outliving the delete.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3052_delete_my_data_waits_for_a_turn_in_flight(pool: PgPool) {
+    let (her, home) = homeowner(&pool, "(928) 555-0173").await;
+    let open = request(&pool, home, JOB_A, false).await;
+    let mut writer = app(&pool).await;
+    let mut turn = writer.begin().await.expect("turn");
+    sqlx::query("SELECT id FROM intake.homeowner WHERE id = $1 FOR UPDATE")
+        .bind(home)
+        .execute(&mut *turn)
+        .await
+        .expect("homeowner lock");
+    let mut db = app(&pool).await;
+    let delete = tokio::spawn(async move {
+        let mut tx = db.begin().await.expect("begin");
+        delete_her_data(&mut tx, her).await.expect("delete");
+        tx.commit().await.expect("commit");
+    });
+    let waited = wait_for_lock_waiters(&pool, 1).await;
+    keep_both(&mut turn, (open, JOB_A), "The kitchen faucet drips all day").await;
+    turn.commit().await.expect("turn commits");
+    delete.await.expect("delete task");
+    assert_eq!(rows(&pool, JOB_A).await, (0, 0));
+    assert!(waited, "the delete waits for the turn");
+}
+
+/// PRIV-008, CARD-007, L-3050: a text with no words, such as a picture sent alone, stores nothing
+/// and is no failure; the words stored before stay as they are.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3050_a_text_with_no_words_stores_nothing(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (request, job) = (Uuid::from_u128(1), Uuid::from_u128(2));
+    let now = Timestamp::UNIX_EPOCH;
+    for (message, words, stored) in [(3, "", false), (4, "The sink leaks", true), (5, "", false)] {
+        let kept = keep_description(
+            &mut db,
+            (request, job),
+            Uuid::from_u128(message),
+            &scrubbed(words),
+            now,
+        )
+        .await;
+        assert_eq!(kept, Ok(stored), "{words:?}");
+    }
+    let found = description(&mut db, job)
+        .await
+        .expect("read")
+        .expect("words");
+    assert_eq!(found.parts(), ["The sink leaks"]);
+}
+
+/// PRIV-008, PRIV-011, L-3049: a job's words are read up to a fixed number of texts, the first
+/// and the newest halves in time order, so her latest change is always there; another job's words and her own download are not cut.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3049_a_flood_of_texts_is_read_up_to_the_cap(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (job, other) = (Uuid::from_u128(2), Uuid::from_u128(3));
+    let full = Uuid::from_u128(5);
+    let cap = usize::try_from(MAX_DESCRIPTION_TEXTS).expect("cap");
+    for (job, n) in [(job, cap + 5), (other, 3), (full, cap)] {
+        sqlx::query(
+            "INSERT INTO quotes.job_description (request_id, job_id, message_id, words, recorded_at) \
+             SELECT gen_random_uuid(), $1, gen_random_uuid(), 'text ' || i, \
+             timestamptz '2026-11-02 17:00Z' + i * interval '1 second' \
+             FROM generate_series($2::int, 1, -1) i",
+        )
+        .bind(job)
+        .bind(i32::try_from(n).expect("count"))
+        .execute(&mut *db)
+        .await
+        .expect("texts");
+    }
+    let words = |n: usize| (1..=n).map(|i| format!("text {i}")).collect::<Vec<_>>();
+    let read = description(&mut db, job)
+        .await
+        .expect("read")
+        .expect("words");
+    let mut ends = words(cap / 2);
+    ends.extend((cap / 2 + 6..=cap + 5).map(|i| format!("text {i}")));
+    assert_eq!(read.parts(), ends);
+    let read = description(&mut db, other)
+        .await
+        .expect("read")
+        .expect("words");
+    assert_eq!(read.parts(), words(3));
+    let read = description(&mut db, full).await;
+    assert_eq!(read.expect("read").expect("words").parts(), words(cap));
+    let asked = [other, job, Uuid::from_u128(4)];
+    let whole = whole_descriptions(&mut db, &asked).await.expect("read");
+    assert_eq!(whole[&job].parts(), words(cap + 5));
+    assert_eq!((whole[&other].parts(), whole.len()), (&*words(3), 2));
+    assert_eq!(description(&mut db, Uuid::from_u128(4)).await, Ok(None));
 }

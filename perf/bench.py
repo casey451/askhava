@@ -149,7 +149,7 @@ class App:
     """The stand-ins, `server` and `worker` of one run, with their per-run secrets in memory."""
 
     def __init__(self) -> None:
-        self.scratch = tempfile.mkdtemp(prefix="askhava-perf-")
+        self.scratch = tempfile.mkdtemp(prefix="laftly-perf-")
         self.web, self.stand_in = _free_port(), _free_port()
         self.control = secrets.token_hex(24)
         self.twilio_token = secrets.token_hex(20)
@@ -159,23 +159,23 @@ class App:
         db = os.environ["DATABASE_URL"]
         twilio = f"http://127.0.0.1:{self.stand_in}/twilio"
         key = lambda: "1:" + base64.b64encode(secrets.token_bytes(32)).decode()
-        env = {k: v for k, v in os.environ.items() if not k.startswith("ASKHAVA_")}
-        env.update(PORT=str(self.web), ASKHAVA_APP_ENV="ci", ASKHAVA_DATABASE_URL=db,
-                   ASKHAVA_MIGRATION_DATABASE_URL=db, ASKHAVA_PUBLIC_BASE_URL=PUBLIC_BASE,
-                   ASKHAVA_ADAPTER_MODE_TWILIO="stand_in", ASKHAVA_TWILIO_BASE_URL=twilio,
-                   ASKHAVA_TWILIO_VERIFY_BASE_URL=twilio, ASKHAVA_TWILIO_ACCOUNT_SID=TWILIO_SID,
-                   ASKHAVA_TWILIO_AUTH_TOKEN=self.twilio_token,
-                   ASKHAVA_TWILIO_VERIFY_SERVICE_SID="VA" + "e" * 32, ASKHAVA_MASKED_POOL_SIZE="1",
-                   ASKHAVA_MASKED_NUMBERS="+15005550100", ASKHAVA_ID_SECRET=secrets.token_hex(24),
-                   ASKHAVA_STORAGE_BASE_URL="file://" + os.path.join(self.scratch, "storage"),
-                   ASKHAVA_TEST_CONTROL_SECRET=self.control,
-                   ASKHAVA_TEST_CONTROL_CLOCK_FILE=os.path.join(self.scratch, "clock"),
+        env = {k: v for k, v in os.environ.items() if not k.startswith("LAFTLY_")}
+        env.update(PORT=str(self.web), LAFTLY_APP_ENV="ci", LAFTLY_DATABASE_URL=db,
+                   LAFTLY_MIGRATION_DATABASE_URL=db, LAFTLY_PUBLIC_BASE_URL=PUBLIC_BASE,
+                   LAFTLY_ADAPTER_MODE_TWILIO="stand_in", LAFTLY_TWILIO_BASE_URL=twilio,
+                   LAFTLY_TWILIO_VERIFY_BASE_URL=twilio, LAFTLY_TWILIO_ACCOUNT_SID=TWILIO_SID,
+                   LAFTLY_TWILIO_AUTH_TOKEN=self.twilio_token,
+                   LAFTLY_TWILIO_VERIFY_SERVICE_SID="VA" + "e" * 32, LAFTLY_MASKED_POOL_SIZE="1",
+                   LAFTLY_MASKED_NUMBERS="+15005550100", LAFTLY_ID_SECRET=secrets.token_hex(24),
+                   LAFTLY_STORAGE_BASE_URL="file://" + os.path.join(self.scratch, "storage"),
+                   LAFTLY_TEST_CONTROL_SECRET=self.control,
+                   LAFTLY_TEST_CONTROL_CLOCK_FILE=os.path.join(self.scratch, "clock"),
                    VAULT_KEY=key(), VAULT_INDEX_KEY=key())
         return env
 
     def start(self) -> None:
         env = self.env()
-        build = ["cargo", "build", "-q", "-p", "askhava-server", "--bins", "--features", "askhava-core/test-control"]
+        build = ["cargo", "build", "-q", "-p", "laftly-server", "--bins", "--features", "laftly-core/test-control"]
         _run(build, {**env, "SQLX_OFFLINE": "true"})
         _run([str(ROOT / "target/debug/server"), "migrate"], env)
         for command in (["python3", "-m", "stand_ins.server", "--port", str(self.stand_in)],
@@ -334,7 +334,7 @@ def _measure(app: App, requests: Requests, plan: dict) -> dict:
 
 def zip_scale() -> dict | str:
     """T416's `perf_zip_scale` at national size: its printed JSON line."""
-    command = ["cargo", "test", "-q", "-p", "askhava-integration", "--test", "perf_zip_scale", "--", "--ignored", "--nocapture"]
+    command = ["cargo", "test", "-q", "-p", "laftly-integration", "--test", "perf_zip_scale", "--", "--ignored", "--nocapture"]
     done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False, env={**os.environ, "SQLX_OFFLINE": "true"})
     for line in done.stdout.splitlines():
         if line.startswith("{") and '"zip_lookup"' in line:
@@ -362,7 +362,7 @@ def _scratch_database(base: str, action: str, name: str) -> str:
 def run(quick: bool) -> dict:
     from perf import seed
     plan = {"users": [1, 10] if quick else [1, 10, 50], "count": 40 if quick else 200, "warmup": 5 if quick else 20}
-    base, name = os.environ["DATABASE_URL"], "askhava_perf_" + secrets.token_hex(4)
+    base, name = os.environ["DATABASE_URL"], "laftly_perf_" + secrets.token_hex(4)
     os.environ["DATABASE_URL"] = _scratch_database(base, "create", name)
     app = App()
     try:

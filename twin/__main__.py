@@ -2,7 +2,7 @@
 
 Runs the fault scenarios (CHAOS: vendor outages and lost webhooks, races, a database restore) with seeds 1-5
 through the `rules_bridge` binary (--bridge, default target/debug/rules_bridge; build it with
-`SQLX_OFFLINE=true cargo build -p askhava-server --bin rules_bridge --locked`) and collects every problem the
+`SQLX_OFFLINE=true cargo build -p laftly-server --bin rules_bridge --locked`) and collects every problem the
 twin's checks report, before any waiver. Exit 0 when each is in the baseline, 1 on any problem not in it (each
 printed), 2 when the binary or the baseline is missing or PYTHONHASHSEED is not 0. Baseline problems that no
 longer occur are listed but do not fail. `--write` records the run as the new baseline. T126 runs it.

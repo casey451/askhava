@@ -37,21 +37,21 @@ local_database() {
   if ! pg_lsclusters | awk '$1 == "16" && $2 == "main" {print $4}' | grep -q online; then
     sudo -n pg_ctlcluster 16 main start
   fi
-  # A fresh local-only password each run: never written to a file, printed or committed.
-  local pass
-  pass="$(head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')"
-  sudo -n -u postgres psql -qtc "SELECT 1 FROM pg_roles WHERE rolname = 'askhava_ci'" | grep -q 1 \
-    || sudo -n -u postgres psql -qc "CREATE ROLE askhava_ci LOGIN CREATEDB"
-  sudo -n -u postgres psql -qc "ALTER ROLE askhava_ci PASSWORD '${pass}'" >/dev/null
-  sudo -n -u postgres psql -qtc "SELECT 1 FROM pg_database WHERE datname = 'askhava_ci'" | grep -q 1 \
-    || sudo -n -u postgres createdb -O askhava_ci askhava_ci
-  export DATABASE_URL="postgres://askhava_ci:${pass}@localhost:5432/askhava_ci"
+  # The role is a superuser because Ci's is, and some tests need one (they switch triggers off or run a full
+  # restore). Its password is new each run and local only: never written to a file, printed or committed.
+  local pass; pass="$(head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')"
+  sudo -n -u postgres psql -qtc "SELECT 1 FROM pg_roles WHERE rolname = 'laftly_ci'" | grep -q 1 \
+    || sudo -n -u postgres psql -qc "CREATE ROLE laftly_ci LOGIN"
+  sudo -n -u postgres psql -qc "ALTER ROLE laftly_ci SUPERUSER PASSWORD '${pass}'" >/dev/null
+  sudo -n -u postgres psql -qtc "SELECT 1 FROM pg_database WHERE datname = 'laftly_ci'" | grep -q 1 \
+    || sudo -n -u postgres createdb -O laftly_ci laftly_ci
+  export DATABASE_URL="postgres://laftly_ci:${pass}@localhost:5432/laftly_ci"
   # The two application roles the migrations grant to (D-092, D-491): created here and in Ci, never by a
-  # migration. askhava_ci is a member of both so tests can SET ROLE to either.
-  for role in askhava_app askhava_migrator; do
+  # migration. laftly_ci is a member of both so tests can SET ROLE to either.
+  for role in laftly_app laftly_migrator; do
     sudo -n -u postgres psql -qtc "SELECT 1 FROM pg_roles WHERE rolname = '${role}'" | grep -q 1 \
       || sudo -n -u postgres psql -qc "CREATE ROLE ${role} NOLOGIN"
-    sudo -n -u postgres psql -qc "GRANT ${role} TO askhava_ci" >/dev/null
+    sudo -n -u postgres psql -qc "GRANT ${role} TO laftly_ci" >/dev/null
   done
 }
 
@@ -114,7 +114,7 @@ if [ -f Cargo.toml ]; then
   cargo fmt --all --check
   cargo clippy --workspace --all-targets --locked -- -D warnings -F clippy::allow_attributes_without_reason
   # The binaries' own dependency graph builds with the lockfile (D-481, D-488).
-  cargo build -p askhava-server --locked
+  cargo build -p laftly-server --locked
   if command -v sqlx >/dev/null 2>&1 && [ -n "${DATABASE_URL:-}" ]; then
     sqlx migrate run
     cargo sqlx prepare --workspace --check -- --all-targets --all-features

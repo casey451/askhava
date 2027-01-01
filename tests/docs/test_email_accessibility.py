@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 LAYOUT = ROOT / "app" / "messaging" / "templates" / "email_layout.html"
 PROVIDER = ROOT / "app" / "adapters" / "src" / "email.rs"
 
-SEGMENT = r"(?:crate|super|self|email|api|adapters|askhava_adapters|messaging|askhava_messaging)::"
+SEGMENT = r"(?:crate|super|self|email|api|adapters|laftly_adapters|messaging|laftly_messaging)::"
 LITERAL = re.compile(rf"(?<![\w:])(?:{SEGMENT})*(Email|Rendered|Self)\s*\{{")
 NOT_AFTER = re.compile(r"(?:\b(?:struct|enum|impl|for|let)|->)\s*$")
 IMPL = re.compile(

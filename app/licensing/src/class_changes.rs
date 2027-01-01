@@ -1,15 +1,10 @@
-//! The class changes between recorded ROC lists, for the daily license-map re-apply (T372, D-2705;
-//! BIZ-050, LIC-043, LIC-006, CARD-015).
+//! Finds the licenses whose classes changed between two daily state lists.
 //!
-//! [`roc_lists`] lists every recorded ROC list, oldest first; [`class_changes`] reads, one bounded
-//! batch at a time, each license number whose set of Active classes on a list differs from the one
-//! on the latest earlier list where the number had any Active class (D-3355), with the old and new
-//! classes. A number missing from the newer list, or with no Active class on it, is not a change: a
-//! truncated list must not strip and pause everyone, and a lapsed license is the daily check's
-//! (CARD-015) and the lookup's, never a class change.
-//! [`bound_businesses`] maps license numbers to the businesses whose latest daily check is under
-//! them, and [`latest_check_active`] gives that check's standing. The lists are read only by
-//! number here, never listed out with names (LIC-010).
+//! [`class_changes`] compares each list with the last one on which the number was active. A number
+//! that is missing or lapsed is not a change: a cut-off list must not strip every business of its
+//! classes, and the daily check deals with lapses. Lists are read by number only, never listed out
+//! with names.
+//! Requirements: BIZ-050, CARD-015, LIC-006, LIC-010, LIC-043.
 
 use jiff::civil::Date;
 use sqlx::PgConnection;
@@ -17,8 +12,9 @@ use sqlx::types::Uuid;
 
 use crate::imports::ImportError;
 
+#[track_caller]
 fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, ImportError> {
-    r.map_err(|_| ImportError::Database)
+    r.map_err(laftly_core::api::database_failure(ImportError::Database))
 }
 
 /// One recorded ROC list: its import row and its date.
@@ -66,7 +62,23 @@ pub async fn roc_lists(conn: &mut PgConnection) -> Result<Vec<RocList>, ImportEr
         .collect()
 }
 
-/// BIZ-050, LIC-043, D-2705, D-3355: of the license numbers after `after` (sorted), at most
+/// BIZ-026, LIC-006: the date of the latest recorded ROC list, the last of
+/// [`roc_lists`]; `None` before any.
+///
+/// # Errors
+///
+/// [`ImportError::Database`].
+pub async fn latest_roc_list(conn: &mut PgConnection) -> Result<Option<Date>, ImportError> {
+    let latest = db(sqlx::query_scalar!(
+        r#"SELECT max(list_date)::text AS "day" FROM licensing.list_import WHERE source = 'roc'"#
+    )
+    .fetch_one(conn)
+    .await)?;
+    let day = latest.map(|day| day.parse());
+    day.transpose().map_err(|_| ImportError::Database)
+}
+
+/// BIZ-050, LIC-043: of the license numbers after `after` (sorted), at most
 /// `limit` whose set of Active classes on list `new` differs from the one on the latest earlier
 /// ROC list (by date) where the number had any Active class, with both sets. A number absent from
 /// `new`, or with no Active class on it, is never a change (a truncated list or a lapsed license,
@@ -119,7 +131,7 @@ pub async fn class_changes(
         .collect())
 }
 
-/// BIZ-050, CARD-015, D-2744: each business whose latest daily check is under one of `numbers`,
+/// BIZ-050, CARD-015: each business whose latest daily check is under one of `numbers`,
 /// with that number, sorted by business.
 ///
 /// # Errors

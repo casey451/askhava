@@ -9,25 +9,25 @@
 //! records stay; "Delete my data" clears the vault entry and photos and confirms what is kept.
 //! A hold on any of the homeowner's jobs keeps her contact; a request that never got a job is
 //! purged by `intake`'s own sweep; a re-check that just queued complaint events waits for them.
-//! Every handler runs as `askhava_app` ([`app_pool`]). Every name, phone, email and address is fake.
+//! Every handler runs as `laftly_app` ([`app_pool`]). Every name, phone, email and address is fake.
 //!
 //! TD-PRIV-12's day-31 Twilio body delete and PRIV-009's delete of the sealed photo objects in
 //! storage (with the orphan sweep) are T276's, tested in `retention_deletes.rs` (TD-PRIV-20, D-1841).
 
-use askhava_businesses::api::{NewComplaint, create, queue_complaint_holds, record_complaint};
-use askhava_core::api::{Claimed, WorkerId, claim};
-use askhava_intake::api::{run_purge, run_request_purge, sweep_requests};
-use askhava_integration::set_app_role;
-use askhava_jobs::api::{PURGE_DUE_KIND, sweep_closed};
-use askhava_payments::api::run_dispute_holds;
-use askhava_privacy::api::{
-    DELETE_CONFIRMATION, HoldSource, NewContact, PURGE_KIND, RECHECK_KIND, Vault, delete_my_data,
-    find_by_phone, is_held, place_hold, purge_photos, release_hold, run_complaint_hold,
-    run_purge_due, run_purge_due_after, store_contact,
-};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::{NewComplaint, create, queue_complaint_holds, record_complaint};
+use laftly_core::api::{Claimed, HandlerError, WorkerId, claim};
+use laftly_intake::api::{run_purge, run_request_purge, sweep_requests};
+use laftly_integration::set_app_role;
+use laftly_jobs::api::{PURGE_DUE_KIND, sweep_closed};
+use laftly_payments::api::run_dispute_holds;
+use laftly_privacy::api::{
+    DELETE_CONFIRMATION, HoldSource, NewContact, PURGE_KIND, RECHECK_KIND, Vault, delete_my_data,
+    find_by_phone, is_held, place_hold, purge_photos, release_hold, run_complaint_hold,
+    run_purge_due, run_purge_due_after, run_purge_due_after_at, run_purge_due_at, store_contact,
+};
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::postgres::PgPoolOptions;
@@ -40,17 +40,17 @@ const DAY: SignedDuration = SignedDuration::from_hours(24);
 
 fn vault() -> Vault {
     let key = |byte: u8| SecretString::from(format!("1:{}", STANDARD.encode([byte; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid:5432/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid:5432/laftly".to_owned());
     Vault::new(&key(0x31), &key(0x41), &url).expect("vault keys")
 }
 
 async fn app(pool: &PgPool) -> PgConnection {
     let mut conn = pool.acquire().await.expect("connection").detach();
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
-/// A pool whose every connection runs as `askhava_app`, for the handlers (R9).
+/// A pool whose every connection runs as `laftly_app`, for the handlers (R9).
 async fn app_pool(pool: &PgPool) -> PgPool {
     PgPoolOptions::new()
         .max_connections(2)
@@ -103,6 +103,12 @@ fn task(kind: &str, stage: &str) -> Claimed {
 /// A homeowner with a fake contact, one closed request for [`JOB`] with a consent record, a
 /// terms acceptance, one intake answer and one photo with a live link; returns the contact.
 async fn seeded(pool: &PgPool) -> Uuid {
+    // The final contact check reads the actual jobs as well as the request links.
+    for id in [JOB, JOB_B] {
+        sqlx::query("INSERT INTO jobs.job (id, status, created_at, status_at, timer_from)
+            SELECT $1, 'closed', ended, ended, ended FROM (SELECT now() - interval '181 days' AS ended) t")
+            .bind(id).execute(pool).await.expect("aged final job");
+    }
     let new = NewContact {
         name: Some(SecretString::from("Zelda Canary".to_owned())),
         phone: Some(SecretString::from(PHONE.to_owned())),
@@ -143,6 +149,40 @@ async fn seeded(pool: &PgPool) -> Uuid {
     contact
 }
 
+/// Counts `kind` tasks for [`JOB`].
+async fn job_tasks(pool: &PgPool, kind: &str) -> i64 {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM core.task WHERE kind = $2 AND payload->>'job' = $1::text",
+    )
+    .bind(JOB)
+    .bind(kind)
+    .fetch_one(pool)
+    .await
+    .expect("task count")
+}
+
+/// Counts recheck tasks for [`JOB`] due at exactly `at`.
+async fn rechecks_at(pool: &PgPool, at: Timestamp) -> i64 {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM core.task WHERE kind = 'privacy.purge_recheck'
+           AND payload->>'job' = $1::text AND run_at = $2",
+    )
+    .bind(JOB)
+    .bind(jiff_sqlx::Timestamp::from(at))
+    .fetch_one(pool)
+    .await
+    .expect("rechecks at")
+}
+
+/// The last valid `now` for adding `wait`, and the first overflowing instant after it.
+fn deadline_limits(wait: SignedDuration) -> (Timestamp, Timestamp) {
+    let last = Timestamp::MAX.checked_sub(wait).expect("last valid");
+    let over = last
+        .checked_add(SignedDuration::from_nanos(1))
+        .expect("first overflow");
+    (last, over)
+}
+
 async fn fields(pool: &PgPool, contact: Uuid) -> (bool, bool, bool, bool, i64) {
     sqlx::query_as(
         "SELECT name IS NULL, email IS NULL, address IS NULL, phone IS NULL,
@@ -158,7 +198,7 @@ async fn fields(pool: &PgPool, contact: Uuid) -> (bool, bool, bool, bool, i64) {
 /// TD-PRIV-03 (PRIV-007 to PRIV-009): the three stages are queued once from the close date and
 /// come due at 30, 180 and 1,096 days, even when first swept 40 days after the close (no look-back
 /// limit); at 179 days the contact stage is not yet claimable.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_03_stages_come_due_at_30_180_and_1096_days(pool: PgPool) {
     let closed = Timestamp::from_second(1_790_000_000).expect("time");
     sqlx::query(
@@ -212,7 +252,7 @@ async fn td_priv_03_stages_come_due_at_30_180_and_1096_days(pool: PgPool) {
 /// TD-PRIV-03 (PRIV-007, PRIV-010, D-079, D-492): the contact stage waits an hour, then hands on;
 /// `intake` clears name, email and address and keeps the sealed phone, its index, the consent
 /// record and the terms acceptance (no contact field); a second run changes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_03_contact_purge_keeps_the_phone_with_its_consent(pool: PgPool) {
     let contact = seeded(&pool).await;
     run_purge_due(app_pool(&pool).await, task(PURGE_DUE_KIND, "contact"))
@@ -242,7 +282,7 @@ async fn td_priv_03_contact_purge_keeps_the_phone_with_its_consent(pool: PgPool)
 
 /// TD-PRIV-03 (PRIV-007, D-491): an open dispute on the job's charge holds the contact purge,
 /// so the re-check comes back daily and nothing is handed on; past its window the hold is released.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_03_a_dispute_hold_blocks_the_contact_purge(pool: PgPool) {
     let contact = seeded(&pool).await;
     for sql in LEDGER.into_iter().chain([
@@ -275,7 +315,7 @@ async fn td_priv_03_a_dispute_hold_blocks_the_contact_purge(pool: PgPool) {
 
 /// TD-PRIV-03 (PRIV-007, D-491): an open complaint's hold event holds the job; once its box has
 /// closed the release event lets it go, and a repeated event changes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_03_a_complaint_hold_blocks_until_its_box_closes(pool: PgPool) {
     let mut conn = app(&pool).await;
     let business = create(&mut conn, false, Timestamp::now())
@@ -331,7 +371,7 @@ async fn td_priv_03_a_complaint_hold_blocks_until_its_box_closes(pool: PgPool) {
 /// TD-PRIV-03 (PRIV-009, PRIV-008, PRIV-010): the photo stage deletes the job's photos and their
 /// links as the app role; the text stage deletes the intake answers; the conversation, consent,
 /// terms and audit records stay.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_03_photos_at_30_days_and_job_text_at_3_years(pool: PgPool) {
     seeded(&pool).await;
     let audits = "SELECT count(*) + 0 * count($1::uuid) FROM ops.audit_log";
@@ -369,7 +409,7 @@ async fn td_priv_03_photos_at_30_days_and_job_text_at_3_years(pool: PgPool) {
 /// TD-PRIV-03 (PRIV-011, D-214): "Delete my data" clears the vault entry and the photos, keeps the
 /// phone locked for the consent records, leaves the ledger rows (IDs only) as they were and
 /// confirms with the PRIV-011 sentence.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_03_delete_my_data_clears_the_vault_entry_and_photos(pool: PgPool) {
     let contact = seeded(&pool).await;
     for sql in LEDGER {
@@ -414,7 +454,7 @@ async fn request(pool: &PgPool, job: Option<Uuid>, opened: i32, closed: Option<i
 /// TD-PRIV-03 (PRIV-007, D-1799): holds are per job but the contact is the homeowner's, so a hold
 /// on her other job (closed 200 days ago, open dispute) keeps the contact when this job's purge
 /// runs; once released, the purge clears it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_03_a_hold_on_another_job_of_hers_keeps_the_contact(pool: PgPool) {
     let contact = seeded(&pool).await;
     request(&pool, Some(JOB_B), 230, Some(200)).await;
@@ -454,7 +494,7 @@ async fn td_priv_03_a_hold_on_another_job_of_hers_keeps_the_contact(pool: PgPool
 /// TD-PRIV-03 (PRIV-007, D-1799): a request that never got a job is queued by `intake`'s sweep 180
 /// days after it closed, and its purge clears the contact; an open request with no job blocks a
 /// job's purge only while it was answered in the last 180 days.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_03_a_request_with_no_job_is_purged_and_an_abandoned_one_blocks_nothing(
     pool: PgPool,
 ) {
@@ -487,7 +527,7 @@ async fn td_priv_03_a_request_with_no_job_is_purged_and_an_abandoned_one_blocks_
 
 /// TD-PRIV-03 (PRIV-007, D-1799): a closed request with no job is queued due 180 days after its
 /// close, so it is not claimable before then.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_03_a_closed_request_with_no_job_comes_due_at_180_days(pool: PgPool) {
     seeded(&pool).await;
     request(&pool, None, 12, Some(10)).await;
@@ -502,7 +542,7 @@ async fn td_priv_03_a_closed_request_with_no_job_comes_due_at_180_days(pool: PgP
 
 /// TD-PRIV-03 (PRIV-007, D-1799): a re-check on which the complaint step just queued hold events
 /// does not decide: nothing is handed on and it comes back in an hour.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_03_a_recheck_with_new_complaint_events_waits_for_them(pool: PgPool) {
     seeded(&pool).await;
     run_purge_due_after(app_pool(&pool).await, task(RECHECK_KIND, "contact"), 1)
@@ -517,4 +557,166 @@ async fn td_priv_03_a_recheck_with_new_complaint_events_waits_for_them(pool: PgP
         .await
         .expect("decided");
     assert_eq!(count(&pool, handed).await, 1);
+}
+
+/// L-0828: the initial contact recheck accepts the last valid deadline and returns a fixed error
+/// for the first overflowing instant, with no enqueue or purge.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l_0828_first_recheck_deadline_overflow_is_controlled(pool: PgPool) {
+    let contact = seeded(&pool).await;
+    let (last, over) = deadline_limits(SignedDuration::from_hours(1));
+    let outcome =
+        run_purge_due_at(app_pool(&pool).await, task(PURGE_DUE_KIND, "contact"), over).await;
+    assert_eq!(
+        outcome,
+        Err(HandlerError("purge recheck time is out of range"))
+    );
+    assert_eq!(job_tasks(&pool, RECHECK_KIND).await, 0, "no recheck queued");
+    assert_eq!(job_tasks(&pool, PURGE_KIND).await, 0, "no purge queued");
+    assert_eq!(
+        fields(&pool, contact).await,
+        (false, false, false, false, 1)
+    );
+    run_purge_due_at(app_pool(&pool).await, task(PURGE_DUE_KIND, "contact"), last)
+        .await
+        .expect("last valid");
+    assert_eq!(
+        job_tasks(&pool, RECHECK_KIND).await,
+        1,
+        "one recheck queued"
+    );
+    assert_eq!(rechecks_at(&pool, Timestamp::MAX).await, 1, "at the limit");
+    assert_eq!(
+        fields(&pool, contact).await,
+        (false, false, false, false, 1)
+    );
+}
+
+/// L-0828: the daily held recheck accepts the last valid deadline and returns a fixed error for
+/// the first overflowing instant, with no enqueue or purge.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l_0828_held_recheck_deadline_overflow_is_controlled(pool: PgPool) {
+    let contact = seeded(&pool).await;
+    place_hold(
+        &mut app(&pool).await,
+        HoldSource::Dispute,
+        Uuid::from_u128(0xd15),
+        JOB,
+        Timestamp::now(),
+    )
+    .await
+    .expect("hold");
+    let (last, over) = deadline_limits(DAY);
+    let outcome =
+        run_purge_due_at(app_pool(&pool).await, task(RECHECK_KIND, "contact"), over).await;
+    assert_eq!(
+        outcome,
+        Err(HandlerError("purge recheck time is out of range"))
+    );
+    assert_eq!(job_tasks(&pool, RECHECK_KIND).await, 0, "no recheck queued");
+    assert_eq!(job_tasks(&pool, PURGE_KIND).await, 0, "no purge queued");
+    assert_eq!(
+        fields(&pool, contact).await,
+        (false, false, false, false, 1)
+    );
+    run_purge_due_at(app_pool(&pool).await, task(RECHECK_KIND, "contact"), last)
+        .await
+        .expect("last valid");
+    assert_eq!(
+        job_tasks(&pool, RECHECK_KIND).await,
+        1,
+        "one recheck queued"
+    );
+    assert_eq!(rechecks_at(&pool, Timestamp::MAX).await, 1, "at the limit");
+    assert_eq!(
+        fields(&pool, contact).await,
+        (false, false, false, false, 1)
+    );
+}
+
+/// L-0828: the new-event recheck accepts the last valid deadline and returns a fixed error for
+/// the first overflowing instant, with no enqueue or purge.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l_0828_event_recheck_deadline_overflow_is_controlled(pool: PgPool) {
+    let contact = seeded(&pool).await;
+    let (last, over) = deadline_limits(SignedDuration::from_hours(1));
+    let outcome = run_purge_due_after_at(
+        app_pool(&pool).await,
+        task(RECHECK_KIND, "contact"),
+        (1, over),
+    )
+    .await;
+    assert_eq!(
+        outcome,
+        Err(HandlerError("purge recheck time is out of range"))
+    );
+    assert_eq!(job_tasks(&pool, RECHECK_KIND).await, 0, "no recheck queued");
+    assert_eq!(job_tasks(&pool, PURGE_KIND).await, 0, "no purge queued");
+    assert_eq!(
+        fields(&pool, contact).await,
+        (false, false, false, false, 1)
+    );
+    run_purge_due_after_at(
+        app_pool(&pool).await,
+        task(RECHECK_KIND, "contact"),
+        (1, last),
+    )
+    .await
+    .expect("last valid");
+    assert_eq!(
+        job_tasks(&pool, RECHECK_KIND).await,
+        1,
+        "one recheck queued"
+    );
+    assert_eq!(rechecks_at(&pool, Timestamp::MAX).await, 1, "at the limit");
+    assert_eq!(
+        fields(&pool, contact).await,
+        (false, false, false, false, 1)
+    );
+}
+
+/// Tasks queued for ended requests under the key and due time the sweep has always given them.
+const SWEPT: &str = "SELECT count(*) + 0 * count($1::uuid) FROM core.task t JOIN intake.conversation c
+    ON t.dedupe_key = 'intake.request_purge:' || c.id || ':' || floor(extract(epoch FROM c.closed_at))::bigint
+    WHERE t.kind = 'intake.request_purge' AND t.payload = jsonb_build_object('conversation', c.id)
+    AND t.run_at = c.closed_at + interval '4320 hours'";
+
+/// L-1827 (PRIV-007, D-7666): the sweep of more ended requests than one page queues each once; a run
+/// that fails part way keeps the pages before the failure, and the next run queues every other one.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_priv_03_a_sweep_that_stops_part_way_goes_on_next_time(pool: PgPool) {
+    seeded(&pool).await;
+    sqlx::query(
+        "INSERT INTO intake.conversation (homeowner_id, language, first_inbox_id, consent_template,
+           consent_sent_at, opened_at, closed_at)
+         SELECT '00000000-0000-0000-0000-00000000092b', 'en', gen_random_uuid(), 'consent_first',
+           now() - interval '300 days', now() - interval '300 days', now() - make_interval(mins => n)
+         FROM generate_series(1, 1201) n",
+    )
+    .execute(&pool)
+    .await
+    .expect("ended requests");
+    for sql in [
+        "CREATE FUNCTION public.d7666_stop() RETURNS trigger LANGUAGE plpgsql AS
+           $$ BEGIN RAISE EXCEPTION 'stop'; END $$",
+        "DO $$ BEGIN EXECUTE format('CREATE TRIGGER d7666_stop BEFORE INSERT ON core.task FOR EACH ROW
+           WHEN (NEW.payload->>''conversation'' = %L) EXECUTE FUNCTION public.d7666_stop()',
+           (SELECT id::text FROM intake.conversation WHERE job_id IS NULL ORDER BY id OFFSET 700 LIMIT 1));
+           END $$",
+    ] {
+        sqlx::query(sql).execute(&pool).await.expect("fault");
+    }
+    let (mut conn, now) = (app(&pool).await, Timestamp::now());
+    assert!(sweep_requests(&mut conn, now).await.is_err());
+    assert_eq!(count(&pool, SWEPT).await, 500, "the page before the fault");
+    sqlx::query("DROP TRIGGER d7666_stop ON core.task")
+        .execute(&pool)
+        .await
+        .expect("fault gone");
+    assert_eq!(sweep_requests(&mut conn, now).await, Ok(701));
+    assert_eq!(sweep_requests(&mut conn, now).await, Ok(0));
+    assert_eq!(count(&pool, SWEPT).await, 1201, "every request, once");
+    let all =
+        "SELECT count(*) + 0 * count($1::uuid) FROM core.task WHERE kind = 'intake.request_purge'";
+    assert_eq!(count(&pool, all).await, 1201, "and nothing else");
 }

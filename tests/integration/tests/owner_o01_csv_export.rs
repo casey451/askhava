@@ -1,6 +1,6 @@
 //! CR-OWNER O01; tests-first, no task ID assigned; TD-SEC-48, SEC-043, FEE-046; D-2128, D-4728. Fake data only.
 
-use askhava_portals::api::{
+use laftly_portals::api::{
     CookieJar, OwnerAuth, Realm, SecondFactor, bootstrap_owner, owner_sign_in, start_session,
 };
 use std::collections::BTreeMap;
@@ -25,7 +25,11 @@ use sqlx::types::Uuid;
 use totp_rs::Secret;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+#[path = "../../../app/server/tests/support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
+
+const HOST: &str = "laftly.test";
 const TOKEN: &str = "fake-owner-regression-token-0123456789";
 const PASSWORD: &str = "fake owner regression pass phrase";
 const VENDOR: &str = "Zelda Test Supplies";
@@ -46,12 +50,14 @@ struct Reply {
 async fn world(pool: &PgPool) -> World {
     let mut db = pool.acquire().await.expect("db");
     let now = Timestamp::now();
-    let enrollment = bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, now)
+    let enrollment = bootstrap_owner(&mut db, (Some(TOKEN), &vault()), PASSWORD, now)
         .await
         .expect("bootstrap");
     let secret = Secret::try_from_base32(enrollment.totp_secret.expose_secret()).expect("secret");
     let code = totp_code(secret.as_bytes(), now);
-    let auth = OwnerAuth::new(HOST, "https://askhava.test").expect("auth");
+    let auth = OwnerAuth::new(HOST, "https://laftly.test")
+        .expect("auth")
+        .with_vault(Some(std::sync::Arc::new(vault())));
     let jar = owner_sign_in(
         &mut db,
         CookieJar::new(),
@@ -71,7 +77,7 @@ async fn world(pool: &PgPool) -> World {
         app: build_router(
             pool.clone(),
             Router::new(),
-            RouterParts::from((None, None, None, None)),
+            RouterParts::from((None, None, None, None)).with_vault(Some(vault())),
         ),
         pool: pool.clone(),
         jar: own_jar(&jar),
@@ -154,18 +160,19 @@ const CSV: &str = "/owner/money/csv";
 async fn seeded(pool: &PgPool) -> World {
     let w = world(pool).await;
     let now = Timestamp::now();
-    let date = now.to_zoned(askhava_core::api::arizona()).date();
-    let expense = askhava_payments::api::NewExpense::new(date, VENDOR, 1250, "Software", "")
-        .expect("expense");
-    askhava_payments::api::add_expense(pool, &expense, now)
+    let date = now.to_zoned(laftly_core::api::arizona()).date();
+    let expense =
+        laftly_payments::api::NewExpense::new(date, VENDOR, 1250, "Software", "").expect("expense");
+    laftly_payments::api::add_expense(pool, &expense, now)
         .await
         .expect("seed expense");
     w
 }
 
 /// Fresh TOTP owner can export the seeded month.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o01_fresh_totp_can_export(pool: PgPool) {
+    clear_of_the_hour().await;
     let w = seeded(&pool).await;
     let csv = get(&w, CSV, &w.jar).await;
     assert_eq!(csv.status, 200);
@@ -177,12 +184,12 @@ async fn refused(w: &World, jar: &Jar) -> Reply {
     let csv = get(w, CSV, jar).await;
     assert!((400..500).contains(&csv.status));
     assert!(!csv.attachment && !csv.text.contains(VENDOR));
-    assert!(!csv.text.contains(askhava_payments::api::CSV_HEADER));
+    assert!(!csv.text.contains(laftly_payments::api::CSV_HEADER));
     csv
 }
 
 /// A six-minute factor remains within idle life but cannot export.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o01_six_minute_factor_requires_step_up(pool: PgPool) {
     let w = seeded(&pool).await;
     sqlx::query("UPDATE portals.owner_session SET factor_at = now() - interval '6 minutes'")
@@ -198,9 +205,11 @@ async fn o01_six_minute_factor_requires_step_up(pool: PgPool) {
 }
 
 /// Recovery-code sign-in after enrolling a second factor starts stale and cannot export.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o01_recovery_sign_in_cannot_export(pool: PgPool) {
-    use askhava_portals::api::{add_owner_totp, owner_principal};
+    use laftly_portals::api::{
+        confirm_owner_totp, new_authenticator_page, owner_principal, start_owner_totp,
+    };
     let w = seeded(&pool).await;
     let mut db = pool.acquire().await.expect("db");
     let now = Timestamp::now();
@@ -215,10 +224,22 @@ async fn o01_recovery_sign_in_cannot_export(pool: PgPool) {
         .await
         .expect("principal")
         .expect("owner");
-    add_owner_totp(&mut db, &owner, "/owner/settings", now)
+    let auth = OwnerAuth::new(HOST, "https://laftly.test")
+        .expect("auth")
+        .with_vault(Some(std::sync::Arc::new(vault())));
+    let new = start_owner_totp(&mut db, &owner, (&auth, "/owner/security"), now).await;
+    let page = new_authenticator_page("fake-csrf", &new.expect("a key"), false).expect("page");
+    let part = |start: &str, end: &str| {
+        let rest = page.split_once(start).expect("start").1;
+        rest.split_once(end).expect("end").0.replace(' ', "")
+    };
+    let secret = Secret::try_from_base32(part("<p id=\"new-key\">", "</p>")).expect("base32");
+    let challenge = part("name=\"challenge\" value=\"", "\"");
+    let code = totp_code(secret.as_bytes(), now);
+    let id = challenge.parse().expect("ID");
+    confirm_owner_totp(&mut db, &owner, (&auth, id, &code, "/owner/security"), now)
         .await
         .expect("second factor");
-    let auth = OwnerAuth::new(HOST, "https://askhava.test").expect("auth");
     let recovery = owner_sign_in(
         &mut db,
         prior,
@@ -239,7 +260,7 @@ async fn o01_recovery_sign_in_cannot_export(pool: PgPool) {
 }
 
 /// Anonymous, business, homeowner and expired owner sessions cannot export.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn o01_other_realms_and_expired_owner_are_refused(pool: PgPool) {
     let w = seeded(&pool).await;
     for jar in [
@@ -252,4 +273,60 @@ async fn o01_other_realms_and_expired_owner_are_refused(pool: PgPool) {
     sqlx::query("UPDATE portals.session SET created_at = now() - interval '2 days', expires_at = now() - interval '1 day' WHERE realm = 'owner'")
         .execute(&pool).await.expect("expire session");
     refused(&w, &w.jar).await;
+}
+
+/// L-0163 (SEC-040): a refused owner sign-in try reads no owner factor. With `owner_factor` locked,
+/// the per-address refusal still answers, the same page as a wrong password.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l0163_limiter_refusal_does_not_read_owner_factor(pool: PgPool) {
+    const SIGN_IN: &str = "/owner/sign-in";
+    // D-7661: a stopped clock, so an hour that ends part-way can't start the count again.
+    let clock = std::sync::Arc::new(laftly_core::api::ManualClock::new(Timestamp::now()));
+    let w = World {
+        app: owner_signin::routes_at(pool.clone(), clock, Some(std::sync::Arc::new(vault()))),
+        ..world(&pool).await
+    };
+    let first = request("GET", SIGN_IN, &Jar::new(), String::new());
+    let response = w.app.clone().oneshot(first).await.expect("sign-in page");
+    let mut jar = Jar::new();
+    for value in response.headers().get_all(header::SET_COOKIE) {
+        let pair = value.to_str().expect("cookie").split(';').next();
+        let (name, value) = pair.expect("pair").split_once('=').expect("name=value");
+        jar.insert(name.to_owned(), value.to_owned());
+    }
+    let line: Vec<String> = jar.iter().map(|(k, v)| format!("{k}={v}")).collect();
+    let mut headers = HeaderMap::new();
+    let value = HeaderValue::from_str(&line.join("; ")).expect("cookie header");
+    headers.insert(header::COOKIE, value);
+    let csrf = laftly_portals::api::csrf_token(&CookieJar::from_headers(&headers)).expect("csrf");
+    let body = format!("csrf={csrf}&password=wrong-password&code=000000");
+    let mut wrong = String::new();
+    for _ in 0..laftly_portals::api::OWNER_TRIES_PER_IP.max {
+        let reply = answer(&w, request("POST", SIGN_IN, &jar, body.clone())).await;
+        assert_eq!(reply.status, 401);
+        wrong = reply.text;
+    }
+    let mut held = pool.begin().await.expect("lock holder");
+    sqlx::query("LOCK TABLE portals.owner_factor IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *held)
+        .await
+        .expect("lock owner_factor");
+    let refusal = answer(&w, request("POST", SIGN_IN, &jar, body));
+    let refusal = tokio::time::timeout(std::time::Duration::from_secs(5), refusal)
+        .await
+        .expect("the refusal waits for no owner_factor read");
+    assert_eq!(refusal.status, 401);
+    assert_eq!(refusal.text, wrong);
+    held.rollback().await.expect("rollback");
+}
+
+/// Fake vault keys; they seal the owner's authenticator secret (L-0393).
+fn vault() -> laftly_privacy::api::Vault {
+    use base64::Engine as _;
+    let key = |b: u8| {
+        let text = base64::engine::general_purpose::STANDARD.encode([b; 32]);
+        secrecy::SecretString::from(format!("1:{text}"))
+    };
+    let url = secrecy::SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    laftly_privacy::api::Vault::new(&key(0x39), &key(0x93), &url).expect("vault")
 }

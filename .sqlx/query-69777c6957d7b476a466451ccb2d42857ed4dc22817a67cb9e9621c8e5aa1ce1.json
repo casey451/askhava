@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE core.task SET terminal_alerted = true\n         WHERE id = $1 AND kind = $2 AND NOT terminal_alerted AND done_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "69777c6957d7b476a466451ccb2d42857ed4dc22817a67cb9e9621c8e5aa1ce1"
+}

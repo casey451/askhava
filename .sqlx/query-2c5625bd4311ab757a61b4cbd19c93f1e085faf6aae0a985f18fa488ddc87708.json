@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE payments.dispute d SET submitted_by = $2, submitted_at = $3, submit_until = NULL\n           FROM payments.charge_evidence e\n          WHERE d.stripe_dispute_id = $1 AND d.submitted_at IS NULL AND e.pick_id = d.pick_id\n            AND ($2 <> 'owner' OR d.submit_until IS NULL OR d.submit_until <= clock_timestamp())\n         RETURNING e.business_id, e.job_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "business_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "payments.charge_evidence",
+            "name": "business_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "job_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "payments.charge_evidence",
+            "name": "job_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "2c5625bd4311ab757a61b4cbd19c93f1e085faf6aae0a985f18fa488ddc87708"
+}

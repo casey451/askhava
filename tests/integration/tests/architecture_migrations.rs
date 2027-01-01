@@ -2,13 +2,13 @@
 //!
 //! Fails on a migration whose name is not `0NNN_<slug>.sql` or whose number is used twice (numbers
 //! rise, gaps allowed); whose first line (second after `-- no-transaction`) does not read
-//! `-- <module> (T###)`, `<module>` being the schema the file touches (D-492); whose owner is not in
-//! `kit/tasks.json`; or whose higher number belongs to an ancestor of a lower-numbered file's task
+//! `-- <module> (T###)` or `-- <module>: reason` for the schema the file touches (D-492); whose
+//! stated task is missing from `kit/tasks.json`; or whose task precedes a lower-numbered file's task
 //! (two tasks that may run in either order never fail, D-491). Fails on a `<module>.`, `SCHEMA x` or
 //! `search_path` naming another module's schema, with a separate message for `REFERENCES` (`core`
 //! may name `public`), in a migration or in a query macro's SQL under `app/`, with one exception
 //! (TD-SEC-35, D-1632): a migration headed `core` whose every statement is exactly `ALTER DEFAULT
-//! PRIVILEGES IN SCHEMA <schema>[, …] REVOKE <privilege>[, …] ON TABLES FROM askhava_app` (schemas
+//! PRIVILEGES IN SCHEMA <schema>[, …] REVOKE <privilege>[, …] ON TABLES FROM laftly_app` (schemas
 //! from `kit/layers.json`, table privileges only) may name other modules' schemas, as
 //! `migrations/0110_schema_default_privileges.sql` does; any other statement in the file (a GRANT,
 //! DDL, data, a `DO` block, `GRANT OPTION FOR`, `FOR ROLE`, another object kind or grantee) voids
@@ -65,7 +65,7 @@ const STATIC_EXECUTE: [&str; 4] = ["function", "procedure", "on", ","];
 /// gone or holds no dynamic SQL is itself a finding (TD-SEC-36, SEC-029, D-1677).
 #[rustfmt::skip]
 const DYNAMIC_SQL_ALLOWED: [(&str, &str); 1] = [
-    ("migrations/0019_core_db_migrations.sql", "its `DO $guard$` block only raises an error when role askhava_app is missing and builds no SQL (T012)"),
+    ("migrations/0019_core_db_migrations.sql", "its `DO $guard$` block only raises an error when role laftly_app is missing and builds no SQL (T012)"),
 ];
 
 /// The only cross-schema calls a migration may make: (file, call, reason). Each exempts that one
@@ -73,8 +73,10 @@ const DYNAMIC_SQL_ALLOWED: [(&str, &str); 1] = [
 /// itself a finding (CON-022, D-3753, D-4418). A Rust call through another crate's `api` is no
 /// cross-schema call and never needs an entry.
 #[rustfmt::skip]
-const CROSS_SCHEMA_CALLS: [(&str, &str, &str); 1] = [
+const CROSS_SCHEMA_CALLS: [(&str, &str, &str); 3] = [
     ("migrations/0196_intake_consent_purge.sql", "messaging.last_message_at(", "CON-022's five-year guard on consent records reads the number's last message, which only `messaging` holds; `intake` may call `messaging` (kit/layers.json; D-3753, T563)"),
+    ("migrations/0270_intake_consent_event_clock.sql", "messaging.last_message_at(", "the same guard, in the function that replaces it and in the sweep's one decision (CON-022, D-7672)"),
+    ("migrations/0270_intake_consent_event_clock.sql", "messaging.last_optout_event_at(", "the newest opt-out event is one of the dates the 5 years count from, and only `messaging` holds the opt-out events (CON-022, D-7672)"),
 ];
 
 /// A cross-schema call list: (file, call, reason) triples (CON-022, D-3753).
@@ -90,7 +92,7 @@ struct Plan {
 struct Migration {
     name: String,
     number: Option<u32>,
-    header: Option<(String, String)>,
+    header: Option<(String, Option<String>)>,
     tokens: Vec<String>,
 }
 
@@ -317,20 +319,31 @@ fn number(name: &str) -> Option<u32> {
     (slug_ok && digits_ok).then(|| digits.parse().ok())?
 }
 
-/// `-- <module> (T###)` on line 1, or line 2 after `-- no-transaction` (D-491, D-492).
-fn header(plan: &Plan, text: &str) -> Option<(String, String)> {
+/// A schema with a task or a plain reason on line 1, or line 2 after `-- no-transaction` (D-491, D-492).
+fn header(plan: &Plan, text: &str) -> Option<(String, Option<String>)> {
     let mut lines = text.lines();
     let mut line = lines.next()?;
     if line.trim_end() == "-- no-transaction" {
         line = lines.next()?;
     }
-    let (module, rest) = line.strip_prefix("-- ")?.split_once(" (")?;
+    let body = line.strip_prefix("-- ")?;
+    if let Some((module, reason)) = body.split_once(": ")
+        && plan.schemas.contains(module)
+        && reason.chars().any(char::is_alphabetic)
+        && !reason.split(|c: char| !c.is_alphanumeric()).any(|word| {
+            word.strip_prefix('T')
+                .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+        })
+    {
+        return Some((module.to_owned(), None));
+    }
+    let (module, rest) = body.split_once(" (")?;
     let width = if rest.get(5..6) == Some(")") { 5 } else { 4 };
     let task = rest.get(..width)?;
     let task_ok = task.starts_with('T') && task[1..].chars().all(|ch| ch.is_ascii_digit());
     let closed = rest[width..].starts_with(')');
     (task_ok && closed && plan.schemas.contains(module))
-        .then(|| (module.to_string(), task.to_string()))
+        .then(|| (module.to_string(), Some(task.to_string())))
 }
 
 fn load_migrations(root: &Path, plan: &Plan) -> Vec<Migration> {
@@ -366,9 +379,9 @@ fn check_files(plan: &Plan, files: &[Migration], out: &mut Vec<String>) {
         }
         match &m.header {
             None => out.push(format!(
-                "{at}: first line (second after `-- no-transaction`) must read `-- <module> (T###)` naming a schema in kit/layers.json"
+                "{at}: first line (second after `-- no-transaction`) must read `-- <module> (T###)` or `-- <module>: reason` naming a schema in kit/layers.json"
             )),
-            Some((_, task)) if !plan.deps.contains_key(task) => {
+            Some((_, Some(task))) if !plan.deps.contains_key(task) => {
                 out.push(format!("{at}: owner `{task}` is not in kit/tasks.json"));
             }
             Some(_) => {}
@@ -386,7 +399,7 @@ fn check_files(plan: &Plan, files: &[Migration], out: &mut Vec<String>) {
 fn check_order(plan: &Plan, files: &[Migration], out: &mut Vec<String>) {
     let mut owned: Vec<(u32, &str, &str)> = files
         .iter()
-        .filter_map(|m| Some((m.number?, m.header.as_ref()?.1.as_str(), m.name.as_str())))
+        .filter_map(|m| Some((m.number?, m.header.as_ref()?.1.as_deref()?, m.name.as_str())))
         .filter(|(_, task, _)| plan.deps.contains_key(*task))
         .collect();
     owned.sort_unstable();
@@ -424,7 +437,7 @@ fn after_list(t: &[String], ok: impl Fn(&str) -> bool) -> Option<&[String]> {
 }
 
 /// One statement that is exactly `ALTER DEFAULT PRIVILEGES IN SCHEMA <schema>[, …] REVOKE
-/// <privilege>[, …] ON TABLES FROM askhava_app`, each schema in `kit/layers.json` and each
+/// <privilege>[, …] ON TABLES FROM laftly_app`, each schema in `kit/layers.json` and each
 /// privilege a table privilege; no `GRANT OPTION FOR`, `FOR ROLE`, other object kind or grantee
 /// fits (TD-SEC-35, SEC-029, D-1632).
 fn default_revoke(plan: &Plan, s: &[String]) -> bool {
@@ -432,7 +445,7 @@ fn default_revoke(plan: &Plan, s: &[String]) -> bool {
         .and_then(|r| after_list(r, |n| plan.schemas.contains(n)))
         .and_then(|r| after_words(r, &["revoke"]))
         .and_then(|r| after_list(r, |p| TABLE_PRIVILEGES.contains(&p)))
-        .and_then(|r| after_words(r, &["on", "tables", "from", "askhava_app"]));
+        .and_then(|r| after_words(r, &["on", "tables", "from", "laftly_app"]));
     rest.is_some_and(<[String]>::is_empty)
 }
 
@@ -814,12 +827,12 @@ const REVOKE_ALLOWED: [(&str, &str); 1] = [(REVOKE_FILE, "planted DO block (TD-S
 const BASE: [(&str, &str); 8] = [
     ("kit/tasks.json", TASKS),
     ("migrations/0001_core_base.sql", "-- core (T001): lock down public\nREVOKE CREATE ON SCHEMA public FROM PUBLIC;\nCREATE SCHEMA IF NOT EXISTS core;\nCREATE TABLE core.task (id bigint);\n"),
-    ("migrations/0002_jobs_job.sql", "-- no-transaction\n-- jobs (T002): jobs\nCREATE SCHEMA jobs;\nGRANT USAGE ON SCHEMA jobs TO askhava_app;\n-- picks.pick in a comment /* public.x */\nCREATE TABLE jobs.job (id bigint, note text DEFAULT 'picks.pick', \"quotes\" text, rate numeric DEFAULT 1.5);\nCREATE FUNCTION jobs.touch() RETURNS trigger AS $fn$ BEGIN RETURN NEW; END $fn$ LANGUAGE plpgsql SET search_path = jobs, pg_temp;\nSELECT E'it\\'s picks.x', $1;\n"),
+    ("migrations/0002_jobs_job.sql", "-- no-transaction\n-- jobs (T002): jobs\nCREATE SCHEMA jobs;\nGRANT USAGE ON SCHEMA jobs TO laftly_app;\n-- picks.pick in a comment /* public.x */\nCREATE TABLE jobs.job (id bigint, note text DEFAULT 'picks.pick', \"quotes\" text, rate numeric DEFAULT 1.5);\nCREATE FUNCTION jobs.touch() RETURNS trigger AS $fn$ BEGIN RETURN NEW; END $fn$ LANGUAGE plpgsql SET search_path = jobs, pg_temp;\nSELECT E'it\\'s picks.x', $1;\n"),
     ("migrations/0004_picks_pick.sql", "-- picks (T003)\nCREATE TABLE picks.pick (id bigint);\n"),
     (JOBS_SRC, "//! raw_sql and picks.pick in a comment\nfn f(p: &sqlx::PgPool) -> sqlx::Result<()> {\n    let a = sqlx::query!(\"SELECT id FROM jobs.job WHERE note = 'picks.x'\");\n    let b = sqlx::query_as!(Job, r#\"SELECT \"id\" FROM jobs.job -- picks.pick\"#);\n    let c = sqlx::query_file!(\"queries/job.sql\");\n    let d = sqlx::query_file_as!(Job, \"queries/as.sql\");\n    let m = sqlx::migrate!(\"../../migrations\");\n    let s = \"sqlx::query(QueryBuilder)\";\n}\n"),
     ("app/jobs/queries/job.sql", "SELECT id FROM jobs.job\n"),
     ("app/jobs/queries/as.sql", "SELECT id FROM jobs.job\n"),
-    (REVOKE_FILE, "-- core (T004): narrow defaults\nALTER DEFAULT PRIVILEGES IN SCHEMA core, picks REVOKE UPDATE, DELETE ON TABLES FROM askhava_app;\n-- a comment naming jobs.job\nalter default privileges in schema \"picks\"\n  revoke truncate on tables from askhava_app;\n"),
+    (REVOKE_FILE, "-- core (T004): narrow defaults\nALTER DEFAULT PRIVILEGES IN SCHEMA core, picks REVOKE UPDATE, DELETE ON TABLES FROM laftly_app;\n-- a comment naming jobs.job\nalter default privileges in schema \"picks\"\n  revoke truncate on tables from laftly_app;\n"),
 ];
 
 /// TD-SEC-35 (D-1632): T004's file rewritten with one thing that voids the exception (an added
@@ -829,29 +842,34 @@ const BASE: [(&str, &str); 8] = [
 /// on its own allow list, so it proves only the exception (TD-SEC-36, D-1677).
 #[rustfmt::skip]
 const REVOKE_CASES: [(&str, bool, &str); 11] = [
-    ("revoke_and_grant", false, "-- core (T004)\nALTER DEFAULT PRIVILEGES IN SCHEMA picks REVOKE UPDATE ON TABLES FROM askhava_app;\nGRANT SELECT ON core.task TO askhava_app;\n"),
-    ("revoke_and_create_table", false, "-- core (T004)\nALTER DEFAULT PRIVILEGES IN SCHEMA picks REVOKE UPDATE ON TABLES FROM askhava_app;\nCREATE TABLE core.extra (id bigint);\n"),
-    ("revoke_and_data", false, "-- core (T004)\nALTER DEFAULT PRIVILEGES IN SCHEMA picks REVOKE UPDATE ON TABLES FROM askhava_app;\nINSERT INTO core.task VALUES (1);\n"),
-    ("revoke_and_do_block", true, "-- core (T004)\nALTER DEFAULT PRIVILEGES IN SCHEMA picks REVOKE UPDATE ON TABLES FROM askhava_app;\nDO $d$ BEGIN NULL; END $d$;\n"),
-    ("revoke_inside_do", true, "-- core (T004)\nDO $d$ BEGIN ALTER DEFAULT PRIVILEGES IN SCHEMA picks REVOKE UPDATE ON TABLES FROM askhava_app; END $d$;\n"),
-    ("revoke_other_role", false, "-- core (T004)\nALTER DEFAULT PRIVILEGES IN SCHEMA picks REVOKE UPDATE ON TABLES FROM askhava_migrate;\n"),
-    ("revoke_grant_option", false, "-- core (T004)\nALTER DEFAULT PRIVILEGES IN SCHEMA picks REVOKE GRANT OPTION FOR UPDATE ON TABLES FROM askhava_app;\n"),
-    ("revoke_for_role", false, "-- core (T004)\nALTER DEFAULT PRIVILEGES FOR ROLE askhava_migrate IN SCHEMA picks REVOKE UPDATE ON TABLES FROM askhava_app;\n"),
-    ("revoke_sequences", false, "-- core (T004)\nALTER DEFAULT PRIVILEGES IN SCHEMA picks REVOKE USAGE ON SEQUENCES FROM askhava_app;\n"),
-    ("revoke_unlisted_schema", false, "-- core (T004)\nALTER DEFAULT PRIVILEGES IN SCHEMA picks, scratch REVOKE UPDATE ON TABLES FROM askhava_app;\n"),
-    ("revoke_other_module", false, "-- jobs (T004)\nALTER DEFAULT PRIVILEGES IN SCHEMA picks REVOKE UPDATE ON TABLES FROM askhava_app;\n"),
+    ("revoke_and_grant", false, "-- core (T004)\nALTER DEFAULT PRIVILEGES IN SCHEMA picks REVOKE UPDATE ON TABLES FROM laftly_app;\nGRANT SELECT ON core.task TO laftly_app;\n"),
+    ("revoke_and_create_table", false, "-- core (T004)\nALTER DEFAULT PRIVILEGES IN SCHEMA picks REVOKE UPDATE ON TABLES FROM laftly_app;\nCREATE TABLE core.extra (id bigint);\n"),
+    ("revoke_and_data", false, "-- core (T004)\nALTER DEFAULT PRIVILEGES IN SCHEMA picks REVOKE UPDATE ON TABLES FROM laftly_app;\nINSERT INTO core.task VALUES (1);\n"),
+    ("revoke_and_do_block", true, "-- core (T004)\nALTER DEFAULT PRIVILEGES IN SCHEMA picks REVOKE UPDATE ON TABLES FROM laftly_app;\nDO $d$ BEGIN NULL; END $d$;\n"),
+    ("revoke_inside_do", true, "-- core (T004)\nDO $d$ BEGIN ALTER DEFAULT PRIVILEGES IN SCHEMA picks REVOKE UPDATE ON TABLES FROM laftly_app; END $d$;\n"),
+    ("revoke_other_role", false, "-- core (T004)\nALTER DEFAULT PRIVILEGES IN SCHEMA picks REVOKE UPDATE ON TABLES FROM laftly_migrate;\n"),
+    ("revoke_grant_option", false, "-- core (T004)\nALTER DEFAULT PRIVILEGES IN SCHEMA picks REVOKE GRANT OPTION FOR UPDATE ON TABLES FROM laftly_app;\n"),
+    ("revoke_for_role", false, "-- core (T004)\nALTER DEFAULT PRIVILEGES FOR ROLE laftly_migrate IN SCHEMA picks REVOKE UPDATE ON TABLES FROM laftly_app;\n"),
+    ("revoke_sequences", false, "-- core (T004)\nALTER DEFAULT PRIVILEGES IN SCHEMA picks REVOKE USAGE ON SEQUENCES FROM laftly_app;\n"),
+    ("revoke_unlisted_schema", false, "-- core (T004)\nALTER DEFAULT PRIVILEGES IN SCHEMA picks, scratch REVOKE UPDATE ON TABLES FROM laftly_app;\n"),
+    ("revoke_other_module", false, "-- jobs (T004)\nALTER DEFAULT PRIVILEGES IN SCHEMA picks REVOKE UPDATE ON TABLES FROM laftly_app;\n"),
 ];
 
 /// Planted violations: case, the file written over the clean tree, its text, and the one finding
 /// it must give, a substring of the only finding (TD-SEC-10, SEC-029, D-491).
 #[rustfmt::skip]
-const CASES: [(&str, &str, &str, &str); 38] = [
+const CASES: [(&str, &str, &str, &str); 43] = [
     ("bad_name", "migrations/12_jobs.sql", "-- jobs (T002)\n", "migrations/12_jobs.sql: not named 0NNN_<slug>.sql"),
     ("up_down", "migrations/0005_jobs_x.up.sql", "-- jobs (T002)\n", "migrations/0005_jobs_x.up.sql: not named"),
     ("duplicate", "migrations/0002_jobs_more.sql", "-- jobs (T002)\n", "migrations: number 0002 is used by 2 files"),
     ("no_header", NEXT, "CREATE TABLE jobs.next (id bigint);\n", "migrations/0005_jobs_next.sql: first line"),
     ("header_line_three", NEXT, "-- no-transaction\n\n-- jobs (T002)\n", "migrations/0005_jobs_next.sql: first line"),
     ("header_not_schema", NEXT, "-- billing (T002)\n", "migrations/0005_jobs_next.sql: first line"),
+    ("reason_unknown_schema", NEXT, "-- unknown: record a visit\n", "first line"),
+    ("reason_empty", NEXT, "-- jobs:   \n", "first line"),
+    ("reason_fake_task", NEXT, "-- jobs: see T999.\n", "first line"),
+    ("reason_schema", NEXT, "-- jobs: read a visit\nSELECT id FROM picks.pick;\n", "names another module"),
+    ("reason_number", "migrations/0002_jobs_visit.sql", "-- jobs: record a visit\n", "number 0002 is used by 2 files"),
     ("unknown_owner", NEXT, "-- jobs (T999)\n", "migrations/0005_jobs_next.sql: owner `T999` is not in kit/tasks.json"),
     ("ancestor_higher", "migrations/0005_core_late.sql", "-- core (T001)\nCREATE TABLE core.late (id bigint);\n", "migrations/0005_core_late.sql: T001 is an ancestor of T002 but its number is higher than migrations/0002_jobs_job.sql"),
     ("dotted", NEXT, "-- jobs (T002)\nSELECT id FROM picks.pick;\n", "migrations/0005_jobs_next.sql: `picks.` names another module's schema"),
@@ -859,7 +877,7 @@ const CASES: [(&str, &str, &str, &str); 38] = [
     ("quoted_name", NEXT, "-- jobs (T002)\nSELECT id FROM \"picks\".pick;\n", "`picks.` names another module's schema"),
     ("dollar_body", NEXT, "-- jobs (T002)\nCREATE FUNCTION jobs.f() RETURNS bigint AS $$ SELECT count(*) FROM picks.pick $$ LANGUAGE sql;\n", "`picks.` names another module's schema"),
     ("foreign_key", NEXT, "-- jobs (T002)\nALTER TABLE jobs.job ADD COLUMN pick bigint REFERENCES picks.pick (id);\n", "cross-schema foreign key `REFERENCES picks.`"),
-    ("schema_word", NEXT, "-- jobs (T002)\nGRANT USAGE ON SCHEMA jobs, picks TO askhava_app;\n", "`schema picks` names another module's schema"),
+    ("schema_word", NEXT, "-- jobs (T002)\nGRANT USAGE ON SCHEMA jobs, picks TO laftly_app;\n", "`schema picks` names another module's schema"),
     ("public_outside_core", NEXT, "-- jobs (T002)\nCREATE TABLE public.next (id bigint);\n", "`public.` names another module's schema"),
     ("search_path", NEXT, "-- jobs (T002)\nSET search_path = 'jobs,picks';\n", "`search_path picks` names another module's schema"),
     ("dollar_odd_quote", NEXT, "-- jobs (T002)\nCREATE FUNCTION jobs.f() RETURNS text AS $q$ SELECT 'it $q$ LANGUAGE sql;\nSELECT id FROM picks.pick;\n", "`picks.` names another module's schema"),
@@ -909,6 +927,18 @@ fn plant(case: &str) -> PathBuf {
         write(&root, rel, content);
     }
     root
+}
+
+/// Direct changes still have an owner and run through the same schema and SQL checks.
+#[test]
+fn migration_with_a_reason_needs_no_queued_task() {
+    let root = plant("direct");
+    write(
+        &root,
+        NEXT,
+        "-- jobs: record a visit\nCREATE TABLE jobs.visit (id bigint);\n",
+    );
+    assert_eq!(check_repo(&root, &[]), Vec::<String>::new());
 }
 
 /// TD-SEC-10: the clean planted tree has no finding, so each case shows only its own.
@@ -968,17 +998,18 @@ const NEXT_ALLOWED: [(&str, &str); 1] = [(NEXT, "planted (TD-SEC-36)")];
 /// An allow list naming a migration that is not there (TD-SEC-36).
 const GONE_ALLOWED: [(&str, &str); 1] = [("migrations/0009_jobs_gone.sql", "planted (TD-SEC-36)")];
 /// The `DO` block that hid a schema from TD-SEC-10 in T250's third attempt (D-1677).
-const DO_BLOCK: &str = "-- jobs (T002)\nDO $x$ BEGIN EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA %I REVOKE UPDATE ON TABLES FROM askhava_app', 'picks'); END $x$;\n";
+const DO_BLOCK: &str = "-- jobs (T002)\nDO $x$ BEGIN EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA %I REVOKE UPDATE ON TABLES FROM laftly_app', 'picks'); END $x$;\n";
 
 /// A plant's own dynamic-SQL allow list: (path, reason) pairs (TD-SEC-36).
 type Allowed = &'static [(&'static str, &'static str)];
 
 /// TD-SEC-36 plants that give exactly one finding: case, file, text, allow list, the finding.
 #[rustfmt::skip]
-const DYNAMIC_CASES: [(&str, &str, &str, Allowed, &str); 6] = [
+const DYNAMIC_CASES: [(&str, &str, &str, Allowed, &str); 7] = [
     ("do_block", NEXT, DO_BLOCK, &[], "migrations/0005_jobs_next.sql: dynamic SQL (`DO`) hides schema references from this check"),
-    ("function_execute", NEXT, "-- jobs (T002)\nCREATE FUNCTION jobs.f(nsp text) RETURNS void AS $fn$ BEGIN EXECUTE 'GRANT USAGE ON SCHEMA ' || nsp || ' TO askhava_app'; END $fn$ LANGUAGE plpgsql;\n", &[], "migrations/0005_jobs_next.sql: dynamic SQL (`EXECUTE`) hides"),
-    ("format_built", NEXT, "-- jobs (T002)\nSELECT format('GRANT USAGE ON SCHEMA %I TO askhava_app', 'picks');\n", &[], "migrations/0005_jobs_next.sql: dynamic SQL (`format()`) hides"),
+    ("function_execute", NEXT, "-- jobs (T002)\nCREATE FUNCTION jobs.f(nsp text) RETURNS void AS $fn$ BEGIN EXECUTE 'GRANT USAGE ON SCHEMA ' || nsp || ' TO laftly_app'; END $fn$ LANGUAGE plpgsql;\n", &[], "migrations/0005_jobs_next.sql: dynamic SQL (`EXECUTE`) hides"),
+    ("format_built", NEXT, "-- jobs (T002)\nSELECT format('GRANT USAGE ON SCHEMA %I TO laftly_app', 'picks');\n", &[], "migrations/0005_jobs_next.sql: dynamic SQL (`format()`) hides"),
+    ("reason_dynamic", NEXT, "-- jobs: record a visit\nSELECT format('GRANT USAGE ON SCHEMA %I TO laftly_app', 'picks');\n", &[], "migrations/0005_jobs_next.sql: dynamic SQL (`format()`) hides"),
     ("macro_execute", JOBS_SRC, "fn f() { let r = sqlx::query!(\"EXECUTE jobs_plan(1)\"); }\n", &[], "app/jobs/src/lib.rs: dynamic SQL (`EXECUTE`) hides"),
     ("stale_entry", NEXT, "-- jobs (T002)\nCREATE TABLE jobs.next (id bigint);\n", &NEXT_ALLOWED, "migrations/0005_jobs_next.sql: listed in DYNAMIC_SQL_ALLOWED but the file is missing or holds no dynamic SQL"),
     ("missing_entry", NEXT, "-- jobs (T002)\n", &GONE_ALLOWED, "migrations/0009_jobs_gone.sql: listed in DYNAMIC_SQL_ALLOWED but"),
@@ -992,7 +1023,7 @@ const STATIC_CASES: [(&str, &str, &str, Allowed); 7] = [
     ("allowed_do", NEXT, DO_BLOCK, &NEXT_ALLOWED),
     ("on_conflict", NEXT, "-- jobs (T002)\nINSERT INTO jobs.job (id) VALUES (1) ON CONFLICT DO NOTHING;\n", &[]),
     ("trigger", NEXT, "-- jobs (T002)\nCREATE TRIGGER t AFTER INSERT ON jobs.job FOR EACH ROW EXECUTE FUNCTION jobs.touch();\n", &[]),
-    ("grant_execute", NEXT, "-- jobs (T002)\nGRANT EXECUTE ON FUNCTION jobs.touch() TO askhava_app;\nREVOKE SELECT, EXECUTE ON FUNCTION jobs.touch() FROM PUBLIC;\n", &[]),
+    ("grant_execute", NEXT, "-- jobs (T002)\nGRANT EXECUTE ON FUNCTION jobs.touch() TO laftly_app;\nREVOKE SELECT, EXECUTE ON FUNCTION jobs.touch() FROM PUBLIC;\n", &[]),
     ("words_hidden", NEXT, "-- jobs (T002)\n-- DO $x$ EXECUTE format(\nSELECT 'EXECUTE format(x)', \"note\" FROM jobs.job;\n", &[]),
     ("macro_on_conflict", JOBS_SRC, "fn f() { let r = sqlx::query!(\"INSERT INTO jobs.job (id) VALUES (1) ON CONFLICT (id) DO NOTHING\"); }\n", &[]),
     ("macro_format", JOBS_SRC, "fn f() { let r = sqlx::query!(\"SELECT format('%s', id) FROM jobs.job\"); }\n", &[]),
@@ -1039,17 +1070,27 @@ const CALL_CASES: [(&str, Files, &str); 3] = [
     ("call_missing", &[(NEXT, "-- jobs (T002)\nCREATE TABLE jobs.next (id bigint);\n")], "migrations/0005_jobs_next.sql: listed in CROSS_SCHEMA_CALLS but the file is missing or never calls `picks.pick_count(`"),
 ];
 
-/// CON-022 (D-3753, D-4418, T563): the real list has exactly its one entry; the listed call alone
+/// CON-022 (D-3753, D-4418, T563): the real list has exactly its three entries (0270's two: D-7672); the listed call alone
 /// gives no finding; another name of that schema in the file, the same call in another file and an
 /// entry whose call is missing each give exactly one.
 #[test]
 fn td_sec_10_cross_schema_calls_are_exactly_the_listed_ones() {
     assert_eq!(
         CROSS_SCHEMA_CALLS.map(|(path, call, _)| (path, call)),
-        [(
-            "migrations/0196_intake_consent_purge.sql",
-            "messaging.last_message_at("
-        )]
+        [
+            (
+                "migrations/0196_intake_consent_purge.sql",
+                "messaging.last_message_at("
+            ),
+            (
+                "migrations/0270_intake_consent_event_clock.sql",
+                "messaging.last_message_at("
+            ),
+            (
+                "migrations/0270_intake_consent_event_clock.sql",
+                "messaging.last_optout_event_at("
+            ),
+        ]
     );
     let root = plant("call_allowed");
     write(&root, NEXT, NEXT_CALL);
@@ -1080,7 +1121,7 @@ fn td_sec_10_cross_schema_calls_are_exactly_the_listed_ones() {
 #[test]
 fn migration_header_reads_three_and_four_digit_task_ids() {
     let plan = load_plan(&repo_root());
-    let owner = |text: &str| header(&plan, text).map(|(_, task)| task);
+    let owner = |text: &str| header(&plan, text).and_then(|(_, task)| task);
     assert_eq!(owner("-- core (T001): x"), Some("T001".to_string()));
     assert_eq!(owner("-- core (T999)"), Some("T999".to_string()));
     assert_eq!(owner("-- core (T1000): x"), Some("T1000".to_string()));
@@ -1088,6 +1129,10 @@ fn migration_header_reads_three_and_four_digit_task_ids() {
         owner("-- no-transaction\n-- core (T1000)"),
         Some("T1000".to_string())
     );
-    assert_eq!(owner("-- core (T10000)"), None);
-    assert_eq!(owner("-- core (T12)"), None);
+    assert!(header(&plan, "-- core (T10000)").is_none());
+    assert!(header(&plan, "-- core (T12)").is_none());
+    assert_eq!(
+        header(&plan, "-- no-transaction\n-- jobs: record a visit"),
+        Some(("jobs".to_string(), None))
+    );
 }

@@ -1,4 +1,4 @@
-# Laftly security readiness (ISO/IEC 27001:2022) — index
+# Historical, November 2026: draft index for ISO/IEC 27001:2022 readiness, not kept current. For where the product stands now, read [status.md](../status.md)
 
 **Status:** draft for owner review (D-2740, November 11, 2026). Nothing here is approved, certified or a legal conclusion. Items that need Casey or counsel say so.
 
@@ -28,7 +28,7 @@
 | Build and security risks | `docs/risk-register.md` (R-IDs) and `docs/threat-model.md` section 6 (residual risks R1 to R20) |
 | Security requirements and ASVS mapping | `docs/spec/security.md`, `docs/spec/privacy.md`, `docs/spec/ops-recovery.md`, `docs/threat-model.md` section 5 |
 | Change control and machine-enforced rules | `docs/governance.md` sections 1 and 2; `kit/plan.lock`; `docs/decisions.md` |
-| Recorded audit findings and their owners | `docs/reviews/` (dispositions files) |
+| Recorded audit findings and their owners | `docs/archive/reviews/` (dispositions files) |
 | Task ownership and status | `kit/tasks.json` (definitions) and `claude/kit-state` `kit/state.json` (live status) |
 
 ## Responsibilities (proposed, owner approval required)

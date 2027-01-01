@@ -82,7 +82,7 @@ def test_the_repository_window_is_caseys_run_to_the_limit() -> None:
     limit, closing at the first limit. (D-2225's Fable window, closed before it opened by D-2485, is replaced;
     the tests below that need a closed or an open Fable window write their own, `_window_root`.)"""
     raw = json.loads((ROOT / "kit" / "runner.json").read_text(encoding="utf-8"))
-    assert raw["lanes"] == 5 and raw["owner_review"] is False  # the locked switches as set: five lanes since D-6956 (Casey: more lanes; two of three lanes busy with four tasks ready, until the Dec 10 17:00Z reset); three lanes since D-6518 (the Dec 3 17:00Z reset, as D-6495 set; stage 5 is serial chains, more lanes idle); five since D-6495 (Casey: no tokens left over before the reset; four lanes moved the reading about 0.005 an hour); four lanes since D-6464 (Casey: use the tokens before the reset; lanes idled on merges); three since D-6405 (Casey: no tokens left over before the reset; two lanes moved the reading about 0.3 points an hour); two since D-6384 (Casey: no tokens left over before the reset); one since D-6378 (budget stop rule, 3.4 points above); two since D-6344 (budget stop rule; three since D-6193, two since D-6144, one since D-5980, five since D-5554, seven since D-3269, five since D-3043, four since D-2986, D-620)
+    assert raw["lanes"] == 1 and raw["owner_review"] is False  # the locked switches as set: one lane since D-7733 (the war-games fixes share files; measure after 10 merges); five since D-6956 (Casey: more lanes; two of three lanes busy with four tasks ready, until the Dec 10 17:00Z reset); three lanes since D-6518 (the Dec 3 17:00Z reset, as D-6495 set; stage 5 is serial chains, more lanes idle); five since D-6495 (Casey: no tokens left over before the reset; four lanes moved the reading about 0.005 an hour); four lanes since D-6464 (Casey: use the tokens before the reset; lanes idled on merges); three since D-6405 (Casey: no tokens left over before the reset; two lanes moved the reading about 0.3 points an hour); two since D-6384 (Casey: no tokens left over before the reset); one since D-6378 (budget stop rule, 3.4 points above); two since D-6344 (budget stop rule; three since D-6193, two since D-6144, one since D-5980, five since D-5554, seven since D-3269, five since D-3043, four since D-2986, D-620)
     win = mw.load()
     assert win is not None and win["model"] == OPUS and win["alias"] == "opus"
     assert st.iso(win["from"]) == "2026-11-16T07:30:00Z" and st.iso(win["until"]) == "2026-11-19T17:00:00Z"
@@ -387,7 +387,7 @@ def test_a_session_refused_its_model_is_found_only_when_it_used_no_tool() -> Non
 
 def test_the_refused_command_records_the_window_once(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     env, cfg = FakeEnv(), windowed([make_task("T001")], tmp_path, window())
-    monkeypatch.setattr(entry, "now_utc", lambda: NOW)
+    monkeypatch.setattr("runner.cli_operations.now_utc", lambda: NOW)
     execution = tmp_path / "execution.json"
     execution.write_text(json.dumps([{"type": "result", "is_error": True, "result": REFUSAL}]))
     assert entry.model_refused(execution, cfg, env) == f"model_window_refused: {FABLE}"  # type: ignore[arg-type]  # reason: FakeEnv
@@ -725,3 +725,9 @@ def test_a_ledger_the_limit_dropped_stays_dropped_when_the_other_lane_hands_in()
     assert out["usage"]["by_task"] == {"T002": {"output_tokens": 50}} and mw.ended(win, out)
     kept = cycle._ours_onto(base, ours, copy.deepcopy(base))["usage"]["windows"]
     assert kept == ours["usage"]["windows"]  # with no drop meanwhile the windows still take this attempt's tokens
+
+
+def test_the_public_job_log_never_holds_the_sessions_turns() -> None:
+    """D-7689: the repository is public, so the session's full output stays out of its logs."""
+    step = next(s for s in _backup_steps() if str(s.get("uses", "")).startswith("anthropics/claude-code-action@"))
+    assert step["with"]["show_full_output"] is False

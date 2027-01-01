@@ -1,32 +1,27 @@
-//! The owner's waiting-phones page (IC-95; BIZ-033, BIZ-038, SEC-038, SEC-009; T397, D-3081,
-//! D-3744).
+//! Where the owner of a business approves a phone a team member added.
 //!
-//! [`phone_approval_page`] renders `templates/phone_approval.html` (it extends
-//! `business_layout.html`, so it shows the business-only "Get help" link, BIZ-047): one entry per
-//! phone waiting for the owner's approval, naming the sign-in address of the member who set its
-//! number (read from the vault by the `server` composition and handed in; `None` shows one fixed
-//! line), the number's last 4 digits and the Arizona time it was set, never a countdown, with an
-//! Approve and a Don't approve form. Each form carries the CSRF token, the phone's line ID and the
-//! `number_set_at` shown, so an approval names the number the owner saw (D-3081); a member who
-//! changed the number since gets [`PhonesNote::NumberChanged`]. This module reads nothing from the
-//! database or the vault and shows no whole number. The routes are served by `server`'s
-//! `phone_approval` module behind `business_principal`.
+//! One entry per waiting phone: who set it, its last 4 digits and when, with Approve and Don't
+//! approve.
+//! Never break: the form carries the time the number was set, so an approval is for the number the
+//! owner saw; if it changed since, the page says so. No whole number is ever shown, and this file
+//! reads nothing from the database or the vault. `server`'s `phone_approval` serves it.
+//! Requirements: BIZ-033, BIZ-038, BIZ-047, SEC-009, SEC-038.
 
 use askama::Template;
-use askhava_businesses::api::WaitingPhone;
-use askhava_core::api::arizona_time;
 use jiff::Timestamp;
+use laftly_businesses::api::WaitingPhone;
+use laftly_core::api::arizona_time;
 use sqlx::types::Uuid;
 
 /// The owner's waiting-phones page (BIZ-033, BIZ-038).
 pub const PHONES_ROUTE: &str = "/b/phones";
-/// The Approve form's target; the line travels in the form body (D-3081).
+/// The Approve form's target; the line travels in the form body.
 pub const APPROVE_PHONE_ROUTE: &str = "/b/phones/approve";
-/// The Don't approve form's target; the line travels in the form body (D-3081).
+/// The Don't approve form's target; the line travels in the form body.
 pub const REJECT_PHONE_ROUTE: &str = "/b/phones/reject";
 
 /// One waiting phone as the page shows it: the phone and its member's sign-in address, `None`
-/// when the composition has no vault or the member is gone (D-3744, D-3889).
+/// when the composition has no vault or the member is gone.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShownPhone {
     /// The waiting phone (`businesses::api::waiting_phones`).
@@ -35,7 +30,7 @@ pub struct ShownPhone {
     pub set_by: Option<String>,
 }
 
-/// A line shown above the list after a press that changed nothing (BIZ-033, D-3081).
+/// A line shown above the list after a press that changed nothing (BIZ-033).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PhonesNote {
     /// Nothing to say.
@@ -83,7 +78,7 @@ fn entry(shown: &ShownPhone) -> Entry {
     }
 }
 
-/// BIZ-033, BIZ-038, SEC-009, D-3081: the page listing `phones`, each form carrying `csrf` and the
+/// BIZ-033, BIZ-038, SEC-009: the page listing `phones`, each form carrying `csrf` and the
 /// `number_set_at` shown, with `note` above the list.
 ///
 /// # Errors

@@ -12,36 +12,36 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_businesses::api::{
-    AccountStatus, PROBLEM_COUNTED_ACTION, counted_jobs, create as create_business, has_safety_word,
-};
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{Guarded, MIGRATOR};
-use askhava_jobs::api::rules::{CheckIn, Contact};
-use askhava_jobs::api::{
-    Answer, Inbound, JobStatus, PROBLEM_ALERT, answer_check_in, create, job_number, move_to,
-    record_job_facts,
-};
-use askhava_licensing::api::{ClassMap, Holder, Job as LicensedJob, LicenseKind};
-use askhava_ops::api::{Actor, EXPORT_PAGE_MAX, digest_alerts, export_audit};
-use askhava_payments::api::{EntryKind, LedgerEntry, NewEntry, ledger_append, no_fee_release};
-use askhava_picks::api::{PagePick, Settled, page_pick, settle};
-use askhava_portals::api::{
-    CookieJar, OwnerAuth, Realm, SecondFactor, bootstrap_owner, csrf_token, ensure_pre_session,
-    owner_sign_in, start_session,
-};
-use askhava_privacy::api::{CommonWords, Known, NameMemory, keep_problem_words, scrub};
-use askhava_quotes::api::{
-    CardBusiness, CardJob, Format, OfferTown, Price, Quote, QuoteForm, QuoteRules, parse_quote,
-    send_cards, submit_quote,
-};
-use askhava_server::{RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, HeaderValue, Request, header};
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::{
+    AccountStatus, PROBLEM_COUNTED_ACTION, counted_jobs, create as create_business, has_safety_word,
+};
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{Guarded, MIGRATOR};
+use laftly_jobs::api::rules::{CheckIn, Contact};
+use laftly_jobs::api::{
+    Answer, Inbound, JobStatus, PROBLEM_ALERT, answer_check_in, create, job_number, move_to,
+    record_job_facts,
+};
+use laftly_licensing::api::{ClassMap, Holder, Job as LicensedJob, LicenseKind};
+use laftly_ops::api::{Actor, EXPORT_PAGE_MAX, digest_alerts, export_audit};
+use laftly_payments::api::{EntryKind, LedgerEntry, NewEntry, ledger_append, no_fee_release};
+use laftly_picks::api::{PagePick, Settled, page_pick, settle, settled_pick};
+use laftly_portals::api::{
+    CookieJar, OwnerAuth, Realm, SecondFactor, bootstrap_owner, csrf_token, ensure_pre_session,
+    owner_sign_in, start_session,
+};
+use laftly_privacy::api::{CommonWords, Known, NameMemory, keep_problem_words, scrub};
+use laftly_quotes::api::{
+    CardBusiness, CardJob, Format, OfferTown, Price, Quote, QuoteForm, QuoteRules, parse_quote,
+    send_cards, submit_quote,
+};
+use laftly_server::{RouterParts, build_router};
 use secrecy::ExposeSecret;
 use sha1::Sha1;
 use sqlx::types::Uuid;
@@ -49,7 +49,7 @@ use sqlx::{PgConnection, PgPool};
 use totp_rs::Secret;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const TOKEN: &str = "fake-t712-bootstrap-token-0123456789";
 const PASSWORD: &str = "fake t712 owner pass phrase";
 const LIST: &str = "/owner/problem-reports";
@@ -79,16 +79,18 @@ async fn world(pool: &PgPool) -> World {
     let mut db = pool.acquire().await.expect("db");
     load_embedded(&mut db).await.expect("catalog");
     let now = Timestamp::now();
-    let enrolment = bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, now).await;
+    let enrolment = bootstrap_owner(&mut db, (Some(TOKEN), &vault()), PASSWORD, now).await;
     let base32 = enrolment.expect("bootstrap").totp_secret;
     let secret = Secret::try_from_base32(base32.expose_secret()).expect("base32");
     let code = totp_code(secret.as_bytes(), now);
-    let auth = OwnerAuth::new(HOST, "https://askhava.test").expect("party");
+    let auth = OwnerAuth::new(HOST, "https://laftly.test")
+        .expect("party")
+        .with_vault(Some(std::sync::Arc::new(vault())));
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     let jar = owner_sign_in(&mut db, CookieJar::new(), factor, &auth, now).await;
     let events = Events::default();
     let guard = tracing::subscriber::set_default(events.clone());
-    let parts = RouterParts::from((None, None, None, None));
+    let parts = RouterParts::from((None, None, None, None)).with_vault(Some(vault()));
     World {
         app: build_router(pool.clone(), Router::new(), parts),
         pool: pool.clone(),
@@ -427,7 +429,10 @@ async fn td_biz_59_the_owner_counts_a_report_once(pool: PgPool) {
     assert_eq!((done.status, done.location.as_str()), (303, LIST));
     assert_eq!(recorded(&w).await, 1, "one complaint");
     let mut db = pool.acquire().await.expect("db");
-    assert_eq!(counted_jobs(&mut db, &[job]).await.expect("read"), [job]);
+    let picked = settled_pick(&mut db, job, Timestamp::now()).await;
+    let firm = picked.expect("read").expect("picked").business;
+    let counted = counted_jobs(&mut db, &[job]).await;
+    assert_eq!(counted.expect("read"), [(job, firm)]);
     let list = get(&w, LIST, &w.jar).await;
     assert_eq!(list.text.matches("Counted as a complaint").count(), 1);
     assert_eq!(
@@ -507,4 +512,15 @@ async fn td_biz_59_other_doors_and_forged_presses_record_nothing(pool: PgPool) {
         "each forged press is logged"
     );
     assert_eq!(recorded(&w).await, 0, "nothing recorded");
+}
+
+/// Fake vault keys; they seal the owner's authenticator secret (L-0393).
+fn vault() -> laftly_privacy::api::Vault {
+    use base64::Engine as _;
+    let key = |b: u8| {
+        let text = base64::engine::general_purpose::STANDARD.encode([b; 32]);
+        secrecy::SecretString::from(format!("1:{text}"))
+    };
+    let url = secrecy::SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    laftly_privacy::api::Vault::new(&key(0x39), &key(0x93), &url).expect("vault")
 }

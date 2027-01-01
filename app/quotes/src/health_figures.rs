@@ -1,16 +1,12 @@
-//! The quotes figures of the owner health page (OPS-008, OPS-009; T475, D-3753, D-3844, D-3877).
+//! Counts the month's job cards and those that got no quote, for the owner's health page.
 //!
-//! [`card_figures`] counts, in one query, the job cards sent in a window `[from, to)` (the page
-//! passes this Arizona month) and the cards that ended without a quote: the card's own 24-hour
-//! window ([`QUOTE_WINDOW`]) over by `to` with no unwithdrawn quote of its business on the job (a
-//! withdrawn quote counts as none, D-3155; BIZ-044, D-331), and that share in thousandths, `None`
-//! for a window with no card. [`spot_check_cards`] draws up to `n` distinct random cards of the
-//! window for OPS-009's monthly spot-check, with only the owner card view's fields: card ID, job
-//! ID, trade (the sent card's `quotes.shown_card.category`) and send time. Counts and IDs only,
-//! never a business's or homeowner's name, contact or words (PRIV-005).
+//! [`spot_check_cards`] draws a few random cards for the owner's monthly check of card quality. IDs
+//! and counts only, never a name or a word of the job.
+//! Requirements: BIZ-044, OPS-008, OPS-009, PRIV-005.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -22,13 +18,13 @@ use crate::models::QuotesError;
 pub struct CardFigures {
     /// Job cards sent in the window.
     pub cards: i64,
-    /// Of those, the cards whose window ended with no unwithdrawn quote (D-3155).
+    /// Of those, the cards whose window ended with no unwithdrawn quote.
     pub ended_without_quote: i64,
     /// `ended_without_quote` per thousand cards, rounded down; `None` with no card.
     pub without_quote_per_mille: Option<i64>,
 }
 
-/// One card of the OPS-009 spot-check, as the owner's card view shows it (D-3877).
+/// One card of the OPS-009 spot-check, as the owner's card view shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SpotCard {
     /// The job card's ID.
@@ -41,7 +37,7 @@ pub struct SpotCard {
     pub sent_at: Timestamp,
 }
 
-/// OPS-008, BIZ-044, D-3155: the [`CardFigures`] of `[from, to)`.
+/// OPS-008, BIZ-044: the [`CardFigures`] of `[from, to)`.
 ///
 /// # Errors
 ///
@@ -67,7 +63,7 @@ pub async fn card_figures(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     Ok(CardFigures {
         cards: r.cards,
         ended_without_quote: r.ended,
@@ -75,7 +71,7 @@ pub async fn card_figures(
     })
 }
 
-/// OPS-009, D-3844, D-3877: up to `n` distinct job cards sent in `[from, to)`, drawn at random,
+/// OPS-009: up to `n` distinct job cards sent in `[from, to)`, drawn at random,
 /// each with only the owner card view's fields; fewer when fewer exist.
 ///
 /// # Errors
@@ -100,7 +96,7 @@ pub async fn spot_check_cards(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| SpotCard {

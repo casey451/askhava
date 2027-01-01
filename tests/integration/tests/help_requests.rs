@@ -4,31 +4,31 @@
 
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
-use askhava_core::api::{Claimed, Environment, ManualClock, brand};
-use askhava_intake::api::rules::Settings as IntakeSettings;
-use askhava_intake::api::{
-    CHARGE_QUESTION, business_help, help_answered, help_follow_up, note_help, receive_help_email,
-    run_help_request_opened,
-};
-use askhava_messaging::api::{
-    DailyLimit, HELP_NOTICE_KIND, HELP_PAGE_PATH, HelpNotice, HelpSender, MailboxKind,
-    run_help_notice, sender_add,
-};
-use askhava_ops::api::{
-    HelpOpened, add_owner_reply, help_request, open_help_requests, set_help_closed,
-};
-use askhava_portals::api::{ChargeAsked, HELP_REQUEST_KIND, ask_about_charge};
-use askhava_privacy::api::{
-    CommonWords, EmailContext, InboundWords, Known, NameMemory, ScrubbedText, SignedDelivery,
-    Vault, cut_problem_words, read_inbound_email, scrub,
-};
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
+use laftly_core::api::{Claimed, Environment, ManualClock, brand};
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_intake::api::{
+    CHARGE_QUESTION, business_help, help_answered, help_follow_up, note_help, receive_help_email,
+    run_help_request_opened,
+};
+use laftly_messaging::api::{
+    DailyLimit, HELP_NOTICE_KIND, HELP_PAGE_PATH, HelpNotice, HelpSender, MailboxKind, help_lines,
+    run_help_notice, sender_add,
+};
+use laftly_ops::api::{
+    HelpOpened, add_owner_reply, help_request, open_help_requests, set_help_closed,
+};
+use laftly_portals::api::{ChargeAsked, HELP_REQUEST_KIND, ask_about_charge};
+use laftly_privacy::api::{
+    CommonWords, EmailContext, InboundWords, Known, NameMemory, ScrubbedText, SignedDelivery,
+    Vault, cut_problem_words, read_inbound_email, scrub,
+};
 use secrecy::SecretString;
 use serde_json::Value;
 use sha1::Sha1;
@@ -156,7 +156,7 @@ fn td_ops_20_leak_scan_ignores_only_the_link() {
 /// TD-OPS-11, TD-OPS-20: a business's "why was I charged?" at 02:10 is one email to the alert
 /// address at once, with the subject, a reply-by time, one owner link and no phone, email, street
 /// or personal name; nothing is texted.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_11_td_ops_20_one_scrubbed_email_at_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (business, inbox) = (Uuid::from_u128(0xb1), Uuid::from_u128(0x1b1));
@@ -189,7 +189,7 @@ async fn td_ops_11_td_ops_20_one_scrubbed_email_at_once(pool: PgPool) {
 }
 
 /// TD-OPS-11: 02:50 joins the 02:10 request with no new email; 03:11 is a new one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_11_joins_within_the_hour_and_opens_after(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let business = Uuid::from_u128(0xb2);
@@ -206,7 +206,7 @@ async fn td_ops_11_joins_within_the_hour_and_opens_after(pool: PgPool) {
 }
 
 /// TD-OPS-11: the 11th notification of a day waits for the 9:00 push.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_11_the_eleventh_of_a_day_waits_for_the_push(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let mut last = None;
@@ -240,7 +240,7 @@ async fn td_ops_11_the_eleventh_of_a_day_waits_for_the_push(pool: PgPool) {
 
 /// TD-OPS-22: open requests list with their due dates for the digest; a request still open at
 /// its due time is in the push; the owner's reply, close and reopen keep references only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_22_open_requests_with_due_dates(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let at = az(10, 0);
@@ -329,7 +329,7 @@ async fn seed_job(db: &mut PgConnection, contact: Uuid, job: Uuid) {
 
 /// TD-OPS-11, CON-034: HELP only records its time; her follow-up opens the request with her
 /// job's number, status, trade and town and the message scrubbed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_11_a_homeowner_follow_up_after_help(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (contact, job) = (Uuid::from_u128(0xc1), Uuid::from_u128(0xd1));
@@ -367,11 +367,91 @@ async fn td_ops_11_a_homeowner_follow_up_after_help(pool: PgPool) {
     assert_eq!(notice.status.as_deref(), Some("quotes_ready"));
     assert_eq!(notice.trade.as_deref(), Some("plumbing"));
     assert_eq!(notice.town.as_deref(), Some("lake_havasu_city"));
+    assert!(
+        help_lines(&notice)
+            .1
+            .iter()
+            .any(|line| line == "Quotes: none yet")
+    );
     assert!(notice.message.contains("leaking") && !notice.message.contains("555"));
 }
 
+async fn quote_notice(db: &mut PgConnection, contact: Uuid) -> String {
+    help_follow_up(
+        db,
+        (Uuid::from_u128(0xe1), contact),
+        &words("the sink is still leaking"),
+        az(2, 10),
+    )
+    .await
+    .expect("help");
+    let payload = notices(db).await.pop().expect("notice");
+    assert!(!payload.to_string().contains("Fake Plumber"));
+    let notice: HelpNotice = serde_json::from_value(payload).expect("notice");
+    help_lines(&notice)
+        .1
+        .into_iter()
+        .find(|line| line.starts_with("Quotes:"))
+        .expect("quotes")
+}
+
+/// OPS-036, PRIV-030: keep the first available number and amounts without business text.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn help_quotes_skip_closed_rows_and_omit_names(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let (contact, job) = (Uuid::from_u128(0xc1), Uuid::from_u128(0xd1));
+    seed_job(&mut db, contact, job).await;
+    sqlx::query(
+        "INSERT INTO quotes.quote (job_id, business_id, format, amount_cents, confirm_on_site, \
+         notes, original, ai_read, confirmed, received_at, withdrawn_at, unavailable_at) VALUES \
+         ($1, gen_random_uuid(), 'firm', 10000, false, '', '', false, true, now(), now(), NULL), \
+         ($1, gen_random_uuid(), 'firm', 12000, false, '', '', false, true, now(), NULL, now())",
+    )
+    .bind(job)
+    .execute(&mut *db)
+    .await
+    .expect("closed quotes");
+    assert_eq!(
+        laftly_quotes::api::help_quote_summary(&mut db, job)
+            .await
+            .expect("history"),
+        "none available"
+    );
+    sqlx::query(
+        "INSERT INTO quotes.quote (job_id, business_id, format, tier_names, tier_cents, \
+         confirm_on_site, notes, original, ai_read, confirmed, received_at) VALUES \
+         ($1, gen_random_uuid(), 'tiers', ARRAY['Fake Plumber', 'Fake Plus'], ARRAY[12500, 15000]::bigint[], \
+          false, 'Fake Plumber', 'Fake Plumber', false, true, now())",
+    ).bind(job).execute(&mut *db).await.expect("available quote");
+    assert_eq!(
+        quote_notice(&mut db, contact).await,
+        "Quotes: 3. $125; $150."
+    );
+}
+
+/// OPS-036: even a SQL error in the optional read must leave the HELP transaction usable.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn help_survives_quote_read_failure(pool: PgPool) {
+    let mut tx = pool.begin().await.expect("inbound");
+    let (contact, job) = (Uuid::from_u128(0xc1), Uuid::from_u128(0xd1));
+    seed_job(&mut tx, contact, job).await;
+    let mut gate = pool.begin().await.expect("gate");
+    sqlx::query("LOCK TABLE quotes.quote IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *gate)
+        .await
+        .expect("hold quote reads");
+    sqlx::query("SET LOCAL lock_timeout = '100ms'")
+        .execute(&mut *tx)
+        .await
+        .expect("timeout");
+    let line = quote_notice(&mut tx, contact).await;
+    tx.commit().await.expect("commit help");
+    gate.rollback().await.expect("release");
+    assert_eq!(line, "Quotes: details unavailable");
+}
+
 /// TD-OPS-11: "Ask about a charge" from an action page opens one help request with one notice.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_11_ask_about_a_charge_opens_one_request(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let job = Uuid::from_u128(0xd2);
@@ -436,7 +516,7 @@ async fn td_ops_11_ask_about_a_charge_opens_one_request(pool: PgPool) {
 }
 
 /// OPS-036: the daily limit counts by Arizona day: ten at 23:5x leave 00:01 notified.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_11_the_limit_resets_at_arizona_midnight(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let mut last = None;
@@ -459,7 +539,7 @@ async fn td_ops_11_the_limit_resets_at_arizona_midnight(pool: PgPool) {
 
 /// OPS-036, D-4278: a second message while the first request's transaction is open waits for
 /// it, then joins it: two at once never open two requests for one asker.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_11_two_at_once_open_one_request(pool: PgPool) {
     let business = Uuid::from_u128(0xb5);
     let mut first = pool.begin().await.expect("tx");
@@ -487,11 +567,11 @@ async fn td_ops_11_two_at_once_open_one_request(pool: PgPool) {
     assert_eq!(joined, HelpOpened::Joined(request));
 }
 
-fn signed_email(text: &str, dmarc: &str) -> askhava_privacy::api::InboundEmail {
+fn signed_email(text: &str, dmarc: &str) -> laftly_privacy::api::InboundEmail {
     let key = b"fake-resend-signing-key";
     let secret = SecretString::from(format!("whsec_{}", STANDARD.encode(key)));
     let vkey = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid:5432/askhava");
+    let url = SecretString::from("postgres://laftly_app@db.invalid:5432/laftly");
     let vault = Vault::new(&vkey(0x31), &vkey(0x41), &url).expect("vault");
     let body = serde_json::to_vec(&serde_json::json!({"type": "email.received", "data": {
         "from": "fake.sender@example.com", "text": text,
@@ -532,7 +612,7 @@ fn signed_email(text: &str, dmarc: &str) -> askhava_privacy::api::InboundEmail {
 
 /// TD-PRIV-11: a signed help email's sentinel body is kept only in `privacy.message_body`
 /// (never in an `ops` row) and is gone at day 31; a DMARC failure opens nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_11_a_help_email_body_stays_in_privacy(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let at = Timestamp::now();
@@ -566,7 +646,7 @@ const TOKEN: &str = "fake_twilio_auth_token";
 
 fn hooks(pool: &PgPool) -> Arc<Webhooks> {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Arc::new(Webhooks {
         pool: pool.clone(),
         clock: Arc::new(ManualClock::new(az(2, 0))),
@@ -623,7 +703,7 @@ async fn text(h: &Arc<Webhooks>, n: u32, from: &str, said: &str) -> StatusCode {
 
 /// CON-034, OPS-036 through the route: HELP records its time and notifies nobody, and her
 /// follow-up's notification names the HELP reply as the last text sent to her.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_11_route_help_records_its_time(pool: PgPool) {
     let h = hooks(&pool);
     assert_eq!(text(&h, 1, "+19285550161", "HELP").await, StatusCode::OK);
@@ -650,7 +730,7 @@ async fn td_ops_11_route_help_records_its_time(pool: PgPool) {
 
 /// TD-OPS-11 through the route: a linked business's "cargo incorrecto" opens one request with
 /// one notification.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_11_route_business_text_opens_one_request(pool: PgPool) {
     let h = hooks(&pool);
     let (business, phone) = (Uuid::from_u128(0xb8), "+19285550162");
@@ -666,4 +746,348 @@ async fn td_ops_11_route_business_text_opens_one_request(pool: PgPool) {
             .expect("requests");
     assert_eq!(asked, vec![("business".to_owned(), Some(business))]);
     assert_eq!(notices(&mut db).await.len(), 1);
+}
+
+/// L-0505, OPS-032, OPS-036: hold only the reminder write. The owner can
+/// retry a failed close or reopen and get exactly one transition.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_ops_22_request_and_reminder_roll_back_together(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let at = az(10, 0);
+    let ids = (Uuid::from_u128(7), Uuid::from_u128(0xb7));
+    let request = business_help(&mut db, ids, &words("why was I charged?"), at)
+        .await
+        .expect("help")
+        .request();
+    sqlx::query("SET lock_timeout = '100ms'")
+        .execute(&mut *db)
+        .await
+        .expect("timeout");
+    for (close, before, after) in [(true, (1, 1), (1, 0)), (false, (1, 0), (2, 1))] {
+        let mut lock = pool.begin().await.expect("lock connection");
+        sqlx::query("LOCK TABLE ops.push_item IN SHARE MODE")
+            .execute(&mut *lock)
+            .await
+            .expect("block push writes");
+        assert!(matches!(
+            set_help_closed(&mut db, request, (close, at)).await,
+            Err(laftly_ops::api::OpsError::Database)
+        ));
+        lock.rollback().await.expect("unlock");
+        assert_help_state(&mut db, request, !close, before).await;
+        assert!(
+            set_help_closed(&mut db, request, (close, at))
+                .await
+                .expect("retry")
+        );
+        assert!(
+            !set_help_closed(&mut db, request, (close, at))
+                .await
+                .expect("repeat")
+        );
+        assert_help_state(&mut db, request, close, after).await;
+    }
+    // A caller's surrounding transaction still controls both changes.
+    let mut outer = pool.begin().await.expect("outer");
+    assert!(
+        set_help_closed(&mut outer, request, (true, at))
+            .await
+            .expect("nested")
+    );
+    assert_help_state(&mut outer, request, true, (2, 0)).await;
+    outer.rollback().await.expect("abort");
+    assert_help_state(&mut db, request, false, (2, 1)).await;
+}
+
+async fn assert_help_state(db: &mut PgConnection, request: Uuid, closed: bool, counts: (i64, i64)) {
+    let row = help_request(db, request)
+        .await
+        .expect("read")
+        .expect("request");
+    assert_eq!(row.closed_at.is_some(), closed);
+    let items: (i64, i64) = sqlx::query_as(
+        "SELECT count(*), count(*) FILTER (WHERE done_at IS NULL) FROM ops.push_item \
+         WHERE kind = 'ops.help_request' AND subject_kind = kind AND subject_id = $1",
+    )
+    .bind(request)
+    .fetch_one(db)
+    .await
+    .expect("reminders");
+    assert_eq!(items, counts, "total and open reminders");
+}
+
+/// The provider waits for independent work on the worker's only slot before replying.
+struct HelpProbe {
+    first_status: u16,
+    pool: PgPool,
+    keys: Arc<Mutex<Vec<String>>>,
+    accepted: FakeMail,
+}
+
+impl EmailAdapter for HelpProbe {
+    async fn send_email(
+        &self,
+        key: &IdempotencyKey,
+        email: &Email<'_>,
+    ) -> Result<String, AdapterError> {
+        let claims: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM messaging.email_outbox WHERE status = 'sending'",
+        )
+        .fetch_one(&self.pool)
+        .await
+        .expect("worker slot free during HELP delivery");
+        assert_eq!(claims, 1);
+        {
+            let mut keys = self.keys.lock().expect("keys");
+            keys.push(key.as_str().to_owned());
+            if keys.len() == 1 {
+                return Err(AdapterError::Vendor {
+                    status: self.first_status,
+                    code: None,
+                });
+            }
+        }
+        self.accepted.send_email(key, email).await
+    }
+
+    async fn remove_suppression(&self, _: &IdempotencyKey, _: &str) -> Result<(), AdapterError> {
+        Ok(())
+    }
+}
+
+/// OPS-036, PRIV-030, D-7418, L-2158: hold the scrubbed request and retry with the same key.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn help_releases_the_only_connection_during_delivery(pool: PgPool) {
+    use laftly_core::api::Ran;
+
+    let one = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(2))
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("single slot");
+    let mut db = one.acquire().await.expect("seed");
+    let who = (Uuid::from_u128(0x1b1), Uuid::from_u128(0xb1));
+    let request = business_help(&mut db, who, &words(SENTINEL), az(2, 10))
+        .await
+        .expect("help")
+        .request();
+    let task = Claimed {
+        id: 1,
+        kind: HELP_NOTICE_KIND.to_owned(),
+        payload: notices(&mut db).await.pop().expect("notification"),
+        attempts: 1,
+    };
+    drop(db);
+    let keys = Arc::new(Mutex::new(Vec::new()));
+    let sent = Sent::default();
+    let probe = HelpProbe {
+        first_status: 429,
+        pool: one.clone(),
+        keys: Arc::clone(&keys),
+        accepted: FakeMail {
+            sent: Arc::clone(&sent),
+        },
+    };
+    let mail = HelpSender::new(
+        (
+            SecretString::from("fake-id-secret-for-tests-only-0123456789"),
+            probe,
+        ),
+        ("PO Box 100, Faketown, AZ 00000", MailboxKind::PoBox),
+        DailyLimit::new(1000, 80).expect("limit"),
+        SecretString::from("alerts@example.test"),
+    )
+    .expect("sender");
+    let run = |now| run_help_notice(&one, Some(&mail), &task, now);
+    let until = az(2, 11);
+    assert_eq!(run(az(2, 10)).await, Ok(Ran::WaitUntil(until)));
+    assert_eq!(run(az(2, 10)).await, Ok(Ran::WaitUntil(until)));
+    assert_eq!(keys.lock().expect("keys").len(), 1);
+    assert_eq!(run(until).await, Ok(Ran::Done));
+    assert_eq!(run(until).await, Ok(Ran::Done));
+    let keys = keys.lock().expect("keys");
+    assert_eq!(keys.len(), 2);
+    assert_eq!(keys[0], keys[1]);
+    let sent = sent.lock().expect("sent");
+    assert_eq!(sent.len(), 1);
+    let (_, subject, text) = &sent[0];
+    assert_eq!(first_leak(&cut_owner_link(text, request), subject), None);
+}
+
+/// Queue newer, unrelated messages too, including a business recipient with the same UUID.
+async fn queue_help_history_emails(db: &mut PgConnection, contact: Uuid) {
+    sqlx::query(
+        "INSERT INTO messaging.email_outbox
+         (idempotency_key, template_id, recipient_id, recipient_kind, subject_ids,
+          class, subject, html, plain, not_before, queued_at)
+         SELECT repeat(k, 64), template, recipient, kind, '{}', 'notice',
+                'private', 'private', 'private', now(), timestamptz '2026-11-10 07:00Z' +
+                CASE WHEN k = 'a' THEN interval '0' ELSE interval '3 hours' END FROM (VALUES
+            ('a', 'first_email', $1::uuid, 'homeowner'),
+            ('b', 'other_person', $2::uuid, 'homeowner'),
+            ('c', 'staff', $1, 'business')) AS e(k, template, recipient, kind)",
+    )
+    .bind(contact)
+    .bind(Uuid::from_u128(0xf102))
+    .execute(db)
+    .await
+    .expect("emails");
+}
+
+async fn queue_help_history_texts(db: &mut PgConnection, contact: Uuid) {
+    sqlx::query(
+        "INSERT INTO messaging.outbox
+         (idempotency_key, template_id, recipient_id, recipient_kind, subject_ids, body, created_at)
+         VALUES (repeat('d', 64), 'later_text', $1, 'homeowner', '{}', 'private', '2026-11-10 07:00Z'),
+                (repeat('e', 64), 'staff_text', $1, 'business', '{}', 'private', '2026-11-10 08:30Z')",
+    )
+    .bind(contact)
+    .execute(db)
+    .await
+    .expect("text");
+}
+
+/// OPS-036, D-4276, L-2153: only template metadata for this contact reaches HELP.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn last_queued_template_across_text_and_email(pool: PgPool) {
+    use laftly_messaging::api::last_text;
+    use laftly_ops::api::Asker;
+
+    let mut db = pool.acquire().await.expect("conn");
+    let contact = Uuid::from_u128(0xf101);
+    let who = Asker::Homeowner(contact);
+    assert_eq!(last_text(&mut db, who).await.expect("empty"), None);
+    queue_help_history_emails(&mut db, contact).await;
+    assert_eq!(
+        last_text(&mut db, who).await.expect("email").as_deref(),
+        Some("first_email")
+    );
+    assert_eq!(
+        last_text(&mut db, Asker::Business(contact))
+            .await
+            .expect("business"),
+        None
+    );
+    queue_help_history_texts(&mut db, contact).await;
+    assert_eq!(
+        last_text(&mut db, who).await.expect("tie").as_deref(),
+        Some("later_text")
+    );
+    sqlx::query("UPDATE messaging.outbox SET created_at = created_at + interval '5 minutes'")
+        .execute(&mut *db)
+        .await
+        .expect("later text");
+    assert_eq!(
+        last_text(&mut db, who)
+            .await
+            .expect("newer text")
+            .as_deref(),
+        Some("later_text")
+    );
+    sqlx::query("UPDATE messaging.email_outbox SET queued_at = queued_at + interval '1 hour'")
+        .execute(&mut *db)
+        .await
+        .expect("newer emails");
+    assert_help_history(&mut db, contact).await;
+}
+
+async fn assert_help_history(db: &mut PgConnection, contact: Uuid) {
+    help_follow_up(
+        db,
+        (Uuid::from_u128(0xf103), contact),
+        &words("still stuck"),
+        az(2, 5),
+    )
+    .await
+    .expect("help");
+    let payload = notices(db).await.pop().expect("notification");
+    assert!(!payload.to_string().contains("private"));
+    let notice: HelpNotice = serde_json::from_value(payload).expect("notice");
+    assert_eq!(notice.last_text.as_deref(), Some("first_email"));
+    assert!(
+        help_lines(&notice)
+            .1
+            .iter()
+            .any(|line| line == "Last text or email queued (template): first email")
+    );
+}
+
+/// L-2156: one real HELP task and a local provider that refuses the first attempt.
+async fn help_provider_result(pool: &PgPool, first_status: u16) {
+    use laftly_core::api::Ran;
+
+    let mut db = pool.acquire().await.expect("seed");
+    let who = (Uuid::from_u128(0x1b1), Uuid::from_u128(0xb1));
+    business_help(&mut db, who, &words(SENTINEL), az(2, 10))
+        .await
+        .expect("help");
+    let task = Claimed {
+        id: 1,
+        kind: HELP_NOTICE_KIND.to_owned(),
+        payload: notices(&mut db).await.pop().expect("notification"),
+        attempts: 1,
+    };
+    drop(db);
+    let keys = Arc::new(Mutex::new(Vec::new()));
+    let probe = HelpProbe {
+        first_status,
+        pool: pool.clone(),
+        keys: Arc::clone(&keys),
+        accepted: FakeMail {
+            sent: Sent::default(),
+        },
+    };
+    let mail = HelpSender::new(
+        (
+            SecretString::from("fake-id-secret-for-tests-only-0123456789"),
+            probe,
+        ),
+        ("PO Box 100, Faketown, AZ 00000", MailboxKind::PoBox),
+        DailyLimit::new(1000, 80).expect("limit"),
+        SecretString::from("alerts@example.test"),
+    )
+    .expect("sender");
+    let run = |now| run_help_notice(pool, Some(&mail), &task, now);
+    let first = run(az(2, 10)).await;
+    let replay = run(az(2, 15)).await;
+    assert_eq!(replay, Ok(Ran::Done));
+    if first_status == 500 {
+        assert!(first.is_err());
+        assert_eq!(keys.lock().expect("calls").len(), 2);
+        assert_help_delivery(pool, "sent", 0).await;
+    } else {
+        assert_eq!(first, Ok(Ran::Done));
+        assert_eq!(keys.lock().expect("calls").len(), 1);
+        assert_help_delivery(pool, "dropped", 1).await;
+    }
+}
+
+async fn assert_help_delivery(pool: &PgPool, status: &str, alerts: i64) {
+    use laftly_messaging::api::{HELP_EMAIL_TEMPLATE, REFUSED_ALERT};
+    let rows: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT e.status, (SELECT count(*) FROM ops.alert a WHERE a.kind = $1 AND a.subject_id = e.id)
+         FROM messaging.email_outbox e WHERE e.template_id = $2",
+    )
+    .bind(REFUSED_ALERT)
+    .bind(HELP_EMAIL_TEMPLATE)
+    .fetch_all(pool)
+    .await
+    .expect("HELP delivery and refusal alerts");
+    assert_eq!(rows, [(status.to_owned(), alerts)]);
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn help_provider_400_ends_the_task_even_on_replay(pool: PgPool) {
+    help_provider_result(&pool, 400).await;
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn help_provider_422_ends_the_task_even_on_replay(pool: PgPool) {
+    help_provider_result(&pool, 422).await;
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn help_provider_500_still_retries(pool: PgPool) {
+    help_provider_result(&pool, 500).await;
 }

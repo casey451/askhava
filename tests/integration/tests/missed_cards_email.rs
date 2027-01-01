@@ -4,21 +4,21 @@
 
 use std::sync::Arc;
 
-use askhava_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
-use askhava_businesses::api::{
+use jiff::Timestamp;
+use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
+use laftly_businesses::api::{
     Acting, BusinessesError, Roles, add_member, add_owner, create, leave, missed_cards_email_on,
     set_missed_cards_email,
 };
-use askhava_core::api::{Claimed, brand};
-use askhava_messaging::api::{
+use laftly_core::api::{Claimed, brand};
+use laftly_messaging::api::{
     Audience, DailyLimit, EmailSent, EmailTo, Language, MailboxKind, MissedSettings, MonthCards,
     Notice, PostalAddress, Recipient, next_reset, render_email, send_email,
 };
-use askhava_picks::api::{
+use laftly_picks::api::{
     MISSED_CARDS_EMAIL_KIND, MISSED_CARDS_TEMPLATE, MissedCardsParts, missed_cards_line,
     run_missed_cards_email,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -139,7 +139,7 @@ fn filled(text: &str) -> String {
     brand().fill(text, false).expect("the brand fills")
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_57_six_and_three_gets_one_email_six_and_two_or_two_cards_none(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (_, _, due) = business(&mut db, 6, 3).await;
@@ -169,7 +169,7 @@ async fn td_biz_57_six_and_three_gets_one_email_six_and_two_or_two_cards_none(po
     assert!(plain.contains(&line), "the spec's sentence word for word");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_57_the_owners_switch_off_sends_none_and_only_the_owner_can_switch(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (id, [owner, member], _) = business(&mut db, 6, 3).await;
@@ -199,7 +199,7 @@ async fn td_biz_57_the_owners_switch_off_sends_none_and_only_the_owner_can_switc
     assert_eq!(emails(&mut db).await.len(), 1, "switched back on: it goes");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_57_a_business_that_left_last_month_gets_none(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (gone, [owner, _], _) = business(&mut db, 6, 3).await;
@@ -221,7 +221,7 @@ async fn td_biz_57_a_business_that_left_last_month_gets_none(pool: PgPool) {
     assert_eq!(sent[0].1, stays, "only the business that stayed");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_57_on_any_other_day_nothing_runs(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     business(&mut db, 6, 3).await;
@@ -244,7 +244,7 @@ async fn td_biz_57_on_any_other_day_nothing_runs(pool: PgPool) {
     assert_eq!(queued, expected, "each run queues the next Arizona day's");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_57_above_90_percent_of_the_limit_it_waits_for_the_reset(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     business(&mut db, 6, 3).await;
@@ -287,7 +287,7 @@ async fn two_missed_and(db: &mut PgConnection, more: &[(&str, bool)]) -> Uuid {
 /// November 1 in Arizona): EVE (October 31, 11:30 p.m. Arizona) counts in October; 11:30 p.m.
 /// on September 30 Arizona (October 1 in UTC) and September 30 midday do not; an October 31
 /// card still inside its 24 hours at the run counts as got but not as ended without a quote.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_57_last_month_is_the_arizona_month_and_a_card_ends_after_24_hours(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     // 2 of 3 ended: due only if EVE counts in October (a UTC month drops it to 2 cards).

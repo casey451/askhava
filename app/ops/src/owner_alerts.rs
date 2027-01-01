@@ -1,27 +1,23 @@
-//! The owner portal's pushed-alert list and Casey's acknowledgement (OPS-001, OPS-035; D-3882,
-//! D-3890, T108). [`pushed_alerts`] reads T105's push facts (`ops.alert_push`, `ops.alert_ack`,
-//! migration 0192): every alert that pushed to Casey's phone, newest push first; [`alert_subject`]
-//! gives one alert's kind, severity and subject (T484's call handlers read it) and
-//! [`alert_raised_at`] its raise time (the complaint count's binding, D-7421). None returns a
-//! contact detail: IDs, code names and times only (PRIV-006). [`acknowledge_pushed_alert`] is the
-//! safe-mode acknowledgement T310 serves: an open pushed alert, other than a text-delivery alert
-//! (only the delivery path acknowledges those, OPS-025), is resolved with its `casey` ack row and
-//! an [`OWNER_ACK_ACTION`] audit row in one transaction, which ends safe mode's clock for it.
-//! [`waiting_alerts`] (T779, D-5081, OPS-029, OPS-052) reads the open alerts with no push row,
-//! which wait in the portal and the digest; the portal lists them with no acknowledgement.
+//! Lists the alerts that went to the owner's phone, and records "I've seen it".
+//!
+//! [`acknowledge_pushed_alert`] closes an alert and stops its clock toward safe mode. It refuses
+//! the text-delivery alert, which only better delivery closes. [`waiting_alerts`] lists the open
+//! ones that were never pushed. IDs, code names and times only, never a contact detail.
+//! Requirements: INT-023, OPS-032, OPS-001, OPS-025, OPS-029, OPS-035, OPS-052, PRIV-006.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
 use crate::alerts::DELIVERY_ALERT;
 use crate::models::{Actor, AuditEntry, Change, OpsError};
 
-/// The audit action of an alert Casey acknowledged in the owner portal (OPS-001).
+/// The audit action of an alert the owner acknowledged in the owner portal (OPS-001).
 pub const OWNER_ACK_ACTION: &str = "ops.alert_owner_acknowledged";
 
-/// One alert as Casey sees it: kind, severity and subject by code name and ID (PRIV-006).
+/// One alert as the owner sees it: kind, severity and subject by code name and ID (PRIV-006).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AlertSubject {
     /// The alert kind, a code name.
@@ -43,14 +39,14 @@ pub struct PushedAlert {
     pub subject: AlertSubject,
     /// When it was raised.
     pub raised_at: Timestamp,
-    /// When it was pushed to Casey's phone.
+    /// When it was pushed to the owner's phone.
     pub pushed_at: Timestamp,
     /// When it was acknowledged or resolved, if it was: its `ops.alert_ack` time, else its
     /// `resolved_at` (a safety call answered through `acknowledge_alert` writes no ack row).
     pub acknowledged_at: Option<Timestamp>,
 }
 
-/// OPS-035, D-3882, D-3890, D-4283: every alert with an `ops.alert_push` row, newest push first;
+/// OPS-035: every alert with an `ops.alert_push` row, newest push first;
 /// one resolved without an ack row counts as acknowledged at its `resolved_at`.
 ///
 /// # Errors
@@ -66,7 +62,7 @@ pub async fn pushed_alerts(db: &mut PgConnection) -> Result<Vec<PushedAlert>, Op
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| PushedAlert {
@@ -84,10 +80,10 @@ pub async fn pushed_alerts(db: &mut PgConnection) -> Result<Vec<PushedAlert>, Op
         .collect())
 }
 
-/// The most open unpushed alerts [`waiting_alerts`] returns (T779, D-5081).
+/// The most open unpushed alerts [`waiting_alerts`] returns.
 pub const WAITING_ALERTS_MAX: i64 = 50;
 
-/// One open alert that never pushed to Casey's phone (OPS-029): it waits in the owner portal.
+/// One open alert that never pushed to the owner's phone (OPS-029): it waits in the owner portal.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WaitingAlert {
     /// The alert's ID.
@@ -98,7 +94,7 @@ pub struct WaitingAlert {
     pub raised_at: Timestamp,
 }
 
-/// OPS-029, OPS-052, D-5081: the open alerts with no `ops.alert_push` row, newest first, at most
+/// OPS-029, OPS-052: the open alerts with no `ops.alert_push` row, newest first, at most
 /// [`WAITING_ALERTS_MAX`]; IDs, code names and times only (PRIV-006).
 ///
 /// # Errors
@@ -114,7 +110,7 @@ pub async fn waiting_alerts(db: &mut PgConnection) -> Result<Vec<WaitingAlert>, 
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| WaitingAlert {
@@ -130,7 +126,7 @@ pub async fn waiting_alerts(db: &mut PgConnection) -> Result<Vec<WaitingAlert>, 
         .collect())
 }
 
-/// D-3890: the kind, severity and subject of alert `alert`, or `None` for an unknown ID.
+/// The kind, severity and subject of alert `alert`, or `None` for an unknown ID.
 ///
 /// # Errors
 ///
@@ -146,11 +142,11 @@ pub async fn alert_subject(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }
 
-/// JOB-016, D-7421: when alert `alert` was raised, or `None` for an unknown ID, so a count of the
-/// report it names is bound to the business picked at that time (L-0445). Reads only.
+/// JOB-016: when alert `alert` was raised, or `None` for an unknown ID, so a count of the
+/// report it names is bound to the business picked at that time. Reads only.
 ///
 /// # Errors
 ///
@@ -162,14 +158,14 @@ pub async fn alert_raised_at(
     let raised = sqlx::query_scalar!("SELECT raised_at FROM ops.alert WHERE id = $1", alert)
         .fetch_optional(db)
         .await
-        .map_err(|_| OpsError::Database)?;
+        .map_err(database_failure(OpsError::Database))?;
     Ok(raised.map(|at| at.to_jiff()))
 }
 
-/// OPS-001, OPS-023: Casey (`owner`) acknowledges the open pushed alert `alert` at `at`: its
-/// `resolved_at`, a `casey` `ops.alert_ack` row and one [`OWNER_ACK_ACTION`] audit row commit
-/// together. Returns false, writing nothing, for an unknown, unpushed, resolved or text-delivery
-/// alert, so a second press is safe.
+/// Records that the `owner` has seen the open pushed alert `alert` at `at`, and closes it: its
+/// `resolved_at`, one `ops.alert_ack` row and one [`OWNER_ACK_ACTION`] audit row commit together
+/// (OPS-001, OPS-023). Returns false, writing nothing, for an unknown, unpushed, resolved or
+/// text-delivery alert, so a second press is safe.
 ///
 /// # Errors
 ///
@@ -180,7 +176,10 @@ pub async fn acknowledge_pushed_alert(
     owner: Uuid,
     at: Timestamp,
 ) -> Result<bool, OpsError> {
-    let mut tx = db.begin().await.map_err(|_| OpsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     let done = sqlx::query_scalar!(
         "WITH done AS (UPDATE ops.alert a SET resolved_at = $2 WHERE a.id = $1 \
            AND a.resolved_at IS NULL AND a.kind <> $3 \
@@ -193,7 +192,7 @@ pub async fn acknowledge_pushed_alert(
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     if done.is_none() {
         return Ok(false);
     }
@@ -205,6 +204,46 @@ pub async fn acknowledge_pushed_alert(
         change: Change::Action,
     };
     crate::api::audit(&mut tx, &entry).await?;
-    tx.commit().await.map_err(|_| OpsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     Ok(true)
+}
+
+/// INT-023, OPS-032: put an existing open call-back in the daytime summary without
+/// opening a second alert or reopening a completed one. Keep the original alert ID.
+///
+/// # Errors
+/// [`OpsError::Database`] if either the change or its audit fails.
+pub async fn promote_call_back(db: &mut PgConnection, request: Uuid) -> Result<bool, OpsError> {
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
+    let id = sqlx::query_scalar!(
+        "UPDATE ops.alert SET kind = 'intake.call_back_urgent'
+         WHERE kind = 'intake.call_back' AND subject_kind = 'intake.conversation'
+         AND subject_id = $1 AND resolved_at IS NULL RETURNING id",
+        request
+    )
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(database_failure(OpsError::Database))?;
+    if let Some(id) = id {
+        crate::api::audit(
+            &mut tx,
+            &AuditEntry {
+                actor: Actor::System,
+                action: "ops.call_back_urgent",
+                subject_kind: "ops.alert",
+                subject_id: id,
+                change: Change::Action,
+            },
+        )
+        .await?;
+    }
+    tx.commit()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
+    Ok(id.is_some())
 }

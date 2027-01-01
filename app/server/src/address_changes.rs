@@ -1,19 +1,10 @@
-//! The served notice and backup address changes (SEC-038, SEC-014, SEC-019, SEC-042, SEC-048,
-//! BIZ-040, BIZ-043; T542, D-3890, D-3892, D-5081).
+//! Serves the page where a business person changes their notice or backup email address.
 //!
-//! [`routes`] serves `GET` [`ADDRESS_CHANGE_ROUTE`] (the page) and `POST`
-//! [`ADDRESS_REQUEST_ROUTE`], [`ADDRESS_CONFIRM_ROUTE`] and [`BACKUP_REMOVE_ROUTE`] over
-//! `portals`' `request_address_change`, `confirm_address_change` and `remove_backup_address`.
-//! Every route is `no-store` and passes `refuse_cross_site`; every `POST` passes the CSRF form
-//! check before the session is read, then parses its form once (an unknown or repeated field, a
-//! posted mailbox ID among them, is a 422 that changes nothing, SEC-010). A code send passes
-//! `CODE_SENDS_PER_IP` and [`ADDRESS_SENDS_PER_MEMBER`], a code try `CODE_TRIES_PER_IP` and
-//! [`ADDRESS_TRIES_PER_MEMBER`], before anything is minted or checked (SEC-014). A change with
-//! no step-up in the last 5 minutes is a 303 to the step-up page; a member the person may not
-//! change gets the one not-found page and an `authz_denied` event (SEC-019, SEC-048). The code
-//! goes to the typed address only, through `MailboxCodeSender`; without [`AddressParts`] (dev and
-//! CI with no vault) the page is served and a change answers 500, and without the email provider
-//! nothing is emailed. The code and the address are never logged.
+//! A new address can take over a business's notices, so a change needs a sign-in code from the last
+//! 5 minutes and a second code sent to the typed address only. Send and try limits are counted
+//! before anything is stored or checked. A member the person may not change gets the plain
+//! not-found page. Never log the code or the address.
+//! Requirements: BIZ-040, BIZ-043, SEC-010, SEC-014, SEC-019, SEC-038, SEC-042, SEC-048.
 
 use std::collections::BTreeMap;
 use std::future::Future;
@@ -24,19 +15,6 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use crate::business_portal::not_found;
-use askhava_adapters::api::EmailAdapter;
-use askhava_core::api::{Clock, Settings, SystemClock};
-use askhava_intake::api::{Admission, Key, Limit, admit};
-use askhava_messaging::api::MailboxCodeSender;
-use askhava_portals::api::{
-    ADDRESS_CHANGE_ROUTE, ADDRESS_CONFIRM_ROUTE, ADDRESS_REQUEST_ROUTE, AddressChangeError,
-    AddressKind, AddressScreen, BACKUP_REMOVE_ROUTE, BUSINESS_STEP_UP_ROUTE, BusinessPrincipal,
-    CODE_SENDS_PER_IP, CODE_TRIES_PER_IP, CookieJar, CsrfField, CsrfForm, SecurityEvent,
-    SecurityEventKind, WebSecurity, address_change_page, admit_security_event, business_principal,
-    confirm_address_change, csrf_token, no_store, record_security_event, refuse_cross_site,
-    remove_backup_address, request_address_change, security_event_client, signed_out,
-};
-use askhava_privacy::api::Vault;
 use axum::Router;
 use axum::extract::{Extension, FromRef, Request, State};
 use axum::http::header::LOCATION;
@@ -45,13 +23,26 @@ use axum::middleware::{Next, from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use jiff::Timestamp;
+use laftly_adapters::api::EmailAdapter;
+use laftly_core::api::{Clock, Settings, SystemClock};
+use laftly_intake::api::{Admission, Key, Limit, admit};
+use laftly_messaging::api::MailboxCodeSender;
+use laftly_portals::api::{
+    ADDRESS_CHANGE_ROUTE, ADDRESS_CONFIRM_ROUTE, ADDRESS_REQUEST_ROUTE, AddressChangeError,
+    AddressKind, AddressScreen, BACKUP_REMOVE_ROUTE, BUSINESS_STEP_UP_ROUTE, BusinessPrincipal,
+    CODE_SENDS_PER_IP, CODE_TRIES_PER_IP, CookieJar, CsrfField, CsrfForm, Refusal,
+    SecurityEventKind, WebSecurity, address_change_page, business_principal,
+    confirm_address_change, csrf_token, no_store, record_refusal, refuse_cross_site,
+    remove_backup_address, request_address_change, security_event_client, signed_out,
+};
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
 /// SEC-014: address code sends per member per Arizona day, counted after `CODE_SENDS_PER_IP`.
 pub const ADDRESS_SENDS_PER_MEMBER: Limit = Limit::daily("server.address_codes_per_member", 5);
-/// SEC-014, SEC-020: address code tries per member per hour, counted after `CODE_TRIES_PER_IP`.
+/// Address code tries per member per hour, counted after `CODE_TRIES_PER_IP` (SEC-014, SEC-020).
 pub const ADDRESS_TRIES_PER_MEMBER: Limit = Limit::hourly("server.address_tries_per_member", 10);
 
 /// A boxed code email's answer: whether it went.
@@ -84,8 +75,8 @@ impl<E: EmailAdapter + Send + Sync + 'static> CodeMail for MailboxCodeSender<E> 
     }
 }
 
-/// What the changes need: the vault the typed address's mailbox is minted in, `ASKHAVA_ID_SECRET`
-/// (the key the codes derive from) and the code mailer, if any (BIZ-040, D-3262).
+/// What the changes need: the vault the typed address's mailbox is minted in, `LAFTLY_ID_SECRET`
+/// (the key the codes derive from) and the code mailer, if any (BIZ-040).
 pub struct AddressParts {
     vault: Vault,
     secret: SecretString,
@@ -109,11 +100,11 @@ impl AddressParts {
     }
 }
 
-/// BIZ-040, SEC-025: the parts from settings: the vault, the ID secret and the shared email
-/// provider's code mailer; `None` with no vault (dev and CI).
+/// The parts from settings: the vault, the ID secret and the shared email provider's code mailer;
+/// `None` with no vault (dev and CI) (BIZ-040, SEC-025).
 ///
 /// # Errors
-/// A bad setting, or a vault without `ASKHAVA_ID_SECRET`; never a value.
+/// A bad setting, or a vault without `LAFTLY_ID_SECRET`; never a value.
 pub fn address_parts<I>(settings: &Settings, pairs: I) -> io::Result<Option<AddressParts>>
 where
     I: IntoIterator<Item = (String, String)>,
@@ -125,12 +116,12 @@ where
     let secret = (pairs.iter())
         .find(|(k, v)| k == super::ID_SECRET && !v.trim().is_empty())
         .map(|(_, v)| SecretString::from(v.trim().to_owned()))
-        .ok_or_else(|| io::Error::other("missing ASKHAVA_ID_SECRET"))?;
+        .ok_or_else(|| io::Error::other("missing LAFTLY_ID_SECRET"))?;
     let provider = crate::email_provider::email_provider(settings, pairs)?;
     let mail = provider.map(|p| {
         let keys = (p.secret().clone(), p.client().clone());
         MailboxCodeSender::new(keys.0, keys.1, p.postal(), p.daily_limit())
-            .map_err(|_| io::Error::other("setting ASKHAVA_POSTAL_ADDRESS has an invalid value"))
+            .map_err(|_| io::Error::other("setting LAFTLY_POSTAL_ADDRESS has an invalid value"))
     });
     Ok(Some(AddressParts::new(vault, secret, mail.transpose()?)))
 }
@@ -182,7 +173,7 @@ async fn note_client(mut request: Request, next: Next) -> Response {
     next.run(request).await
 }
 
-/// A failed read, change or send: a bare 500, logged once here without values (R5).
+/// A failed read, change or send: a bare 500, logged once here without values.
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "address change failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
@@ -216,7 +207,8 @@ fn shown(jar: &CookieJar, who: &BusinessPrincipal, screen: AddressScreen<'_>) ->
 }
 
 /// The answer to a refusal on `route` (SEC-019, SEC-038, SEC-048); a field problem shows the
-/// form again with the typed value kept (A11Y-030).
+/// form again with the typed value kept (A11Y-030). The caller gives its connection back first:
+/// [`denied`] takes its own, so a caller still holding one can starve the pool.
 async fn refused(
     (state, jar, ip): (&Served, &CookieJar, IpAddr),
     (route, who): (&str, &BusinessPrincipal),
@@ -250,22 +242,14 @@ pub(crate) async fn denied(
     (ip, route): (IpAddr, &str),
     who: &BusinessPrincipal,
 ) {
-    if !admit_security_event(SecurityEventKind::AuthzDenied, ip, route, now) {
-        return;
-    }
-    let event = SecurityEvent {
+    let refusal = Refusal {
         kind: SecurityEventKind::AuthzDenied,
-        route,
+        route: route.to_owned(),
         request_id: None,
+        client: ip,
         actor_ref: Some(who.member()),
     };
-    let recorded = match pool.acquire().await {
-        Ok(mut db) => record_security_event(&mut db, &event, now).await.is_ok(),
-        Err(_) => false,
-    };
-    if !recorded {
-        tracing::error!(route, "security event not recorded");
-    }
+    record_refusal(pool, refusal, now).await;
 }
 
 /// SEC-014: whether `checks` admit this request; a counter error refuses.
@@ -286,7 +270,7 @@ impl Fields for RequestFields {
     const NAMES: &'static [&'static str] = &["member", "kind", "address"];
 }
 
-/// The code form: the request's fields again and the code (D-3892).
+/// The code form: the request's fields again and the code.
 struct ConfirmFields;
 impl Fields for ConfirmFields {
     const NAMES: &'static [&'static str] = &["member", "kind", "address", "code"];
@@ -299,7 +283,7 @@ impl Fields for RemoveFields {
 }
 
 /// A posted form: the CSRF token and the named values; an unknown or repeated name fails the
-/// parse, a 422 that does nothing (SEC-010). No `Debug`: it holds an address and a code (R6).
+/// parse, a 422 that does nothing (SEC-010). No `Debug`: it holds an address and a code.
 #[derive(serde::Deserialize)]
 #[serde(try_from = "Vec<(String, String)>", bound = "F: Fields")]
 struct Posted<F> {
@@ -339,14 +323,14 @@ impl<F> CsrfField for Posted<F> {
 }
 
 impl<F> Posted<F> {
-    /// The member, the kind and the typed address, trimmed (R1).
+    /// The member, the kind and the typed address, trimmed.
     fn change(&self) -> Option<(Uuid, AddressKind, &str)> {
         let member = Uuid::try_parse(self.values.get("member")?).ok()?;
         let kind = AddressKind::parse(self.values.get("kind")?)?;
         Some((member, kind, self.values.get("address")?.trim()))
     }
 
-    /// The member alone (R1).
+    /// The member alone.
     fn member(&self) -> Option<Uuid> {
         Uuid::try_parse(self.values.get("member")?).ok()
     }
@@ -399,6 +383,7 @@ async fn request(
     let code = match asked {
         Ok(code) => code,
         Err(error) => {
+            drop(db);
             let site = (&state, &jar, ip);
             return refused(site, (ADDRESS_REQUEST_ROUTE, &who), (kind, typed), error).await;
         }
@@ -449,6 +434,7 @@ async fn confirm(
         Ok(true) => shown(&jar, &who, AddressScreen::Confirmed(kind)),
         Ok(false) => shown(&jar, &who, AddressScreen::Code(kind, typed, true)),
         Err(error) => {
+            drop(db);
             let site = (&state, &jar, ip);
             refused(site, (ADDRESS_CONFIRM_ROUTE, &who), (kind, typed), error).await
         }
@@ -476,6 +462,7 @@ async fn remove(
     match remove_backup_address(&mut db, &who, member, state.clock.now()).await {
         Ok(told) => shown(&jar, &who, AddressScreen::Removed(told)),
         Err(error) => {
+            drop(db);
             let site = (&state, &jar, ip);
             let at = (BACKUP_REMOVE_ROUTE, &who);
             refused(site, at, (AddressKind::Backup, ""), error).await

@@ -1,20 +1,18 @@
-//! The business's notice-address and channel page (TD-BIZ-13; BIZ-036, BIZ-040, SEC-024; T196,
-//! D-1848).
+//! Where a business gets its notices, and whether by email, text or both.
 //!
-//! [`notice_settings_page`] lists the verified notice addresses and those still waiting for their
-//! code, shows the BIZ-040 banner line for each returned address, offers only email while business
-//! texting is off (text and both only while it is on) and shows the change form to the owner
-//! alone. [`change_channel`] stores a choice only for the signed-in owner (SEC-024), audit-logged
-//! with the acting member in the same transaction, a refusal too (D-1850). The addresses
-//! are read from the vault by the composition and handed in; this module reads no contact. The
-//! route [`NOTICE_SETTINGS_ROUTE`] is served with the business portal (D-1728, D-1848); address
-//! changes go through `businesses::api::request_notice_change` (SEC-038's fresh code).
+//! It lists the checked addresses, those still waiting for a code, and any marked as returning our
+//! emails (nothing marks one yet, see `docs/status.md`). Text is on offer only while business
+//! texting is switched on.
+//! Never break: only the owner can change the channel, and each try is audited with who made it.
+//! The addresses come from the vault through `server`; this file reads none.
+//! Requirements: BIZ-036, BIZ-040, SEC-024, SEC-038.
 
 use askama::Template;
-use askhava_businesses::api::{
+use jiff::Timestamp;
+use laftly_businesses::api::{
     ChannelError, NoticeChannel, log_notice_change, returned_line, set_notice_channel,
 };
-use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use sqlx::{Connection, PgConnection};
 
 use crate::business_auth::BusinessPrincipal;
@@ -143,7 +141,7 @@ pub enum ChannelChangeError {
 }
 
 /// BIZ-036, SEC-024: stores `channel` for the signed-in owner's business with its audit rows
-/// (`businesses.notice_channel_changed` and the acting member, D-1850) in one transaction; any
+/// (`businesses.notice_channel_changed` and the acting member) in one transaction; any
 /// other person is refused and the refusal logged as `businesses.notice_channel_refused`.
 ///
 /// # Errors
@@ -154,8 +152,10 @@ pub async fn change_channel(
     facts: ChannelFacts,
     now: Timestamp,
 ) -> Result<(), ChannelChangeError> {
-    let fail = |_| ChannelChangeError::Database;
-    let mut tx = db.begin().await.map_err(fail)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(ChannelChangeError::Database))?;
     let (business, member) = (principal.business, principal.member);
     let owner = principal.owner;
     let action = if owner {
@@ -174,7 +174,9 @@ pub async fn change_channel(
     log_notice_change(&mut tx, business, (member, member), (action, "channel"))
         .await
         .map_err(|_| ChannelChangeError::Database)?;
-    tx.commit().await.map_err(fail)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(ChannelChangeError::Database))?;
     if owner {
         Ok(())
     } else {

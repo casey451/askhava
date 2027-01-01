@@ -1,13 +1,13 @@
-//! The pilot scorecard's money inputs (OPS-039, OPS-047, FEE-046; D-458, D-3753, D-3877, D-3920),
-//! read-only, from `payments` tables only.
+//! Reads the money figures on the owner's pilot scorecard.
 //!
-//! No `payments` table stores a trade, so every reader takes the job IDs of one trade (or of all)
-//! from `quotes::api::jobs_by_trade` and a window, at or after `from` and before `to`, on the
-//! row's own money time (`ledger_entry.recorded_at`, `refund.requested_at`). Counts, sums in cents
-//! and shares only; a window with no matching row gives `None`. The one exception is
-//! [`charge_outcomes`], the refund and dispute rates as a cohort (D-5081): of the charges recorded
-//! in the window, those whose job and business have a refund or dispute entry recorded by now, so
-//! no rate passes 100% and a recent window's rate can still rise.
+//! No `payments` table stores a trade, so each reader takes the trade's job IDs from `quotes`, and
+//! a window on the time the money moved. Read-only: counts, cents and shares, and `None` when
+//! nothing matches.
+//! [`charge_outcomes`] is different: it follows the charges made in the window and counts their
+//! refunds and disputes up to now, so a rate never passes 100% but a recent one can still rise.
+//! Requirements: FEE-046, OPS-039, OPS-047.
+
+use std::collections::{HashMap, HashSet};
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -42,15 +42,21 @@ impl LedgerTotals {
         (self.paid_introductions > 0).then(|| self.fees_cents / self.paid_introductions)
     }
 
-    /// OPS-039, FEE-046, D-458: net per paid introduction in cents: the fees less the sales-tax
+    /// OPS-039, FEE-046: net per paid introduction in cents: the fees less the sales-tax
     /// set-aside at `set_aside_basis_points` (`Settings::sales_tax_set_aside_basis_points`, the
     /// set-aside rounded up to the cent), Stripe's fees and refunds, over the paid introductions
-    /// (rounded toward zero); `None` with none.
+    /// (rounded toward zero). Returns `None` without paid introductions or when the
+    /// final per-introduction amount does not fit in signed 64-bit cents.
     #[must_use]
     pub fn net_per_introduction_cents(&self, set_aside_basis_points: u16) -> Option<i64> {
-        let set_aside = (self.fees_cents * i64::from(set_aside_basis_points) + 9_999) / 10_000;
-        let net = self.fees_cents - set_aside - self.stripe_fees_cents - self.refunded_cents;
-        (self.paid_introductions > 0).then(|| net / self.paid_introductions)
+        if self.paid_introductions <= 0 {
+            return None;
+        }
+        let fees = i128::from(self.fees_cents);
+        let set_aside = (fees * i128::from(set_aside_basis_points) + 9_999) / 10_000;
+        let net =
+            fees - set_aside - i128::from(self.stripe_fees_cents) - i128::from(self.refunded_cents);
+        i64::try_from(net / i128::from(self.paid_introductions)).ok()
     }
 }
 
@@ -96,7 +102,7 @@ pub async fn ledger_totals(
     }))
 }
 
-/// OPS-039, D-5081: what has become of one window's charges by now.
+/// OPS-039: what has become of one window's charges by now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ChargeOutcomes {
     /// `charge` entries recorded in the window.
@@ -107,7 +113,7 @@ pub struct ChargeOutcomes {
     pub disputed: i64,
 }
 
-/// OPS-039, D-5081: [`ChargeOutcomes`] of `jobs`' charges recorded in the window; a refund or
+/// OPS-039: [`ChargeOutcomes`] of `jobs`' charges recorded in the window; a refund or
 /// dispute counts against its charge's window, never its own, so neither passes `charges`.
 ///
 /// # Errors
@@ -152,7 +158,7 @@ pub struct Share {
     pub whole: i64,
 }
 
-/// OPS-039, D-458: the free share of introductions, counted only on picks after each business's
+/// OPS-039: the free share of introductions, counted only on picks after each business's
 /// first win: of the introductions (`charge`, `free-first-win`, `repeat-customer`,
 /// `fee-free-job-type` entries) of `jobs` in the window that are not their business's first
 /// (its earliest introduction entry ever), the part that was $0. `None` with none.
@@ -166,28 +172,80 @@ pub async fn free_share(
     from: Timestamp,
     to: Timestamp,
 ) -> Result<Option<Share>, MoneyEventError> {
-    let r = sqlx::query!(
-        "WITH intro AS (SELECT kind, job_id, recorded_at, row_number() OVER \
-           (PARTITION BY business_id ORDER BY recorded_at, seq) AS nth \
-           FROM payments.ledger_entry WHERE kind IN \
-           ('charge', 'free-first-win', 'repeat-customer', 'fee-free-job-type')) \
-         SELECT count(*) FILTER (WHERE kind <> 'charge') AS \"part!\", count(*) AS \"whole!\" \
-         FROM intro WHERE nth > 1 AND job_id = ANY($1) AND recorded_at >= $2 \
-           AND recorded_at < $3",
-        jobs,
-        from.to_sqlx(),
-        to.to_sqlx()
-    )
-    .fetch_one(db)
-    .await
-    .map_err(|_| DB)?;
-    Ok((r.whole > 0).then_some(Share {
-        part: r.part,
-        whole: r.whole,
-    }))
+    let shares = free_shares(db, jobs, (from, from), to).await?;
+    Ok(shares.for_jobs(jobs)[0])
 }
 
-/// OPS-047, D-490: refund requests of `jobs` asked in the window, counted by reason (the
+/// OPS-039: post-first-win counts by job for the week and pilot, respectively.
+pub struct FreeShares(HashMap<Uuid, [Share; 2]>);
+
+impl FreeShares {
+    /// The two free shares for a scope, counting each job once as SQL `ANY` does.
+    /// A window without any eligible introductions gives `None`.
+    #[must_use]
+    pub fn for_jobs(&self, jobs: &[Uuid]) -> [Option<Share>; 2] {
+        let mut totals = [Share { part: 0, whole: 0 }; 2];
+        let mut seen = HashSet::new();
+        for id in jobs.iter().filter(|id| seen.insert(**id)) {
+            let Some(counts) = self.0.get(id) else {
+                continue;
+            };
+            for (total, count) in totals.iter_mut().zip(counts) {
+                total.part += count.part;
+                total.whole += count.whole;
+            }
+        }
+        totals.map(|s| (s.whole > 0).then_some(s))
+    }
+}
+
+/// OPS-039: rank all lifetime introductions once before filtering by job or
+/// start time. Both windows exclude `to` and include their respective starts.
+///
+/// # Errors
+/// [`MoneyEventError::Database`] if the read fails.
+pub async fn free_shares(
+    db: &mut PgConnection,
+    jobs: &[Uuid],
+    (week, pilot): (Timestamp, Timestamp),
+    to: Timestamp,
+) -> Result<FreeShares, MoneyEventError> {
+    let rows = sqlx::query!(
+        r#"WITH intro AS (SELECT kind, job_id, recorded_at, row_number() OVER
+           (PARTITION BY business_id ORDER BY recorded_at, seq) AS nth
+           FROM payments.ledger_entry WHERE kind IN
+           ('charge', 'free-first-win', 'repeat-customer', 'fee-free-job-type'))
+         SELECT job_id AS "job!",
+           count(*) FILTER (WHERE recorded_at >= $2 AND kind <> 'charge') AS "week_free!",
+           count(*) FILTER (WHERE recorded_at >= $2) AS "week_all!",
+           count(*) FILTER (WHERE recorded_at >= $3 AND kind <> 'charge') AS "pilot_free!",
+           count(*) FILTER (WHERE recorded_at >= $3) AS "pilot_all!"
+         FROM intro WHERE nth > 1 AND job_id = ANY($1)
+           AND recorded_at >= LEAST($2, $3) AND recorded_at < $4 GROUP BY job_id"#,
+        jobs,
+        week.to_sqlx(),
+        pilot.to_sqlx(),
+        to.to_sqlx()
+    )
+    .fetch_all(db)
+    .await
+    .map_err(|_| DB)?;
+    let mut counts = HashMap::with_capacity(rows.len());
+    for r in rows {
+        let week = Share {
+            part: r.week_free,
+            whole: r.week_all,
+        };
+        let pilot = Share {
+            part: r.pilot_free,
+            whole: r.pilot_all,
+        };
+        counts.insert(r.job, [week, pilot]);
+    }
+    Ok(FreeShares(counts))
+}
+
+/// OPS-047: refund requests of `jobs` asked in the window, counted by reason (the
 /// `payments.refund` trigger code name), by reason name; `None` with none.
 ///
 /// # Errors
@@ -215,7 +273,8 @@ pub async fn refund_reasons(
 }
 
 /// OPS-039: of the businesses with a paid introduction on `jobs` in the window (`whole`), those
-/// that had paid for another introduction in the 60 days before it (`part`); `None` with none.
+/// that had paid for another introduction in the 60 days before it (`part`); `None` with none. A
+/// charge recorded at the same moment did not come before it.
 ///
 /// # Errors
 ///
@@ -228,8 +287,8 @@ pub async fn paying_again(
 ) -> Result<Option<Share>, MoneyEventError> {
     let r = sqlx::query!(
         "WITH paid AS (SELECT e.business_id, EXISTS (SELECT 1 FROM payments.ledger_entry p \
-           WHERE p.kind = 'charge' AND p.business_id = e.business_id AND p.id <> e.id \
-             AND p.recorded_at <= e.recorded_at \
+           WHERE p.kind = 'charge' AND p.business_id = e.business_id \
+             AND p.recorded_at < e.recorded_at \
              AND p.recorded_at >= e.recorded_at - interval '60 days') AS again \
            FROM payments.ledger_entry e WHERE e.kind = 'charge' AND e.job_id = ANY($1) \
              AND e.recorded_at >= $2 AND e.recorded_at < $3) \

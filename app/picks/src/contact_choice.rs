@@ -1,16 +1,13 @@
-//! How the homeowner chose to be reached at the page pick (PICK-018, PICK-042; T266, D-1264,
-//! D-1761).
+//! Stores whether the homeowner chose a masked call or an email when they picked on the page.
 //!
-//! At the page pick she chooses a call through the masked number or an email she shares.
-//! [`record_contact_choice`] stores the choice in `picks.contact_choice`
-//! (`migrations/0166_picks_contact_choice.sql`, one row per pick, append-only) in the transaction
-//! that stores the pick, right after `page_pick`; the email itself goes only into her vault
-//! contact (`privacy::api::store_shared_email`), never here. [`contact_choice`] answers the
-//! release's caller: a pick with no row (a text pick, or a page pick from before this table) is a
-//! masked call.
+//! [`record_contact_choice`] writes one append-only row in the transaction that stores the pick.
+//! The email address goes only into the vault, never here. [`contact_choice`] answers the release:
+//! a pick with no row, such as a text pick, means a masked call.
+//! Requirements: PICK-018, PICK-042.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -35,14 +32,14 @@ impl ContactChoice {
         }
     }
 
-    /// Whether the release opens her email (`email_chosen`, PICK-024, D-1761).
+    /// Whether the release opens her email (`email_chosen`, PICK-024).
     #[must_use]
     pub const fn email_chosen(self) -> bool {
         matches!(self, Self::Email)
     }
 }
 
-/// PICK-018, D-1761: stores `choice` for page pick `pick` at `at`, inside the transaction that
+/// PICK-018: stores `choice` for page pick `pick` at `at`, inside the transaction that
 /// stores (or keeps) the pick. `true` when this call stored it; `false` when the pick already had
 /// a choice, which stays (a re-pick of the waiting quote keeps her first answer).
 ///
@@ -64,11 +61,11 @@ pub async fn record_contact_choice(
     )
     .execute(tx)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok(stored.rows_affected() == 1)
 }
 
-/// PICK-018, PICK-024, D-1761: pick `pick`'s contact choice for the release; `Call` when none was
+/// PICK-018, PICK-024: pick `pick`'s contact choice for the release; `Call` when none was
 /// stored (a text pick).
 ///
 /// # Errors
@@ -84,7 +81,7 @@ pub async fn contact_choice(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok(match row.as_deref() {
         Some("email") => ContactChoice::Email,
         _ => ContactChoice::Call,

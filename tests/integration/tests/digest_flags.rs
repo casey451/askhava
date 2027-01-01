@@ -8,30 +8,30 @@
 //! moves the test-control clock; every row is planted before the time the digest is read at
 //! (D-4053). Every word, name, number and address is fictional.
 
-use askhava_businesses::api::{
-    AskedBy, NewComplaint, ReasonAnswer, list_closed, record_complaint, record_reason, reply,
-};
-use askhava_core::api::{OwnerFlagLimits, arizona, arizona_time};
-use askhava_jobs::api::rules::CheckIn;
-use askhava_jobs::api::{Answer, PROBLEM_ALERT, create, job_number, record_check_in_answer};
-use askhava_messaging::api::{AUTO_ANSWERED_ACTION, MailboxKind, WROTE_AGAIN_ACTION};
-use askhava_ops::api::{
-    Actor, Asker, Audience, AuditEntry, Change, DeliveryCounts, DeliveryOutcome, HEALTH_ALERT,
-    HelpLimits, NewAlert, Severity, VOLUME_LOW_ALERT, acknowledge_cleared, audit, digest_opened,
-    latest_digest, open_help_request, raise_alert, record_delivery_counts,
-};
-use askhava_portals::api::{
-    CrowdedTrade, DigestInputs, OWNER_DIGEST_ROUTE, OwnerDigestView, is_crowded, is_no_or_other,
-    owner_digest_view, owner_flags,
-};
-use askhava_privacy::api::{
-    CommonWords, Known, NameMemory, NewContact, Vault, keep_problem_words, scrub, store_contact,
-};
-use askhava_recovery::api::{RESTORE_FAILED_ACTION, RESTORE_PASSED_ACTION};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_businesses::api::{
+    AskedBy, NewComplaint, ReasonAnswer, list_closed, record_complaint, record_reason, reply,
+};
+use laftly_core::api::{OwnerFlagLimits, arizona, arizona_time};
+use laftly_jobs::api::rules::CheckIn;
+use laftly_jobs::api::{Answer, PROBLEM_ALERT, create, job_number, record_check_in_answer};
+use laftly_messaging::api::{AUTO_ANSWERED_ACTION, MailboxKind, WROTE_AGAIN_ACTION};
+use laftly_ops::api::{
+    Actor, Asker, Audience, AuditEntry, Change, DeliveryCounts, DeliveryOutcome, HEALTH_ALERT,
+    HelpLimits, NewAlert, Severity, VOLUME_LOW_ALERT, acknowledge_cleared, audit, digest_opened,
+    latest_digest, open_help_request, raise_alert, record_delivery_counts,
+};
+use laftly_portals::api::{
+    CrowdedTrade, DigestError, DigestInputs, OWNER_DIGEST_ROUTE, OwnerDigestView, is_crowded,
+    is_no_or_other, owner_digest_view, owner_flags,
+};
+use laftly_privacy::api::{
+    CommonWords, Known, NameMemory, NewContact, Vault, keep_problem_words, scrub, store_contact,
+};
+use laftly_recovery::api::{RESTORE_FAILED_ACTION, RESTORE_PASSED_ACTION};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -84,7 +84,7 @@ struct Planted {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x52), &key(0x53), &url).expect("vault")
 }
 
@@ -213,10 +213,10 @@ async fn plant_alerts(db: &mut PgConnection, now: Timestamp) {
     ));
     for kind in [
         VOLUME_LOW_ALERT,
-        askhava_licensing::api::LIST_FAILING_ALERT,
-        askhava_payments::api::DISPUTE_ACTION,
-        askhava_payments::api::UNKNOWN_CHARGE_ALERT,
-        askhava_intake::api::CALL_BACK_ALERT,
+        laftly_licensing::api::LIST_FAILING_ALERT,
+        laftly_payments::api::DISPUTE_ACTION,
+        laftly_payments::api::UNKNOWN_CHARGE_ALERT,
+        laftly_intake::api::CALL_BACK_ALERT,
     ] {
         alert(db, kind).await;
     }
@@ -285,7 +285,7 @@ async fn plant_complaints(db: &mut PgConnection, business: Uuid, now: Timestamp)
 /// One row of every kind the week's digest reads, each in the week before `now`.
 async fn plant(db: &mut PgConnection, now: Timestamp) -> Planted {
     let at = now - days(1);
-    let business = askhava_businesses::api::create(db, false, now - days(60)).await;
+    let business = laftly_businesses::api::create(db, false, now - days(60)).await;
     let business = business.expect("business");
     plant_alerts(db, now).await;
     let no_show = plant_business(db, business, at).await;
@@ -422,7 +422,7 @@ async fn plant_months(db: &mut PgConnection, now: Timestamp) {
     let first = first.expect("first").timestamp();
     let mut businesses = Vec::new();
     for _ in 0..5 {
-        let b = askhava_businesses::api::create(db, false, now - days(120)).await;
+        let b = laftly_businesses::api::create(db, false, now - days(120)).await;
         businesses.push(b.expect("business"));
     }
     sqlx::query(
@@ -465,7 +465,7 @@ async fn plant_months(db: &mut PgConnection, now: Timestamp) {
 /// win; roofing's 4 active is not crowded), NO or OTHER in both of the last two months flags
 /// painting but not roofing (one month only), and a homeowner with 3 unpicked requests in 30
 /// days is flagged by her count only while 2 are not.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_08_flags_read_the_last_full_months_on_postgres(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let now = Timestamp::now();
@@ -489,15 +489,28 @@ async fn td_ops_08_flags_read_the_last_full_months_on_postgres(pool: PgPool) {
     assert_eq!(flags.repeat_requests, vec![3]);
 }
 
+/// L-0327 (OPS-034): a window setting longer than recorded time is an error the page can answer,
+/// never a panic.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l0327_an_endless_window_is_an_error(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let endless = OwnerFlagLimits {
+        window_days: u32::MAX,
+        ..OwnerFlagLimits::default()
+    };
+    let flags = owner_flags(&mut db, Timestamp::now(), &endless).await;
+    assert_eq!(flags.err(), Some(DigestError::Database));
+}
+
 /// TD-OPS-08 (OPS-034, D-284): 3 lapsed picks in 30 days flag the business for Casey, 2 do not,
 /// and the flag changes nothing (the business stays as it was).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_08_three_lapsed_picks_flag_two_do_not(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let now = Timestamp::now();
     let mut ids = Vec::new();
     for lapsed in [3, 2] {
-        let b = askhava_businesses::api::create(&mut db, false, now - days(60)).await;
+        let b = laftly_businesses::api::create(&mut db, false, now - days(60)).await;
         let b = b.expect("business");
         for n in 0..lapsed {
             let job = create(&mut db, now - days(20), false, Actor::System).await;
@@ -536,7 +549,7 @@ async fn td_ops_08_three_lapsed_picks_flag_two_do_not(pool: PgPool) {
 /// (complaints with whether the business replied, the health and delivery alerts the system
 /// acknowledged), the HELP request due in the next 4 days, and no PROBLEM words; with a genuine
 /// owner proof it shows the fake PROBLEM words (D-5657).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_09_owner_view_shows_words_only_with_the_proof(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let now = Timestamp::now();
@@ -615,7 +628,7 @@ fn assert_no_private(body: &str, planted: &Planted) {
 /// TD-OPS-08, TD-OPS-09 (OPS-030, OPS-033, D-219): the weekly email holds every item as counts
 /// and job numbers with the one owner-portal link and no PROBLEM words, vault contact or ID; a
 /// repeat run queues nothing; unopened 3 days, no reminder; 4 days, exactly one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_09_weekly_email_and_one_reminder_after_4_days(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let now = Timestamp::now();
@@ -632,7 +645,7 @@ async fn td_ops_09_weekly_email_and_one_reminder_after_4_days(pool: PgPool) {
         format!("No-shows: 1 (#{})", planted.no_show),
         "Automatic pauses (no review needed): 1".to_owned(),
         "License unknown: 1".to_owned(),
-        "Opt-outs (of those texted): 2 (homeowners 0 of 0, businesses 0 of 0)".to_owned(),
+        "Audience groups with opt-out rates: 2 (homeowners 0 of 0, businesses 0 of 0)".to_owned(),
         format!("Complaints: 2 (#{replied} replied, #{silent} no reply)"),
         format!("PROBLEM replies: 1 (#{})", planted.number),
         "Dispute filings: 1".to_owned(),
@@ -664,7 +677,7 @@ async fn td_ops_09_weekly_email_and_one_reminder_after_4_days(pool: PgPool) {
 
 /// TD-OPS-09 (OPS-033): a digest Casey opened within 4 days is never re-sent; the next week's
 /// digest goes as usual.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_09_an_opened_digest_gets_no_reminder(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let at = Timestamp::now();
@@ -677,4 +690,63 @@ async fn td_ops_09_an_opened_digest_gets_no_reminder(pool: PgPool) {
     }
     assert!(emails(&mut db, REMINDER_TEMPLATE).await.is_empty());
     assert_eq!(run(&mut db, at + days(7)).await, DigestRun::Sent);
+}
+
+/// Three homeowners and four businesses texted, with one and two opt-outs.
+async fn opt_out_counts(db: &mut PgConnection, last_week: Timestamp) {
+    sqlx::query(
+        "INSERT INTO messaging.outbox (idempotency_key, template_id, recipient_id,
+         recipient_kind, subject_ids, body, status, provider_sid, sent_at)
+         SELECT encode(sha256(gen_random_uuid()::text::bytea), 'hex'), 'consent',
+           gen_random_uuid(), CASE WHEN n <= 3 THEN 'homeowner' ELSE 'business' END,
+           ARRAY[gen_random_uuid()], NULL, 'sent', 'SM' || md5(gen_random_uuid()::text), $1
+         FROM generate_series(1, 7) n",
+    )
+    .bind(last_week.to_sqlx())
+    .execute(&mut *db)
+    .await
+    .expect("sent texts");
+    for n in 1..=3_u8 {
+        let inbox = Uuid::new_v4();
+        if n > 1 {
+            laftly_businesses::api::phone_stopped(db, Uuid::new_v4(), inbox, last_week)
+                .await
+                .expect("business opt-out");
+        }
+        sqlx::query(
+            "INSERT INTO messaging.optout_event
+             (action, channel, detected, index_version, digest, inbox_id, effective_at)
+             VALUES ('opt_out', 'text', 'word:stop', 1, $1, $2, $3)",
+        )
+        .bind(vec![n; 32])
+        .bind(inbox)
+        .bind(last_week.to_sqlx())
+        .execute(&mut *db)
+        .await
+        .expect("opt-out event");
+    }
+}
+
+/// L-0323, OPS-030: a group count is distinct from both audiences' opt-out counts.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn opt_out_rates_name_the_groups_in_the_owner_view_and_email(pool: PgPool) {
+    use laftly_messaging::api::Week;
+
+    let mut db = pool.acquire().await.expect("db");
+    let at = Timestamp::now();
+    let last_week = Week::containing(at).previous().start() + days(2);
+    opt_out_counts(&mut db, last_week).await;
+    let view = owner_digest_view(&mut db, None, at, &inputs())
+        .await
+        .expect("view");
+    let label = "Audience groups with opt-out rates";
+    assert_eq!(
+        item(&view, label),
+        "Some(2) homeowners 1 of 3,businesses 2 of 4"
+    );
+    assert_eq!(run(&mut db, at).await, DigestRun::Sent);
+    let sent = emails(&mut db, DIGEST_TEMPLATE).await;
+    assert!(sent[0].contains(&format!(
+        "{label}: 2 (homeowners 1 of 3, businesses 2 of 4)"
+    )));
 }

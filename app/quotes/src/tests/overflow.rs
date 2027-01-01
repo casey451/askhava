@@ -1,14 +1,14 @@
-//! TD-LIC-03 (CARD-004) and the pure cases of TD-CARD-05 (CARD-016) and TD-INT-25, TD-INT-29
-//! (INT-017, INT-032): "jobs nobody else covers", the owner pauses and the coverage count,
-//! through `rules::match_job`, `rules::card_under` and `rules::coverage`.
+//! Tests "jobs nobody else covers", the owner's pauses and the count of businesses.
 //!
-//! ROC cover comes from the shipped license map. All IDs are generated and the towns are public
-//! place names; no homeowner data.
+//! License cover comes from the shipped license map. All IDs are generated and the towns are public
+//! place names.
+//! Test design: TD-LIC-03, TD-CARD-05, TD-INT-25, TD-INT-29.
+//! Requirements: CARD-004, CARD-016, INT-017, INT-032.
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::AccountStatus;
-use askhava_licensing::api::Holder;
+use laftly_businesses::api::AccountStatus;
+use laftly_licensing::api::Holder;
 use sqlx::types::Uuid;
 
 use super::matching_examples::{catalog, job, map};
@@ -267,4 +267,39 @@ fn td_int_25_no_split_when_one_business_is_licensed_for_every_trade() {
         rules::coverage(map(), &card_job(&[pipe]), &pool),
         Coverage::Send(1)
     );
+}
+
+/// L-2014, LIC-021. Handymen share one request check across both passes.
+/// Licensed businesses still qualify and a new selection reads its own words.
+#[test]
+fn one_handyman_check_per_selection() {
+    use crate::rules::HANDYMAN_CHECKS;
+    use laftly_licensing::api::CityListStanding;
+
+    let tap = ("plumbing_repair", "faucet replacement");
+    let mut job = card_job(&[tap, ("plumbing_repair", "leak repair")]);
+    let mut businesses = [
+        pooled(1, &[], &[tap], true),
+        pooled(2, &[], &[tap], true),
+        pooled(3, &["R-37"], &[], true),
+    ];
+    for business in &mut businesses[..2] {
+        business.card.licenses.handyman = true;
+        business.card.licenses.city_list = CityListStanding::Matched;
+    }
+    let pool = Pool {
+        businesses: &businesses,
+        pauses: &OwnerPauses::default(),
+    };
+    HANDYMAN_CHECKS.set(0);
+    let chosen = rules::match_job(map(), &job, &pool);
+    assert_eq!(ids(&chosen), [1, 2]);
+    assert!(chosen.iter().all(|r| r.handyman));
+    assert_eq!(HANDYMAN_CHECKS.get(), 1);
+
+    job.text = "Repair a gas line".to_owned();
+    let chosen = rules::match_job(map(), &job, &pool);
+    assert_eq!(ids(&chosen), [3]);
+    assert!(!chosen[0].handyman);
+    assert_eq!(HANDYMAN_CHECKS.get(), 2);
 }

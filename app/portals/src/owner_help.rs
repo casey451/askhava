@@ -1,29 +1,17 @@
-//! The owner help page and its screened reply box (OPS-036, TD-OPS-23, SEC-005, D-3883, D-3890,
-//! D-4726). `GET` [`OWNER_HELP_ROUTE`] lists the open help requests with their reply-by times
-//! and, for `?request=<id>`, that request's kept messages; `POST` [`OWNER_HELP_REPLY_ROUTE`]
-//! sends the owner's typed reply and `POST` [`OWNER_HELP_CLOSE_ROUTE`] closes or reopens the
-//! request (IDs in the form body, never the path). Every route reads `owner_principal` first.
-//! A reply goes only by text, only to a homeowner asker `intake::api::may_text` allows; every
-//! other asker is refused with "by email for now" and nothing is stored or queued (email
-//! replies are T740's). The typed text must pass `quotes::api::final_gate` unchanged once
-//! links on the brand's own domain are set aside. The form's one-time `press` ID is the
-//! reply's `body_ref`, so a double submit sends once.
+//! The owner's help page: open requests, their messages, and a reply box.
+//!
+//! A reply goes only by text, and only to a homeowner who may be texted. Anyone else is refused and
+//! nothing is stored, because replies by email are not built yet (see `docs/status.md`).
+//! Never break: the typed text must pass the same contact-detail check as a quote note, and the
+//! form's one-time `press` ID makes a double submit send once.
+//! IDs travel in the form body, never in the path. Every route checks the owner's session first. A
+//! closed request can be opened again, and nothing here deletes one. Test cases: TD-OPS-23.
+//! Requirements: OPS-036, SEC-005.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use askama::Template;
-use askhava_core::api::{Clock, brand};
-use askhava_intake::api::may_text;
-use askhava_intake::api::rules::wanted_language;
-use askhava_messaging::api::{Language, NewText, Relation, enqueue};
-use askhava_ops::api::{
-    Asker, HelpRequest, add_owner_reply, help_request, open_help_requests, set_help_closed,
-};
-use askhava_privacy::api::{
-    CommonWords, Known, NameMemory, OwnerSessionProof, SessionMint, keep_problem_words,
-    problem_words, scrub,
-};
-use askhava_quotes::api::final_gate;
 use axum::Router;
 use axum::extract::{FromRef, Query, State};
 use axum::http::StatusCode;
@@ -32,6 +20,18 @@ use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum_extra::extract::CookieJar;
 use jiff::{Timestamp, tz};
+use laftly_core::api::{Clock, brand};
+use laftly_intake::api::may_text;
+use laftly_intake::api::rules::wanted_language;
+use laftly_messaging::api::{Language, NewText, Relation, enqueue};
+use laftly_ops::api::{
+    Asker, HelpRequest, add_owner_reply, help_request, open_help_requests, set_help_closed,
+};
+use laftly_privacy::api::{
+    CommonWords, Known, NameMemory, OwnerSessionProof, ProblemWords, SessionMint,
+    keep_problem_words, problem_words, scrub,
+};
+use laftly_quotes::api::final_gate;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
@@ -47,12 +47,12 @@ pub const OWNER_HELP_ROUTE: &str = "/owner/help";
 pub const OWNER_HELP_REPLY_ROUTE: &str = "/owner/help/reply";
 /// The close and reopen post.
 pub const OWNER_HELP_CLOSE_ROUTE: &str = "/owner/help/close";
-/// The outbox `template_id` of an owner reply, outside the registry (D-3883).
+/// The outbox `template_id` of an owner reply, outside the registry.
 pub const OWNER_REPLY_TEMPLATE: &str = "owner_reply";
 /// OPS-036: the longest reply the owner may type, in characters.
 pub const OWNER_REPLY_MAX: usize = 300;
 
-/// Why a reply was not sent (OPS-036, D-4726); each stores and queues nothing.
+/// Why a reply was not sent (OPS-036); each stores and queues nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReplyRefusal {
     /// Nothing typed.
@@ -61,7 +61,8 @@ pub enum ReplyRefusal {
     TooLong,
     /// The CARD-008 gate would change it: a phone, email, address or outside link.
     Screened,
-    /// A business, a help email, or a homeowner who cannot be texted: email is T740's.
+    /// A business, a help email, or a homeowner who can't be texted. Replies go by text only for
+    /// now: sending them by email is not built (see `docs/status.md`).
     EmailOnly,
     /// The server runs without the texting part (no `ID_SECRET`).
     NoTexting,
@@ -145,37 +146,43 @@ pub fn reply_body(language: Language, text: &str) -> String {
     }
 }
 
-/// The language of her newest kept message on `one`; English when none is kept (D-4726).
+/// The language of her newest kept message on `one`; English when none is kept.
 async fn language_of(
     db: &mut PgConnection,
     proof: Option<&OwnerSessionProof>,
     one: &HelpRequest,
 ) -> Result<Language, ReplyRefusal> {
-    for (body_ref, _, _) in one.messages.iter().rev().filter(|m| !m.1) {
-        if let Some(words) = kept_words(db, proof, *body_ref).await? {
-            return Ok(wanted_language(&words, None));
-        }
-    }
-    Ok(Language::En)
+    let kept = kept_words(db, proof, one).await?;
+    let hers = one.messages.iter().rev().filter(|m| !m.1);
+    let newest = hers
+        .filter_map(|(body_ref, _, _)| kept.get(body_ref))
+        .next();
+    Ok(newest.map_or(Language::En, |k| wanted_language(&k.words, None)))
 }
 
-/// PRIV-006: the kept words of `body_ref`, read only under the owner's proof; `None` without
-/// one (a router built with no session mint) or once the 30-day cut removed them.
+/// PRIV-006: the kept words of `one`'s messages by `body_ref`, read once for all of them
+/// and only under the owner's proof; none without one (a router built with no session mint), and
+/// a message the 30-day cut took is absent.
 async fn kept_words(
     db: &mut PgConnection,
     proof: Option<&OwnerSessionProof>,
-    body_ref: Uuid,
-) -> Result<Option<String>, ReplyRefusal> {
+    one: &HelpRequest,
+) -> Result<HashMap<Uuid, ProblemWords>, ReplyRefusal> {
     let Some(proof) = proof else {
-        return Ok(None);
+        return Ok(HashMap::new());
     };
-    let kept = problem_words(db, proof, body_ref).await;
-    Ok(kept.map_err(|_| ReplyRefusal::Failed)?.map(|k| k.words))
+    let refs: Vec<Uuid> = one
+        .messages
+        .iter()
+        .map(|(body_ref, _, _)| *body_ref)
+        .collect();
+    let kept = problem_words(db, proof, &refs).await;
+    kept.map_err(|_| ReplyRefusal::Failed)
 }
 
-/// OPS-036, D-4726: sends `typed` on `request` in one transaction: the screen, the homeowner
+/// OPS-036: sends `typed` on `request` in one transaction: the screen, the homeowner
 /// and `may_text` checks, the scrubbed words kept under `press` (the `body_ref`; a repeat
-/// press ends here, sent once), `add_owner_reply`, then the text queued under quiet hours.
+/// press returns false), `add_owner_reply`, then queue under quiet hours and return true.
 ///
 /// # Errors
 ///
@@ -185,7 +192,7 @@ pub async fn send_owner_reply(
     (proof, secret): (Option<&OwnerSessionProof>, Option<&SecretString>),
     (request, press, typed): (Uuid, Uuid, &str),
     now: Timestamp,
-) -> Result<(), ReplyRefusal> {
+) -> Result<bool, ReplyRefusal> {
     let failed = |_| ReplyRefusal::Failed;
     let text = screen_reply(typed)?;
     let mut tx = db.begin().await.map_err(failed)?;
@@ -212,7 +219,7 @@ pub async fn send_owner_reply(
     let words = scrub(text, &known, &mut NameMemory::default());
     let kept = keep_problem_words(&mut tx, press, request, &words, false).await;
     if !kept.map_err(|_| ReplyRefusal::Failed)? {
-        return Ok(());
+        return Ok(false);
     }
     let added = add_owner_reply(&mut tx, request, press, now).await;
     added.map_err(|_| ReplyRefusal::Failed)?;
@@ -225,7 +232,7 @@ pub async fn send_owner_reply(
     };
     let queued = enqueue(&mut tx, secret, &text).await;
     queued.map_err(|_| ReplyRefusal::Failed)?;
-    tx.commit().await.map_err(failed)
+    tx.commit().await.map(|()| true).map_err(failed)
 }
 
 /// One message as the page shows it; `words` is `None` once the 30-day cut removed them.
@@ -274,15 +281,14 @@ async fn one_view(
     let Some(one) = one.map_err(|_| ReplyRefusal::Failed)? else {
         return Ok(None);
     };
-    let mut messages = Vec::new();
-    for (body_ref, from_owner, at) in one.messages {
-        let words = kept_words(db, proof, body_ref).await?;
-        messages.push(MessageRow {
-            from_owner,
-            at: arizona(at),
-            words,
-        });
-    }
+    let kept = kept_words(db, proof, &one).await?;
+    let messages = one.messages.into_iter();
+    let messages = messages.map(|(body_ref, from_owner, at)| MessageRow {
+        from_owner,
+        at: arizona(at),
+        words: kept.get(&body_ref).map(|k| k.words.clone()),
+    });
+    let messages = messages.collect();
     Ok(Some(OneView {
         id: one.id,
         asker: one.asker,
@@ -308,7 +314,7 @@ impl FromRef<Help> for WebSecurity {
     }
 }
 
-/// The page's query: the one request to show (D-3890, SEC-010).
+/// The page's query: the one request to show (SEC-010).
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct HelpQuery {
@@ -316,7 +322,7 @@ struct HelpQuery {
     request: String,
 }
 
-/// The posted IDs and text; a missing field is empty (D-3890: no path parameter).
+/// The posted IDs and text; a missing field is empty. The path carries no ID.
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct HelpForm {
@@ -397,7 +403,7 @@ async fn owner(help: &Help, jar: &CookieJar) -> Result<Door, Box<Response>> {
     }
 }
 
-/// The page for `request` with `notice` (`Err` a refusal, a 400, its text kept in the box).
+/// The page for `request` with `notice` (`Err` a refusal, a 400) and any unsent draft.
 async fn page(
     (db, proof): (&mut PgConnection, Option<&OwnerSessionProof>),
     jar: &CookieJar,
@@ -432,7 +438,7 @@ async fn page(
         one,
         line: notice.map(|n| n.map_or_else(ReplyRefusal::line, str::to_owned)),
         failed: refused,
-        typed: if refused { typed } else { "" },
+        typed,
         press: Uuid::new_v4(),
         max: OWNER_REPLY_MAX,
     };
@@ -459,7 +465,7 @@ async fn show(
     page((&mut db, proof.as_ref()), &jar, request, (None, "")).await
 }
 
-/// `POST` [`OWNER_HELP_REPLY_ROUTE`] (OPS-036, D-4726): [`send_owner_reply`], then the page.
+/// `POST` [`OWNER_HELP_REPLY_ROUTE`] (OPS-036): [`send_owner_reply`], then the page.
 async fn reply(
     State(help): State<Help>,
     jar: CookieJar,
@@ -477,17 +483,17 @@ async fn reply(
         }
         _ => Err(ReplyRefusal::Unknown),
     };
-    if sent == Err(ReplyRefusal::Failed) {
-        return *failed();
-    }
-    let notice = sent.map(|()| "Reply saved. It goes out by text between 8 a.m. and 8 p.m.");
-    page(
-        (&mut db, proof.as_ref()),
-        &jar,
-        request,
-        (Some(notice), &form.text),
-    )
-    .await
+    // The press identifies a submission, not its text. Keep any unsent edits.
+    let saved = "Reply saved. It goes out by text between 8 a.m. and 8 p.m.";
+    let reused = "This form was already used. Check the conversation before sending another reply.";
+    let (notice, typed) = match sent {
+        Ok(true) => (Ok(saved), ""),
+        Ok(false) => (Ok(reused), form.text.as_str()),
+        Err(ReplyRefusal::Failed) => return *failed(),
+        Err(reason) => (Err(reason), form.text.as_str()),
+    };
+    let session = (&mut *db, proof.as_ref());
+    page(session, &jar, request, (Some(notice), typed)).await
 }
 
 /// `POST` [`OWNER_HELP_CLOSE_ROUTE`] (OPS-036): closes the request, or reopens it with `reopen`.
@@ -513,7 +519,7 @@ async fn close(
     let notice = match set_help_closed(&mut db, request, (closing, now)).await {
         Ok(true) if closing => "Request closed.",
         Ok(true) => "Request reopened.",
-        Ok(false) => "Already done. Nothing changed.",
+        Ok(false) => "Nothing changed.",
         Err(_) => return *failed(),
     };
     page(
@@ -527,7 +533,7 @@ async fn close(
 
 #[cfg(test)]
 mod tests {
-    //! SEC-010, D-5410: the help reply and close forms refuse a field `help_request.html` does not post.
+    //! SEC-010: the help reply and close forms refuse a field `help_request.html` does not post.
 
     use super::*;
 

@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT ON (job_id, business_id) job_id, business_id, tier_index, tier_name, tier_cents\n             FROM picks.pick WHERE job_id = ANY($1) AND tier_index IS NOT NULL\n             ORDER BY job_id, business_id, picked_at DESC, id DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "job_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "picks.pick",
+            "name": "job_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "business_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "picks.pick",
+            "name": "business_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "tier_index",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "picks.pick",
+            "name": "tier_index"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "tier_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "picks.pick",
+            "name": "tier_name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "tier_cents",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "picks.pick",
+            "name": "tier_cents"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "41e6ece489a9bba3cec083b9e183780c1aa38c46f597b38c4c638e4fd1f31437"
+}

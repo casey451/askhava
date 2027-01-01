@@ -1,9 +1,9 @@
 //! T957, D-6333: TD-LIC-04, TD-LIC-19 and TD-LIC-28. Full subclass storage and narrow mapping.
 //! Fake data only; the 128-character unknown class is a storage boundary, not a licence grant.
 
-use askhava_integration::set_app_role;
-use askhava_licensing::api::{ClassMap, import_roc_list, read_back};
 use jiff::civil::date;
+use laftly_integration::set_app_role;
+use laftly_licensing::api::{ClassMap, import_roc_list, read_back};
 use sqlx::PgPool;
 use sqlx::pool::PoolConnection;
 
@@ -23,7 +23,7 @@ fn row(number: &str, class: &str) -> String {
 }
 
 /// Real import and read-back retain each recognised class and its distinct scope.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_19_recognised_full_classes_round_trip_and_stay_narrow(pool: PgPool) {
     let mut db = app(&pool).await;
     let text = format!(
@@ -54,7 +54,7 @@ async fn td_lic_19_recognised_full_classes_round_trip_and_stay_narrow(pool: PgPo
 }
 
 /// Exact length 128 survives; 129 and blank are skipped, not shortened to valid rows.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_04_boundary_128_129_and_blank(pool: PgPool) {
     let mut db = app(&pool).await;
     let full = format!("R-39R {}", "X".repeat(122));
@@ -89,7 +89,7 @@ async fn td_lic_04_boundary_128_129_and_blank(pool: PgPool) {
 }
 
 /// Bare and unknown subclass rows can be read but grant no mapped work.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_19_bare_and_unmapped_classes_fail_closed(pool: PgPool) {
     let mut db = app(&pool).await;
     let text = format!(
@@ -115,7 +115,7 @@ async fn td_lic_19_bare_and_unmapped_classes_fail_closed(pool: PgPool) {
 }
 
 /// Database constraints survive migration independently of parser validation.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_04_database_preserves_checks_and_uniqueness(pool: PgPool) {
     let mut db = app(&pool).await;
     let text = format!(
@@ -144,7 +144,7 @@ async fn td_lic_04_database_preserves_checks_and_uniqueness(pool: PgPool) {
 /// LIC-035: Unicode counts as characters, and malformed quoting cannot invent a known class.
 #[test]
 fn malformed_subclasses_and_unicode_boundary() {
-    use askhava_licensing::api::parse_roc_list;
+    use laftly_licensing::api::parse_roc_list;
 
     let unicode = "é".repeat(128);
     let text = format!(

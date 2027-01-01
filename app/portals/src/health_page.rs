@@ -1,39 +1,29 @@
-//! The owner health page and its monthly spot-check (OPS-008, OPS-009; T476, D-3753, D-3844,
-//! D-3882, D-4280).
+//! The owner's health page: sending, errors, secrets, backups and a monthly spot-check.
 //!
-//! [`owner_health_page`] renders `templates/health.html` from T475's readers only
-//! (`messaging::api`, `quotes::api`, `payments::api`, `ai::api`) and computes no figure itself; it
-//! only words them. Windows, all ending at `now`: the last 7 days for text and email rates, the
-//! OPS-037 medians and 6-hour share, payment errors and AI errors; the Arizona day and month for
-//! sending-limit use; the Arizona month for the share of cards that ended without a quote; the last
-//! `spot_check_every_days` days (`ASKHAVA_SPOT_CHECK_EVERY_DAYS`, default 30) for the OPS-009
-//! spot-check of [`SPOT_CHECK_CARDS`] random cards, each shown with only the owner card view's
-//! fields (card, job, trade, send time). No business-call rate (D-331, D-344).
-//!
-//! `portals` cannot read `Settings` or the process, so the serving route (T304, D-2128) passes in
-//! [`HealthInputs`]: the email limits, the quote limit, the spot-check cadence, the uptime (web
-//! time since start and the worker state `/healthz` reports), one [`SecretLine`] per required
-//! secret (name and three flags, converted from T304's `SecretReport`; never a value, length or
-//! hash, D-492) and the four SEC-036 [`AccountIds`] (D-3882). No uptime history is stored, so the
-//! page links UptimeRobot's own 30-day figure. The last backup is the newest stored nightly export's
-//! time, read through `ops::api::latest_audit` (T109, OPS-013), with a failure newer than it shown
-//! beside it; "Not yet recorded" before the first. A GET: reads only, writes nothing.
+//! Every figure comes from another crate's reader; this file only words them. What a page can't
+//! read (settings, uptime, secrets) comes in through [`HealthInputs`]. A secret is shown as present
+//! or not, never its value or length. A backup that never ran says "Not yet recorded".
+//! Keep it read-only: opening it changes nothing.
+//! Requirements: OPS-008, OPS-009, OPS-013, OPS-037, SEC-036.
+
+use std::collections::HashMap;
 
 use askama::Template;
-use askhava_ai::api::ai_figures;
-use askhava_core::api::arizona_time;
-use askhava_messaging::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_ai::api::ai_figures;
+use laftly_catalog::api::category_names;
+use laftly_core::api::arizona_time;
+use laftly_messaging::api::{
     EmailFigures, PerAudience, TextFigures, email_figures, emails_sent, notice_timing, text_figures,
 };
-use askhava_ops::api::{BACKUP_EXPORT_FAILED_ACTION, BACKUP_EXPORTED_ACTION, latest_audit};
-use askhava_payments::api::payment_errors;
-use askhava_quotes::api::{SpotCard, card_figures, spot_check_cards};
-use jiff::{SignedDuration, Timestamp};
+use laftly_ops::api::{BACKUP_EXPORT_FAILED_ACTION, BACKUP_EXPORTED_ACTION, latest_audit};
+use laftly_payments::api::payment_errors;
+use laftly_quotes::api::{SpotCard, card_figures, spot_check_cards};
 use sqlx::PgConnection;
 
 use crate::owner_portal::OwnerToolError;
 
-/// The owner health page's path (OPS-008); `server` serves it (T304).
+/// The owner health page's path (OPS-008); `server` serves it.
 pub const OWNER_HEALTH_ROUTE: &str = "/owner/health";
 /// OPS-009: how many random job cards the spot-check shows.
 pub const SPOT_CHECK_CARDS: u32 = 10;
@@ -43,10 +33,10 @@ pub const DEFAULT_QUOTED_WITHIN: SignedDuration = SignedDuration::from_hours(6);
 pub const UPTIME_HISTORY_URL: &str = "https://dashboard.uptimerobot.com/monitors";
 
 /// One required secret as the page shows it: its name and three flags, never a value, a length
-/// or a hash (SEC-002, SEC-036, OPS-008, D-492, D-3844).
+/// or a hash (SEC-002, SEC-036, OPS-008).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SecretLine {
-    /// The setting's name, such as `ASKHAVA_STRIPE_SECRET_KEY`.
+    /// The setting's name, such as `LAFTLY_STRIPE_SECRET_KEY`.
     pub name: String,
     /// The variable is set.
     pub present: bool,
@@ -56,7 +46,7 @@ pub struct SecretLine {
     pub env_matched: bool,
 }
 
-/// The four SEC-036 account identifiers (not secrets, D-3882); `None` when unset.
+/// The four SEC-036 account identifiers (not secrets); `None` when unset.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AccountIds {
     /// The Twilio Account SID.
@@ -70,21 +60,21 @@ pub struct AccountIds {
 }
 
 /// What the serving route passes in, since `portals` reads neither `Settings` nor the process
-/// (OPS-008, OPS-009, D-3753, D-4280).
+/// (OPS-008, OPS-009).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HealthInputs {
-    /// `ASKHAVA_EMAIL_DAILY_LIMIT` (OPS-004).
+    /// `LAFTLY_EMAIL_DAILY_LIMIT` (OPS-004).
     pub email_daily_limit: u64,
-    /// `ASKHAVA_EMAIL_MONTHLY_LIMIT` (OPS-004).
+    /// `LAFTLY_EMAIL_MONTHLY_LIMIT` (OPS-004).
     pub email_monthly_limit: u64,
     /// OPS-037's quote limit; [`DEFAULT_QUOTED_WITHIN`] by default.
     pub quoted_within: SignedDuration,
-    /// `ASKHAVA_SPOT_CHECK_EVERY_DAYS` (OPS-009): `Settings::spot_check_every_days`, default
-    /// [`askhava_core::api::DEFAULT_SPOT_CHECK_EVERY_DAYS`] (D-4625).
+    /// `LAFTLY_SPOT_CHECK_EVERY_DAYS` (OPS-009): `Settings::spot_check_every_days`, default
+    /// [`laftly_core::api::DEFAULT_SPOT_CHECK_EVERY_DAYS`].
     pub spot_check_every_days: u32,
     /// How long the web process has run.
     pub web_up_for: SignedDuration,
-    /// The worker state `/healthz` reports: `true` when up (T106).
+    /// The worker state `/healthz` reports: `true` when up.
     pub worker_up: bool,
     /// One line per required secret.
     pub secrets: Vec<SecretLine>,
@@ -119,7 +109,7 @@ struct HealthView<'a> {
     uptime_url: &'a str,
     spot_days: u32,
     spot: Vec<SpotRow>,
-    /// Fewer than [`SPOT_CHECK_CARDS`] cards in the window, so every one is shown (D-4626).
+    /// Fewer than [`SPOT_CHECK_CARDS`] cards in the window, so every one is shown.
     spot_all: bool,
     secrets: &'a [SecretLine],
     accounts: Vec<Figure>,
@@ -190,11 +180,11 @@ fn text_lines(texts: &PerAudience<TextFigures>) -> Vec<Figure> {
     ] {
         let rate = percent(t.delivered_per_mille, "none sent");
         out.push(figure(
-            format!("Texts to {who} delivered"),
+            format!("Texts to {who} delivered, last 7 days"),
             format!("{} of {} ({rate})", t.delivered, t.sent),
         ));
         out.push(figure(
-            format!("Failed texts to {who}"),
+            format!("Failed texts to {who}, last 7 days"),
             t.failed.to_string(),
         ));
     }
@@ -209,7 +199,7 @@ fn email_lines(emails: &PerAudience<EmailFigures>) -> Vec<Figure> {
     ] {
         let share = |pick: fn((i64, i64, i64)) -> i64| percent(e.per_mille.map(pick), "none sent");
         out.push(figure(
-            format!("Emails to {who}"),
+            format!("Emails to {who}, last 7 days"),
             format!(
                 "{} sent; {} delivered ({}), {} bounced ({}), {} complaints ({})",
                 e.sent,
@@ -250,7 +240,7 @@ async fn messages(
         ),
     ));
     Ok(Section {
-        title: "Texts and emails, last 7 days",
+        title: "Texts and emails",
         figures,
     })
 }
@@ -270,20 +260,23 @@ async fn timing(
     let hours = inputs.quoted_within.as_secs() / 3600;
     let ended = percent(cards.without_quote_per_mille, "no cards yet");
     Ok(Section {
-        title: "Quote timing, last 7 days",
+        title: "Quote timing",
         figures: vec![
             figure(
-                "Median time from email sent to first opened by the business",
+                "Median time from email sent to first opened by the business, last 7 days",
                 minutes(t.to_first_open),
             ),
-            figure("Median time from card to quote", minutes(t.to_quote)),
             figure(
-                "Median time from pick to the business confirming",
+                "Median time from card to quote, last 7 days",
+                minutes(t.to_quote),
+            ),
+            figure(
+                "Median time from pick to the business confirming, last 7 days",
                 minutes(t.to_confirm),
             ),
             figure(
-                format!("Job cards quoted within {hours} hours"),
-                percent(t.quoted_within_per_mille, "no cards yet"),
+                format!("Job cards quoted within {hours} hours, last 7 days"),
+                percent(t.quoted_within_per_mille, "Not yet recorded"),
             ),
             figure(
                 "Job cards this month that ended without a quote",
@@ -310,7 +303,7 @@ fn backup_line(stored: Option<Timestamp>, failed: Option<Timestamp>) -> String {
     }
 }
 
-/// OPS-008, OPS-013: the last-backup figure from the newest export audit rows (T109).
+/// OPS-008, OPS-013: the last-backup figure from the newest export audit rows.
 async fn last_backup(conn: &mut PgConnection) -> Result<String, OwnerToolError> {
     let stored = latest_audit(conn, BACKUP_EXPORTED_ACTION)
         .await
@@ -355,11 +348,15 @@ async fn errors_and_uptime(
     })
 }
 
-fn spot_row(c: SpotCard) -> SpotRow {
+/// One spot-check row, its trade by name; a code the catalog no longer holds is shown as it is.
+fn spot_row(c: SpotCard, names: &HashMap<String, String>) -> SpotRow {
+    let trade = c
+        .trade
+        .map(|code| names.get(&code).cloned().unwrap_or(code));
     SpotRow {
         card: c.card.to_string(),
         job: c.job.to_string(),
-        trade: c.trade.unwrap_or_else(|| "Not stored".to_owned()),
+        trade: trade.unwrap_or_else(|| "Not stored".to_owned()),
         sent: shown_at(c.sent_at),
     }
 }
@@ -374,17 +371,22 @@ fn account_lines(a: &AccountIds) -> Vec<Figure> {
     ]
 }
 
-/// OPS-008, OPS-009: the owner health page at `now` from `inputs` and T475's readers. Reads only.
+/// The owner health page at `now`, from `inputs` and the other crates' readers. Reads only
+/// (OPS-008, OPS-009).
 ///
 /// # Errors
 ///
-/// [`OwnerToolError::Database`] for a failed read, window or render.
+/// [`OwnerToolError::Refused`] for an invalid window and [`OwnerToolError::Database`]
+/// for a failed read or render.
 pub async fn owner_health_page(
     conn: &mut PgConnection,
     inputs: &HealthInputs,
     now: Timestamp,
 ) -> Result<String, OwnerToolError> {
-    let w = windows(now, inputs.spot_check_every_days).map_err(db)?;
+    if !(1..=laftly_core::api::MAX_SPOT_CHECK_EVERY_DAYS).contains(&inputs.spot_check_every_days) {
+        return Err(OwnerToolError::Refused);
+    }
+    let w = windows(now, inputs.spot_check_every_days).map_err(|_| OwnerToolError::Refused)?;
     let sections = vec![
         messages(conn, inputs, &w, now).await?,
         timing(conn, inputs, &w, now).await?,
@@ -393,12 +395,14 @@ pub async fn owner_health_page(
     let spot = spot_check_cards(conn, w.spot, now, SPOT_CHECK_CARDS)
         .await
         .map_err(db)?;
+    let codes: Vec<String> = spot.iter().filter_map(|c| c.trade.clone()).collect();
+    let names = category_names(conn, &codes).await.map_err(db)?;
     let spot_all = u32::try_from(spot.len()).is_ok_and(|n| n < SPOT_CHECK_CARDS);
     HealthView {
         sections,
         uptime_url: UPTIME_HISTORY_URL,
         spot_days: inputs.spot_check_every_days,
-        spot: spot.into_iter().map(spot_row).collect(),
+        spot: spot.into_iter().map(|c| spot_row(c, &names)).collect(),
         spot_all,
         secrets: &inputs.secrets,
         accounts: account_lines(&inputs.accounts),

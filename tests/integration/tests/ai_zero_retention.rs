@@ -12,13 +12,13 @@
 
 use std::sync::Mutex;
 
-use askhava_ai::api::{
+use laftly_ai::api::{
     AiConfig, AiMode, AiOff, Endpoint, Fault, Intake, IntakeCall, Missing, OpenTrades, Origin,
     Reply, SwitchError, Transport, WeeklyCounts, ai_mode, read_intake, set_ai_switch,
     weekly_counts,
 };
-use askhava_core::api::Environment;
-use askhava_privacy::api::{CommonWords, Known, NameMemory, scrub};
+use laftly_core::api::Environment;
+use laftly_privacy::api::{CommonWords, Known, NameMemory, scrub};
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -130,7 +130,7 @@ async fn refused(db: &mut PgConnection) -> Option<Missing> {
 
 /// TD-AI-07 (AI-001, AI-008): in live with the switch off the adapter is called zero times and
 /// intake runs keyword-only; outside live (build, `Ci`, the test project) the call runs.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn with_the_switch_off_the_adapter_is_called_zero_times(pool: PgPool) {
     let mut db = pool.acquire().await.unwrap();
     let transport = Counting::default();
@@ -152,7 +152,7 @@ async fn with_the_switch_off_the_adapter_is_called_zero_times(pool: PgPool) {
 /// turn, including a policy version that lacks the AI-018 sentence or is not yet in force; once
 /// on, the adapter gets only scrubbed text with no image block; a policy change that drops the
 /// sentence closes the gate again; turning off always works and both flips are audited.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_switch_turns_on_only_once_every_record_holds(pool: PgPool) {
     let mut db = pool.acquire().await.unwrap();
     assert_eq!(refused(&mut db).await, Some(Missing::Terms));
@@ -210,7 +210,7 @@ async fn the_switch_turns_on_only_once_every_record_holds(pool: PgPool) {
 
 /// TD-AI-07 (AI-008): a recorded zero-retention signing date opens the gate with the switch off,
 /// but only once that date has come in Arizona.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_signed_zero_retention_agreement_opens_the_gate(pool: PgPool) {
     let mut db = pool.acquire().await.unwrap();
     terms(&mut db, true, Some(730), None).await;
@@ -222,7 +222,7 @@ async fn a_signed_zero_retention_agreement_opens_the_gate(pool: PgPool) {
 
 /// TD-AI-07 (AI-008, D-841): the gate reads only the newest provider-terms row, so a newer row
 /// without a zero-retention date, or one missing a switch record, closes an open gate.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_newer_incomplete_terms_row_closes_the_gate(pool: PgPool) {
     let mut db = pool.acquire().await.unwrap();
     terms(&mut db, true, Some(730), Some(6000)).await;
@@ -252,7 +252,7 @@ async fn a_newer_incomplete_terms_row_closes_the_gate(pool: PgPool) {
 /// TD-AI-04 (AI-013, AI-014, PRIV-029): `ai.reading` has no text column; a reading is queued for
 /// the off-database stream with code fields only, never the homeowner's words; the weekly
 /// summary is counts only; the app role cannot rewrite the switch history.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn readings_go_off_database_as_codes_and_the_week_is_counts(pool: PgPool) {
     let mut db = pool.acquire().await.unwrap();
     let text_columns: i64 = sqlx::query_scalar(
@@ -264,7 +264,7 @@ async fn readings_go_off_database_as_codes_and_the_week_is_counts(pool: PgPool) 
     .await
     .unwrap();
     assert_eq!(text_columns, 0);
-    askhava_integration::set_app_role(&mut db).await.unwrap();
+    laftly_integration::set_app_role(&mut db).await.unwrap();
     intake(&mut db, &Counting::default(), Environment::Dev).await;
     let payload: Value =
         sqlx::query_scalar("SELECT payload FROM core.task WHERE kind = 'ops.offdb_stream'")
@@ -304,5 +304,5 @@ async fn readings_go_off_database_as_codes_and_the_week_is_counts(pool: PgPool) 
         .code()
         .unwrap()
         .into_owned();
-    assert_eq!(code, askhava_integration::PERMISSION_DENIED);
+    assert_eq!(code, laftly_integration::PERMISSION_DENIED);
 }

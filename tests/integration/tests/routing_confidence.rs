@@ -8,14 +8,14 @@
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::AccountStatus;
-use askhava_intake::api::{
-    Decision, NOT_CERTAIN, Reading, UnsureReach, after_fit, candidates, catalog_version, decide,
-    golden_results, golden_rows, keyword_reading, run_golden, run_golden_for, unsure_reach,
-};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_quotes::api::{CardBusiness, CardJob, OfferTown, OwnerPauses, Pool, Pooled, rules};
 use jiff::Timestamp;
+use laftly_businesses::api::AccountStatus;
+use laftly_intake::api::{
+    Decision, NOT_CERTAIN, Reading, UnsureReach, after_fit, candidates, catalog_version, decide,
+    golden_rows, keyword_reading, latest_golden_result, run_golden, run_golden_for, unsure_reach,
+};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_quotes::api::{CardBusiness, CardJob, OfferTown, OwnerPauses, Pool, Pooled, rules};
 use sqlx::types::Uuid;
 
 const TOWN: &str = "lake_havasu_city";
@@ -118,7 +118,7 @@ fn td_int_22_unsure_job_goes_marked_only_to_a_business_covering_every_candidate(
 
 /// TD-INT-22, OPS-040, D-493: a catalog version is run once and stored; a changed version runs
 /// again; `intake::api` returns the runs with their share.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_22_a_catalog_version_runs_the_golden_set_once_and_stores_its_share(
     pool: sqlx::PgPool,
 ) {
@@ -144,21 +144,31 @@ async fn td_int_22_a_catalog_version_runs_the_golden_set_once_and_stores_its_sha
         .await
         .expect("run");
     assert!(changed.is_some(), "a changed version runs again");
-    let stored = golden_results(&mut db).await.expect("results");
+    let latest = latest_golden_result(&mut db).await.expect("latest");
+    assert_eq!(latest, changed, "the newest of the two");
+    let stored: Vec<(String, i32, i32)> = sqlx::query_as(
+        "SELECT catalog_version, rows_right, rows_total FROM intake.golden_result ORDER BY ran_at",
+    )
+    .fetch_all(&mut *db)
+    .await
+    .expect("results");
     assert_eq!(stored.len(), 2);
-    assert_eq!(stored[0].catalog_version, "test-version-2");
-    assert_eq!(
-        stored[1].share_percent(),
-        first.rows_right * 100 / first.rows_total
+    let kept = (
+        first.catalog_version.clone(),
+        first.rows_right,
+        first.rows_total,
     );
+    assert_eq!(stored[0], kept, "the first run is kept as it was");
+    let share = first.rows_right * 100 / first.rows_total;
+    assert_eq!(first.share_percent(), share);
 }
 
 /// OPS-040, D-493: the app role may add a golden run but never change or remove one
 /// (`migrations/0083_intake_golden_result.sql`).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn golden_results_are_append_only_for_the_app_role(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("connection");
-    sqlx::query("SET ROLE askhava_app")
+    sqlx::query("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("role");

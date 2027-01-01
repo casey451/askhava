@@ -1,0 +1,123 @@
+# Laftly trade knowledge file: car_detailing
+# Schema: foundation/schema.yaml (v2), cut to job types, questions and photo asks (D-7587).
+# Taken from PR #55 (AI research, not verified facts). Laftly never diagnoses, prices, recommends or supervises work.
+trade: car_detailing
+display_name: Car, truck and RV detailing
+job_types:
+- id: interior_detail
+  label: Interior detail (vacuum, seats, carpets, dash, glass)
+  site_visit_usually_needed: 'no'
+- id: exterior_detail
+  label: Exterior detail (hand wash, wax or sealant, wheels, trim)
+  site_visit_usually_needed: 'no'
+- id: full_detail
+  label: Full detail (inside and out)
+  site_visit_usually_needed: 'no'
+- id: rv_large_vehicle
+  label: RV, trailer or other large vehicle detailing
+  site_visit_usually_needed: sometimes
+- id: ceramic_paint_correction
+  label: Ceramic coating or paint correction (polish out swirls)
+  site_visit_usually_needed: sometimes
+- id: odor_pet_hair
+  label: Odor, smoke smell or heavy pet hair
+  site_visit_usually_needed: 'no'
+questions:
+- id: q1_vehicle
+  text: What kind of vehicle?
+  options:
+  - Car
+  - Truck, SUV or van
+  - RV or motorhome
+  - Travel trailer or fifth wheel
+  - Side-by-side or UTV
+  ask_if: always
+  changes_price: 'yes'
+- id: q2_rv_length
+  text: About how long is it?
+  options:
+  - Under 25 ft
+  - 25 to 35 ft
+  - Over 35 ft
+  - Not sure
+  ask_if: q1_vehicle in [RV or motorhome, Travel trailer or fifth wheel]
+  changes_price: 'yes'
+- id: q3_service
+  text: What do you need?
+  options:
+  - Inside only
+  - Outside only
+  - Inside and outside
+  - Ceramic coating or paint polish
+  - RV roof cleaning
+  - Not sure
+  ask_if: always
+  changes_price: 'yes'
+- id: q4_condition
+  text: How is it right now?
+  options:
+  - Normal use
+  - Heavy dirt or mud
+  - Lots of pet hair
+  - Smoke or other smell
+  - Stains or spills
+  - Not sure
+  ask_if: always
+  changes_price: 'yes'
+- id: q5_paint
+  text: What paint work do you want?
+  options:
+  - Polish out swirls or light scratches
+  - Ceramic coating
+  - Both
+  - Not sure
+  ask_if: job_type == ceramic_paint_correction or q3_service == Ceramic coating or paint polish
+  changes_price: 'yes'
+- id: q6_where
+  text: Where is the vehicle parked?
+  options:
+  - At home
+  - Storage lot
+  - RV park or campground
+  - Somewhere else
+  ask_if: always
+  changes_price: 'yes'
+- id: q7_water_shade
+  text: Is there a water spigot and shade or a garage there?
+  options:
+  - Water and shade or garage
+  - Water only
+  - Shade or garage only
+  - Neither
+  - Not sure
+  ask_if: q3_service != Inside only
+  changes_price: 'yes'
+photos_to_request:
+- id: p1_vehicle_wide
+  ask: A photo of the whole vehicle from the side, without the license plate.
+  for_job_types:
+  - all
+- id: p2_interior
+  ask: A photo of the front seats and floor from an open door.
+  for_job_types:
+  - interior_detail
+  - full_detail
+  - odor_pet_hair
+  - rv_large_vehicle
+- id: p3_worst_area
+  ask: A close photo of the dirtiest or most stained spot you can reach from the ground.
+  for_job_types:
+  - all
+- id: p4_paint_closeup
+  ask: A close photo in daylight of swirls, scratches or dull paint you can reach from the ground.
+  for_job_types:
+  - exterior_detail
+  - ceramic_paint_correction
+  - rv_large_vehicle
+- id: p5_parking_spot
+  ask: A photo of where the vehicle is parked, with the water spigot if there is one.
+  for_job_types:
+  - exterior_detail
+  - full_detail
+  - rv_large_vehicle
+  - ceramic_paint_correction

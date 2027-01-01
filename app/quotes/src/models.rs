@@ -1,30 +1,28 @@
-//! The records matching reads and returns, and the `quotes.job_card` query (migration
-//! `0067_quotes_matching.sql`; CARD-001 to CARD-004, CARD-016, CARD-018, LIC-035); T046 adds
-//! the `quotes.quote` queries (migration `0070_quotes_quote.sql`; PICK-001, PICK-002, TXT-042);
-//! T186 adds [`stored_card`], what a quote card reads of a shown quote (PICK-003, PICK-040);
-//! T047 adds [`list_rows`], the quotes the LIST text states (TXT-031, PICK-002; T384 keeps
-//! withdrawn and unavailable ones in place, PICK-051); T213 adds
-//! [`page_counts`], the business job page's counts and card check (CARD-019, CARD-023); T249 adds
-//! [`Reach`], the job's ZIP centroid and each business's radius for CARD-024.
+//! The records and queries behind cards and quotes.
 //!
-//! Nothing here holds a homeowner's detail: a job is its offer towns, its candidate job types and
-//! its scrubbed text (PRIV-001); a business is IDs, codes and ticks.
+//! Nothing here holds a homeowner's detail: a job is its towns, its possible job types and its
+//! scrubbed text; a business is IDs, codes and ticks. [`Reach`] adds the distances used for
+//! matching by radius.
+//!
+//! Requirements: CARD-001, CARD-002, CARD-003, CARD-004, CARD-016, CARD-018, CARD-019, CARD-023,
+//! CARD-024, LIC-035, PICK-001, PICK-002, PICK-003, PICK-040, PICK-051, PRIV-001, TXT-031, TXT-042.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use askhava_businesses::api::AccountStatus;
-use askhava_catalog::api::{Centroid, miles_between};
-use askhava_core::api::Guarded;
-use askhava_jobs::api::rules::Windows;
-use askhava_licensing::api::{Holder, Job, NoCardReason};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_businesses::api::AccountStatus;
+use laftly_catalog::api::{Centroid, miles_between};
+use laftly_core::api::Guarded;
+use laftly_core::api::database_failure;
+use laftly_jobs::api::rules::Windows;
+use laftly_licensing::api::{Holder, Job, NoCardReason};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
 use crate::intake::{DayPart, Format, Period, Price, Quote};
 
-/// Why a quotes call failed. No variant carries a value (rust brain R5, R6).
+/// Why a quotes call failed. No variant carries a value.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum QuotesError {
     /// A database call failed.
@@ -49,7 +47,7 @@ pub enum QuotesError {
 pub struct OfferTown {
     /// The catalog town code, as `businesses.town` stores it.
     pub code: String,
-    /// Its two-letter state; only `AZ` towns are ever offered (INT-022, D-382).
+    /// Its two-letter state; only `AZ` towns are ever offered (INT-022).
     pub state: String,
 }
 
@@ -58,13 +56,13 @@ pub struct OfferTown {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CardLines {
     /// The N of "Sent to <N> businesses.": the count of businesses whose card notice the
-    /// provider accepted, which the card-notice sender passes (CARD-019, T147).
+    /// provider accepted, which the card-notice sender passes (CARD-019).
     pub sent_to: u32,
     /// The homeowner prefers Spanish; shown only to a business that ticked "We speak Spanish"
     /// (CARD-012). It is never a matching input, so no business can skip a job by language.
     pub prefers_spanish: bool,
     /// The job type is one of the catalog's `fee_free_job_types`, read from
-    /// `catalog::api::JobType::fee_free` (FEE-045, D-403).
+    /// `catalog::api::JobType::fee_free` (FEE-045).
     pub fee_free: bool,
 }
 
@@ -172,7 +170,7 @@ pub struct BusinessReach {
     pub radius_miles: u8,
 }
 
-/// The radius side of matching (CARD-024, D-1519): the job's location and each business's reach,
+/// The radius side of matching (CARD-024): the job's location and each business's reach,
 /// filled by the caller. The empty `Reach` (no job location, no business reach) is the towns rule
 /// alone, which is what every function without `_in_reach` uses.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -207,7 +205,7 @@ pub enum Coverage {
     /// This many businesses would receive the card (at least 1).
     Send(usize),
     /// Nobody is licensed for every candidate, but the job spans two or more trades and one
-    /// trade's part alone would reach a business: offer SPLIT (INT-032, D-1019).
+    /// trade's part alone would reach a business: offer SPLIT (INT-032).
     Split,
     /// No active business in the town covers it (INT-017).
     NotCovered,
@@ -243,7 +241,7 @@ pub(crate) async fn insert_cards(
     )
     .execute(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     Ok(done.rows_affected())
 }
 
@@ -258,7 +256,7 @@ pub(crate) async fn card_holders(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| QuotesError::Database)
+    .map_err(database_failure(QuotesError::Database))
 }
 
 /// When the business's card for this job was sent, or none when it holds no card (PICK-001).
@@ -274,7 +272,7 @@ pub(crate) async fn card_sent_at(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     Ok(row.map(jiff_sqlx::Timestamp::to_jiff))
 }
 
@@ -336,10 +334,10 @@ fn columns(quote: &Quote) -> Columns {
 }
 
 /// PICK-002, PICK-051: stores the quote; a second quote from the same business replaces the first
-/// as an edit (`edited_at`), and one after a withdrawal clears `withdrawn_at` (D-1049). A form
+/// as an edit (`edited_at`), and one after a withdrawal clears `withdrawn_at`. A form
 /// quote is confirmed as sent; an AI-read one waits for the business's confirm on the read-back
-/// screen, after every edit too (PICK-006, D-149). The caller refuses an edit after a pick.
-/// PICK-008, D-2632: a confirmed quote with no shown number gets the job's highest plus one in
+/// screen, after every edit too (PICK-006). The caller refuses an edit after a pick.
+/// PICK-008: a confirmed quote with no shown number gets the job's highest plus one in
 /// this statement (the caller holds the job's row lock); a number once given is kept, through an
 /// AI-read edit waiting for its confirm too (migration 0202).
 pub(crate) async fn upsert_quote(
@@ -394,7 +392,7 @@ pub(crate) async fn upsert_quote(
     )
     .execute(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     Ok(())
 }
 
@@ -414,7 +412,7 @@ pub(crate) async fn edit_facts(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     Ok((row.own, row.picked))
 }
 
@@ -434,12 +432,12 @@ pub(crate) async fn mark_unavailable(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     Ok(Guarded::from_returning(row.map(|_| ())))
 }
 
-/// PICK-006: marks the business's quote on the job confirmed, unless it is withdrawn. PICK-008,
-/// D-2632: one shown for the first time gets the job's highest shown number plus one, in this
+/// PICK-006: marks the business's quote on the job confirmed, unless it is withdrawn. PICK-008:
+/// one shown for the first time gets the job's highest shown number plus one, in this
 /// statement (the caller holds the job's row lock); one already numbered keeps its number.
 pub(crate) async fn confirm_quote(
     db: &mut PgConnection,
@@ -455,11 +453,11 @@ pub(crate) async fn confirm_quote(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     Ok(Guarded::from_returning(row.map(|_| ())))
 }
 
-/// PICK-008, D-084, D-2632: `job`'s shown numbers as `(number, business)`, lowest first. Every
+/// PICK-008: `job`'s shown numbers as `(number, business)`, lowest first. Every
 /// quote ever shown keeps its number (migration 0202): a withdrawn or unavailable quote and an
 /// AI-read edit waiting for its confirm are listed too; a quote never shown has none. Callers that
 /// pick filter by availability themselves.
@@ -478,7 +476,7 @@ pub async fn shown_numbers(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     rows.into_iter()
         .map(|r| {
             u32::try_from(r.number)
@@ -501,7 +499,7 @@ pub(crate) async fn shown_quotes(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| QuotesError::Database)
+    .map_err(database_failure(QuotesError::Database))
 }
 
 /// A job's cards and quotes when its windows are judged (PICK-001, TXT-042, JOB-025).
@@ -514,7 +512,7 @@ pub(crate) struct WindowState {
 }
 
 /// Counts the job's cards (`sent`), its confirmed quotes (`quoted`) and those neither withdrawn
-/// nor marked unavailable by a failed pick (`choosable`, JOB-025, D-1051).
+/// nor marked unavailable by a failed pick (`choosable`, JOB-025).
 pub(crate) async fn window_state(
     db: &mut PgConnection,
     job: Uuid,
@@ -529,7 +527,7 @@ pub(crate) async fn window_state(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     let count = |v: i64| u32::try_from(v).unwrap_or(u32::MAX);
     Ok(WindowState {
         last_sent: row.last_sent.map(jiff_sqlx::Timestamp::to_jiff),
@@ -541,44 +539,62 @@ pub(crate) async fn window_state(
     })
 }
 
-/// What a quote card reads of one shown quote: its format, the business's original wording and
-/// the earliest visit (PICK-003, PICK-040). No AI output is stored with a quote (PICK-003, D-373).
+/// What a quote card reads of one shown quote: its format and price, the business's original
+/// wording and the earliest visit (PICK-002, PICK-003, PICK-040). No AI output is stored with a quote (PICK-003).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct StoredCard {
     pub format: Format,
+    /// None for a stored price that does not read back; the card then says nothing about it.
+    pub price: Option<Price>,
     pub original: String,
     pub earliest_visit: Option<(jiff::civil::Date, DayPart)>,
     /// When the business last edited the quote (PICK-051); none if never edited.
     pub edited_at: Option<Timestamp>,
 }
 
-/// PICK-003: the stored card of a confirmed, unwithdrawn quote, or none (PICK-002, PICK-006).
-pub(crate) async fn stored_card(
+/// PICK-003: the stored card of each of `businesses`' confirmed, unwithdrawn quotes on `job`, by
+/// business; one without such a quote is absent (PICK-002, PICK-006).
+pub(crate) async fn stored_cards(
     db: &mut PgConnection,
     job: Uuid,
-    business: Uuid,
-) -> Result<Option<StoredCard>, QuotesError> {
-    let row = sqlx::query!(
-        "SELECT format, original, earliest_visit::text AS visit, visit_part, edited_at \
-         FROM quotes.quote \
-         WHERE job_id = $1 AND business_id = $2 AND confirmed AND withdrawn_at IS NULL",
+    businesses: &[Uuid],
+) -> Result<HashMap<Uuid, StoredCard>, QuotesError> {
+    let rows = sqlx::query!(
+        "SELECT business_id, format, amount_cents, low_cents, high_cents, tier_names, tier_cents, \
+         period, setup_cents, hourly_rate_cents, hours_low, hours_high, confirm_on_site, \
+         original, earliest_visit AS \"visit?: jiff_sqlx::Date\", visit_part, edited_at FROM quotes.quote \
+         WHERE job_id = $1 AND business_id = ANY($2) AND confirmed AND withdrawn_at IS NULL",
         job,
-        business
+        businesses
     )
-    .fetch_optional(db)
+    .fetch_all(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
-    let Some(row) = row else { return Ok(None) };
-    let format = Format::from_code(&row.format).ok_or(QuotesError::Database)?;
-    let part = row.visit_part.as_deref().and_then(DayPart::from_code);
-    let date = row.visit.and_then(|d| d.parse::<jiff::civil::Date>().ok());
-    let visit = date.zip(part);
-    Ok(Some(StoredCard {
-        format,
-        original: row.original,
-        earliest_visit: visit,
-        edited_at: row.edited_at.map(jiff_sqlx::Timestamp::to_jiff),
-    }))
+    .map_err(database_failure(QuotesError::Database))?;
+    let cards = rows.into_iter().map(|row| {
+        let part = row.visit_part.as_deref().and_then(DayPart::from_code);
+        let date = row.visit.map(jiff_sqlx::Date::to_jiff);
+        let format = Format::from_code(&row.format).ok_or(QuotesError::Database)?;
+        let price = price_of(PriceColumns {
+            format,
+            amount: row.amount_cents,
+            range: (row.low_cents, row.high_cents),
+            tiers: (row.tier_names, row.tier_cents),
+            period: row.period,
+            setup: row.setup_cents,
+            rate: row.hourly_rate_cents,
+            hours: (row.hours_low, row.hours_high),
+            on_site: row.confirm_on_site,
+        });
+        let card = StoredCard {
+            format,
+            price,
+            original: row.original,
+            earliest_visit: date.zip(part),
+            edited_at: row.edited_at.map(jiff_sqlx::Timestamp::to_jiff),
+        };
+        Ok::<_, QuotesError>((row.business_id, card))
+    });
+    cards.collect()
 }
 
 /// One pickable quote the LIST text states: who made it, the price exactly as stored and the
@@ -590,7 +606,7 @@ pub(crate) struct Pickable {
     pub earliest_visit: Option<(jiff::civil::Date, DayPart)>,
 }
 
-/// One confirmed quote of the LIST, listed with its shown number (TXT-031, PICK-051, D-2632).
+/// One confirmed quote of the LIST, listed with its shown number (TXT-031, PICK-051).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ListRow {
     /// It can be picked.
@@ -619,12 +635,12 @@ struct ListColumns {
     hours_low: Option<i32>,
     hours_high: Option<i32>,
     confirm_on_site: bool,
-    visit: Option<String>,
+    visit: Option<jiff_sqlx::Date>,
     visit_part: Option<String>,
 }
 
 impl ListColumns {
-    /// PICK-051, D-084: a withdrawn quote is `Withdrawn` (even when also marked unavailable), a
+    /// PICK-051: a withdrawn quote is `Withdrawn` (even when also marked unavailable), a
     /// marked one `Unavailable`; only a pickable one's price is read back.
     fn row(self) -> Result<(u32, ListRow), QuotesError> {
         let number = u32::try_from(self.shown_number).map_err(|_| QuotesError::Database)?;
@@ -648,7 +664,7 @@ impl ListColumns {
         })
         .ok_or(QuotesError::Database)?;
         let part = self.visit_part.as_deref().and_then(DayPart::from_code);
-        let date = self.visit.and_then(|d| d.parse::<jiff::civil::Date>().ok());
+        let date = self.visit.map(jiff_sqlx::Date::to_jiff);
         let pickable = Pickable {
             business: self.business_id,
             price,
@@ -718,8 +734,8 @@ fn price_of(c: PriceColumns) -> Option<Price> {
     }
 }
 
-/// TXT-031, PICK-002, PICK-051, PICK-008, D-084, D-2632: the job's confirmed quotes as
-/// `(shown number, row)`, lowest number first (the number "<n> YES" picks, T564), withdrawn and
+/// TXT-031, PICK-002, PICK-051, PICK-008: the job's confirmed quotes as
+/// `(shown number, row)`, lowest number first (the number "<n> YES" picks), withdrawn and
 /// unavailable ones kept with their number. A confirmed row always has its number (migration 0202).
 pub(crate) async fn list_rows(
     db: &mut PgConnection,
@@ -730,18 +746,18 @@ pub(crate) async fn list_rows(
         "SELECT shown_number AS \"shown_number!\", business_id, withdrawn_at IS NOT NULL AS \"withdrawn!\", \
          unavailable_at IS NOT NULL AS \"unavailable!\", format, amount_cents, low_cents, \
          high_cents, tier_names, tier_cents, period, setup_cents, hourly_rate_cents, hours_low, \
-         hours_high, confirm_on_site, earliest_visit::text AS visit, visit_part FROM quotes.quote \
+         hours_high, confirm_on_site, earliest_visit AS \"visit?: jiff_sqlx::Date\", visit_part FROM quotes.quote \
          WHERE job_id = $1 AND confirmed ORDER BY shown_number",
         job
     )
     .fetch_all(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     rows.into_iter().map(ListColumns::row).collect()
 }
 
 /// CARD-023, CARD-019: what the business job page counts for `job`, and whether `business` holds a
-/// card for it (T213).
+/// card for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct PageCounts {
     /// `business` holds a `quotes.job_card` row for the job, so the page may open.
@@ -751,7 +767,7 @@ pub(crate) struct PageCounts {
     /// The quotes shown so far: confirmed and not withdrawn (PICK-002, PICK-006), the
     /// homeowner's quote page's own rule (`shown_quotes`). On purpose not [`window_state`]'s
     /// `quoted`, which counts a withdrawn quote too, since TXT-042's "X of N businesses quoted"
-    /// says who quoted, not what she can still see (D-1294).
+    /// says who quoted, not what she can still see.
     pub quoted: u32,
 }
 
@@ -772,7 +788,7 @@ pub(crate) async fn page_counts(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     let count = |n: i64| u32::try_from(n).unwrap_or(u32::MAX);
     Ok(PageCounts {
         holds_card: row.holds,

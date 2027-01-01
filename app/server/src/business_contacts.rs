@@ -1,24 +1,22 @@
-//! The composition of the business contact store (BIZ-037, BIZ-040, BIZ-051, SEC-024, PRIV-002,
-//! PRIV-016; D-963, D-3262, T415).
+//! Keeps a business phone's two records in step, and forgets contacts nothing names any more.
 //!
-//! [`ContactDirectory`] is the production `businesses::api::SenderLink`: a linked or changed
-//! phone writes `messaging`'s sender-directory digest and `privacy`'s sealed number for the same
-//! line in the caller's transaction, so both move together or not at all. [`sweep_business_contacts`]
-//! runs on `jobs`' daily sweep task: it reads the IDs `businesses` and unsent business emails still
-//! name and lets `privacy` forget every other mailbox and number. No address or number passes
-//! through here except the one being linked, never logged (PRIV-016).
+//! A linked phone lives in `messaging` (a digest, to know who is texting) and in `privacy` (the
+//! sealed number). [`ContactDirectory`] writes both in the caller's transaction, so they change
+//! together or not at all. [`sweep_business_contacts`] runs daily and lets `privacy` drop every
+//! mailbox and number that no business or unsent email still names. Never log a number.
+//! Requirements: BIZ-037, BIZ-040, BIZ-051, PRIV-002, PRIV-016, SEC-024.
 
-use askhava_businesses::api::{SenderLink, TeamError, contact_ids_in_use};
-use askhava_core::api::HandlerError;
-use askhava_messaging::api::{OutboxError, sender_add, unsent_business_mailboxes};
-use askhava_privacy::api::{BusinessContactError, Vault, forget_unused, store_staff_phone};
 use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::{SenderLink, TeamError, contact_ids_in_use};
+use laftly_core::api::HandlerError;
+use laftly_messaging::api::{OutboxError, sender_add, unsent_business_mailboxes};
+use laftly_privacy::api::{BusinessContactError, Vault, forget_unused, store_staff_phone};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
 /// How long a mailbox is kept after it stops being used: past SEC-024's change notice to the old
-/// address and T196's two soft bounces 14 days apart (BIZ-040), with margin.
+/// address and the two soft bounces, 14 days apart, that mark an address as bad (BIZ-040).
 pub const KEEP_AFTER_USE: SignedDuration = SignedDuration::from_hours(30 * 24);
 
 /// A mailbox or number written this recently is never forgotten, so a sign-up or address change
@@ -27,7 +25,7 @@ pub const FRESH_FOR: SignedDuration = SignedDuration::from_hours(2 * 24);
 
 const SWEEP_FAILED: HandlerError = HandlerError("business contact sweep database call failed");
 
-/// The production phone link (D-963, SEC-004, PRIV-002): the sender directory digest through
+/// The production phone link (SEC-004, PRIV-002): the sender directory digest through
 /// `messaging::api::sender_add` and the sealed number through `privacy::api::store_staff_phone`.
 pub struct ContactDirectory {
     vault: Vault,
@@ -42,10 +40,10 @@ impl ContactDirectory {
 }
 
 impl SenderLink for ContactDirectory {
-    /// BIZ-037, PRIV-002, D-963: links `line` of `business` to `number` in the sender directory
-    /// and seals the number under the line, replacing both earlier values, on the caller's
-    /// transaction; `BadPhone` and `SenderTaken` map to [`TeamError::BadPhone`] and
-    /// [`TeamError::PhoneTaken`].
+    /// Links `line` of `business` to `number` in the sender directory and seals the number under
+    /// the line, replacing both earlier values, on the caller's transaction; `BadPhone` and
+    /// `SenderTaken` map to [`TeamError::BadPhone`] and [`TeamError::PhoneTaken`] (BIZ-037,
+    /// PRIV-002).
     async fn link(
         &self,
         db: &mut PgConnection,
@@ -68,8 +66,8 @@ impl SenderLink for ContactDirectory {
     }
 }
 
-/// BIZ-040, BIZ-051, SEC-024, PRIV-002, D-3262: forgets every business mailbox and staff phone
-/// no longer named, as of `now`; returns how many rows went.
+/// Forgets every business mailbox and staff phone no longer named, as of `now`; returns how many
+/// rows went (BIZ-040, BIZ-051, SEC-024, PRIV-002).
 ///
 /// The in-use list is `businesses`' [`contact_ids_in_use`] with mailboxes out of use for under
 /// [`KEEP_AFTER_USE`], plus every mailbox an unsent business email names; `privacy`'s

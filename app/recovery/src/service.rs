@@ -1,27 +1,21 @@
-//! The restore drill: an operator-supplied plain dump restored into a fresh database, then the
-//! replay, recorded in `recovery.restore_drill` (OPS-013, OPS-018, OPS-019; D-3889, D-4932).
+//! The restore drill: restores an operator's decrypted backup, then replays what it missed.
 //!
-//! The app host cannot read an export back (PRIV-029) and holds no private key (PRIV-024), so
-//! nothing here reads storage or decrypts: the operator fetches the object, runs `age -d` with
-//! the key kept off the host, and hands [`Drill`] the plain `pg_dump -Fc` file and the fresh
-//! database's URL (its roles already made by `scripts/bootstrap_roles.sql`, OPS-051).
-//! [`run_drill`] runs `pg_restore --single-transaction --exit-on-error` (found by `pg_tool`, the
-//! password only in `PGPASSWORD`, SEC-052), so a failed restore leaves no object and nothing is
-//! recorded, then the replay on the restored database. While a vendor cannot be reached the whole
-//! replay is waited for and run again, never guessed (OPS-018): it is safe to repeat, and a
-//! drill that ran out of rounds is recorded as `failed` with one High `RESTORE_FAILED_ALERT`.
-//! What the replay listed for Casey in `recovery.replay_item` raises one High
-//! [`REPLAY_LISTED_ALERT`] about the run (OPS-019); an unmatched charge's refund is the nightly
-//! reconcile's (FEE-032, D-3889). The drill row and its alert commit together.
+//! This machine can't read or decrypt a backup, so the operator fetches it, decrypts it with the
+//! key kept elsewhere, and passes the plain file and an empty database to [`Drill`]. A failed
+//! restore leaves nothing behind and records nothing. While a vendor can't be reached the whole
+//! replay waits and runs again, which is safe; when it runs out of time the drill is recorded as
+//! failed, with a High alert. Rows the owner must look at raise [`REPLAY_LISTED_ALERT`].
+//! Requirements: FEE-032, OPS-013, OPS-018, OPS-019, OPS-051, PRIV-024, PRIV-029, SEC-052.
 
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::Instant;
 
-use askhava_adapters::api::SmsSentLog;
-use askhava_ops::api::{NewAlert, Severity, raise_alert};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::SmsSentLog;
+use laftly_core::api::database_failure;
+use laftly_ops::api::{NewAlert, Severity, raise_alert};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
@@ -32,7 +26,7 @@ use crate::models::RecoveryError;
 use crate::replay::{ChargeSource, ReplayReport, ReplaySources, Retry, replay};
 use crate::restore::{RESTORE_FAILED_ALERT, RestoreError};
 
-/// The High alert raised once when a replay listed anything for Casey (OPS-019); its subject is
+/// The High alert raised once when a replay listed anything for the owner (OPS-019); its subject is
 /// the `recovery.replay_run` row whose `recovery.replay_item` rows name each one.
 pub const REPLAY_LISTED_ALERT: &str = "recovery.replay_items_listed";
 
@@ -47,7 +41,7 @@ pub enum DrillError {
     Replay(RecoveryError),
 }
 
-/// One drill's input (D-4932): the plain dump, the export's object name, the fresh database and
+/// One drill's input: the plain dump, the export's object name, the fresh database and
 /// how many whole replays are tried while a vendor is unreachable. The URL is never logged.
 #[derive(Debug, Clone)]
 pub struct Drill {
@@ -145,7 +139,7 @@ fn restore(drill: &Drill) -> Result<(), RestoreError> {
     }
 }
 
-/// OPS-013, OPS-018, OPS-019, D-4932: restores the drill's dump into its fresh database, replays
+/// OPS-013, OPS-018, OPS-019: restores the drill's dump into its fresh database, replays
 /// from the vendors' records as of `at`, and records the drill there.
 ///
 /// # Errors
@@ -208,7 +202,7 @@ where
 }
 
 /// OPS-013, OPS-019: one `recovery.restore_drill` row and, in the same transaction, one High
-/// alert: [`REPLAY_LISTED_ALERT`] about the run when it listed anything for Casey, or
+/// alert: [`REPLAY_LISTED_ALERT`] about the run when it listed anything for the owner, or
 /// `RESTORE_FAILED_ALERT` about the drill when no replay passed (`report` is `None`).
 async fn record(
     conn: &mut PgConnection,
@@ -216,8 +210,10 @@ async fn record(
     report: Option<&ReplayReport>,
     at: Timestamp,
 ) -> Result<Uuid, RecoveryError> {
-    let db = |_| RecoveryError::Database;
-    let mut tx = conn.begin().await.map_err(db)?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(database_failure(RecoveryError::Database))?;
     let id = sqlx::query_scalar!(
         "INSERT INTO recovery.restore_drill \
          (ran_at, backup_object, replay_run_id, restore_seconds, outcome) \
@@ -230,11 +226,17 @@ async fn record(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(db)?;
+    .map_err(database_failure(RecoveryError::Database))?;
     let (kind, subject) = match report {
         None => (RESTORE_FAILED_ALERT, ("recovery.restore_drill", id)),
         Some(r) if !r.items.is_empty() => (REPLAY_LISTED_ALERT, ("recovery.replay_run", r.run)),
-        Some(_) => return tx.commit().await.map(|()| id).map_err(db),
+        Some(_) => {
+            return tx
+                .commit()
+                .await
+                .map(|()| id)
+                .map_err(database_failure(RecoveryError::Database));
+        }
     };
     let alert = NewAlert {
         kind,
@@ -244,5 +246,8 @@ async fn record(
     raise_alert(&mut tx, &alert)
         .await
         .map_err(|_| RecoveryError::Database)?;
-    tx.commit().await.map(|()| id).map_err(db)
+    tx.commit()
+        .await
+        .map(|()| id)
+        .map_err(database_failure(RecoveryError::Database))
 }

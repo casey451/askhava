@@ -1,56 +1,16 @@
-//! The served business sign-in pages (SEC-004, SEC-014, SEC-025, SEC-026, SEC-048; T280,
-//! D-1724, D-1728, D-1844, D-2206, D-3055, D-3562).
+//! Serves the business sign-in pages: ask for an emailed link, then open it.
 //!
-//! [`ServedSignIn`] is `portals`' `SignIn` state with the two `.route` lines ([`SIGNIN_ROUTE`],
-//! [`SIGNIN_LINK_ROUTE`]), built only through [`ServedSignIn::new`], which takes the
-//! new-device [`DeviceCodes`], so the served link never signs a new device in on its own
-//! (D-1777). [`ServedSignIn::from_settings`] builds it in `main`: `ASKHAVA_ID_SECRET` (the Verify
-//! idempotency key and the notice-link key) and the Twilio Verify settings are required, so the
-//! server refuses to start without them in the test and live projects; in dev and CI, with no
-//! Twilio settings, the codes go through [`NoVerify`], which sends and checks nothing, so a new
-//! device can never sign in there (fail closed, D-3216). `build_router` merges it through
-//! `RouterParts::with_sign_in`.
-//!
-//! [`SignInMailer`] is the composition's `SignInMail`: an address is looked up only through the
-//! vault's blind index (`privacy::api::mailboxes_of`) and `businesses::api::businesses_of_mailbox`,
-//! which leaves out a business that left, so a mailbox shared with a staying business still finds
-//! that one only (BIZ-051, C06, T931); the link's address is opened with `read_business_mailbox` under `BusinessPurpose::SignInLink`
-//! on the bare connection (D-3262) and the link goes through `messaging`'s [`SignInLinkSender`],
-//! never logged and never stored (SEC-026). The sender is built from `crate::email_provider`'s
-//! one Resend client and shared daily limit (T469, SEC-025, OPS-038, D-3750); with no vault or no
-//! provider (dev and CI without the Resend key or postal line) it finds no one, so nobody learns
-//! whether an address is on file.
-//! [`MemberCodeAddress`] sends a member's code to that member's own first texting line
-//! (`businesses::api::sign_in_lines`, `read_staff_phone`), else to that member's own address
-//! (`read_business_mailbox`), both under `SignInCode`, and to no one for a removed member.
-//!
-//! The limits come first (D-1951, D-2206): a layer notes the client address (SEC-040) and
-//! whether a `POST` carries a code; the link request then calls `admit_sign_in_link_on` per
-//! business found (per IP alone when none is) and the code try `admit_code_try_on` for the
-//! member's business, each before any email or Verify call and each on the connection the step
-//! already holds, so no step waits on a second (D-3041, L-0049). A refusal finds no one (the same "check your
-//! email" screen) or fails the code step as any failure does, and calls nothing.
+//! A link alone never signs in a new device: that also takes a code sent to the person's own phone
+//! or address, so a forwarded email is not enough. The page says "check your email" whether or not
+//! the address is known. Limits are counted before any email or code is sent, on the connection the
+//! step already holds, so a burst can't use up the pool. In dev and CI with no Twilio settings, no
+//! code can pass.
+//! Requirements: BIZ-051, OPS-038, SEC-004, SEC-014, SEC-025, SEC-026, SEC-040, SEC-048.
 
 use std::io;
 use std::net::IpAddr;
 use std::sync::Arc;
 
-use askhava_adapters::api::{
-    AdapterError, CodeChannel, IdempotencyKey, ResendEmail, TwilioConfig, VerifyAdapter,
-    twilio_clients,
-};
-use askhava_businesses::api::{businesses_of_mailbox, sign_in_lines};
-use askhava_core::api::{Clock, Environment, IdSecret, Settings, SystemClock};
-use askhava_intake::api::Admission;
-use askhava_messaging::api::SignInLinkSender;
-use askhava_portals::api::{
-    CodeAddress, CodeFuture, CodeTo, DeviceCodes, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE,
-    SignIn, SignInAddress, SignInMail, admit_code_try_on, admit_sign_in_link_on,
-    security_event_client, signin_open, signin_page, signin_post, signin_request,
-};
-use askhava_privacy::api::{
-    BusinessPurpose, Vault, mailboxes_of, read_business_mailbox, read_staff_phone,
-};
 use axum::Form;
 use axum::Router;
 use axum::body::{Body, Bytes, to_bytes};
@@ -60,15 +20,31 @@ use axum::http::{HeaderMap, Method, StatusCode};
 use axum::middleware::{Next, from_fn};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use laftly_adapters::api::{
+    AdapterError, CodeChannel, IdempotencyKey, ResendEmail, TwilioConfig, VerifyAdapter,
+    twilio_clients,
+};
+use laftly_businesses::api::{businesses_of_mailbox, sign_in_lines};
+use laftly_core::api::{Clock, Environment, IdSecret, Settings, SystemClock};
+use laftly_intake::api::Admission;
+use laftly_messaging::api::SignInLinkSender;
+use laftly_portals::api::{
+    CodeAddress, CodeFuture, CodeTo, DeviceCodes, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE,
+    SignIn, SignInAddress, SignInMail, admit_code_try_on, admit_sign_in_link_on,
+    security_event_client, signin_open, signin_page, signin_post, signin_request,
+};
+use laftly_privacy::api::{
+    BusinessPurpose, Vault, mailboxes_of, read_business_mailbox, read_staff_phone,
+};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgPool, Postgres, pool::PoolConnection};
 
 /// The largest sign-in form body read (an address or a code and the CSRF token).
 const FORM_LIMIT: usize = 16 * 1024;
 
 tokio::task_local! {
-    /// The request's client address and whether it is a code try, for the limits (D-2206).
+    /// The request's client address and whether it is a code try, for the limits.
     static CLIENT: Client;
 }
 
@@ -81,16 +57,16 @@ struct Client {
 /// The composition's mail side, as the routes' state names it.
 type Mail<E> = SignInMailer<E>;
 
-/// The served sign-in routes, always with the new-device code (SEC-004, D-1777, D-1844).
+/// The served sign-in routes, always with the new-device code (SEC-004).
 pub struct ServedSignIn(Router);
 
 impl ServedSignIn {
     /// The two sign-in routes over `pool`, emailing through `mail`, asking every new device for
-    /// a code through `codes`, and checking notice links with `notice` (D-1761).
+    /// a code through `codes`, and checking notice links with `notice`.
     #[must_use]
     pub fn new<E>(pool: PgPool, mail: SignInMailer<E>, codes: DeviceCodes, notice: IdSecret) -> Self
     where
-        E: askhava_adapters::api::EmailAdapter + Send + Sync + 'static,
+        E: laftly_adapters::api::EmailAdapter + Send + Sync + 'static,
     {
         let clock = Arc::clone(&mail.clock);
         let state = SignIn::new(pool, clock, Arc::new(mail))
@@ -103,12 +79,12 @@ impl ServedSignIn {
         Self(state.into_router(routes))
     }
 
-    /// The part `main` passes to `build_router`: `ASKHAVA_ID_SECRET`, the Verify client, the
-    /// vault and the email provider from `pairs` (D-3055, D-3216; SEC-025, D-3750).
+    /// The part `main` passes to `build_router`: `LAFTLY_ID_SECRET`, the Verify client, the
+    /// vault and the email provider from `pairs` (SEC-025).
     ///
     /// # Errors
     ///
-    /// A missing or weak `ASKHAVA_ID_SECRET`; missing or bad Twilio settings in the test or live
+    /// A missing or weak `LAFTLY_ID_SECRET`; missing or bad Twilio settings in the test or live
     /// project; a bad or half-set vault key pair, or none in test or live; an email provider
     /// `email_provider` refuses. Never a value.
     pub fn from_settings<I>(settings: &Settings, pool: PgPool, pairs: I) -> io::Result<Self>
@@ -118,9 +94,9 @@ impl ServedSignIn {
         let pairs: Vec<(String, String)> = pairs.into_iter().collect();
         let secret = pairs
             .iter()
-            .find(|(k, v)| k == "ASKHAVA_ID_SECRET" && !v.trim().is_empty())
+            .find(|(k, v)| k == "LAFTLY_ID_SECRET" && !v.trim().is_empty())
             .map(|(_, v)| SecretString::from(v.trim().to_owned()))
-            .ok_or_else(|| io::Error::other("missing ASKHAVA_ID_SECRET"))?;
+            .ok_or_else(|| io::Error::other("missing LAFTLY_ID_SECRET"))?;
         let notice = IdSecret::new(1, secret.clone()).map_err(io::Error::other)?;
         let vault = crate::vault_from(settings, pairs.clone())?.map(Arc::new);
         let clock: Arc<dyn Clock> = Arc::new(SystemClock);
@@ -162,8 +138,8 @@ async fn note_client(request: Request, next: Next) -> Response {
 }
 
 /// Whether a form body has a `code` field with a value, decoded as the handler's `Form` decodes
-/// it, so a percent-encoded field name (`cod%65=`) still counts as a code try (SEC-014,
-/// D-2206, D-3220). A body `Form` refuses never reaches the handler's code step.
+/// it, so a percent-encoded field name (`cod%65=`) still counts as a code try (SEC-014).
+/// A body `Form` refuses never reaches the handler's code step.
 async fn has_code(headers: &HeaderMap, body: &Bytes) -> bool {
     let mut request = Request::new(Body::from(body.clone()));
     *request.method_mut() = Method::POST;
@@ -178,13 +154,13 @@ async fn has_code(headers: &HeaderMap, body: &Bytes) -> bool {
         .any(|(name, value)| name == "code" && !value.trim().is_empty())
 }
 
-/// Whether `admitted` let the request through; an error refuses (D-1951).
+/// Whether `admitted` let the request through; an error refuses.
 fn passed<E>(admitted: Result<Admission, E>) -> bool {
     matches!(admitted, Ok(Admission::Admitted))
 }
 
 /// A Verify stand-in for dev and CI with no Twilio settings: every send and check fails, so no
-/// new device signs in (D-3216).
+/// new device signs in.
 pub struct NoVerify;
 
 impl VerifyAdapter for NoVerify {
@@ -202,7 +178,7 @@ impl VerifyAdapter for NoVerify {
     }
 }
 
-/// The composition's `SignInMail` (SEC-004, SEC-014, SEC-025, D-1724, D-3262).
+/// The composition's `SignInMail` (SEC-004, SEC-014, SEC-025).
 pub struct SignInMailer<E> {
     clock: Arc<dyn Clock>,
     vault: Option<Arc<Vault>>,
@@ -225,10 +201,10 @@ impl<E> SignInMailer<E> {
         }
     }
 
-    /// SEC-014, D-2206, D-3041: one link request from the noted client, per business in `found`,
-    /// or per IP alone when `found` is empty, counted on the request's own connection `db` so the
-    /// request never holds one connection while it waits for another (L-0049); `false` on any
-    /// refusal or error.
+    /// SEC-014: one link request from the noted client, counted once for its IP
+    /// whatever `found` holds (SEC-004) and then for each business in it, on the request's own
+    /// connection `db` so the request never holds one connection while it waits for another;
+    /// `false` on any refusal or error.
     async fn admitted(&self, db: &mut PgConnection, found: &[SignInAddress]) -> bool {
         let Ok(ip) = CLIENT.try_with(|c| c.ip) else {
             return false;
@@ -237,21 +213,11 @@ impl<E> SignInMailer<E> {
         let mut businesses: Vec<Uuid> = found.iter().map(|a| a.business).collect();
         businesses.sort_unstable();
         businesses.dedup();
-        if businesses.is_empty() {
-            return passed(admit_sign_in_link_on(db, (ip, None), now).await);
-        }
-        for business in businesses {
-            if !passed(admit_sign_in_link_on(db, (ip, Some(business)), now).await) {
-                return false;
-            }
-        }
-        true
+        passed(admit_sign_in_link_on(db, (ip, &businesses), now).await)
     }
 }
 
-impl<E: askhava_adapters::api::EmailAdapter + Send + Sync + 'static> SignInMail
-    for SignInMailer<E>
-{
+impl<E: laftly_adapters::api::EmailAdapter + Send + Sync + 'static> SignInMail for SignInMailer<E> {
     async fn addresses(
         &self,
         db: &mut PgConnection,
@@ -293,10 +259,31 @@ impl<E: askhava_adapters::api::EmailAdapter + Send + Sync + 'static> SignInMail
         let sent = sender.send(db, (to.mailbox, &address), link, now).await;
         sent.map(|_| ()).map_err(|_| PortalsError::Database)
     }
+
+    async fn send_link_pooled(
+        &self,
+        pool: &PgPool,
+        mut db: PoolConnection<Postgres>,
+        to: SignInAddress,
+        link: &SecretString,
+    ) -> Result<(), PortalsError> {
+        let (Some(vault), Some(sender)) = (&self.vault, &self.sender) else {
+            return Ok(());
+        };
+        let purpose = BusinessPurpose::SignInLink;
+        let address = read_business_mailbox(&mut db, vault, purpose, to.mailbox)
+            .await
+            .map_err(|_| PortalsError::Database)?;
+        sender
+            .send_pooled((pool, db), (to.mailbox, &address), link, self.clock.now())
+            .await
+            .map(|_| ())
+            .map_err(|_| PortalsError::Database)
+    }
 }
 
-/// The composition's `CodeAddress`: the member's own texting line, else own address (SEC-004,
-/// D-3562).
+/// The composition's `CodeAddress`: the member's
+/// own texting line, else own address (SEC-004).
 pub struct MemberCodeAddress {
     clock: Arc<dyn Clock>,
     vault: Option<Arc<Vault>>,
@@ -310,8 +297,8 @@ impl MemberCodeAddress {
         Self { clock, vault }
     }
 
-    /// SEC-004, SEC-020, D-2206, D-3562: where `member`'s code goes, after `admit_code_try_on` for a
-    /// code try; an error (no code) for a removed member, a refusal or no vault.
+    /// Where `member`'s code goes, after `admit_code_try_on` for a code try; an error (no code) for
+    /// a removed member, a refusal or no vault (SEC-004, SEC-020).
     async fn find(&self, db: &mut PgConnection, member: Uuid) -> Result<CodeTo, PortalsError> {
         let lines = sign_in_lines(db, member).await;
         let lines = lines.map_err(|_| PortalsError::Database)?;

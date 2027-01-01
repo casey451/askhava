@@ -13,11 +13,11 @@ CREATE TABLE jobs.job_number (
   job_id uuid NOT NULL UNIQUE REFERENCES jobs.job (id),
   issued_at timestamptz NOT NULL
 );
-REVOKE UPDATE, DELETE, TRUNCATE ON jobs.job_number FROM askhava_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON jobs.job_number FROM laftly_app;
 
 CREATE TABLE jobs.job_number_next (
   only_row boolean PRIMARY KEY DEFAULT true CHECK (only_row),
   next bigint NOT NULL CHECK (next >= 1001)
 );
 INSERT INTO jobs.job_number_next (next) VALUES (1001);
-REVOKE INSERT, DELETE, TRUNCATE ON jobs.job_number_next FROM askhava_app;
+REVOKE INSERT, DELETE, TRUNCATE ON jobs.job_number_next FROM laftly_app;

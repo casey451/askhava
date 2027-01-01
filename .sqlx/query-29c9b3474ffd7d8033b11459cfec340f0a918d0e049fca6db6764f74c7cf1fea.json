@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT FROM messaging.delivery_event WHERE provider_sid=$1\n           AND status IN ('delivered','undelivered','failed')) AS \"found!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "found!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "29c9b3474ffd7d8033b11459cfec340f0a918d0e049fca6db6764f74c7cf1fea"
+}

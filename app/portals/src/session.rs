@@ -1,25 +1,18 @@
-//! Portal sessions, their `__Host-` cookies and the CSRF tokens bound to them (SEC-009, SEC-042,
-//! SEC-046, D-099, D-480, D-943).
+//! Sign-in sessions, their cookies, and the token that protects every form.
 //!
-//! A session cookie is `__Host-askhava-session`: `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`
-//! and no `Domain`, holding 256 random bits; only the token's SHA256 is stored, in
-//! `portals.session`. [`start_session`] is the only way in: it deletes the session the browser
-//! held before and drops the pre-session cookie, so no cookie issued before a login survives it.
-//! A form without a session (web chat, the quote page, link pages) is bound to its own
-//! `__Host-askhava-pre` cookie instead. A CSRF token is the SHA256 of a label and the cookie's
-//! token, so it needs no key, no table and no lookup, and only a page that could read the
-//! `HttpOnly` cookie could make one. A [`Session`] turns into a realm proof for vault reads only
-//! in its own realm (SEC-046).
-//!
-//! Expired rows are not kept: the daily [`SWEEP_KIND`] task ([`run_session_sweep_at`]) deletes
-//! sessions that expired more than a day earlier, [`SWEEP_BATCH`] rows per statement, and queues
-//! the next day's run first (SEC-004, D-2207).
+//! The cookie holds 256 random bits and the database only their SHA256. A form is tied to the
+//! cookie of the browser it was shown to, with or without a session.
+//! Never break: a sign-in deletes the session the browser had before, so no cookie from before a
+//! sign-in survives it; and a session opens vault records only in its own realm (homeowner,
+//! business or owner). A daily task deletes expired rows.
+//! Requirements: SEC-004, SEC-009, SEC-042, SEC-046.
 
-use askhava_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue};
-use askhava_privacy::api::{HomeownerSessionProof, OwnerSessionProof, SessionMint};
 use axum_extra::extract::cookie::{Cookie, CookieJar};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
+use laftly_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue};
+use laftly_privacy::api::{HomeownerSessionProof, OwnerSessionProof, SessionMint};
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -28,15 +21,17 @@ use thiserror::Error;
 
 use crate::models::new_link_token;
 
-/// The signed-in session cookie (SEC-009, D-099).
-pub const SESSION_COOKIE: &str = "__Host-askhava-session";
+/// The signed-in session cookie (SEC-009).
+pub const SESSION_COOKIE: &str = "__Host-laftly-session";
 /// The pre-session cookie a form without a session is bound to (SEC-042).
-pub const PRE_SESSION_COOKIE: &str = "__Host-askhava-pre";
-/// The daily task that deletes sessions expired more than a day earlier (SEC-004, D-2207).
+pub const PRE_SESSION_COOKIE: &str = "__Host-laftly-pre";
+/// The daily task that deletes sessions expired more than a day earlier (SEC-004).
 pub const SWEEP_KIND: &str = "portals.session_sweep";
-/// The most sessions one sweep statement deletes (D-2207).
+/// The most sessions one sweep statement deletes.
 pub const SWEEP_BATCH: i64 = 5_000;
 const DAY: SignedDuration = SignedDuration::from_hours(24);
+/// The sweep handler's fixed error when a sweep time cannot be represented.
+const SWEEP_TIME: HandlerError = HandlerError("session sweep time is out of range");
 
 /// Why a session step failed. No variant carries a token, an ID or a value (PRIV-016).
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -62,7 +57,7 @@ pub enum Realm {
     Homeowner,
     /// A business person; never a vault plaintext read.
     Business,
-    /// Casey's owner portal.
+    /// The owner's owner portal.
     Owner,
 }
 
@@ -126,8 +121,8 @@ fn sha256(parts: &[&[u8]]) -> [u8; 32] {
         .into()
 }
 
-/// A `__Host-` cookie: `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, no `Domain` (SEC-009,
-/// D-099); `max_age` makes it outlive the browser session.
+/// A `__Host-` cookie: `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, no `Domain` (SEC-009);
+/// `max_age` makes it outlive the browser session.
 fn host_cookie(name: &str, value: &str, max_age: Option<SignedDuration>) -> Cookie<'static> {
     let age = max_age.map_or(String::new(), |age| {
         format!("; Max-Age={}", age.as_secs().max(0))
@@ -143,7 +138,7 @@ fn removal(name: &'static str) -> Cookie<'static> {
 }
 
 /// Signs `actor_id` in to `realm` for `lifetime`: deletes the session the browser held, drops the
-/// pre-session cookie and sets a new session cookie with a new token (SEC-009, SEC-042, D-480).
+/// pre-session cookie and sets a new session cookie with a new token (SEC-009, SEC-042).
 /// Sign-in tasks call it only after their checks pass, with their realm's lifetime (SEC-005,
 /// SEC-008).
 ///
@@ -172,7 +167,7 @@ pub async fn start_session(
         )
         .execute(&mut *db)
         .await
-        .map_err(|_| PortalsError::Database)?;
+        .map_err(database_failure(PortalsError::Database))?;
     }
     let token = new_link_token()?;
     sqlx::query!(
@@ -186,7 +181,7 @@ pub async fn start_session(
     )
     .execute(db)
     .await
-    .map_err(|_| PortalsError::Database)?;
+    .map_err(database_failure(PortalsError::Database))?;
     Ok(jar.add(removal(PRE_SESSION_COOKIE)).add(host_cookie(
         SESSION_COOKIE,
         &token,
@@ -216,7 +211,7 @@ pub async fn current_session(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| PortalsError::Database)?;
+    .map_err(database_failure(PortalsError::Database))?;
     Ok(row.and_then(|row| {
         Realm::parse(&row.realm).map(|realm| Session {
             id: row.id,
@@ -227,7 +222,7 @@ pub async fn current_session(
 }
 
 /// Deletes at most `most` sessions that expired before `before`, in one short statement on its
-/// own, and returns how many (SEC-004, D-2207). The `expires_at` index serves it.
+/// own, and returns how many (SEC-004). The `expires_at` index serves it.
 ///
 /// # Errors
 ///
@@ -241,21 +236,21 @@ pub async fn sweep_batch(pool: &PgPool, before: Timestamp, most: i64) -> Result<
     )
     .execute(pool)
     .await
-    .map_err(|_| PortalsError::Database)?;
+    .map_err(database_failure(PortalsError::Database))?;
     Ok(done.rows_affected())
 }
 
 /// Queues [`SWEEP_KIND`] for the day after `now`, once per day (dedupe key by day number,
-/// SEC-004, D-2207).
+/// SEC-004).
 ///
 /// # Errors
 ///
-/// [`TaskError::Db`].
+/// [`TaskError::Db`] when the next day is out of range or the enqueue fails.
 pub async fn schedule_session_sweep(
     db: &mut PgConnection,
     now: Timestamp,
 ) -> Result<(), TaskError> {
-    let run_at = now + DAY;
+    let run_at = now.checked_add(DAY).map_err(|_| TaskError::Db)?;
     let day = run_at.as_second() / 86_400;
     let mut task = NewTask::new(SWEEP_KIND, serde_json::json!({}), run_at);
     task.dedupe_key = Some(format!("{SWEEP_KIND}:{day}"));
@@ -263,7 +258,7 @@ pub async fn schedule_session_sweep(
     Ok(())
 }
 
-/// SEC-004, D-2207: the [`SWEEP_KIND`] handler at `now` (the worker's clock): queues the next
+/// SEC-004: the [`SWEEP_KIND`] handler at `now` (the worker's clock): queues the next
 /// day's sweep first, so a run that fails for good still leaves it, then deletes every session
 /// that expired more than a day before `now`, [`SWEEP_BATCH`] rows per statement, until a batch
 /// comes back short. A live session and one expired less than a day ago stay. Safe to run twice.
@@ -279,27 +274,27 @@ pub async fn run_session_sweep_at(
     run_session_sweep_on(pool, task, (now, now)).await
 }
 
-/// SEC-004, D-2207, D-5836: [`run_session_sweep_at`] with the next sweep scheduled from
+/// SEC-004: [`run_session_sweep_at`] with the next sweep scheduled from
 /// `schedule_now` (the worker's clock, so the daily dedupe chain stays on it) and the expiry
 /// cutoff from `cutoff_now` (the clock's `real_now()`, the time sessions are issued and read at),
 /// so a test-control advance never deletes a live session.
 ///
 /// # Errors
 ///
-/// A fixed [`HandlerError`] when a database call fails.
+/// A fixed [`HandlerError`] when a sweep time is out of range or a database call fails.
 pub async fn run_session_sweep_on(
     pool: PgPool,
     _task: Claimed,
     (schedule_now, cutoff_now): (Timestamp, Timestamp),
 ) -> Result<(), HandlerError> {
     let failed = HandlerError("session sweep database call failed");
+    let before = sweep_cutoff(schedule_now, cutoff_now)?;
     {
         let mut conn = pool.acquire().await.map_err(|_| failed)?;
         schedule_session_sweep(&mut conn, schedule_now)
             .await
             .map_err(|_| failed)?;
     }
-    let before = cutoff_now - DAY;
     let full = u64::try_from(SWEEP_BATCH).unwrap_or(u64::MAX);
     loop {
         let deleted = sweep_batch(&pool, before, SWEEP_BATCH)
@@ -309,6 +304,14 @@ pub async fn run_session_sweep_on(
             return Ok(());
         }
     }
+}
+
+/// Validates both sweep times before any enqueue or cleanup: returns the expiry cutoff
+/// `DAY` before `cutoff_now`, and rejects an unrepresentable next run or cutoff with
+/// [`SWEEP_TIME`].
+fn sweep_cutoff(schedule_now: Timestamp, cutoff_now: Timestamp) -> Result<Timestamp, HandlerError> {
+    let _next = schedule_now.checked_add(DAY).map_err(|_| SWEEP_TIME)?;
+    cutoff_now.checked_sub(DAY).map_err(|_| SWEEP_TIME)
 }
 
 /// Gives a page without a session its pre-session cookie, keeping one the browser already has,
@@ -330,8 +333,8 @@ pub fn ensure_pre_session(jar: CookieJar) -> Result<CookieJar, PortalsError> {
 #[must_use]
 pub fn csrf_token(jar: &CookieJar) -> Option<String> {
     let (label, cookie) = match jar.get(SESSION_COOKIE) {
-        Some(cookie) => ("askhava.csrf.session", cookie),
-        None => ("askhava.csrf.pre", jar.get(PRE_SESSION_COOKIE)?),
+        Some(cookie) => ("laftly.csrf.session", cookie),
+        None => ("laftly.csrf.pre", jar.get(PRE_SESSION_COOKIE)?),
     };
     let hash = sha256(&[label.as_bytes(), b"\0", cookie.value().as_bytes()]);
     Some(hash.iter().map(|b| format!("{b:02x}")).collect())
@@ -345,11 +348,19 @@ pub fn csrf_matches(jar: &CookieJar, presented: &str) -> bool {
         .is_some_and(|expected| bool::from(expected.as_bytes().ct_eq(presented.as_bytes())))
 }
 
+impl Session {
+    /// SEC-046: the signed-in homeowner's own contact; `None` in any other realm.
+    #[must_use]
+    pub fn homeowner_contact(&self) -> Option<Uuid> {
+        (self.realm == Realm::Homeowner).then_some(self.actor_id)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     //! A session proves only its own realm (TD-SEC-25; SEC-046).
 
-    use askhava_privacy::api::session_mint;
+    use laftly_privacy::api::session_mint;
     use sqlx::types::Uuid;
 
     use super::{Realm, Session};

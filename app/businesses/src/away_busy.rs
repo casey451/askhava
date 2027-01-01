@@ -1,25 +1,16 @@
-//! A business's "Away until <time>" end (T543; BIZ-034, BIZ-038; D-285, D-309, D-3890).
+//! Stores a business's "Away until" and "Busy for some days" times.
 //!
-//! [`set_away`] stores the end of the business's away time in `businesses.business.away_until`
-//! for the owner or a current "Confirm and billing" member, with one audit row naming the field,
-//! in one transaction. The caller bounds the end first with `picks::api::away_until` (after now,
-//! at most the setting's business hours ahead; `businesses` sits below `picks`, so it cannot call
-//! it). [`away_until`] reads the end while it is still ahead; `picks::handlers::notice_sent` starts
-//! a non-emergency pick's Confirm clock there.
-//!
-//! T463 (BIZ-028, BIZ-038, BIZ-010; D-309, D-3675, D-3890): [`set_busy`] is "Busy for <n> days"
-//! (1 to 60). For the same people, in one transaction, it pauses job cards through `pause_self`
-//! (so card routing already skips the business; a business that is not active is refused and
-//! nothing is stored), stores the end in `businesses.business.busy_until` with its audit row and
-//! queues one [`BUSY_END_KIND`] task at the end. The task's payload carries the pause's
-//! `status_changed_at`; [`run_busy_end`] resumes through `resume_self` only while the business is
-//! still self-paused with that same time and end, so a Resume, a later pause or a rule's pause
-//! first leaves it alone (`resume_self` does not clear `busy_until`, so the end alone could match).
+//! [`set_away`] stores when the owner is back; a pick made before then starts its Confirm clock at
+//! that time ([`away_until`]). The caller bounds the time first, because this crate can't call
+//! `picks`. [`set_busy`] pauses job cards for up to 60 days and queues the task that ends it.
+//! [`run_busy_end`] resumes a business only if it is still in that same pause, so a later pause, by
+//! the owner or by a rule, is never undone.
+//! Requirements: BIZ-010, BIZ-028, BIZ-034, BIZ-038.
 
-use askhava_core::api::{Claimed, HandlerError, NewTask, enqueue};
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::{Claimed, HandlerError, NewTask, enqueue};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
@@ -38,7 +29,7 @@ const BUSY_DAYS_MAX: u32 = 60;
 /// The audit row's subject kind (the business record).
 const SUBJECT: &str = "businesses.business";
 
-/// BIZ-034, D-285: stores `until` as `by`'s business's away end at `now`, with one audit row, when
+/// BIZ-034: stores `until` as `by`'s business's away end at `now`, with one audit row, when
 /// `by` is a current owner or "Confirm and billing" member. `until` must already be bounded by
 /// `picks::api::away_until`; an end at or before `now` is refused here too.
 ///
@@ -112,7 +103,7 @@ pub async fn busy_until(
     Ok(db(until)?.flatten().map(|t| t.to_jiff()))
 }
 
-/// BIZ-028, BIZ-010, D-309, D-3890: "Busy for `days` days" set by `by` at `now`: job cards pause
+/// BIZ-028, BIZ-010: "Busy for `days` days" set by `by` at `now`: job cards pause
 /// through `pause_self`, the end (`days` × 24 hours on, the same Arizona date as
 /// `portals::api::busy_until_line`) is stored in `busy_until` with one audit row, and one
 /// [`BUSY_END_KIND`] task is queued at the end; all in one transaction. Returns the stored end.
@@ -184,7 +175,7 @@ async fn may_set(tx: &mut PgConnection, by: Acting) -> Result<(), BusinessesErro
     }
 }
 
-/// The [`BUSY_END_KIND`] handler at `now` (BIZ-028, D-3890): resumes the business through
+/// The [`BUSY_END_KIND`] handler at `now` (BIZ-028): resumes the business through
 /// `resume_self` only while it is still self-paused with the payload's pause time and end;
 /// otherwise (a Resume, a later pause, a rule's pause, no such business) it changes nothing.
 ///
@@ -205,7 +196,7 @@ pub async fn run_busy_end(pool: PgPool, task: Claimed, now: Timestamp) -> Result
         .map_err(|_| failed)
 }
 
-/// BIZ-028, BIZ-009, D-3890: locks the business row and resumes it at `now` only while it is
+/// BIZ-028, BIZ-009: locks the business row and resumes it at `now` only while it is
 /// paused with the reason `self`, `status_changed_at` = `paused_at` and `busy_until` = `until`.
 async fn end_busy(
     conn: &mut PgConnection,

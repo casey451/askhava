@@ -17,8 +17,9 @@ A sharp, experienced receptionist (D-447): warm, brief, sure of the next step, n
 7. **Calm, never urgent.** Deadlines are plain facts ("Quotes are open until 4 p.m. Thursday, Arizona time."). Never "hurry", "don't miss out", "act now", "limited time" or "last chance" (or "apúrese", "no se lo pierda"). The WORD-003 scan checks this list.
 8. **Two registers.** Homeowners: gentle and plain. Business owners: shorter, direct, with numbers (fee, time left, job size).
 9. **Numbers only when true.** Counts come from the system, never from estimates (CARD-019).
-10. **The 911 text is exempt.** Its fixed wording stays exactly as specified (INT-004, INT-037). There is no other safety, heat or health text (D-436).
+10. **The 911 text is exempt.** Its fixed wording stays exactly as specified (INT-004, INT-037). There is no other safety, heat or health text (D-436) except the INT-025 re-ask (D-7635).
 11. **Homeowners see "request <n>"; businesses see "job <n>"** (WORD-025).
+12. **Spanish says "usted".** In every text, email and page, for homeowners and businesses alike: "Escriba el código", never "Escribe el código" (D-7646). A button the reader presses may speak for them: "Llámenme".
 
 ## Before and after
 

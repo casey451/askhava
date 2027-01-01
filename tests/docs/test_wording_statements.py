@@ -63,7 +63,7 @@ SURFACES = (
     ("app/quotes/src/quote_card.rs", scan.WORD_014),
     (SITE + "home.html", PRIVACY), ("docs/legal/privacy-policy.md", PRIVACY),
     (SITE + "business.html", f"{HAVA_A}\"{OLD}\"{HAVA_END}"), (SITE + "help.html", f"{HAVA_A}\"{OLD}\"{HAVA_END}"),
-    ("app/messaging/src/business_notices.rs", scan.spec_quotes("job-cards.md", "CARD-020")[1]),
+    ("app/messaging/src/business_notices/render.rs", scan.spec_quotes("job-cards.md", "CARD-020")[1]),
     *((SITE + "business.html", line) for line in WORD_017),
     *((rel, line) for rel in (SITE + "business.html", "docs/legal/business-terms.md", "app/businesses/src/signup.rs")
       for line in BIZ_030),

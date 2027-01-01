@@ -1,4 +1,4 @@
-# Documentation trim list, group 2: Architecture and design (from [the list](../doc-trim-fix-list-2026-12-16.md))
+# Documentation trim list, group 2: Architecture and design (from [the list](../../archive/reviews/doc-trim-fix-list-2026-12-16.md))
 
 ## 2. Architecture and design
 

@@ -1,25 +1,19 @@
-//! The `picks.accepted_quote` handler: the homeowner's copy of the quote she accepted, by email
-//! after the Confirm (PICK-042, PICK-054, D-244, D-493, T388, D-3074, D-3077).
+//! Emails the homeowner a copy of the quote they accepted, once the business confirms.
 //!
-//! `picks::api::settle` queues the task (pick, job and business IDs only) in the transaction that
-//! moves the pick to `paid` or `free`. [`run_accepted_quote`] checks the pick is still the job's
-//! `paid` or `free` one (`picks::api::accepted_pick`), finds her contact and language
-//! (`job_homeowner`), the accepted quote's words (`quotes::api::accepted_quote`) and the request
-//! number, and hands them to `messaging::api::queue_accepted_quote`, which stores the email only
-//! when an email is on file. A pick that moved on, a job no open request opened, a quote that no
-//! longer reads, or no email on file sends nothing and the task ends done; a second run stores
-//! nothing new (JOB-006). Without a sender (no footer postal setting yet, D-3077) it sends nothing.
+//! The email goes only while the pick is still the job's paid or free one, and only if an email is
+//! on file. Anything else ends the task and sends nothing, and a second run stores nothing new.
+//! Requirements: JOB-006, PICK-042, PICK-054.
 
 use std::sync::Arc;
 
-use askhava_core::api::{Claimed, HandlerError};
-use askhava_jobs::api::job_number;
-use askhava_messaging::api::{
+use jiff::Timestamp;
+use laftly_core::api::{Claimed, HandlerError};
+use laftly_jobs::api::job_number;
+use laftly_messaging::api::{
     AcceptedQuoteFacts, AcceptedQuoteSender, Language, queue_accepted_quote,
 };
-use askhava_picks::api::accepted_pick;
-use askhava_quotes::api::accepted_quote;
-use jiff::Timestamp;
+use laftly_picks::api::accepted_pick;
+use laftly_quotes::api::accepted_quote;
 use serde_json::Value;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -34,10 +28,10 @@ fn parse(payload: &Value) -> Option<(Uuid, Uuid, Uuid)> {
     Some((id("pick")?, id("job")?, id("business")?))
 }
 
-/// PICK-042, D-493, D-3074: the `picks.accepted_quote` handler. Stores one accepted-quote email in
+/// PICK-042: the `picks.accepted_quote` handler. Stores one accepted-quote email in
 /// her language when the pick is still `paid` or `free` and an email is on file; otherwise
-/// nothing, and the task is done. `sender` is `None` until the footer postal setting exists
-/// (D-3077): nothing is sent then.
+/// nothing, and the task is done. `sender` is `None` until the footer postal setting exists:
+/// nothing is sent then.
 ///
 /// # Errors
 /// A fixed sentence for a malformed payload, or when a read or the store fails (the queue tries

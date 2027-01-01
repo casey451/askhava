@@ -12,15 +12,6 @@
 
 use std::sync::{Arc, Mutex};
 
-use askhava_ai::api::{
-    AiConfig, Endpoint, Fault, IntakeCall, OpenTrades, Origin, Reply, Transport, read_intake,
-};
-use askhava_core::api::{Environment, ManualClock};
-use askhava_intake::api::rules::Settings as IntakeSettings;
-use askhava_privacy::api::{
-    InboundWords, NewContact, Vault, delete_my_data, find_by_phone, purge_contact,
-    read_inbound_for, rotate_batch, store_contact,
-};
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
@@ -28,6 +19,15 @@ use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use inbound_text::{INBOUND_PATH, Webhooks, routes};
 use jiff::Timestamp;
+use laftly_ai::api::{
+    AiConfig, Endpoint, Fault, IntakeCall, OpenTrades, Origin, Reply, Transport, read_intake,
+};
+use laftly_core::api::{Environment, ManualClock};
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_privacy::api::{
+    InboundWords, NewContact, Vault, delete_my_data, find_by_phone, purge_contact,
+    read_inbound_for, rotate_batch, store_contact,
+};
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sha1::Sha1;
@@ -47,7 +47,7 @@ const TOKEN: &str = "fake_twilio_auth_token";
 const HER: &str = "+19285550171";
 const OTHER: &str = "+19285550172";
 const VAULT_HER: &str = "+19285550173";
-const ASK_HAVA: &str = "+19285550100";
+const LAFTLY: &str = "+19285550100";
 const NAMES: [&str; 4] = ["zebulon", "quartermaine", "ottoline", "vexley"];
 const WORDS: InboundWords<'static> = InboundWords {
     emergency: &[],
@@ -61,7 +61,7 @@ fn key(version: u8, byte: u8) -> String {
 }
 
 fn vault(seal: &str, index: &str) -> Vault {
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&seal.to_owned().into(), &index.to_owned().into(), &url).expect("vault")
 }
 
@@ -89,7 +89,7 @@ async fn text(h: &Arc<Webhooks>, n: u32, from: &str, words: &str) -> StatusCode 
     let mut fields = [
         ("MessageSid", sid.as_str()),
         ("From", from),
-        ("To", ASK_HAVA),
+        ("To", LAFTLY),
         ("Body", words),
     ];
     let encode = |v: &str| -> String {
@@ -250,7 +250,7 @@ impl Subscriber for Lines {
 /// leaks" through the route: both names are kept sealed for her, still removed after a restart
 /// (new pool, vault and router) in any case, possessive or NFKC form, absent from every AI request,
 /// every row outside `privacy` and every log line; another homeowner's same word is untouched.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_19_a_stated_name_stays_out_through_the_route(pool: PgPool) {
     let lines = Lines::default();
     let _guard = tracing::subscriber::set_default(lines.clone());
@@ -312,7 +312,7 @@ async fn td_ai_19_a_stated_name_stays_out_through_the_route(pool: PgPool) {
 
 /// TD-AI-19 (AI-003, AI-020): her vault name is removed with no introduction, and a Spanish
 /// introduction through the route ("me llamo …", "soy …") is remembered.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_19_the_vault_name_and_spanish_introductions(pool: PgPool) {
     let h = hooks(&pool, v1());
     let mut db = pool.acquire().await.expect("connection");
@@ -350,7 +350,7 @@ async fn td_ai_19_the_vault_name_and_spanish_introductions(pool: PgPool) {
 /// TD-AI-19, TD-CON-05 (CON-008, CON-018, AI-003, D-2088): when her stated name will not open (the
 /// route's vault holds another `VAULT_KEY`), a plain text is answered 200 but stops before
 /// `intake`, a HELP still gets its reply and a STOP still opts her out.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_19_a_stated_name_that_will_not_open_still_lets_stop_and_help_run(pool: PgPool) {
     let h = hooks(&pool, v1());
     assert_eq!(text(&h, 1, HER, "I'm Zebulon").await, StatusCode::OK);
@@ -401,7 +401,7 @@ async fn td_ai_19_a_stated_name_that_will_not_open_still_lets_stop_and_help_run(
 
 /// TD-AI-19 (PRIV-007, PRIV-011, PRIV-024, D-1752): names stated through the route still match
 /// after a key rotation, and are gone after the PRIV-007 purge and "Delete my data".
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_19_rotation_purge_and_delete_my_data(pool: PgPool) {
     let h = hooks(&pool, v1());
     assert_eq!(text(&h, 1, HER, "I'm Zebulon").await, StatusCode::OK);

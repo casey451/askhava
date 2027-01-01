@@ -11,21 +11,21 @@
 
 use std::sync::Arc;
 
-use askhava_core::api::{IdSecret, LinkToken, ManualClock, brand};
-use askhava_jobs::api::quote_token::issue;
-use askhava_jobs::api::{JobStatus, create, job_number, move_to};
-use askhava_licensing::api::LicenseKind;
-use askhava_ops::api::Actor;
-use askhava_portals::api::quote_page_routes;
-use askhava_quotes::api::{
-    DayPart, Format, Price, QuoteForm, QuoteRules, Submitted, mark_unavailable, parse_quote,
-    submit_quote,
-};
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
 use jiff::Timestamp;
 use jiff::civil::date;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::{IdSecret, LinkToken, ManualClock, brand};
+use laftly_jobs::api::quote_token::issue;
+use laftly_jobs::api::{JobStatus, create, job_number, move_to};
+use laftly_licensing::api::LicenseKind;
+use laftly_ops::api::Actor;
+use laftly_portals::api::quote_page_routes;
+use laftly_quotes::api::{
+    DayPart, Format, Price, QuoteForm, QuoteRules, Submitted, mark_unavailable, parse_quote,
+    submit_quote,
+};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -97,7 +97,7 @@ async fn quote(pool: &PgPool, job: Uuid, (n, minute): (u128, u32)) {
 async fn page(pool: &PgPool, token: &LinkToken) -> String {
     let clock = Arc::new(ManualClock::new(at("03T12:00:00")));
     let request = Request::get(format!("/q/{}", token.as_str()))
-        .header(header::HOST, "askhava.test")
+        .header(header::HOST, "laftly.test")
         .body(Body::empty())
         .expect("request");
     let app = quote_page_routes(pool.clone(), clock);
@@ -114,7 +114,7 @@ fn position(body: &str, text: &str) -> usize {
 /// TD-PICK-04 (PICK-008, PICK-009, PICK-012, PICK-015, D-084): arrival order whatever the business
 /// IDs; an unavailable quote keeps #2 with no Pick button; a later quote is #4 and moves none.
 /// TD-PICK-18 (PICK-041): every available card carries the same "check it yourself" line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_04_arrival_order_numbers_stay(pool: PgPool) {
     let (job, token) = open_job(&pool).await;
     quote(&pool, job, (3, 0)).await;
@@ -149,7 +149,7 @@ async fn td_pick_04_arrival_order_numbers_stay(pool: PgPool) {
 /// TD-PICK-38 (WORD-005, PICK-003, PICK-004, PICK-010, TXT-016) and TD-A11Y-02 (A11Y-033): the
 /// fixed page lines, no rating, review or hire count, no summary element, the LIST line and an
 /// empty status region at first render.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_38_page_lines_and_empty_status(pool: PgPool) {
     let (job, token) = open_job(&pool).await;
     quote(&pool, job, (1, 0)).await;
@@ -221,7 +221,7 @@ fn td_pick_38_summary_scan_skips_only_the_shared_header() {
 
 /// TD-PICK-38 (CON-028, D-372): after a sole-word CANCEL paused the live job, the page shows "Your
 /// request <n> is still open. Close it on your quote page."
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_38_still_open_after_cancel(pool: PgPool) {
     let (job, token) = open_job(&pool).await;
     let (homeowner, conversation) = (Uuid::from_u128(71), Uuid::from_u128(72));

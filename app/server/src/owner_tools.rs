@@ -1,38 +1,14 @@
-//! The served owner refund review, audit log viewer and health page (SEC-006, SEC-034, SEC-042,
-//! SEC-043, SEC-048, FEE-026, FEE-050, OPS-008, OPS-010; T304, D-2128, D-2204, D-3155, D-3844,
-//! D-3890, D-5159).
+//! Serves the owner's refund review, dispute evidence, audit log and health page.
 //!
-//! [`routes`] serves `portals`' pages (T205, T476) over the pool: `GET` [`OWNER_REFUND_ROUTE`]
-//! (pick P's review step), `POST` [`OWNER_REFUND_PRESS_ROUTE`] (`portals::owner_refund`: after a
-//! fresh factor one Stripe refund and one ledger row, a disputed charge blocked), `POST`
-//! [`OWNER_EVIDENCE_ROUTE`] (`portals::owner_dispute_evidence` with the route's pick and the
-//! form's `dp_` ID, which records the countering fee once), `GET` [`OWNER_AUDIT_LOG_ROUTE`]
-//! (`?after=` a row ID) and `GET` [`OWNER_HEALTH_ROUTE`]. The layers and their order are
-//! `owner_portal`'s: every response is `no-store`; every `POST` passes `refuse_cross_site` and
-//! the CSRF form check before the owner-session check (`owner_signin::require_owner`), so a
-//! cross-site or wrong-token `POST` is a 403 with one `csrf_rejected` event that changes
-//! nothing; no session, another realm's or an ended one gets `owner_signed_out`, the 401 linking
-//! to `/owner/sign-in`. A press without a code from the last 5 minutes is a 401 with the review
-//! step naming the step-up page (`portals` logs the `authz_denied` event); a refused press (no
-//! charge, another pick's dispute, no Stripe part) is a 400 with the step again; a `{pick}` that
-//! is no UUID is the owner's bare 404. The refund uses the Stripe hooks' own client and
-//! `ASKHAVA_ID_SECRET` from the Confirm settings, the secret the worker's retry derives its keys
-//! from (D-3890); without either the routes are still served and a press changes nothing.
-//! [`SecretReport`] is what `main` tells the health page about the settings: flags per secret
-//! name, the SEC-036 account identifiers and the email limits, never a secret's value, length
-//! or hash (OPS-008).
+//! A refund press needs a fresh code and makes one refund at Stripe and one ledger row. A disputed
+//! charge can't be refunded here. The refund uses the same key secret as the worker's retry, so
+//! Stripe sees both as the same refund. The health page says whether each secret is set, never its
+//! value, length or hash. The checks on each request, and their order, are those of `owner_portal`.
+//! Requirements: FEE-026, FEE-050, OPS-008, OPS-010, SEC-006, SEC-034, SEC-036, SEC-042, SEC-043,
+//! SEC-048.
 
 use std::sync::Arc;
 
-use askhava_core::api::{Clock, Settings, SystemClock, Vendor};
-use askhava_payments::api::{OwnerSubmission, RefundOutcome};
-use askhava_portals::api::{
-    AccountIds, ButtonForm, ConfirmSettings, CookieJar, CsrfField, CsrfForm, DEFAULT_QUOTED_WITHIN,
-    EvidenceForm, HealthInputs, OWNER_AUDIT_LOG_ROUTE, OWNER_EVIDENCE_ROUTE, OWNER_HEALTH_ROUTE,
-    OWNER_REFUND_PRESS_ROUTE, OWNER_REFUND_ROUTE, OwnerPrincipal, OwnerToolError, ReviewNotice,
-    SecretLine, WebSecurity, csrf_token, no_store, owner_audit_log_page, owner_dispute_evidence,
-    owner_health_page, owner_refund, owner_refund_page, refuse_cross_site,
-};
 use axum::Router;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Extension, FromRef, Path, Query, State};
@@ -41,6 +17,15 @@ use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use jiff::Timestamp;
+use laftly_core::api::{Clock, Settings, SystemClock, Vendor};
+use laftly_payments::api::{OwnerSubmission, RefundOutcome};
+use laftly_portals::api::{
+    AccountIds, ButtonForm, ConfirmSettings, CookieJar, CsrfField, CsrfForm, DEFAULT_QUOTED_WITHIN,
+    EvidenceForm, HealthInputs, OWNER_AUDIT_LOG_ROUTE, OWNER_EVIDENCE_ROUTE, OWNER_HEALTH_ROUTE,
+    OWNER_REFUND_PRESS_ROUTE, OWNER_REFUND_ROUTE, OwnerPrincipal, OwnerToolError, ReviewNotice,
+    SecretLine, WebSecurity, csrf_token, no_store, owner_audit_log_page, owner_dispute_evidence,
+    owner_health_page, owner_refund, owner_refund_page, refuse_cross_site,
+};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -50,19 +35,19 @@ use crate::release_sink::StripeHooks;
 
 /// The secrets a running app needs (SEC-001, OPS-008): setting names only.
 const REQUIRED_SECRETS: [&str; 6] = [
-    "ASKHAVA_DATABASE_URL",
-    "ASKHAVA_ID_SECRET",
-    "ASKHAVA_RESEND_API_KEY",
-    "ASKHAVA_STRIPE_SECRET_KEY",
-    "ASKHAVA_STRIPE_WEBHOOK_SECRET",
-    "ASKHAVA_TWILIO_AUTH_TOKEN",
+    "LAFTLY_DATABASE_URL",
+    "LAFTLY_ID_SECRET",
+    "LAFTLY_RESEND_API_KEY",
+    "LAFTLY_STRIPE_SECRET_KEY",
+    "LAFTLY_STRIPE_WEBHOOK_SECRET",
+    "LAFTLY_TWILIO_AUTH_TOKEN",
 ];
-const EMAIL_DAILY: (&str, u64) = ("ASKHAVA_EMAIL_DAILY_LIMIT", 100);
-const EMAIL_MONTHLY: (&str, u64) = ("ASKHAVA_EMAIL_MONTHLY_LIMIT", 3_000);
+const EMAIL_DAILY: (&str, u64) = ("LAFTLY_EMAIL_DAILY_LIMIT", 100);
+const EMAIL_MONTHLY: (&str, u64) = ("LAFTLY_EMAIL_MONTHLY_LIMIT", 3_000);
 
-/// OPS-008, SEC-036, D-3155, D-3844: what the health page is told about this process's settings:
-/// each required secret's flags, the four account identifiers (not secrets), the email limits
-/// and the spot-check cadence. It holds no secret's value, length or hash.
+/// What the health page is told about this process's settings: each required secret's flags, the
+/// four account identifiers (not secrets), the email limits and the spot-check cadence. It holds no
+/// secret's value, length or hash (OPS-008, SEC-036).
 #[derive(Debug, Clone)]
 pub struct SecretReport {
     secrets: Vec<SecretLine>,
@@ -73,13 +58,13 @@ pub struct SecretReport {
 
 impl Default for SecretReport {
     /// "Not checked": no secret line, no account, the default limits and cadence; what a caller
-    /// that passes no report gets (D-3890).
+    /// that passes no report gets.
     fn default() -> Self {
         Self {
             secrets: Vec::new(),
             accounts: AccountIds::default(),
             email_limits: (EMAIL_DAILY.1, EMAIL_MONTHLY.1),
-            spot_days: askhava_core::api::DEFAULT_SPOT_CHECK_EVERY_DAYS,
+            spot_days: laftly_core::api::DEFAULT_SPOT_CHECK_EVERY_DAYS,
         }
     }
 }
@@ -88,7 +73,7 @@ impl SecretReport {
     /// OPS-008: the report of `settings` and the process's `pairs`. `settings` parsed and passed
     /// its environment checks at start (`Settings::from_pairs`, SEC-002), so a secret that is set
     /// is also shown parsed and environment-matched; one not set shows "No" three times. Only
-    /// whether a value is empty is read here. Limit (D-5128, D-5132): outside the Stripe secret
+    /// whether a value is empty is read here. Limit: outside the Stripe secret
     /// key, the start check is the SEC-002 marker scan alone, so "environment-matched" does not
     /// prove a token belongs to this environment's account.
     #[must_use]
@@ -143,7 +128,7 @@ impl FromRef<Tools> for WebSecurity {
     }
 }
 
-/// The evidence press with its CSRF token; a missing field reaches the CSRF check (D-3878).
+/// The evidence press with its CSRF token; a missing field reaches the CSRF check.
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct EvidenceBody {
@@ -159,8 +144,8 @@ impl CsrfField for EvidenceBody {
     }
 }
 
-/// The routes `build_router` merges (D-2128): the refund takes `stripe`'s client and
-/// `confirm`'s `ASKHAVA_ID_SECRET` (D-3890), and with either missing refunds nothing; `report`
+/// The routes `build_router` merges: the refund takes `stripe`'s client and
+/// `confirm`'s `LAFTLY_ID_SECRET`, and with either missing refunds nothing; `report`
 /// is what the health page shows of the settings.
 pub fn routes(
     pool: PgPool,
@@ -191,7 +176,7 @@ pub fn routes(
         .layer(from_fn(no_store))
 }
 
-/// A failed read or render: a bare 500, logged once here without values (R5).
+/// A failed read or render: a bare 500, logged once here without values.
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "owner tools failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
@@ -205,8 +190,8 @@ fn page(built: Result<String, OwnerToolError>, status: StatusCode) -> Response {
     }
 }
 
-/// SEC-005, SEC-006, SEC-048: the live owner at `now` and the route's pick, else the owner
-/// door's answer; a `{pick}` that is no UUID is the owner's bare 404.
+/// The live owner at `now` and the route's pick, else the owner door's answer; a `{pick}` that is
+/// no UUID is the owner's bare 404 (SEC-005, SEC-006, SEC-048).
 async fn owner(
     tools: &Tools,
     jar: &CookieJar,
@@ -221,7 +206,7 @@ async fn owner(
     }
 }
 
-/// FEE-026, FEE-050: `pick`'s review step for `jar` with `notice`, answering `status`. Reads only.
+/// `pick`'s review step for `jar` with `notice`, answering `status`. Reads only (FEE-026, FEE-050).
 async fn review(
     tools: &Tools,
     jar: &CookieJar,
@@ -241,7 +226,7 @@ async fn review(
     )
 }
 
-/// SEC-043, D-3878: the answer to a press `portals` did not make: a stale factor is a 401 with
+/// SEC-043: the answer to a press `portals` did not make: a stale factor is a 401 with
 /// the step naming the step-up page, a refusal a 400 with the step, a database failure a 500.
 async fn not_made(tools: &Tools, jar: &CookieJar, pick: Uuid, error: OwnerToolError) -> Response {
     match error {
@@ -304,7 +289,7 @@ async fn refund_press(
     }
 }
 
-/// `POST` [`OWNER_EVIDENCE_ROUTE`] (FEE-050, SEC-043, D-2204, D-4506): "I submitted the evidence
+/// `POST` [`OWNER_EVIDENCE_ROUTE`] (FEE-050, SEC-043): "I submitted the evidence
 /// myself" for the form's dispute of the route's pick; `portals` records the countering fee once
 /// and a second press changes nothing. Another pick's dispute is a 400 with the step's error.
 async fn evidence_press(
@@ -330,6 +315,7 @@ async fn evidence_press(
         Ok(answer) => {
             let status = match answer {
                 OwnerSubmission::NotThisPick => StatusCode::BAD_REQUEST,
+                OwnerSubmission::InProgress => StatusCode::CONFLICT,
                 OwnerSubmission::Recorded | OwnerSubmission::AlreadyIn => StatusCode::OK,
             };
             let notice = Some(ReviewNotice::Evidence(answer));
@@ -339,7 +325,7 @@ async fn evidence_press(
     }
 }
 
-/// The audit log viewer's query (SEC-010, D-5410): only `after`, kept as text so a value that is
+/// The audit log viewer's query (SEC-010): only `after`, kept as text so a value that is
 /// not a number still means 0; any other key is refused.
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -351,7 +337,7 @@ struct AuditQuery {
 /// `GET` [`OWNER_AUDIT_LOG_ROUTE`]: the audit log viewer after row `?after=` (0 when missing or
 /// not a number), for the owner only (SEC-006, SEC-034, OPS-010). The query is read only after
 /// `require_owner`, so a signed-out request gets the door's refusal; for the owner an unknown
-/// key is the 400 its rejection carries (SEC-010, D-5410). Reads only.
+/// key is the 400 its rejection carries (SEC-010). Reads only.
 async fn audit_log(
     State(tools): State<Tools>,
     Extension(site): Extension<OwnerSite>,
@@ -373,7 +359,7 @@ async fn audit_log(
 }
 
 /// `GET` [`OWNER_HEALTH_ROUTE`]: the health page, for the owner only (SEC-006, SEC-034,
-/// OPS-008, D-3753): T475's figures, this process's time since start and the worker state
+/// OPS-008): the figures, this process's time since start and the worker state
 /// `/healthz` reports, and the [`SecretReport`]. Reads only.
 async fn health(
     State(tools): State<Tools>,
@@ -407,27 +393,27 @@ async fn health(
 
 #[cfg(test)]
 pub(crate) mod tests {
-    //! OPS-008: `SecretReport::from_settings` over fake pairs (T304 fix round, D-5132); SEC-010,
-    //! D-5410: the evidence form and the audit log query refuse an unknown name.
+    //! OPS-008: `SecretReport::from_settings` over fake pairs; SEC-010:
+    //! the evidence form and the audit log query refuse an unknown name.
 
     use super::*;
 
     const SET: [&str; 4] = [
-        "ASKHAVA_DATABASE_URL",
-        "ASKHAVA_ID_SECRET",
-        "ASKHAVA_STRIPE_WEBHOOK_SECRET",
-        "ASKHAVA_TWILIO_AUTH_TOKEN",
+        "LAFTLY_DATABASE_URL",
+        "LAFTLY_ID_SECRET",
+        "LAFTLY_STRIPE_WEBHOOK_SECRET",
+        "LAFTLY_TWILIO_AUTH_TOKEN",
     ];
 
     /// Fake dev pairs: four secrets set, the Resend key blank, the Stripe key missing, three of
     /// the four account identifiers, and `extra`.
     fn pairs(extra: &[(&str, &str)]) -> Vec<(String, String)> {
         let fixed = [
-            ("ASKHAVA_APP_ENV", "dev"),
-            ("ASKHAVA_RESEND_API_KEY", "   "),
-            ("ASKHAVA_TWILIO_ACCOUNT_SID", "fake-twilio-account"),
-            ("ASKHAVA_STRIPE_ACCOUNT_ID", "fake-stripe-account"),
-            ("ASKHAVA_RESEND_DOMAIN", "mail.example.test"),
+            ("LAFTLY_APP_ENV", "dev"),
+            ("LAFTLY_RESEND_API_KEY", "   "),
+            ("LAFTLY_TWILIO_ACCOUNT_SID", "fake-twilio-account"),
+            ("LAFTLY_STRIPE_ACCOUNT_ID", "fake-stripe-account"),
+            ("LAFTLY_RESEND_DOMAIN", "mail.example.test"),
         ];
         let set = SET.iter().map(|name| (*name, "fake-value-for-tests"));
         let all = fixed.into_iter().chain(set).chain(extra.iter().copied());
@@ -441,7 +427,7 @@ pub(crate) mod tests {
     }
 
     /// OPS-008: a missing secret and a blank one show "No" three times, a set one "Yes" three
-    /// times (D-5128), in the required-secrets order, and no line holds a value.
+    /// times, in the required-secrets order, and no line holds a value.
     #[test]
     fn a_missing_or_blank_secret_is_never_reported_set() {
         let report = report(&[]);
@@ -461,7 +447,7 @@ pub(crate) mod tests {
         assert!(!format!("{report:?}").contains("fake-value-for-tests"));
     }
 
-    /// OPS-008, SEC-036: the account identifiers come from the settings; one not set is `None`.
+    /// The account identifiers come from the settings; one not set is `None` (OPS-008, SEC-036).
     #[test]
     fn the_account_identifiers_are_the_settings_own() {
         let accounts = report(&[]).accounts;
@@ -477,7 +463,7 @@ pub(crate) mod tests {
         assert_eq!(accounts.storage_bucket, None);
     }
 
-    /// OPS-008, D-5128: the email limits are the `ASKHAVA_EMAIL_*_LIMIT` values; one missing or
+    /// OPS-008: the email limits are the `LAFTLY_EMAIL_*_LIMIT` values; one missing or
     /// not a number is the default (100 a day, 3,000 a month).
     #[test]
     fn the_email_limits_are_read_from_the_pairs() {
@@ -487,7 +473,7 @@ pub(crate) mod tests {
         assert_eq!(odd.email_limits, (EMAIL_DAILY.1, EMAIL_MONTHLY.1));
         assert_eq!(
             odd.spot_days,
-            askhava_core::api::DEFAULT_SPOT_CHECK_EVERY_DAYS
+            laftly_core::api::DEFAULT_SPOT_CHECK_EVERY_DAYS
         );
     }
 
@@ -511,7 +497,7 @@ pub(crate) mod tests {
         }
     }
 
-    /// SEC-010, D-5410: the evidence press takes `owner_refund.html`'s names and refuses an
+    /// SEC-010: the evidence press takes `owner_refund.html`'s names and refuses an
     /// unknown one.
     #[test]
     fn the_evidence_press_refuses_an_unknown_field() {
@@ -525,7 +511,7 @@ pub(crate) mod tests {
         query.map(|Query(q)| q.after).map_err(|r| r.status())
     }
 
-    /// SEC-010, D-5410: `after` alone (missing, a number or not) is taken; an unknown or a
+    /// SEC-010: `after` alone (missing, a number or not) is taken; an unknown or a
     /// repeated key is the rejection's 400.
     #[test]
     fn the_audit_query_refuses_an_unknown_key() {

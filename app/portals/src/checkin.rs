@@ -1,25 +1,14 @@
-//! The homeowner's check-in answer page at `/c/{token}/{answer}` (TXT-034, SEC-026, JOB-015,
-//! JOB-028, T231, D-493, D-2414 to D-2417).
+//! The page a homeowner lands on from a button in the emailed check-in.
 //!
-//! Each button of the emailed check-in (`messaging::api::render_check_in`) opens this page with the
-//! job's quote-page link token and an answer code (`messaging::api::parse_check_in_code`, for
-//! example `3-done`). `GET` only shows the answer and its Send button: it changes nothing, so a
-//! mail scanner opening every button, twice, records nothing. Only the page's `POST`, carrying the
-//! pre-session CSRF token (`ButtonForm`, SEC-042), records the answer through
-//! `jobs::api::answer_check_in`, once: a job no longer Connected records nothing and shows the
-//! closed line. A malformed, unknown, re-issued or revoked token, a token 30 days past the close
-//! (PICK-011) or an unknown code is a bare 404 (SEC-037). The page reads no name, phone or
-//! address; it is `noindex`, `no-store` and behind the cross-site refusal (SEC-034, SEC-042).
+//! Each button carries the job's page token and an answer. Opening the page only shows the answer
+//! with a Send button, so a mail scanner that opens every link records nothing.
+//! Never break: only the page's `POST` records the answer, once, and only while the job is
+//! Connected. A wrong, replaced or old token is a bare 404. No name, phone or address is read.
+//! Requirements: TXT-034, SEC-026, SEC-034, SEC-037, SEC-042, JOB-015, JOB-028, PICK-011.
 
 use std::sync::Arc;
 
 use askama::Template;
-use askhava_core::api::{Clock, Guarded, LinkToken};
-use askhava_jobs::api::quote_token::resolve;
-use askhava_jobs::api::rules::{CheckIn, Contact};
-use askhava_jobs::api::{Answer, Inbound, answer_check_in, current, job_number};
-use askhava_messaging::api::{Language, answer_label, parse_check_in_code};
-use askhava_ops::api::Actor;
 use axum::Router;
 use axum::extract::{FromRef, Path, State};
 use axum::http::StatusCode;
@@ -27,6 +16,13 @@ use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use axum_extra::extract::cookie::CookieJar;
+use laftly_core::api::{Clock, LinkToken};
+use laftly_intake::api::check_in_button_no;
+use laftly_jobs::api::quote_token::resolve;
+use laftly_jobs::api::rules::{CheckIn, Contact};
+use laftly_jobs::api::{Answer, Inbound, answer_check_in, current, job_number};
+use laftly_messaging::api::{Language, answer_label, parse_check_in_code};
+use laftly_ops::api::Actor;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 
@@ -187,7 +183,7 @@ async fn show(
 
 /// `POST /c/{token}/{answer}`: the CSRF token is checked first (`CsrfForm`), then the link and the
 /// code; records the answer once through `answer_check_in` and shows the thanks, or the closed
-/// line when the job is no longer Connected (TXT-034, JOB-015, D-2416).
+/// line when the job is no longer Connected (TXT-034, JOB-015).
 async fn send(
     State(page): State<CheckInPage>,
     Path((raw, code)): Path<(String, String)>,
@@ -205,16 +201,27 @@ async fn send(
     let Ok(mut db) = page.pool.acquire().await else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
-    // Read only for PROBLEM, which has no button (D-2415).
-    let inbound = Inbound {
-        inbox: Uuid::nil(),
-        safety: false,
+    let now = page.clock.now();
+    let sent = if answer == Answer::No {
+        check_in_button_no(&mut db, job, check, now)
+            .await
+            .map(|r| r.applied().is_some())
+            .map_err(|_| ())
+    } else {
+        // Only NO depends on contact choice. PROBLEM has no button.
+        let inbound = Inbound {
+            inbox: Uuid::nil(),
+            safety: false,
+        };
+        let given = (answer, check, Contact::Call);
+        answer_check_in(&mut db, job, given, inbound, (now, Actor::System))
+            .await
+            .map(|r| r.applied().is_some())
+            .map_err(|_| ())
     };
-    let given = (answer, check, Contact::Call);
-    let at = (page.clock.now(), Actor::System);
-    let screen = match answer_check_in(&mut db, job, given, inbound, at).await {
-        Ok(Guarded::Applied(_)) => Screen::Sent,
-        Ok(Guarded::MovedOn) => Screen::Closed,
+    let screen = match sent {
+        Ok(true) => Screen::Sent,
+        Ok(false) => Screen::Closed,
         Err(_) => {
             tracing::warn!("check-in answer not recorded");
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
@@ -235,15 +242,15 @@ mod tests {
     //! Fake token only.
 
     use askama::Template;
-    use askhava_core::api::{IdSecret, ManualClock};
-    use askhava_jobs::api::quote_token::issue;
-    use askhava_jobs::api::rules::CheckIn;
-    use askhava_jobs::api::{Answer, JobStatus, create, current, move_to};
-    use askhava_messaging::api::{CHECK_IN_ANSWERS, check_in_code};
-    use askhava_ops::api::Actor;
     use axum::extract::{Path, State};
     use axum_extra::extract::cookie::CookieJar;
     use jiff::Timestamp;
+    use laftly_core::api::{IdSecret, ManualClock};
+    use laftly_jobs::api::quote_token::issue;
+    use laftly_jobs::api::rules::CheckIn;
+    use laftly_jobs::api::{Answer, JobStatus, create, current, move_to};
+    use laftly_messaging::api::{CHECK_IN_ANSWERS, check_in_code};
+    use laftly_ops::api::Actor;
     use secrecy::SecretString;
     use sqlx::PgPool;
     use std::sync::Arc;
@@ -327,7 +334,7 @@ mod tests {
         current(&mut db, job).await.expect("job").status
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_txt_31_a_get_twice_changes_nothing_and_a_dead_link_is_a_404(pool: PgPool) {
         let (job, token) = connected_job(&pool).await;
         let clock = Arc::new(ManualClock::new(at(20)));
@@ -368,7 +375,7 @@ mod tests {
         String::from_utf8(body.to_vec()).expect("utf8")
     }
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_txt_31_the_post_records_the_answer_once(pool: PgPool) {
         let (job, token) = connected_job(&pool).await;
         let clock = Arc::new(ManualClock::new(at(20)));

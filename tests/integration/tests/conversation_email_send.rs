@@ -7,16 +7,16 @@
 
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
-use askhava_core::api::{Claimed, Clock, brand};
-use askhava_messaging::api::{
-    Audience, CONVERSATION_TEMPLATES, DailyLimit, EMAIL_DUE_KIND, EmailClass, EmailDrain, Language,
-    MailboxKind, NewEmail, Notice, PostalAddress, Recipient, queue_email, run_email_due,
-};
-use askhava_privacy::api::{NewContact, Vault, keep_conversation_address, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
+use laftly_core::api::{Claimed, Clock, brand};
+use laftly_messaging::api::{
+    Audience, CONVERSATION_TEMPLATES, DailyLimit, EMAIL_DUE_KIND, EmailClass, EmailDrain, Language,
+    MailboxKind, NewEmail, Notice, PostalAddress, Recipient, queue_email, run_email_due,
+};
+use laftly_privacy::api::{NewContact, Vault, keep_conversation_address, store_contact};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -73,7 +73,7 @@ fn secret(value: &str) -> SecretString {
 
 fn vault() -> Arc<Vault> {
     let key = |b: u8| secret(&format!("1:{}", STANDARD.encode([b; 32])));
-    let url = secret("postgres://askhava_app@db.invalid/askhava");
+    let url = secret("postgres://laftly_app@db.invalid/laftly");
     Arc::new(Vault::new(&key(0x63), &key(0x32), &url).expect("vault"))
 }
 
@@ -180,7 +180,7 @@ async fn reads(db: &mut PgConnection) -> i64 {
 /// PICK-030, D-050, D-6793: each opted-out pick email goes to her conversation address, never the
 /// contact email, though both exist; each read is audited under the new grant (the field's name
 /// on the conversation row only) and counted.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_opted_out_pick_email_goes_to_her_conversation_address(pool: PgPool) {
     let (vault, mail) = (vault(), Mail::default());
     let mut db = pool.acquire().await.expect("db");
@@ -219,7 +219,7 @@ async fn an_opted_out_pick_email_goes_to_her_conversation_address(pool: PgPool) 
 /// D-7277: with no conversation address the email is dropped unsent, never sent to the contact
 /// email, with one IDs-only audit row (her contact ID under `privacy.contact`, no field) and no
 /// read counted.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn no_conversation_address_sends_nothing_and_audits_ids_only(pool: PgPool) {
     let (vault, mail) = (vault(), Mail::default());
     let mut db = pool.acquire().await.expect("db");
@@ -242,7 +242,7 @@ async fn no_conversation_address_sends_nothing_and_audits_ids_only(pool: PgPool)
 
 /// D-6793: a homeowner email under any other template ID still goes to her contact email, and
 /// the conversation reader is not called.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn any_other_homeowner_email_still_goes_to_the_contact_email(pool: PgPool) {
     let (vault, mail) = (vault(), Mail::default());
     let mut db = pool.acquire().await.expect("db");

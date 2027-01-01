@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM privacy.contact c USING privacy.typed_contact t WHERE c.id = $1 AND t.contact_id = c.id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "01f58a339d29895fa16cf78ca6d897b7f9b31eeccdfa0f721b01971f47bcfcd8"
+}

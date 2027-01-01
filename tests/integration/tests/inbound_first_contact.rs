@@ -13,11 +13,6 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use askhava_businesses::api::PHONE_STOPPED_KIND;
-use askhava_core::api::{Environment, ManualClock};
-use askhava_intake::api::rules::Settings as IntakeSettings;
-use askhava_messaging::api::sender_add;
-use askhava_privacy::api::{IndexPurpose, Vault, normalize_phone};
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
@@ -25,6 +20,11 @@ use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use inbound_text::{INBOUND_PATH, Webhooks, routes};
 use jiff::Timestamp;
+use laftly_businesses::api::PHONE_STOPPED_KIND;
+use laftly_core::api::{Environment, ManualClock};
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_messaging::api::sender_add;
+use laftly_privacy::api::{IndexPurpose, Vault, normalize_phone};
 use secrecy::SecretString;
 use sha1::Sha1;
 use sqlx::types::Uuid;
@@ -40,11 +40,11 @@ const TOKEN: &str = "fake_twilio_auth_token";
 const HOME: &str = "+19285550143";
 const SHOP: &str = "+19285550151";
 const SHOP_STAFF: &str = "+19285550152";
-const ASK_HAVA: &str = "+19285550100";
+const LAFTLY: &str = "+19285550100";
 
 fn hooks(pool: &PgPool) -> Arc<Webhooks> {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     let at: Timestamp = "2026-11-02T17:00:00Z".parse().expect("instant");
     Arc::new(Webhooks {
         pool: pool.clone(),
@@ -68,7 +68,7 @@ async fn text(h: Arc<Webhooks>, n: u32, from: &str, words: &str) -> StatusCode {
     let mut fields = [
         ("MessageSid", sid.as_str()),
         ("From", from),
-        ("To", ASK_HAVA),
+        ("To", LAFTLY),
         ("Body", words),
     ];
     let encode = |v: &str| -> String {
@@ -152,7 +152,7 @@ async fn reached_intake(pool: &PgPool, n: u32) -> i64 {
 
 /// TD-TXT-32 (TXT-012, PRIV-001): two first texts racing for one new phone make one vault
 /// contact, no orphan, and both reach intake once; each MessageSid again changes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_32_two_first_texts_both_reach_intake(pool: PgPool) {
     let h = hooks(&pool);
     race(
@@ -190,7 +190,7 @@ async fn td_txt_32_two_first_texts_both_reach_intake(pool: PgPool) {
 
 /// TD-TXT-32 (CON-008): the second of a racing pair being a sole-word STOP still opts the
 /// number out, with one contact and both inbox rows.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_32_a_racing_stop_still_opts_out(pool: PgPool) {
     let h = hooks(&pool);
     race(&pool, &h, "my kitchen sink is leaking", "STOP").await;
@@ -203,7 +203,7 @@ async fn td_txt_32_a_racing_stop_still_opts_out(pool: PgPool) {
 
 /// TD-TXT-32 (TXT-012, D-1751): `PhoneTaken` with no contact found again answers 500 and keeps
 /// no inbox row or contact, so the resend of that MessageSid is handled.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_32_a_lost_winner_rolls_back_and_the_resend_is_handled(pool: PgPool) {
     let h = hooks(&pool);
     let taken = "CREATE FUNCTION public.t256_taken() RETURNS trigger LANGUAGE plpgsql AS \
@@ -238,7 +238,7 @@ async fn link(pool: &PgPool, h: &Webhooks, business: Uuid, phone: &str) {
 
 /// TD-BIZ-39 (BIZ-017, CON-008, D-1715): STOP from a linked business phone queues one
 /// `phone_stopped` owner email (a resend changes nothing) and makes no homeowner contact.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_39_a_business_stop_reaches_businesses_once(pool: PgPool) {
     let h = hooks(&pool);
     let business = Uuid::from_u128(0x7256);
@@ -266,7 +266,7 @@ async fn td_biz_39_a_business_stop_reaches_businesses_once(pool: PgPool) {
 
 /// TD-BIZ-39 (BIZ-032, D-1715): a business phone's text for which `auto_reply_due` holds queues
 /// one `business_auto_reply`; a command word, HELP and a resend queue none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_39_auto_reply_only_when_due(pool: PgPool) {
     let h = hooks(&pool);
     let business = Uuid::from_u128(0x7257);
@@ -309,4 +309,141 @@ async fn td_biz_39_auto_reply_only_when_due(pool: PgPool) {
         "D-4051: the phone's line ID (D-2042 closed)"
     );
     assert_eq!(total(&pool, "privacy.contact").await, 0);
+}
+
+/// An approved phone and a money role. Start with no consent and the default email channel.
+async fn billing_line(pool: &PgPool, h: &Webhooks) -> (Uuid, Uuid, Uuid) {
+    use laftly_businesses::api::{Acting, Roles, add_member, add_owner, create};
+    let mut db = pool.acquire().await.expect("connection");
+    let now = Timestamp::now();
+    let b = create(&mut db, false, now).await.expect("business");
+    let owner = add_owner(&mut db, b, Uuid::new_v4(), now)
+        .await
+        .expect("owner");
+    let member = add_member(
+        &mut db,
+        Acting {
+            business: b,
+            member: owner,
+        },
+        Uuid::new_v4(),
+        Roles::new(true, true).expect("both"),
+        now,
+    )
+    .await
+    .expect("member");
+    let line = sqlx::query_scalar(
+        "INSERT INTO businesses.staff_phone (business_id, linked_by, linked_at, approved_at)
+         VALUES ($1,$2,now(),now()) RETURNING id",
+    )
+    .bind(b)
+    .bind(member)
+    .fetch_one(&mut *db)
+    .await
+    .expect("line");
+    sender_add(&mut db, &h.vault, (b, line), SHOP_STAFF)
+        .await
+        .expect("directory");
+    sqlx::query("INSERT INTO messaging.mode_state (audience, texting_on, line_state,
+               launch_channel, actor_id, changed_at) VALUES ('business', true, 'working', 'sms', $1, now())")
+        .bind(Uuid::new_v4()).execute(&mut *db).await.expect("switch");
+    (b, member, line)
+}
+
+async fn fee_paid(pool: &PgPool, business: Uuid) -> (Uuid, i64) {
+    let mut db = pool.acquire().await.expect("connection");
+    let job = laftly_jobs::api::create(
+        &mut db,
+        Timestamp::now(),
+        false,
+        laftly_ops::api::Actor::System,
+    )
+    .await
+    .expect("job");
+    let number = laftly_jobs::api::job_number(&mut db, job)
+        .await
+        .expect("number");
+    let (pick, press) = (Uuid::new_v4(), Uuid::new_v4());
+    sqlx::query(
+        "INSERT INTO payments.pick_intent VALUES ($1,$2,$3,2500,'pi_FakeBilling',false,now(),NULL)",
+    )
+    .bind(pick)
+    .bind(business)
+    .bind(job)
+    .execute(&mut *db)
+    .await
+    .expect("intent");
+    sqlx::query("INSERT INTO payments.charge_attempt VALUES ($1,1,$2,'succeeded',now(),now())")
+        .bind(pick)
+        .bind(press)
+        .execute(&mut *db)
+        .await
+        .expect("attempt");
+    sqlx::query(
+        "INSERT INTO payments.charge_evidence VALUES ($1,$2,$3,$4,1,$5,'cus_FakeBilling',
+         'pi_FakeBilling',NULL,2500,now(),now())",
+    )
+    .bind(pick)
+    .bind(business)
+    .bind(job)
+    .bind(press)
+    .bind(format!("pick-{pick}-try1"))
+    .execute(&mut *db)
+    .await
+    .expect("evidence");
+    (pick, number)
+}
+
+/// BIZ-032, BIZ-037: an unconsented phone, an email-only account and a member
+/// who lost billing cannot get the receipt. Replay never queues a second copy.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_charge_reply_needs_consent_channel_and_billing(pool: PgPool) {
+    use laftly_businesses::api::{
+        ConsentChannel, NoticeChannel, billing_phone, record_consent, set_notice_channel,
+    };
+    use laftly_messaging::api::{CHARGE_REPLY_TEMPLATE, WHY_CHARGED_PREFIX};
+    let h = hooks(&pool);
+    let (b, member, line) = billing_line(&pool, &h).await;
+    let (pick, number) = fee_paid(&pool, b).await;
+    let mut db = pool.acquire().await.expect("connection");
+    let ask = |n| text(Arc::clone(&h), n, SHOP_STAFF, "Why was I charged?");
+    let bills = "SELECT count(*) FROM messaging.outbox WHERE template_id = $1";
+    let t = Timestamp::now();
+    assert_eq!(ask(1).await, StatusCode::OK);
+    set_notice_channel(&mut db, b, (NoticeChannel::Text, true), t)
+        .await
+        .expect("texts");
+    assert_eq!(ask(2).await, StatusCode::OK);
+    assert_eq!(count(&pool, bills, CHARGE_REPLY_TEMPLATE).await, 0);
+    record_consent(
+        &mut db,
+        (b, member, Some(line)),
+        &[ConsentChannel::Text],
+        true,
+        t,
+    )
+    .await
+    .expect("consent");
+    assert_eq!(ask(3).await, StatusCode::OK);
+    assert_eq!(ask(3).await, StatusCode::OK);
+    assert_eq!(count(&pool, bills, CHARGE_REPLY_TEMPLATE).await, 1);
+    let body: String = sqlx::query_scalar(
+        "SELECT body FROM messaging.outbox WHERE template_id=$1 AND recipient_id=$2",
+    )
+    .bind(CHARGE_REPLY_TEMPLATE)
+    .bind(line)
+    .fetch_one(&mut *db)
+    .await
+    .expect("billing answer");
+    assert!(body.contains(&format!("Job {number}: $25.00 (small job)")));
+    assert!(body.contains(&format!("Why was I charged? {WHY_CHARGED_PREFIX}{pick}")));
+    assert!(body.contains("usually replies within 2 days.") && body.contains("Text HELP"));
+    sqlx::query("UPDATE businesses.team_member SET confirm_and_billing=false WHERE id=$1")
+        .bind(member)
+        .execute(&mut *db)
+        .await
+        .expect("cards only");
+    assert!(!billing_phone(&mut db, b, line).await.expect("check again"));
+    assert_eq!(ask(4).await, StatusCode::OK);
+    assert_eq!(count(&pool, bills, CHARGE_REPLY_TEMPLATE).await, 1);
 }

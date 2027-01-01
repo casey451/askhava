@@ -6,11 +6,14 @@
 
 use std::sync::Mutex;
 
-use askhava_adapters::api::{
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{
     AdapterError, CallPlan, CallState, IdempotencyKey, MaskedPool, PoolNumber, TwilioConfig,
     VoiceAdapter,
 };
-use askhava_calls::api::{
+use laftly_calls::api::{
     AnsweredBy, Approval, CallGate, Conditions, PIN_PROMPT, Party, PinHeard, PinWait,
     SAFETY_CALL_ACTION, SAFETY_CALL_KIND, SAFETY_CLAIM_ACTION, SAFETY_FAILED_ACTION,
     SAFETY_KEY_ACTION, SAFETY_RESULT_ACTION, SAFETY_STOP_ACTION, SafetyCall, SafetyDialer,
@@ -18,14 +21,11 @@ use askhava_calls::api::{
     owner_bridge_twiml, pin_heard, pin_prompt_twiml, place_safety_call, ring_owner,
     safety_call_answered, safety_call_key, safety_script, safety_twiml,
 };
-use askhava_core::api::{Settings, brand};
-use askhava_intake::api::rules::safety_call_trigger;
-use askhava_intake::api::{SafetyCallAsk, enqueue_safety_call};
-use askhava_ops::api::{ALERT_ACKNOWLEDGED_ACTION, NewAlert, Severity, raise_alert};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{Clock, ManualClock, Settings, brand};
+use laftly_intake::api::rules::{Check, Hazard, check, safety_call_trigger};
+use laftly_intake::api::{SafetyCallAsk, enqueue_safety_call};
+use laftly_ops::api::{ALERT_ACKNOWLEDGED_ACTION, NewAlert, Severity, raise_alert};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
@@ -43,19 +43,19 @@ fn ts() -> Timestamp {
 /// The one fake pool number.
 fn pool_number() -> PoolNumber {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -70,7 +70,7 @@ fn pool_number() -> PoolNumber {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x5a), &key(0x6a), &url).expect("vault")
 }
 
@@ -113,7 +113,7 @@ impl VoiceAdapter for FakeVoice {
     }
 }
 
-/// A voice adapter that counts each attempt and refuses it, as a provider outage would.
+/// A voice adapter that counts each attempt and rejects the request.
 #[derive(Default)]
 struct RefusingVoice(Mutex<usize>);
 
@@ -126,7 +126,7 @@ impl VoiceAdapter for RefusingVoice {
         _plan: &CallPlan,
     ) -> Result<CallState, AdapterError> {
         *self.0.lock().expect("tries") += 1;
-        Err(AdapterError::InvalidId)
+        Err(rejection())
     }
 
     async fn end_call(
@@ -168,7 +168,7 @@ fn switched_on() -> SafetySwitch {
 fn td_call_06_each_pin_prompt_is_spoken_waits_10_seconds_and_repeats_once() {
     let wait = PinWait::default();
     assert_eq!(wait.seconds(), 10);
-    let set = |v: &str| PinWait::from_pairs([("ASKHAVA_PIN_WAIT_SECONDS".into(), v.into())]);
+    let set = |v: &str| PinWait::from_pairs([("LAFTLY_PIN_WAIT_SECONDS".into(), v.into())]);
     assert_eq!(set("20").expect("20").seconds(), 20);
     assert!(set("9").is_err() && set("ten").is_err() && set("61").is_err());
     assert_eq!(set("").expect("empty"), wait);
@@ -183,11 +183,11 @@ fn td_call_06_each_pin_prompt_is_spoken_waits_10_seconds_and_repeats_once() {
     assert!(!twiml.contains("<Play") && !twiml.contains("<Dial"));
 }
 
-/// TD-CALL-06, TD-CALL-09 (CALL-014, CALL-015, D-366): the code call opens "This is Ask Hava LLC",
+/// TD-CALL-06, TD-CALL-09 (CALL-014, CALL-015, D-366): the code call opens "This is Laftly LLC",
 /// speaks slowly, says the code twice, reads the main number (not the calling one) and offers
 /// "press 1 to hear it again".
 #[test]
-fn td_call_06_the_code_call_opens_with_ask_hava_llc_and_says_the_code_twice() {
+fn td_call_06_the_code_call_opens_with_laftly_llc_and_says_the_code_twice() {
     let from = pool_number();
     let code = SecretString::from("123456".to_owned());
     let twiml = code_call_twiml(&from, MAIN, &code, "/again").expect("twiml");
@@ -209,6 +209,18 @@ fn td_call_06_the_code_call_opens_with_ask_hava_llc_and_says_the_code_twice() {
             "{bad}"
         );
     }
+}
+
+/// TD-CALL-09 (CALL-014), L-2429, L-2430: only a +1 number is said in the 3-3-4 groups, another
+/// country's ten digits one by one, and a number whose country code starts with 0 is refused.
+#[test]
+fn l2430_only_a_plus_one_callback_is_grouped() {
+    let (from, code) = (pool_number(), SecretString::from("123456".to_owned()));
+    let abroad =
+        code_call_twiml(&from, concat!("+33", "12345678"), &code, "/again").expect("twiml");
+    let said = "dial 3, 3, 1, 2, 3, 4, 5, 6, 7, 8.";
+    assert!(abroad.expose_secret().contains(said));
+    assert!(code_call_twiml(&from, concat!("+0", "285550100"), &code, "/again").is_none());
 }
 
 /// TD-CALL-09 (CALL-014, BIZ-046): the code call only on her tap, never to a business.
@@ -245,7 +257,7 @@ fn td_call_06_no_route_lets_a_business_text_a_homeowner() {
     ];
     for lang in ["en", "es"] {
         let raw = read(&format!("app/messaging/templates/{lang}.json"));
-        let text = askhava_core::api::brand()
+        let text = laftly_core::api::brand()
             .fill(&raw, lang == "es")
             .expect("brand tokens");
         for slot in text.split('{').skip(1).filter_map(|s| s.split_once('}')) {
@@ -256,7 +268,7 @@ fn td_call_06_no_route_lets_a_business_text_a_homeowner() {
     }
     let route = read("app/server/src/inbound_text.rs");
     assert!(route.contains("Some(id) => Ok((id, Relation::Business))"));
-    for file in ["service.rs", "optout.rs", "api.rs"] {
+    for file in ["service.rs", "optout.rs", "optout/followup.rs", "api.rs"] {
         assert!(!read(&format!("app/messaging/src/{file}")).contains("PoolNumber"));
     }
 }
@@ -345,6 +357,39 @@ fn td_call_09_only_danger_words_trigger_the_safety_call() {
     }
 }
 
+/// TD-CALL-09 (CALL-022, INT-002, L-1670): an unrelated compound does not turn a
+/// generic alarm into a CO report. The emergency text still applies to both.
+#[test]
+fn td_call_09_a_compound_is_not_a_co_alarm() {
+    for words in [
+        "the alarm is going off",
+        "the alarm is going off at the co-op",
+        "my co‑worker says the alarm is going off",
+        "the alarm is going off beside the smoker",
+        "la alarma esta sonando en la co-op",
+    ] {
+        assert_eq!(
+            check(words, false),
+            Check::Match(Hazard::CoAlarm),
+            "{words}"
+        );
+        assert!(!safety_call_trigger(words), "{words}");
+    }
+    for words in [
+        "the (CO) alarm is going off at the co-op",
+        "the co-detector is going off",
+        "The alarm is going off—CO detected",
+        "CO–the alarm is going off",
+        "the carbon monoxide alarm is going off",
+        "la alarma de monóxido de carbono esta sonando",
+        "el detector de CO esta sonando",
+        "the smoke alarm is going off at the co-op",
+        "the alarm is going off at the co-op and I smell gas",
+    ] {
+        assert!(safety_call_trigger(words), "{words}");
+    }
+}
+
 /// The always-call reports of CALL-022 (gas, smoke, fire, an electrical part burning or sparking).
 const ALWAYS_CALL: &[&str] = &[
     "the kitchen is on fire",
@@ -388,7 +433,7 @@ fn td_call_09_an_always_call_report_beside_an_alarm_or_power_line_calls() {
     }
 }
 
-/// TD-CALL-09 (CALL-019, CALL-022): the script starts "This is Ask Hava L L C", says Ask Hava is
+/// TD-CALL-09 (CALL-019, CALL-022): the script starts "This is Laftly L L C", says Laftly is
 /// not an emergency service, tells her to leave and call 911, reads the main number, offers
 /// "press 9", holds no job detail and takes under 30 seconds at 2.5 words a second.
 #[test]
@@ -419,7 +464,7 @@ fn td_call_09_the_safety_script_is_short_and_generic() {
 }
 
 /// TD-CALL-09 (CALL-023, OPS-028, D-385): a bridged masked call plays nothing to the homeowner (no
-/// whisper `url` on the dialed number, no `Say` or `Play`), and Casey's bridge shows the Ask Hava
+/// whisper `url` on the dialed number, no `Say` or `Play`), and Casey's bridge shows the Laftly
 /// number, reads the safety words to him only, and is never recorded.
 #[test]
 fn td_call_09_a_bridged_call_plays_nothing_to_the_homeowner() {
@@ -431,7 +476,7 @@ fn td_call_09_a_bridged_call_plays_nothing_to_the_homeowner() {
     for verb in ["url=", "<Say", "<Play", "<Gather"] {
         assert!(!bridged.contains(verb), "{verb}");
     }
-    let words = "Ask Hava: If you are in danger, leave now & call 911.";
+    let words = "Laftly: If you are in danger, leave now & call 911.";
     let owner = owner_bridge_twiml(&from, &her, words).expect("bridge");
     let owner = owner.expose_secret();
     let (said, dialed) = owner.split_once("<Dial").expect("dial");
@@ -440,15 +485,15 @@ fn td_call_09_a_bridged_call_plays_nothing_to_the_homeowner() {
     assert!(!owner.contains(CASEY) && !dialed.contains("url="));
 }
 
-/// OPS-028 (D-1707): "Call from the Ask Hava number" rings Casey's phone from the pool number.
+/// OPS-028 (D-1707): "Call from the Laftly number" rings Casey's phone from the pool number.
 #[tokio::test]
-async fn ops_028_the_owner_bridge_rings_caseys_phone_from_the_ask_hava_number() {
+async fn ops_028_the_owner_bridge_rings_caseys_phone_from_the_laftly_number() {
     let (voice, from) = (FakeVoice::default(), pool_number());
     let casey = SecretString::from(CASEY.to_owned());
     let ids = (Uuid::from_u128(7), Uuid::from_u128(8));
     let (her, words) = (
         SecretString::from(HER_PHONE.to_owned()),
-        "Ask Hava: leave now.",
+        "Laftly: leave now.",
     );
     let base = "https://hooks.example.test";
     let sid = ring_owner(&voice, &secret(), (&casey, &from), ids, (&her, words), base)
@@ -464,7 +509,7 @@ async fn ops_028_the_owner_bridge_rings_caseys_phone_from_the_ask_hava_number() 
 /// D-491: intake's event kind is the one `calls` handles.
 #[test]
 fn td_txt_09_intakes_event_is_the_calls_handler_kind() {
-    assert_eq!(askhava_intake::api::SAFETY_CALL_KIND, SAFETY_CALL_KIND);
+    assert_eq!(laftly_intake::api::SAFETY_CALL_KIND, SAFETY_CALL_KIND);
 }
 
 async fn her(db: &mut PgConnection) -> Uuid {
@@ -509,7 +554,7 @@ async fn ask(db: &mut PgConnection, words: &str, ask: SafetyCallAsk, on: bool) -
 /// queues nothing, a second message about the same emergency queues no second call, a 31-minute-old
 /// "I smell gas" places no call, a fresh one places exactly one call from a non-main number, logged;
 /// "press 9" lists her number and no later call goes; with the switch off nothing is queued or placed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_09_one_safety_call_from_a_non_main_number_and_press_9_stops_calls(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let contact = her(&mut db).await;
@@ -562,20 +607,20 @@ async fn td_call_09_one_safety_call_from_a_non_main_number_and_press_9_stops_cal
         public_base: "https://hooks.example.test",
     };
     let now = ts() + SignedDuration::from_mins(5);
-    let off = place_safety_call(&pool, &vault(), &dialer, &call, now).await;
+    let off = place_safety_call(&pool, &vault(), &dialer, &call, &ManualClock::new(now)).await;
     assert_eq!(off, Ok(SafetyOutcome::SwitchOff));
     dialer.switch = switched_on();
     let late = ts() + SignedDuration::from_mins(31);
-    let old = place_safety_call(&pool, &vault(), &dialer, &call, late).await;
+    let old = place_safety_call(&pool, &vault(), &dialer, &call, &ManualClock::new(late)).await;
     assert_eq!(old, Ok(SafetyOutcome::TooLate));
     let main_from = SafetyDialer {
         main: from.as_str(),
         ..dialer
     };
-    let same = place_safety_call(&pool, &vault(), &main_from, &call, now).await;
+    let same = place_safety_call(&pool, &vault(), &main_from, &call, &ManualClock::new(now)).await;
     assert_eq!(same, Ok(SafetyOutcome::FromMain));
     assert!(voice.calls().is_empty());
-    let placed = place_safety_call(&pool, &vault(), &dialer, &call, now)
+    let placed = place_safety_call(&pool, &vault(), &dialer, &call, &ManualClock::new(now))
         .await
         .expect("placed");
     assert!(matches!(placed, SafetyOutcome::Placed(_)));
@@ -585,7 +630,7 @@ async fn td_call_09_one_safety_call_from_a_non_main_number_and_press_9_stops_cal
     );
     let audit_sql = "SELECT count(*) FROM ops.audit_log WHERE action = $1";
     assert_eq!(count(&mut db, audit_sql, SAFETY_CALL_ACTION).await, 1);
-    let retried = place_safety_call(&pool, &vault(), &dialer, &call, now).await;
+    let retried = place_safety_call(&pool, &vault(), &dialer, &call, &ManualClock::new(now)).await;
     assert_eq!(retried, Ok(SafetyOutcome::AlreadyPlaced), "a retried task");
     assert_eq!(voice.calls().len(), 1);
     assert_eq!(count(&mut db, audit_sql, SAFETY_CLAIM_ACTION).await, 1);
@@ -598,14 +643,16 @@ async fn td_call_09_one_safety_call_from_a_non_main_number_and_press_9_stops_cal
         safety_call_key(&mut db, &vault(), &call, "9", now).await,
         Ok(true)
     );
-    let after = place_safety_call(&pool, &vault(), &dialer, &call, now).await;
+    let channel = "SELECT count(*) FROM messaging.optout_event WHERE channel = $1";
+    assert_eq!(count(&mut db, channel, "voice").await, 1, "L-2437");
+    let after = place_safety_call(&pool, &vault(), &dialer, &call, &ManualClock::new(now)).await;
     assert_eq!(after, Ok(SafetyOutcome::Refused(CallGate::OptedOut)));
     assert_eq!(voice.calls().len(), 1);
 }
 
 /// OPS-028 (D-1706): a safety call answered by a person acknowledges Casey's critical alert once,
 /// with one audit row for the digest; a machine or nobody leaves it open.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn ops_028_a_person_answering_acknowledges_the_critical_alert(db: PgPool) {
     let mut db = db.acquire().await.expect("connection");
     let contact = her(&mut db).await;
@@ -646,7 +693,7 @@ async fn ops_028_a_person_answering_acknowledges_the_critical_alert(db: PgPool) 
 /// call; a provider refusal is logged against the message and the retried task dials nothing
 /// more (one call per emergency); every key and every result is logged, never only "9" or a
 /// person.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_09_each_safety_call_is_claimed_once_and_every_key_and_result_is_logged(
     pool: PgPool,
 ) {
@@ -679,9 +726,9 @@ async fn td_call_09_each_safety_call_is_claimed_once_and_every_key_and_result_is
         alert,
     };
     let now = ts() + SignedDuration::from_mins(2);
-    let refused = place_safety_call(&pool, &vault(), &dialer, &call, now).await;
+    let refused = place_safety_call(&pool, &vault(), &dialer, &call, &ManualClock::new(now)).await;
     assert_eq!(refused, Err(VoiceError::Provider));
-    let retried = place_safety_call(&pool, &vault(), &dialer, &call, now).await;
+    let retried = place_safety_call(&pool, &vault(), &dialer, &call, &ManualClock::new(now)).await;
     assert_eq!(retried, Ok(SafetyOutcome::AlreadyPlaced));
     assert_eq!(*voice.0.lock().expect("tries"), 1, "dialled once");
     let audit_sql = "SELECT count(*) FROM ops.audit_log WHERE action = $1";
@@ -760,7 +807,7 @@ impl VoiceAdapter for PoolVoice {
 
 /// L-1465 (CALL-019, AVAIL-01, D-2349, D-3041): the safety call holds no pooled connection while
 /// the provider dials, so on a pool of one connection the call is placed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_safety_call_holds_no_connection_across_the_dial(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let contact = her(&mut db).await;
@@ -788,6 +835,366 @@ async fn a_safety_call_holds_no_connection_across_the_dial(pool: PgPool) {
         alert,
     };
     let now = ts() + SignedDuration::from_mins(5);
-    let placed = place_safety_call(&one, &vault(), &dialer, &call, now).await;
+    let placed = place_safety_call(&one, &vault(), &dialer, &call, &ManualClock::new(now)).await;
     assert!(matches!(placed, Ok(SafetyOutcome::Placed(_))), "{placed:?}");
+}
+
+/// A real refusal is an explicit provider response, unlike local ID validation.
+fn rejection() -> AdapterError {
+    AdapterError::Vendor {
+        status: 400,
+        code: None,
+    }
+}
+
+/// Count attempts without recording a destination or presuming the call reached Twilio.
+struct FaultingVoice {
+    attempts: std::sync::atomic::AtomicUsize,
+    error: fn() -> AdapterError,
+}
+
+impl VoiceAdapter for FaultingVoice {
+    async fn open_call(
+        &self,
+        _: &IdempotencyKey,
+        _: &str,
+        _: &PoolNumber,
+        _: &CallPlan,
+    ) -> Result<CallState, AdapterError> {
+        self.attempts
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Err((self.error)())
+    }
+
+    async fn end_call(&self, _: &IdempotencyKey, _: &str) -> Result<CallState, AdapterError> {
+        Err(AdapterError::InvalidId)
+    }
+}
+
+/// Verify the durable outcome independently of the append-only audit.
+async fn dial_outcome(pool: &PgPool, call: &SafetyCall) -> String {
+    sqlx::query_scalar(
+        "SELECT outcome FROM calls.safety_dial WHERE alert_id = $1 AND message_id = $2",
+    )
+    .bind(call.alert)
+    .bind(call.message)
+    .fetch_one(pool)
+    .await
+    .expect("dial outcome")
+}
+
+/// L-2433: exercise the real claim, dial, audit and task retry for an adapter error.
+async fn unconfirmed_call(
+    pool: &PgPool,
+    error: fn() -> AdapterError,
+    expected: &str,
+) -> SafetyCall {
+    let mut db = pool.acquire().await.expect("connection");
+    let contact = her(&mut db).await;
+    let call = SafetyCall {
+        contact,
+        message: Uuid::new_v4(),
+        arrived_at: ts(),
+        alert: critical(&mut db, contact).await,
+    };
+    drop(db);
+    let voice = FaultingVoice {
+        attempts: std::sync::atomic::AtomicUsize::new(0),
+        error,
+    };
+    let dialer = SafetyDialer {
+        voice: &voice,
+        from: &pool_number(),
+        main: MAIN,
+        switch: switched_on(),
+        secret: &secret(),
+        public_base: "https://hooks.example.test",
+    };
+    let first = place_safety_call(pool, &vault(), &dialer, &call, &ManualClock::new(ts())).await;
+    assert_eq!(first, Err(VoiceError::Provider));
+    let retry = place_safety_call(pool, &vault(), &dialer, &call, &ManualClock::new(ts())).await;
+    assert_eq!(retry, Ok(SafetyOutcome::AlreadyPlaced));
+    assert_eq!(voice.attempts.load(std::sync::atomic::Ordering::Relaxed), 1);
+    let rows: Vec<String> = sqlx::query_scalar(
+        "SELECT action FROM ops.audit_log WHERE subject_kind = 'messaging.inbox'
+         AND subject_id = $1 AND field = 'safety_script_v1'",
+    )
+    .bind(call.message)
+    .fetch_all(pool)
+    .await
+    .expect("placement audit");
+    assert_eq!(rows, [expected]);
+    assert_eq!(dial_outcome(pool, &call).await, expected);
+    call
+}
+
+/// CALL-022: a definitely unsent request is distinct from provider rejection.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn unsent_safety_request_has_its_own_audit(pool: PgPool) {
+    unconfirmed_call(&pool, || AdapterError::NotSent, "calls.safety_call_unsent").await;
+}
+
+/// CALL-022: an unreadable response cannot prove refusal.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn unreadable_safety_response_remains_unknown(pool: PgPool) {
+    unconfirmed_call(&pool, || AdapterError::Decode, "calls.safety_call_unknown").await;
+}
+
+/// CALL-019, CALL-022: only a later status confirms placement after transport loss.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn uncertain_dial_waits_for_status_without_redial(pool: PgPool) {
+    let call = unconfirmed_call(
+        &pool,
+        || AdapterError::OutcomeUnknown,
+        "calls.safety_call_unknown",
+    )
+    .await;
+    let mut db = pool.acquire().await.expect("connection");
+    for _ in 0..2 {
+        laftly_calls::api::safety_call_status(&mut db, &call, (Some("busy"), None), ts())
+            .await
+            .expect("status");
+    }
+    let sql = "SELECT count(*) FROM ops.audit_log WHERE action = $1";
+    assert_eq!(count(&mut db, sql, SAFETY_CALL_ACTION).await, 1);
+    assert_eq!(count(&mut db, sql, SAFETY_FAILED_ACTION).await, 0);
+    assert_eq!(count(&mut db, sql, SAFETY_RESULT_ACTION).await, 1);
+    drop(db);
+    assert_eq!(dial_outcome(&pool, &call).await, SAFETY_CALL_ACTION);
+}
+
+/// A provider may have accepted a call before a gateway failed.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn gateway_failure_does_not_prove_refusal(pool: PgPool) {
+    unconfirmed_call(
+        &pool,
+        || AdapterError::Vendor {
+            status: 504,
+            code: None,
+        },
+        "calls.safety_call_unknown",
+    )
+    .await;
+}
+
+/// CALL-019, CALL-022. Fail the write following a successful dial and then remove the fault.
+async fn interrupted_placement(pool: &PgPool, block_evidence: bool) -> SafetyCall {
+    let mut db = pool.acquire().await.expect("connection");
+    let contact = her(&mut db).await;
+    let call = SafetyCall {
+        contact,
+        message: Uuid::new_v4(),
+        arrived_at: ts(),
+        alert: critical(&mut db, contact).await,
+    };
+    let (voice, from, key) = (FakeVoice::default(), pool_number(), secret());
+    let dialer = SafetyDialer {
+        voice: &voice,
+        from: &from,
+        main: MAIN,
+        switch: switched_on(),
+        secret: &key,
+        public_base: "https://hooks.example.test",
+    };
+    let (block, remove) = if block_evidence {
+        (
+            "ALTER TABLE calls.safety_dial ADD CONSTRAINT block_evidence CHECK (outcome IS NULL)",
+            "ALTER TABLE calls.safety_dial DROP CONSTRAINT block_evidence",
+        )
+    } else {
+        (
+            "ALTER TABLE ops.audit_log ADD CONSTRAINT block_audit CHECK (action <> 'calls.safety_call_placed')",
+            "ALTER TABLE ops.audit_log DROP CONSTRAINT block_audit",
+        )
+    };
+    sqlx::query(block).execute(&mut *db).await.expect("block");
+    let first = place_safety_call(pool, &vault(), &dialer, &call, &ManualClock::new(ts())).await;
+    assert!(matches!(first, Err(VoiceError::Calls(_))));
+    sqlx::query(remove)
+        .execute(&mut *db)
+        .await
+        .expect("restore");
+    let sql = "SELECT count(*) FROM ops.audit_log WHERE action = $1";
+    assert_eq!(count(&mut db, sql, SAFETY_CALL_ACTION).await, 0);
+    let retry = place_safety_call(pool, &vault(), &dialer, &call, &ManualClock::new(ts())).await;
+    assert_eq!(retry, Ok(SafetyOutcome::AlreadyPlaced));
+    assert_eq!(voice.calls().len(), 1);
+    call
+}
+
+/// CALL-022, L-2432. A confirmed placement survives a failed audit and retries exactly once.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn retry_recovers_placement_audit_without_redial(pool: PgPool) {
+    let call = interrupted_placement(&pool, false).await;
+    let mut db = pool.acquire().await.expect("connection");
+    let sql = "SELECT count(*) FROM ops.audit_log WHERE action = $1";
+    assert_eq!(count(&mut db, sql, SAFETY_CALL_ACTION).await, 1);
+    laftly_calls::api::recover_safety_dials(&mut db, ts())
+        .await
+        .expect("sweep");
+    let rows: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM ops.audit_log a JOIN calls.safety_dial d
+         ON a.subject_id = d.message_id AND a.field = d.script_version
+         WHERE d.alert_id = $1 AND d.message_id = $2 AND d.dialed_at = $3::text::timestamptz
+           AND a.action = 'calls.safety_call_placed' AND d.audited",
+    )
+    .bind(call.alert)
+    .bind(call.message)
+    .bind(DAY)
+    .fetch_one(&mut *db)
+    .await
+    .expect("original placement facts");
+    assert_eq!(rows, 1);
+}
+
+/// CALL-019, CALL-022. With no provider evidence the claim alone only warrants review.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn pending_dial_needs_status_before_placement_audit(pool: PgPool) {
+    let call = interrupted_placement(&pool, true).await;
+    let mut db = pool.acquire().await.expect("connection");
+    let later = ts() + SignedDuration::from_hours(1);
+    for _ in 0..2 {
+        laftly_calls::api::recover_safety_dials(&mut db, later)
+            .await
+            .expect("sweep");
+    }
+    let alerts = "SELECT count(*) FROM ops.alert WHERE kind = $1";
+    assert_eq!(
+        count(&mut db, alerts, "calls.safety_call_unverified").await,
+        1
+    );
+    let sql = "SELECT count(*) FROM ops.audit_log WHERE action = $1";
+    assert_eq!(count(&mut db, sql, SAFETY_CALL_ACTION).await, 0);
+    for _ in 0..2 {
+        let progress = (Some("ringing"), None);
+        let result = laftly_calls::api::safety_call_status(&mut db, &call, progress, later).await;
+        assert_eq!(result, Ok(None));
+    }
+    assert_eq!(count(&mut db, sql, SAFETY_CALL_ACTION).await, 1);
+    assert_eq!(count(&mut db, sql, SAFETY_RESULT_ACTION).await, 0);
+}
+
+/// CALL-022, L-1671: the downed line still warrants the emergency text.
+/// A shock needs an electrical word to qualify the additional voice call.
+#[test]
+fn shock_requires_a_whole_electrical_word() {
+    for words in [
+        "Power line down. Shocked at the price of wireless headphones.",
+        "Power line down. Shocked at the price of a cordless drill.",
+        "Power line down. I was shocked by the switchback on the trail.",
+    ] {
+        assert_eq!(
+            check(words, false),
+            Check::Match(Hazard::PowerLine),
+            "{words}"
+        );
+        assert!(!safety_call_trigger(words), "{words}");
+    }
+    for words in [
+        "Power line down. The wire shocked me.",
+        "Power line down. I got a shock from the wires.",
+        "Power line down. Electrical shock!",
+        "The alarm is going off and the switches shocked me.",
+        "La alarma está sonando y recibí descargas eléctricas.",
+        "La alarma está sonando y los cables me dieron una descarga.",
+        "La alarma está sonando y me dio una descarga el tomacorriente.",
+        "Power line down. Shocked by wireless prices. I smell gas.",
+    ] {
+        assert!(safety_call_trigger(words), "{words}");
+    }
+    assert!(!safety_call_trigger("Electrical shock from the wiring"));
+}
+
+/// First read at the deadline, then just beyond it while the claim is prepared.
+struct DeadlineClock(ManualClock);
+
+impl Clock for DeadlineClock {
+    fn now(&self) -> Timestamp {
+        let now = self.0.now();
+        self.0.set(now + SignedDuration::from_secs(1));
+        now
+    }
+}
+
+/// CALL-022, L-2435: the claim survives expiration and a retry cannot dial it.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn safety_call_expires_between_claim_and_dial(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let contact = her(&mut db).await;
+    let call = SafetyCall {
+        contact,
+        message: Uuid::new_v4(),
+        arrived_at: ts(),
+        alert: critical(&mut db, contact).await,
+    };
+    let voice = FakeVoice::default();
+    let dialer = SafetyDialer {
+        voice: &voice,
+        from: &pool_number(),
+        main: MAIN,
+        switch: switched_on(),
+        secret: &secret(),
+        public_base: "https://hooks.example.test",
+    };
+    let deadline = ts() + SignedDuration::from_mins(30);
+    let crossing = DeadlineClock(ManualClock::new(deadline));
+    let result = place_safety_call(&pool, &vault(), &dialer, &call, &crossing).await;
+    assert_eq!(result, Ok(SafetyOutcome::TooLate));
+    assert_eq!(dial_outcome(&pool, &call).await, "calls.safety_call_unsent");
+    let sql = "SELECT count(*) FROM ops.audit_log WHERE action = $1";
+    assert_eq!(count(&mut db, sql, "calls.safety_call_unsent").await, 1);
+    assert_eq!(count(&mut db, sql, SAFETY_CALL_ACTION).await, 0);
+    let exact = ManualClock::new(deadline);
+    let retry = place_safety_call(&pool, &vault(), &dialer, &call, &exact).await;
+    assert_eq!(retry, Ok(SafetyOutcome::AlreadyPlaced));
+    assert!(voice.calls().is_empty());
+
+    let fresh = SafetyCall {
+        message: Uuid::new_v4(),
+        alert: critical(&mut db, contact).await,
+        ..call
+    };
+    let placed = place_safety_call(&pool, &vault(), &dialer, &fresh, &exact).await;
+    assert!(matches!(placed, Ok(SafetyOutcome::Placed(_))));
+    assert_eq!(voice.calls().len(), 1);
+}
+
+/// CALL-022. A bad local script and a failed refusal write must not consume
+/// the only claim before the worker can record why no call was made.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn failed_script_audit_leaves_the_call_retryable(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let contact = her(&mut db).await;
+    let call = SafetyCall {
+        contact,
+        message: Uuid::new_v4(),
+        arrived_at: ts(),
+        alert: critical(&mut db, contact).await,
+    };
+    let (voice, from, key) = (FakeVoice::default(), pool_number(), secret());
+    let dialer = SafetyDialer {
+        voice: &voice,
+        from: &from,
+        main: "invalid",
+        switch: switched_on(),
+        secret: &key,
+        public_base: "https://hooks.example.test",
+    };
+    let clock = ManualClock::new(ts());
+    let vault = vault();
+    let attempt = || place_safety_call(&pool, &vault, &dialer, &call, &clock);
+    sqlx::query("ALTER TABLE ops.audit_log ADD CONSTRAINT block_unsent CHECK (action <> 'calls.safety_call_unsent')")
+        .execute(&mut *db).await.expect("block");
+    assert!(matches!(attempt().await, Err(VoiceError::Calls(_))));
+    sqlx::query("ALTER TABLE ops.audit_log DROP CONSTRAINT block_unsent")
+        .execute(&mut *db)
+        .await
+        .expect("restore");
+    let sql = "SELECT count(*) FROM ops.audit_log WHERE action = $1";
+    assert_eq!(count(&mut db, sql, SAFETY_CLAIM_ACTION).await, 0);
+    assert_eq!(attempt().await, Err(VoiceError::Script));
+    assert_eq!(attempt().await, Ok(SafetyOutcome::AlreadyPlaced));
+    assert_eq!(count(&mut db, sql, SAFETY_CLAIM_ACTION).await, 1);
+    assert_eq!(count(&mut db, sql, "calls.safety_call_unsent").await, 1);
+    assert!(voice.calls().is_empty());
 }

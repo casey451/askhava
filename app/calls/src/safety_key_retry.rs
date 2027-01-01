@@ -1,31 +1,24 @@
-//! The safety call's key press, kept when the database fails (CON-035, CALL-022, PRIV-016;
-//! D-4051, D-4088).
+//! Keeps the key pressed on a safety call when the database fails.
 //!
-//! The safety call's `Gather` action (`server`'s `voice_status`) takes "press 9" through
-//! [`safety_key_once`]. When that step fails, the route queues [`SAFETY_KEY_RETRY_KIND`] with
-//! [`queue_safety_key_retry`]: the whole [`SafetyCall`] (IDs and the arrival time only) and the
-//! key, never her phone or any body (PRIV-016), one task per call (its dedupe key is the alert).
-//! [`run_safety_key_retry`] re-runs [`safety_key_once`], which takes a key once per call, so a
-//! repeat changes nothing; the core queue retries it up to [`SAFETY_KEY_RETRY_ATTEMPTS`] claims,
-//! and a failure on the last one raises one High [`SAFETY_KEY_LOST_ALERT`] about the call's alert
-//! ([`safety_key_lost`], no phone).
-//!
-//! Twilio and the key (checked for D-4051): Twilio retries no voice action (`Gather`) on a non-2xx
-//! answer; it speaks an application error or fetches the number's fallback URL, and the stand-in
-//! (`stand_ins/twilio.py`) models no `Gather` or `Redirect` (D-2763). So when the step and the
-//! queue both fail (a pool that cannot hand out a connection fails both), the route answers 200
-//! with a bounded `<Redirect>` back to itself, and after the last one a spoken STOP line and the
-//! same alert when one can be raised.
+//! "Press 9" on that call opts the person out, so it must not be lost. When [`safety_key_once`]
+//! fails, the route queues a task holding IDs, a time and the key, never a phone number. After
+//! [`SAFETY_KEY_RETRY_ATTEMPTS`] tries it raises one High [`SAFETY_KEY_LOST_ALERT`]. Twilio does
+//! not repeat this request after an error. So if the queue fails too, the route sends the call back
+//! to itself a few times, then says to text STOP.
+//! Requirements: CALL-022, CON-035, PRIV-016.
 
-use askhava_core::api::{Claimed, HandlerError, NewTask, enqueue};
-use askhava_ops::api::{Severity, raise_alert_once};
-use askhava_privacy::api::Vault;
 use jiff::Timestamp;
+use laftly_core::api::{
+    Claimed, HandlerError, NewTask, claim_task_alert, enqueue, pending_task_alerts,
+};
+use laftly_ops::api::{Severity, audited, raise_alert_once};
+use laftly_privacy::api::Vault;
 use serde_json::json;
-use sqlx::{PgConnection, PgPool};
+use sqlx::types::Uuid;
+use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::models::CallsError;
-use crate::voice::{SafetyCall, safety_key_once};
+use crate::voice::{SAFETY_KEY_TAKEN_ACTION, SafetyCall, safety_key_once, stop_receipt};
 
 /// The core task that takes a safety call's key again after the route's step failed.
 pub const SAFETY_KEY_RETRY_KIND: &str = "calls.safety_key_retry";
@@ -36,7 +29,7 @@ pub const SAFETY_KEY_RETRY_ATTEMPTS: i32 = 8;
 
 const RETRY_FAILED: HandlerError = HandlerError("the safety key retry failed");
 
-/// CON-035, PRIV-016, D-4051: queues one [`SAFETY_KEY_RETRY_KIND`] task for `call` and the key
+/// CON-035, PRIV-016: queues one [`SAFETY_KEY_RETRY_KIND`] task for `call` and the key
 /// `digits`, due at `now`; a second queue for the same call is refused by its dedupe key.
 ///
 /// # Errors
@@ -55,13 +48,15 @@ pub async fn queue_safety_key_retry(
     let mut task = NewTask::new(SAFETY_KEY_RETRY_KIND, payload, now);
     task.max_attempts = SAFETY_KEY_RETRY_ATTEMPTS;
     task.dedupe_key = Some(format!("{SAFETY_KEY_RETRY_KIND}:{}", call.alert));
-    enqueue(db, &task)
-        .await
-        .map(|_| ())
-        .map_err(|_| CallsError::Database)
+    enqueue(db, &task).await.map_err(|_| CallsError::Database)?;
+    // Also cover a callback whose database check failed before key preparation.
+    if digits.trim() == "9" {
+        stop_receipt(db, call).await;
+    }
+    Ok(())
 }
 
-/// CON-035, CALL-022, D-4051: the [`SAFETY_KEY_RETRY_KIND`] handler: takes the key once through
+/// CON-035, CALL-022: the [`SAFETY_KEY_RETRY_KIND`] handler: takes the key once through
 /// [`safety_key_once`] with `vault` at `now`; a failure (or no vault) fails the task for the queue
 /// to retry, and on its last attempt raises [`SAFETY_KEY_LOST_ALERT`] first.
 ///
@@ -82,6 +77,10 @@ pub async fn run_safety_key_retry(
         (Some(vault), Ok(mut db)) => safety_key_once(&mut db, vault, &call, digits, now)
             .await
             .map(|_| ()),
+        (None, Ok(mut db)) if digits.trim() == "9" => {
+            stop_receipt(&mut db, &call).await;
+            Err(CallsError::Database)
+        }
         _ => Err(CallsError::Database),
     };
     if taken.is_ok() {
@@ -90,9 +89,7 @@ pub async fn run_safety_key_retry(
     if task.attempts >= SAFETY_KEY_RETRY_ATTEMPTS
         && let Ok(mut db) = pool.acquire().await
     {
-        safety_key_lost(&mut db, &call)
-            .await
-            .map_err(|_| RETRY_FAILED)?;
+        alert_task(&mut db, task.id, Some(call.alert)).await?;
     }
     Err(RETRY_FAILED)
 }
@@ -104,7 +101,54 @@ pub async fn run_safety_key_retry(
 ///
 /// [`CallsError::Ops`].
 pub async fn safety_key_lost(db: &mut PgConnection, call: &SafetyCall) -> Result<(), CallsError> {
-    let subject = ("ops.alert", call.alert);
+    alert_lost(db, call.alert).await
+}
+
+/// CON-035, OPS-004: recover missed final alerts without processing any key again.
+/// Only the task ID and alert ID are read. A malformed ID has no safe subject,
+/// so leave it to the generic dead-letter alert and advance past it.
+///
+/// # Errors
+///
+/// [`HandlerError`] on a failed read or write. Uncommitted alerts remain pending.
+pub async fn recover_safety_key_alerts(db: &mut PgConnection) -> Result<(), HandlerError> {
+    let pending = pending_task_alerts(db, SAFETY_KEY_RETRY_KIND)
+        .await
+        .map_err(|_| RETRY_FAILED)?;
+    for (id, subject) in pending {
+        let alert = subject.and_then(|value| value.parse().ok());
+        alert_task(db, id, alert).await?;
+    }
+    Ok(())
+}
+
+/// Claim and raise atomically so concurrent checks and later resolution cannot
+/// duplicate a committed alert. A failed write rolls the claim back too.
+async fn alert_task(
+    db: &mut PgConnection,
+    id: i64,
+    alert: Option<Uuid>,
+) -> Result<(), HandlerError> {
+    let mut tx = db.begin().await.map_err(|_| RETRY_FAILED)?;
+    if claim_task_alert(&mut tx, id, SAFETY_KEY_RETRY_KIND)
+        .await
+        .map_err(|_| RETRY_FAILED)?
+        && let Some(subject) = alert
+        // A lease can expire after the key committed but before task completion.
+        && !audited(&mut tx, SAFETY_KEY_TAKEN_ACTION, ("ops.alert", subject))
+            .await
+            .map_err(|_| RETRY_FAILED)?
+    {
+        alert_lost(&mut tx, subject)
+            .await
+            .map_err(|_| RETRY_FAILED)?;
+    }
+    tx.commit().await.map_err(|_| RETRY_FAILED)
+}
+
+/// CON-035: use the same subject and open-alert lock for the route and retries.
+async fn alert_lost(db: &mut PgConnection, alert: Uuid) -> Result<(), CallsError> {
+    let subject = ("ops.alert", alert);
     raise_alert_once(db, SAFETY_KEY_LOST_ALERT, Severity::High, subject)
         .await
         .map(|_| ())

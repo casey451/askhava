@@ -2,20 +2,21 @@
 //! CON-020, SEC-025; D-328, D-352, D-380, D-462). The test emergency email is TD-BIZ-24's (T150).
 //! All IDs and addresses are fake.
 
-use askhava_businesses::api::{
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
+use laftly_businesses::api::{
     Acting, EmailCheck, InboxAnswer, PICK_ALERT_YES_LIFE, Roles, SAMPLE_CARD_KIND,
     SAMPLE_PICK_KIND, add_member, add_owner, business, create, email_check, offer_sample_pick,
     queue_pick_retests, record_inbox_answer, record_ok_reply, record_pick_alert, sample_card_words,
     sample_pick_words, send_sample_card, send_sample_pick,
 };
-use askhava_core::api::{add_business_minutes, brand};
-use askhava_portals::api::{
+use laftly_core::api::{add_business_minutes, brand};
+use laftly_portals::api::{
     BUSINESS_SESSION_LIFE, BusinessPrincipal, CookieJar, HELP_REQUEST_KIND, LAST_STEP_LINE,
     MailApp, NO_EMAIL_LINE, PICK_DND_LINE, PICK_SKIP_LINE, REPLY_RECEIVED, Realm,
     SAMPLE_PICK_TITLE, StepList, business_principal, email_check_page, sample_pick_on_open,
     sample_pick_page, start_session, steps,
 };
-use jiff::{SignedDuration, Timestamp};
 use serde_json::Value;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -81,7 +82,7 @@ async fn principal(db: &mut PgConnection, who: Acting) -> BusinessPrincipal {
 /// IDs only, its words are fake and say it is not a real job in both languages; the resend is the
 /// same call; activation never waits on it and it is no job card (the sender's FROM is
 /// `messaging`'s, D-1987).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_18_the_sample_card_comes_from_the_real_sender(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let [owner, ..] = team(&mut db).await;
@@ -132,7 +133,7 @@ async fn td_biz_18_the_sample_card_comes_from_the_real_sender(pool: PgPool) {
 /// TD-BIZ-18 (BIZ-042): the screen holds the Spam line and a resend; Spam, Promotions or Not yet
 /// show that mail app's steps, Inbox shows none; the last step and its per-app guide (Gmail's
 /// Primary tab) always show; a team member at first sign-in gets the same screen.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_18_answers_show_the_mail_apps_steps(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let [owner, billing, _] = team(&mut db).await;
@@ -170,7 +171,7 @@ async fn td_biz_18_answers_show_the_mail_apps_steps(pool: PgPool) {
 
 /// TD-BIZ-18 (BIZ-042, BIZ-038, D-352): an OK reply shows "Reply received", runs no command and
 /// opens no help request.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_18_an_ok_reply_is_shown_and_never_a_command(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let [owner, ..] = team(&mut db).await;
@@ -208,7 +209,7 @@ fn every_step_has_its_help_page_and_check_date() {
 /// TD-BIZ-28 (BIZ-042, D-462): the sample pick step shows the first time an owner or "Confirm
 /// and billing" person opens a real job card, never again, never to "Cards and quotes" only and
 /// not during sign-up; it holds the Do Not Disturb line and the "Skip this" line.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_28_the_sample_pick_shows_on_the_first_real_card(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let [owner, billing, cards] = team(&mut db).await;
@@ -241,7 +242,7 @@ async fn td_biz_28_the_sample_pick_shows_on_the_first_real_card(pool: PgPool) {
 
 /// TD-BIZ-28 (BIZ-042, D-380): the sample pick goes with a Confirm-by time; a Yes lasts 90 days,
 /// then one re-test email; a No keeps no Yes; nothing changes the account.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_28_a_yes_lasts_ninety_days_then_a_retest(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let [owner, billing, cards] = team(&mut db).await;
@@ -287,4 +288,118 @@ fn askama_escape(s: &str) -> String {
     s.replace('&', "&#38;")
         .replace('\'', "&#39;")
         .replace('"', "&#34;")
+}
+
+/// L-2760: one eligible owner per business. Matching, monotone fake IDs
+/// put member 65 alone on the second page of 64.
+async fn due_owners(db: &mut PgConnection) {
+    sqlx::query(
+        "WITH firms AS (
+             INSERT INTO businesses.business (id, status, created_at, status_changed_at)
+             SELECT lpad(to_hex(n), 32, '0')::uuid, 'pending', now(), now()
+             FROM generate_series(1, 65) AS n RETURNING id
+         ), owners AS (
+             INSERT INTO businesses.team_member
+                 (id, business_id, mailbox_id, is_owner, cards_and_quotes, confirm_and_billing, added_at)
+             SELECT id, id, gen_random_uuid(), true, true, true, now() FROM firms
+             RETURNING id, business_id
+         )
+         INSERT INTO businesses.email_check (member_id, business_id, pick_alert_yes_at)
+         SELECT id, business_id, $1 FROM owners",
+    )
+    .bind(at(0).to_sqlx())
+    .execute(&mut *db)
+    .await
+    .expect("due owners");
+    sqlx::query(
+        "CREATE FUNCTION pg_temp.reject_last_retest() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN
+             IF NEW.kind = 'businesses.sample_pick' AND
+                NEW.payload->>'member' = '00000000-0000-0000-0000-000000000041' THEN
+                 RAISE EXCEPTION 'last retest unavailable';
+             END IF;
+             RETURN NEW;
+         END $$",
+    )
+    .execute(&mut *db)
+    .await
+    .expect("fault function");
+    sqlx::query(
+        "CREATE TRIGGER reject_last_retest BEFORE INSERT ON core.task
+         FOR EACH ROW EXECUTE FUNCTION pg_temp.reject_last_retest()",
+    )
+    .execute(db)
+    .await
+    .expect("fault trigger");
+}
+
+/// Compare exact recipients, including multiplicity, and remaining Yes answers.
+async fn assert_retest_progress(db: &mut PgConnection, completed: u128) {
+    let mut recipients: Vec<Uuid> = notices(db, SAMPLE_PICK_KIND)
+        .await
+        .iter()
+        .map(|task| {
+            task["member"]
+                .as_str()
+                .expect("member")
+                .parse()
+                .expect("uuid")
+        })
+        .collect();
+    recipients.sort_unstable();
+    let expected: Vec<_> = (1..=completed).map(Uuid::from_u128).collect();
+    assert_eq!(recipients, expected);
+    let due: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT CASE WHEN pick_alert_yes_at = $1 THEN member_id END FROM businesses.email_check WHERE pick_alert_yes_at IS NOT NULL
+         ORDER BY member_id",
+    )
+    .bind(at(0).to_sqlx())
+    .fetch_all(db)
+    .await
+    .expect("remaining answers");
+    let remaining: Vec<_> = (completed + 1..=65).map(Uuid::from_u128).collect();
+    assert_eq!(due, remaining);
+}
+
+/// BIZ-042, L-2760: failure on the second page leaves its Yes available
+/// for retry without rolling back or duplicating the first page.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn pick_retests_commit_each_batch_and_resume_after_failure(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    due_owners(&mut db).await;
+    let now = at(0) + PICK_ALERT_YES_LIFE;
+    let result = queue_pick_retests(&mut db, PICK_ALERT_YES_LIFE, now).await;
+    assert!(result.is_err());
+    assert_retest_progress(&mut db, 64).await;
+    sqlx::query("DROP TRIGGER reject_last_retest ON core.task")
+        .execute(&mut *db)
+        .await
+        .expect("restore task inserts");
+    for (seconds, expected) in [(1, 1), (2, 0)] {
+        let retry = now + SignedDuration::from_secs(seconds);
+        let queued = queue_pick_retests(&mut db, PICK_ALERT_YES_LIFE, retry).await;
+        assert_eq!(queued.expect("retry"), expected);
+        assert_retest_progress(&mut db, 65).await;
+    }
+}
+
+/// BIZ-042: receipt validation and answer storage share a domain operation.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn sample_receipt_matches_the_member_and_the_time_window(pool: PgPool) {
+    use laftly_businesses::api::answer_sample_pick;
+    let mut db = pool.acquire().await.expect("connection");
+    let [owner, billing, _] = team(&mut db).await;
+    let receipt = send_sample_pick(&mut db, owner, at(1))
+        .await
+        .expect("sample");
+    for (who, time) in [
+        (billing, at(2)),
+        (owner, at(0)),
+        (owner, at(1) + PICK_ALERT_YES_LIFE),
+    ] {
+        let accepted = answer_sample_pick(&mut db, who, (receipt, true), time).await;
+        assert!(!accepted.expect("invalid receipt"));
+    }
+    let accepted = answer_sample_pick(&mut db, owner, (receipt, true), at(2)).await;
+    assert!(accepted.expect("current receipt"));
 }

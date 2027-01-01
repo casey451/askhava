@@ -3,32 +3,32 @@
 //! made through module APIs; mailboxes and numbers are touched at the database's clock, so each
 //! sweep runs at a `now` days ahead of it. Fake addresses (`example.com`) and 555-01xx numbers only.
 
-use askhava_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
-use askhava_businesses::api::{
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
+use laftly_businesses::api::{
     Acting, ContactIds, Roles, add_member, add_owner, change_phone, confirm_mailbox,
     contact_ids_in_use, create as create_business, leave, link_phone, record_step_up,
     remove_member, request_backup, request_notice_change, unlink_phone,
 };
-use askhava_core::api::MIGRATOR;
-use askhava_messaging::api::{
+use laftly_core::api::MIGRATOR;
+use laftly_messaging::api::{
     Audience, DailyLimit, EmailClass, EmailSent, EmailTo, Language, MailboxKind, NewEmail, Notice,
     PostalAddress, Recipient, queue_email, send_email, sender_business,
 };
-use askhava_privacy::api::{
+use laftly_privacy::api::{
     BusinessContactError, BusinessPurpose, Vault, mailbox_for, read_business_mailbox,
     read_staff_phone,
 };
-use askhava_server::business_contacts::{ContactDirectory, sweep_business_contacts};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
+use laftly_server::business_contacts::{ContactDirectory, sweep_business_contacts};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x53), &key(0x63), &url).expect("vault")
 }
 
@@ -263,4 +263,108 @@ async fn td_priv_29_a_mailbox_touched_in_the_last_two_days_is_kept(pool: PgPool)
     let swept = sweep_business_contacts(&pool, days(2) - SignedDuration::from_secs(600)).await;
     assert_eq!(swept, Ok(0));
     assert!(has_mailbox(&mut db, &vault, fresh).await);
+}
+
+/// TD-PRIV-29: a held old-address notice still needs its mailbox on retry.
+struct HoldNotice;
+
+impl EmailAdapter for HoldNotice {
+    async fn send_email(
+        &self,
+        _: &IdempotencyKey,
+        email: &Email<'_>,
+    ) -> Result<String, AdapterError> {
+        assert_eq!(email.to, "old.delay@example.com");
+        Err(AdapterError::Vendor {
+            status: 429,
+            code: None,
+        })
+    }
+
+    async fn remove_suppression(&self, _: &IdempotencyKey, _: &str) -> Result<(), AdapterError> {
+        Ok(())
+    }
+}
+
+/// Run the same deferred task through the production directory on the test clock.
+async fn delayed_notice(
+    pool: &PgPool,
+    by: Acting,
+    old: Uuid,
+    vault: std::sync::Arc<Vault>,
+    now: Timestamp,
+) {
+    use laftly_businesses::api::{AccountMailer, CHANGED_KIND, run_notice_email};
+    use laftly_core::api::{Claimed, ManualClock, Ran};
+    use laftly_server::account_directory::VaultAccountDirectory;
+    use std::sync::Arc;
+
+    let task = Claimed {
+        id: 1,
+        kind: CHANGED_KIND.to_owned(),
+        payload: serde_json::json!({"business": by.business, "member": by.member, "old": old}),
+        attempts: 1,
+    };
+    let mailer = Arc::new(AccountMailer {
+        secret: secret(),
+        postal: (
+            "PO Box 1234, Faketown, AZ 00000".to_owned(),
+            MailboxKind::PoBox,
+        ),
+        provider: HoldNotice,
+        limit: DailyLimit::new(1000, 80).expect("limit"),
+        directory: laftly_server::notice_directory(VaultAccountDirectory::new(vault)),
+        clock: Arc::new(ManualClock::new(now)),
+    });
+    let result = run_notice_email(pool.clone(), Some(mailer), task).await;
+    assert_eq!(
+        result,
+        Ok(Ran::WaitUntil(now + SignedDuration::from_mins(1)))
+    );
+}
+
+/// SEC-024, L-0027: pause the sweep between its last read and its delete.
+/// A delayed first enqueue protects only its old mailbox, even on this stale snapshot.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn a_delayed_change_notice_survives_the_pending_sweep(pool: PgPool) {
+    use laftly_messaging::api::unsent_business_mailboxes;
+    use laftly_privacy::api::forget_unused;
+    use laftly_server::business_contacts::{FRESH_FOR, KEEP_AFTER_USE};
+    use std::sync::Arc;
+
+    let mut db = pool.acquire().await.expect("conn");
+    let vault = Arc::new(vault());
+    let old = mailbox(&mut db, &vault, "old.delay@example.com").await;
+    let unused = mailbox(&mut db, &vault, "unused.delay@example.com").await;
+    let current = mailbox(&mut db, &vault, "now.delay@example.com").await;
+    let now = days(0);
+    let by = business(&mut db, old, now).await;
+    record_step_up(&mut db, by, now).await.expect("step-up");
+    let change = request_notice_change(&mut db, &secret(), by, (by.member, current), now).await;
+    let code = change.expect("change").expect("code");
+    let moved = confirm_mailbox(&mut db, &secret(), (by.business, current), &code, now).await;
+    assert!(moved.expect("confirmed"));
+
+    let later = days(31);
+    let mut ids = contact_ids_in_use(&mut db, later - KEEP_AFTER_USE)
+        .await
+        .expect("ids");
+    ids.mailboxes.extend(
+        unsent_business_mailboxes(&mut db, later)
+            .await
+            .expect("outbox"),
+    );
+    assert!(!ids.mailboxes.contains(&old));
+    delayed_notice(&pool, by, old, Arc::clone(&vault), later).await;
+    let snapshot = (&ids.mailboxes[..], &ids.lines[..]);
+    forget_unused(&mut db, snapshot, later - FRESH_FOR)
+        .await
+        .expect("delete");
+    assert!(has_mailbox(&mut db, &vault, old).await);
+    assert!(!has_mailbox(&mut db, &vault, unused).await);
+    let retry = days(37);
+    delayed_notice(&pool, by, old, Arc::clone(&vault), retry).await;
+    assert_eq!(sweep_business_contacts(&pool, retry).await, Ok(0));
+    assert_eq!(sweep_business_contacts(&pool, days(38)).await, Ok(1));
+    assert!(!has_mailbox(&mut db, &vault, old).await);
 }

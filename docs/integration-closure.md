@@ -12,7 +12,6 @@ Each row's Decision or finding column names the decision or audit that added it.
 
 | ID | Handoff | Decision or finding | Producer | Consumer | Area | Owner | Test | Status | Evidence |
 |---|---|---|---|---|---|---|---|---|---|
-| IC-23 | The AI reading wired into intake: the AI endpoint settings and the real Claude client (T298); the client built once per process and T236's intake caller called from the text and web-chat paths (T299); the wiring meets AI-029 (the inbound-text webhook commits before any AI call, no connection held across the provider call) and adds its tests; the AI writing calls moved to IC-53 (D-2065) | D-990, D-1198, D-2038, D-2065 | ai, adapters | intake, server | ai | T298, T299 | TD-AI-23, TD-AI-24, TD-AI-25 | open | - |
 | IC-28 | Worker lease as at-least-once execution: lease loss during a vendor call | audit improvement 2 | core tasks | every vendor effect | reliability | T237, T140 | - | tracked | - |
 | IC-29 | Size bounds on trusted vendor responses (`exchange` reads whole bodies) | audit improvement 4 | vendors | adapters | reliability | T131, T132 | - | tracked | - |
 | IC-30 | Full journeys under the restrictive app role and the shipped image | audit improvement 6 | deploy | every module | reliability | T140, T121 | - | tracked | - |

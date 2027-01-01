@@ -1,18 +1,16 @@
-//! Each trade's requests this calendar month, reported to `ops` for the coverage alert (OPS-006,
-//! D-459, D-493, D-3844; T105).
+//! Counts each trade's requests this month and reports them to `ops`, once an hour.
 //!
-//! `ops` reads nothing above it, so once an hour [`REQUEST_COUNTS_KIND`] counts this Arizona
-//! calendar month's requests per trade (a job's catalog category, from its first `jobs.job_facts`
-//! row, written when its cards go out) and calls `ops::api::record_request_counts`, which alerts
-//! Casey for a trade with a request and fewer than 2 active businesses. A request that never
-//! reached its cards has no category yet and is not counted. The worker queues the first run at
-//! start (`schedule_request_counts`, one dedupe key per hour, so a restart queues nothing more);
-//! each run queues the next.
+//! `ops` may read nothing above it, so it has to be told. It alerts the owner when a trade has a
+//! request and fewer than 2 active businesses. A request that never got as far as its cards has no
+//! trade yet and is not counted. Each run queues the next.
+//!
+//! Requirements: OPS-006.
 
-use askhava_core::api::{HandlerError, NewTask, TaskError, enqueue};
-use askhava_ops::api::record_request_counts;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
+use laftly_core::api::{HandlerError, NewTask, TaskError, enqueue};
+use laftly_ops::api::record_request_counts;
 use serde_json::json;
 use sqlx::{PgConnection, PgPool};
 
@@ -22,7 +20,7 @@ use crate::models::JobsError;
 pub const REQUEST_COUNTS_KIND: &str = "jobs.request_counts";
 /// How often the count runs.
 const HOUR: SignedDuration = SignedDuration::from_hours(1);
-/// The handler's failure sentence (D-491).
+/// The handler's failure sentence.
 const FAILED: HandlerError = HandlerError("the request count database call failed");
 
 /// OPS-006: queues the count for the hour after `now`, once per hour (dedupe key by hour number).
@@ -55,7 +53,7 @@ pub async fn run_request_counts(pool: &PgPool, now: Timestamp) -> Result<(), Han
         .map_err(|_| FAILED)
 }
 
-/// OPS-006, D-459: counts this Arizona calendar month's requests per trade (`now`'s month) and
+/// OPS-006: counts this Arizona calendar month's requests per trade (`now`'s month) and
 /// reports them to `ops`.
 ///
 /// # Errors
@@ -71,7 +69,7 @@ pub async fn report_request_counts(db: &mut PgConnection, now: Timestamp) -> Res
     )
     .fetch_all(&mut *db)
     .await
-    .map_err(|_| JobsError::Database)?;
+    .map_err(database_failure(JobsError::Database))?;
     let counts: Vec<(String, u32)> = rows
         .into_iter()
         .map(|r| (r.trade, u32::try_from(r.requests).unwrap_or(u32::MAX)))

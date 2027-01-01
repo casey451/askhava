@@ -1,17 +1,18 @@
-//! TD-TXT-21 property and TD-TXT-06's gap edge (WORD-011, TXT-016, TXT-031, PICK-002, PICK-003,
-//! TXT-017; rust brain R17): for any quote (firm, range, visit fee, recurring with any period,
-//! tiers, hourly) the amounts and the period in the LIST text are exactly the stored ones, nothing
-//! is converted or added, and an update is held until exactly 3 hours after the previous text.
-//! Every name and amount here is made up.
+//! Tests over random quotes that a text shows the stored price, neither converted nor rounded.
+//!
+//! It also checks that updates are held until exactly 3 hours after the last one. All made up.
+//! Test design: TD-TXT-21, TD-TXT-06.
+//! Requirements: PICK-002, PICK-003, TXT-016, TXT-017, TXT-031, WORD-011.
 
 use jiff::Timestamp;
 use jiff::civil::date;
 use proptest::prelude::*;
 
 use crate::api::{
-    DayPart, Listed, Notice, Period, Price, Reader, Sent, UPDATE_GAP, list_texts_from, notice,
+    DayPart, Listed, Notice, Period, Price, QuotesIn, Reader, Sent, UPDATE_GAP, list_texts_from,
+    notice,
 };
-use askhava_messaging::api::Language;
+use laftly_messaging::api::Language;
 
 const READER: Reader = Reader {
     wanted: Language::En,
@@ -120,14 +121,15 @@ proptest! {
     /// TD-TXT-06: an update is held for any time before 3 hours and sent from exactly 3 hours.
     #[test]
     fn an_update_goes_from_exactly_three_hours(secs in 0_i64..40_000, more in 1_u32..20) {
-        let last = Sent { at: Timestamp::UNIX_EPOCH, quoted: 1 };
+        let last = Sent { at: Timestamp::UNIX_EPOCH, confirmed: 1 };
         let now = Timestamp::from_second(secs).expect("time");
-        let got = notice(1 + more, Some(last), now);
+        let quotes = QuotesIn { shown: 1 + more, confirmed: 1 + more };
+        let got = notice(quotes, Some(last), now);
         if secs < UPDATE_GAP.as_secs() {
             let until = Timestamp::UNIX_EPOCH.checked_add(UPDATE_GAP).expect("time");
             prop_assert_eq!(got, Notice::Held { until });
         } else {
-            prop_assert_eq!(got, Notice::Update { quoted: 1 + more });
+            prop_assert_eq!(got, Notice::Update(quotes));
         }
     }
 }

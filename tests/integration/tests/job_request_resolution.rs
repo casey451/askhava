@@ -2,23 +2,23 @@
 //! CON-021, CON-007, TXT-017, TXT-011; D-5848, D-6038, D-6158. Fake data only.
 //! Real job text, quote update, job opening and numbered CLOSE paths.
 
-use askhava_core::api::IdSecret;
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use laftly_core::api::IdSecret;
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
     JobStart, JobText, JobTextKeys, JobTextSkip, JobTextStep, Opened, QuoteUpdateStep, RawReply,
     Reply, TextIn, begin_job, job_homeowner, job_text_step, parse_job_text, quote_update_step,
     receive_raw_reply, receive_text,
 };
-use askhava_jobs::api::rules::Windows;
-use askhava_jobs::api::{
+use laftly_jobs::api::rules::Windows;
+use laftly_jobs::api::{
     JobStatus, TEXT_KIND, all_windows_ended, create, current, job_number, move_to,
 };
-use askhava_messaging::api::{Language, UpdateChannel, set_update_channel};
-use askhava_ops::api::Actor;
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
+use laftly_messaging::api::{Language, UpdateChannel, set_update_channel};
+use laftly_ops::api::Actor;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
@@ -34,7 +34,7 @@ fn secret() -> SecretString {
 /// Fake vault keys.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x31), &key(0x32), &url).expect("vault")
 }
 
@@ -185,7 +185,7 @@ async fn exact(db: &mut PgConnection, text: &JobText, her: Uuid) {
 }
 
 /// Real quote event on request B must not borrow the same contact's request A consent.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn quote_update_never_borrows_sms(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, her, text) = quotes_in(&mut db).await;
@@ -219,7 +219,7 @@ async fn quote_update_never_borrows_sms(pool: PgPool) {
 }
 
 /// Positive control: exact actual all-quotes-in row; a replay cannot duplicate it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn eligible_job_text_exact_row(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, her, text) = quotes_in(&mut db).await;
@@ -279,7 +279,7 @@ async fn event(db: &mut PgConnection, job: Uuid) -> JobText {
 }
 
 /// Second job survives removal of legacy answer markers when both real CLOSEs complete.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn second_job_after_real_close(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let her = contact(&mut db, "+19285550142").await;
@@ -355,19 +355,19 @@ async fn ambiguous(db: &mut PgConnection, close_other: bool) {
 }
 
 /// Two live candidates must not pick one arbitrarily.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn ambiguous_job(pool: PgPool) {
     ambiguous(&mut pool.acquire().await.expect("db"), false).await;
 }
 
 /// Closing one candidate does not make a globally ambiguous job unique.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn ambiguous_with_closed_candidate(pool: PgPool) {
     ambiguous(&mut pool.acquire().await.expect("db"), true).await;
 }
 
 /// First job and its redundant durable mapping count as one request, not two.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn first_job_unique(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, her, text) = quotes_in(&mut db).await;
@@ -383,7 +383,7 @@ async fn first_job_unique(pool: PgPool) {
 }
 
 /// An open request's second job resolves through `intake.request_job`, not the first-job link.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn open_request_second_job(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let her = contact(&mut db, "+19285550146").await;
@@ -405,7 +405,7 @@ async fn open_request_second_job(pool: PgPool) {
 }
 
 /// A historical first-job-only link is still a supported unique association.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn first_job_only(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let her = contact(&mut db, "+19285550144").await;
@@ -429,7 +429,7 @@ async fn first_job_only(pool: PgPool) {
 }
 
 /// Neither a missing association nor an old answer-only marker may name a recipient.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn missing_or_legacy_only(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let her = contact(&mut db, "+19285550145").await;

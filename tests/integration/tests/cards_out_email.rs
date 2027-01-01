@@ -4,43 +4,43 @@
 use std::collections::BTreeSet;
 use std::sync::Mutex;
 
-use askhava_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
+use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
 
-use askhava_businesses::api::{
+use laftly_businesses::api::{
     Checks, Event, JobTypeChoice, add_owner, apply, create, pause_self, request_welcome,
     save_business_name, set_job_types, set_towns, welcome_sent,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
+use laftly_catalog::api::load_embedded;
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
     CardsOutKeys, CardsSent, ChatError, ChatIn, ChatSettings, Checked, CodeStep, JobStart, Opened,
     TextIn, WebUpdateMark, ZipStep, answer_zip, answer_zip_for_page, ask_zip, ask_zip_for_page,
     begin_job, chat_contact, chat_message, check_code, close_from_page, has_web_update_mark,
     mark_web_update, receive_text, send_approved, send_code, start_chat, store_web_update_address,
     web_dispatch,
 };
-use askhava_integration::set_app_role;
-use askhava_licensing::api::import_city_list;
-use askhava_messaging::api::{
+use laftly_integration::set_app_role;
+use laftly_licensing::api::import_city_list;
+use laftly_messaging::api::{
     DailyLimit, EmailSent, EmailTo, Language, MailboxKind, PostalAddress, UpdateChannel,
     send_email, set_update_channel, set_update_footer, update_channel,
 };
-use askhava_ops::api::Actor;
-use askhava_privacy::api::{
+use laftly_ops::api::Actor;
+use laftly_privacy::api::{
     CommonWords, Known, NameMemory, NewContact, UpdateAddress, Vault, confirm_update_address,
     mark_update_bounced, scrub, store_contact, store_shared_email, store_update_address,
     update_status,
 };
 
-use askhava_quotes::api::{
-    CardFacts, CardParts, DEFAULT_MIN_WORDS, JobCard, Place, build_card, card_digest, keep_card,
-    keep_description,
-};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use jiff::civil::date;
 use jiff_sqlx::ToSqlx;
+use laftly_quotes::api::{
+    CardFacts, CardParts, DEFAULT_MIN_WORDS, JobCard, Place, build_card, card_digest, keep_card,
+    keep_description,
+};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
@@ -68,7 +68,7 @@ fn later(s: &str, minutes: i64) -> Timestamp {
 /// Vault.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x51), &key(0x61), &url).expect("vault")
 }
 
@@ -264,7 +264,7 @@ async fn setup(pool: &PgPool) -> PgConnection {
     import_city_list(&mut db, date(2026, 11, 1), CITY)
         .await
         .expect("city list");
-    set_app_role(&mut db).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut db).await.expect("SET ROLE laftly_app");
     db
 }
 
@@ -284,6 +284,16 @@ async fn counts(db: &mut PgConnection, job: Uuid) -> (i64, i64) {
 /// Verify stand-in used by the existing web chat harness.
 struct ChatVerify;
 impl CodeStep for ChatVerify {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     /// Record-free fake send.
     async fn send(&self, _: &SecretString, _: &str) -> Result<(), ChatError> {
         Ok(())
@@ -294,11 +304,14 @@ impl CodeStep for ChatVerify {
     }
 }
 
-/// Open a verified web-only request, and seed the ZIP via the real page ZIP route.
-async fn web_request(db: &mut PgConnection) -> Request {
-    let (conversation, session, her) = verify_web(db, "fake-t876-chat-session", ts(DAY)).await;
-    let at = ts(DAY);
-    let job = job(db, conversation, CLEANING, at).await;
+/// INT-049: each request must have its own verified ZIP, including a returning homeowner.
+async fn page_zip(
+    db: &mut PgConnection,
+    session: Uuid,
+    her: Uuid,
+    conversation: Uuid,
+    at: Timestamp,
+) {
     ask_zip_for_page(
         db,
         session,
@@ -316,6 +329,14 @@ async fn web_request(db: &mut PgConnection) -> Request {
     .await
     .expect("zip");
     assert!(matches!(zip, ZipStep::Stored(_)));
+}
+
+/// Open a verified web-only request, and seed the ZIP via the real page ZIP route.
+async fn web_request(db: &mut PgConnection) -> Request {
+    let (conversation, session, her) = verify_web(db, "fake-t876-chat-session", ts(DAY)).await;
+    let at = ts(DAY);
+    let job = job(db, conversation, CLEANING, at).await;
+    page_zip(db, session, her, conversation, at).await;
     Request {
         her,
         conversation,
@@ -375,7 +396,7 @@ async fn approved(db: &mut PgConnection, r: Request) -> String {
     sqlx::query("INSERT INTO intake.intake_answer (conversation_id, question_id, choice, answered_at) VALUES ($1, $2, $3, now())")
         .bind(r.conversation).bind(question).bind(choice).execute(&mut *db).await.expect("approval fixture");
     assert!(
-        askhava_intake::api::approved_card(db, (r.conversation, r.job), &card)
+        laftly_intake::api::approved_card(db, (r.conversation, r.job), &card)
             .await
             .expect("approved")
     );
@@ -439,7 +460,7 @@ async fn assert_email(db: &mut PgConnection, r: Request, row: Uuid, confirm: boo
 }
 
 /// Email channel, unconfirmed address, exactly one update; replay creates no second email.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_40_email_unconfirmed_and_replay(pool: PgPool) {
     let (mut db, r, digest) = fixture(&pool, true).await;
     let row = address(&mut db, r).await;
@@ -453,7 +474,7 @@ async fn td_txt_40_email_unconfirmed_and_replay(pool: PgPool) {
 }
 
 /// Both channel and confirmed address get the same email with no confirm link.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_40_both_confirmed_no_confirm_link(pool: PgPool) {
     let (mut db, r, digest) = fixture(&pool, true).await;
     let row = address(&mut db, r).await;
@@ -470,7 +491,7 @@ async fn td_txt_40_both_confirmed_no_confirm_link(pool: PgPool) {
 }
 
 /// No stored address means no email even if the stored channel is Email.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_40_no_address_no_email(pool: PgPool) {
     let (mut db, r, digest) = fixture(&pool, true).await;
     set_update_channel(&mut db, r.her, UpdateChannel::Email, ts(DAY))
@@ -481,7 +502,7 @@ async fn td_txt_40_no_address_no_email(pool: PgPool) {
 }
 
 /// A bounced address cannot receive cards-out even if its channel is still Email.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_40_bounced_no_email(pool: PgPool) {
     let (mut db, r, digest) = fixture(&pool, true).await;
     let row = address(&mut db, r).await;
@@ -498,7 +519,7 @@ async fn td_txt_40_bounced_no_email(pool: PgPool) {
 }
 
 /// A stored Text choice cannot receive the new email even with an address.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_40_text_channel_no_email(pool: PgPool) {
     let (mut db, r, digest) = fixture(&pool, true).await;
     address(&mut db, r).await;
@@ -510,7 +531,7 @@ async fn td_txt_40_text_channel_no_email(pool: PgPool) {
 }
 
 /// SMS request remains outside the web-only email branch.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_40_sms_request_no_cards_out_email(pool: PgPool) {
     let (mut db, r, digest) = fixture(&pool, false).await;
     address(&mut db, r).await;
@@ -522,7 +543,7 @@ async fn td_txt_40_sms_request_no_cards_out_email(pool: PgPool) {
 }
 
 /// Fault injection proves card rows and notice tasks roll back if the email insert fails.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_40_email_failure_rolls_back_cards_transaction(pool: PgPool) {
     let (mut db, r, digest) = fixture(&pool, true).await;
     let row = address(&mut db, r).await;
@@ -552,12 +573,17 @@ async fn td_txt_40_email_failure_rolls_back_cards_transaction(pool: PgPool) {
     assert_eq!(counts(&mut db, r.job).await, (1, 1));
     assert_email(&mut db, r, row, true).await;
 }
-/// The three routed quote update templates are unchanged; cards-out email is a direct queue path.
+/// The routed quote update templates, `quote_update_one` a wording of the second (D-7644); cards-out email is a direct queue path.
 #[test]
 fn td_txt_40_quote_update_templates_unchanged() {
     assert_eq!(
-        askhava_messaging::api::UPDATE_TEMPLATES,
-        ["first_quote", "quote_update", "all_quotes_in"]
+        laftly_messaging::api::UPDATE_TEMPLATES,
+        [
+            "first_quote",
+            "quote_update",
+            "quote_update_one",
+            "all_quotes_in"
+        ]
     );
 }
 
@@ -644,6 +670,7 @@ async fn later_request(
     assert_eq!(her, earlier.her);
     assert_ne!(conversation, earlier.conversation);
     let job = job(db, conversation, CLEANING, later(DAY, 2)).await;
+    page_zip(db, session, her, conversation, later(DAY, 2)).await;
     let r = Request {
         her,
         conversation,
@@ -729,16 +756,16 @@ async fn choice_vector(pool: PgPool, channel: UpdateChannel, choice: &str) {
     drain_update(&mut db, r).await;
     assert_eq!(homeowner_sms(&mut db, r.her).await, sms_before);
 }
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_40_earlier_email_then_skip(pool: PgPool) {
     choice_vector(pool, UpdateChannel::Email, "SKIP").await;
 }
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_40_earlier_both_then_text(pool: PgPool) {
     choice_vector(pool, UpdateChannel::Both, "2").await;
 }
 /// Independent of T878: the queued prefix resolves the update address, never the pick address.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_40_real_drain_uses_update_address(pool: PgPool) {
     let (mut db, r, digest) = fixture(&pool, true).await;
     let row = address(&mut db, r).await;
@@ -748,4 +775,21 @@ async fn td_txt_40_real_drain_uses_update_address(pool: PgPool) {
     assert_eq!(run(&mut db, r, &digest).await, 1);
     assert_email(&mut db, r, row, true).await;
     drain_update(&mut db, r).await;
+}
+
+/// A request opened in Spanish gets the English business count when Spanish is off.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn cards_out_email_respects_the_spanish_switch(pool: PgPool) {
+    let (mut db, r, digest) = fixture(&pool, true).await;
+    let row = address(&mut db, r).await;
+    set_update_channel(&mut db, r.her, UpdateChannel::Email, ts(DAY))
+        .await
+        .expect("channel");
+    sqlx::query("UPDATE intake.conversation SET language = 'es' WHERE id = $1")
+        .bind(r.conversation)
+        .execute(&mut db)
+        .await
+        .expect("Spanish request");
+    assert_eq!(run(&mut db, r, &digest).await, 1);
+    assert_email(&mut db, r, row, true).await;
 }

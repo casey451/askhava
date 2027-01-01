@@ -6,15 +6,6 @@
 
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_core::api::{ClientIpPolicy, IdSecret, ManualClock};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
-use askhava_jobs::api::quote_token::issue;
-use askhava_jobs::api::{JobStatus, move_to, record_job_facts};
-use askhava_ops::api::Actor;
-use askhava_portals::api::{PRE_SESSION_COOKIE, PickCodeKeys, pick_flow_routes};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
@@ -22,6 +13,15 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_core::api::{ClientIpPolicy, IdSecret, ManualClock};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
+use laftly_jobs::api::quote_token::issue;
+use laftly_jobs::api::{JobStatus, move_to, record_job_facts};
+use laftly_ops::api::Actor;
+use laftly_portals::api::{PRE_SESSION_COOKIE, PickCodeKeys, pick_flow_routes};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
@@ -35,6 +35,7 @@ const DAY: &str = "2026-11-02T17:00:00Z";
 const TERMS_TEXT: &str = "Sample homeowner terms for tests only.";
 const SENT: &str = "We texted a 6-digit code to your phone.";
 const CAPPED: &str = "as many codes as we can today";
+const TOO_MANY: &str = "save more changes to your pick right now";
 const DONE: &str = "Done. The business has your pick.";
 const IP_A: &str = "203.0.113.63";
 const IP_B: &str = "198.51.100.63";
@@ -45,7 +46,7 @@ fn ts(s: &str) -> Timestamp {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x46), &key(0x56), &url).expect("vault")
 }
 
@@ -104,7 +105,18 @@ impl Site {
 
     /// Posts `pairs` to `/q/<token><tail>` from client `ip`; returns status and body.
     async fn post(&self, ip: &str, path: String, pairs: &[(&str, &str)]) -> (StatusCode, String) {
-        let csrf: String = Sha256::digest(format!("askhava.csrf.pre\0{COOKIE}").as_bytes())
+        self.post_as(COOKIE, ip, path, pairs).await
+    }
+
+    /// [`Site::post`] from the browser holding pre-session cookie `cookie`.
+    async fn post_as(
+        &self,
+        cookie: &str,
+        ip: &str,
+        path: String,
+        pairs: &[(&str, &str)],
+    ) -> (StatusCode, String) {
+        let csrf: String = Sha256::digest(format!("laftly.csrf.pre\0{cookie}").as_bytes())
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect();
@@ -113,11 +125,11 @@ impl Site {
             body.push_str(&format!("&{k}={v}"));
         }
         let request = Request::post(path)
-            .header(header::HOST, "askhava.test")
-            .header(header::ORIGIN, "https://askhava.test")
+            .header(header::HOST, "laftly.test")
+            .header(header::ORIGIN, "https://laftly.test")
             .header("sec-fetch-site", "same-origin")
             .header("x-real-ip", ip)
-            .header(header::COOKIE, format!("{PRE_SESSION_COOKIE}={COOKIE}"))
+            .header(header::COOKIE, format!("{PRE_SESSION_COOKIE}={cookie}"))
             .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
             .body(Body::from(body))
             .expect("request");
@@ -195,7 +207,7 @@ async fn ready(db: &mut PgConnection, n: u16) -> String {
 
 /// Records `job`'s facts, walks it to Quotes ready and stores one confirmed fake quote.
 async fn open_with_quote(db: &mut PgConnection, job: Uuid) {
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let types = ["leak repair".to_owned()];
@@ -235,7 +247,7 @@ async fn jobs(pool: &PgPool, count: u16) -> Vec<String> {
 /// TD-SEC-63 (SEC-014, D-2634, D-3144): 11 pick code sends from one IP across 11 jobs give
 /// exactly one refusal, the eleventh, with the daily-cap line and no eleventh Verify send; another
 /// IP still gets its code.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_63_eleven_sends_from_one_ip_give_one_refusal(pool: PgPool) {
     let tokens = jobs(&pool, 12).await;
     let site = Site::new(&pool);
@@ -265,7 +277,7 @@ async fn td_sec_63_eleven_sends_from_one_ip_give_one_refusal(pool: PgPool) {
 /// TD-SEC-63 (SEC-014, SEC-020, D-2634): 20 shaped code tries from one IP reach Verify; the 21st
 /// is refused before Verify with the daily-cap line and nothing picked; another IP's right code
 /// on that same job finishes the pick.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_63_tries_over_the_ip_limit_are_refused_before_verify(pool: PgPool) {
     let tokens = jobs(&pool, 6).await;
     let site = Site::new(&pool);
@@ -290,4 +302,43 @@ async fn td_sec_63_tries_over_the_ip_limit_are_refused_before_verify(pool: PgPoo
     let other = site.finish(IP_B, &tokens[5], CODE).await;
     assert!(other.contains(DONE), "another IP is unaffected: {other}");
     assert_eq!(site.checks(), 21);
+}
+
+/// L-3104 (SEC-014, PICK-047, PICK-049): a script that presses the final Pick as a new browser each
+/// time stores 20 choices an hour from one IP and no more, and past that no code step opens; a
+/// repeated press counts nothing, and another IP still picks.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3104_one_ip_stores_at_most_20_new_choices_an_hour(pool: PgPool) {
+    let tokens = jobs(&pool, 1).await;
+    let site = Site::new(&pool);
+    let path = format!("/q/{}/pick", tokens[0]);
+    let form = [("quote", "1"), ("share", "yes")];
+    for _ in 0..25 {
+        site.pick(IP_A, &tokens[0]).await;
+    }
+    let rows = async || -> (i64, i64) {
+        sqlx::query_as(
+            "SELECT (SELECT count(*) FROM picks.backup_choice), \
+             (SELECT count(*) FROM picks.share_consent)",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("rows")
+    };
+    assert_eq!(rows().await, (1, 1), "the same press again stores nothing");
+    let mut last = String::new();
+    for n in 0..24 {
+        let cookie = format!("fake-pre-session-cookie-value-{n:04}");
+        let (status, body) = site.post_as(&cookie, IP_A, path.clone(), &form).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        last = body;
+    }
+    assert_eq!(rows().await, (20, 20), "20 new choices an hour");
+    assert!(last.contains(TOO_MANY), "{last}");
+    assert!(!last.contains("name=\"code\""), "no code step: {last}");
+    let (_, other) = site
+        .post_as("fake-pre-session-cookie-value-other", IP_B, path, &form)
+        .await;
+    assert!(other.contains("name=\"code\""), "another IP: {other}");
+    assert_eq!(rows().await, (21, 21));
 }

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (EXISTS (SELECT 1 FROM ops.help_keyword k WHERE k.contact_id = $1)\n             OR EXISTS (SELECT 1 FROM ops.help_request r WHERE r.asker_id = $1)\n             OR EXISTS (SELECT 1 FROM ops.alert a WHERE a.subject_id = $1)\n             OR EXISTS (SELECT 1 FROM ops.push_item p WHERE p.subject_id = $1)) AS \"kept!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kept!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "2f932278f13066f201beda5fe64ba811f7537c75e87b6b18798ec319aa072139"
+}

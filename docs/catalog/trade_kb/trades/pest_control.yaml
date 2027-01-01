@@ -1,13 +1,13 @@
-# Ask Hava trade knowledge file: pest_control
+# Laftly trade knowledge file: pest_control
 # Schema: foundation/schema.yaml (v2). Items marked [judgment] are not from a cited source;
-# [unverified] = could not confirm in an official source. Ask Hava never diagnoses, prices, recommends or supervises work.
+# [unverified] = could not confirm in an official source. Laftly never diagnoses, prices, recommends or supervises work.
 trade: pest_control
 display_name: Pest control
 summary: 'Pest management for homes: general pests (ants, roaches, crickets, spiders), bark scorpions, subterranean
   termites (treatment and wood-destroying insect inspections for home sales), pre-emergent and post-emergent weed
   control around homes and rock yards, bees and wasps (including Africanized honey bees), and pigeons, rats and
   mice (exclusion, trapping, baiting). In Arizona, pest work for hire is licensed by the Arizona Department of Agriculture,
-  Pest Management Division, not the ROC. Ask Hava does not identify pests or say what treatment is needed.'
+  Pest Management Division, not the ROC. Laftly does not identify pests or say what treatment is needed.'
 job_types:
 - id: general_pest
   label: General pest (ants, roaches, crickets, spiders) one-time or ongoing
@@ -427,7 +427,7 @@ local_notes:
   and rock crevices. Source: USDA ARS Carl Hayden Bee Research Center, Bee Safety - https://www.ars.usda.gov/pacific-west-area/tucson-az/carl-hayden-bee-research-center/docs/bee-safety/bee-safety/'
 - Pigeons nesting under rooftop solar panels is a common request [judgment].
 - Pre-emergent is often applied before winter and monsoon rains [judgment].
-- 'The Pest Management Division keeps license lookups; Ask Hava does not check or vouch for licenses. Source: Arizona
+- 'The Pest Management Division keeps license lookups; Laftly does not check or vouch for licenses. Source: Arizona
   Department of Agriculture, Pest Management Division - https://agriculture.az.gov/pestspest-control'
 sample_card: 'REQ-0619 | Scorpions
 

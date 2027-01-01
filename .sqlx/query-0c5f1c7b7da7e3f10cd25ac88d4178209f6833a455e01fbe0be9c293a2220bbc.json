@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (EXISTS (SELECT 1 FROM intake.intake_answer\n                           WHERE conversation_id = $1 AND question_id = $2 AND choice = 'asked')\n               AND NOT EXISTS (SELECT 1 FROM intake.intake_answer\n                               WHERE conversation_id = $1 AND question_id = $2 AND choice = 'again'))\n                  AS \"may_retry!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "may_retry!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "0c5f1c7b7da7e3f10cd25ac88d4178209f6833a455e01fbe0be9c293a2220bbc"
+}

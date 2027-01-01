@@ -1,13 +1,17 @@
-//! Who may receive a card on licenses alone: agency-licensed categories go only to their licensees,
-//! no-license categories only to businesses on the city list, and the boundary job types split
-//! between no-license, handyman and licensed work (LIC-011 to LIC-016, LIC-028 to LIC-031, LIC-047).
+//! Decides who may receive a card on licenses alone.
 //!
-//! Pure functions, no database. Towns and ticked job types (CARD-001) are decided elsewhere. A
-//! `HandymanCard` carries the under-$1,000, no-permit condition that `handyman::check_quote`
-//! enforces on each quote by its own price when it comes in (LIC-019 to LIC-025);
-//! [`eligibility_for_request`] withholds it from gas, smoke-alarm, sprinkler and permit-type
-//! requests whatever the AI says (AI-012, LIC-021, LIC-022).
+//! Work that an agency licenses goes only to its license holders, work that needs no license only
+//! to businesses on the city list, and the job types in between are split. There is no database
+//! here. A handyman's card carries the condition that `handyman::check_quote` enforces on each
+//! quote. [`eligibility_for_request`] keeps dangerous requests from a handyman whatever the AI
+//! read.
+//! Requirements: AI-012, CARD-001, LIC-005, LIC-011, LIC-012, LIC-013, LIC-014, LIC-015, LIC-016,
+//! LIC-019, LIC-020, LIC-021, LIC-022, LIC-023, LIC-024, LIC-025, LIC-028, LIC-029, LIC-030,
+//! LIC-031, LIC-047.
 
+use unicode_normalization::UnicodeNormalization;
+
+use crate::city_list::names_of;
 use crate::handyman::{JobRequest, never_handyman};
 use crate::models::{
     Agency, CityListStanding, CityRecord, Eligibility, Holder, InspectionFee, Job, LicenseKind,
@@ -28,10 +32,10 @@ const HOME_INSPECTION: &str = "home_inspection";
 ///   LIC-031). Refused job types (gas pool heater, gas or line work) go to licensed businesses only.
 /// - Agency: only that agency's licensees (LIC-012, LIC-015, LIC-016); alarms need the Board
 ///   certificate and an ROC low-voltage class (LIC-013). A pest category job goes through the
-///   attestation alone whatever its license kind says (LIC-012, D-417).
+///   attestation alone whatever its license kind says (LIC-012).
 ///
-/// This does not apply the AI-012, LIC-021, LIC-022 handyman block (gas, smoke-alarm, sprinkler
-/// and permit-type requests); code that chooses recipients must call [`eligibility_for_request`].
+/// This does not apply the AI-012, LIC-005, LIC-021, LIC-022 handyman block (gas, smoke-alarm,
+/// sprinkler, permit-type and garage door requests); code that chooses recipients must call [`eligibility_for_request`].
 #[must_use]
 pub fn eligibility(job: &Job, holder: &Holder) -> Eligibility {
     if Agency::for_category(&job.category) == Some(Agency::PestManagement) {
@@ -46,9 +50,9 @@ pub fn eligibility(job: &Job, holder: &Holder) -> Eligibility {
     }
 }
 
-/// AI-012, LIC-021, LIC-022: [`eligibility`] for one job type of a request, except that a handyman
-/// card is withheld (`RefusedJobType`) when the request text or any candidate job type, or this
-/// job type itself, is gas, smoke-alarm, sprinkler or permit-type work. The AI's handyman reading
+/// AI-012, LIC-005, LIC-021, LIC-022: [`eligibility`] for one job type of a request, except that a
+/// handyman card is withheld (`RefusedJobType`) when the request text or any candidate job type, or
+/// this job type itself, is gas, smoke-alarm, sprinkler, permit-type or garage door work. The AI's handyman reading
 /// is never an input.
 #[must_use]
 pub fn eligibility_for_request(
@@ -155,7 +159,7 @@ fn roc_and_agency(job: &Job, holder: &Holder) -> Eligibility {
 /// or the request names a fee-free job type (buyer, pre-listing or refinance inspection: the
 /// catalog's `fee_free_job_types`); a general condition inspection, and any job outside the
 /// `home_inspection` category, keeps the normal introduction fee by job size here (pest control's
-/// fee-free termite report for a sale or loan is read from the catalog, D-5216).
+/// fee-free termite report for a sale or loan is read from the catalog).
 #[must_use]
 pub fn inspection_fee(job: &Job, answer: SaleAnswer, job_type_fee_free: bool) -> InspectionFee {
     if job.category != HOME_INSPECTION {
@@ -168,17 +172,25 @@ pub fn inspection_fee(job: &Job, answer: SaleAnswer, job_type_fee_free: bool) ->
     }
 }
 
-/// LIC-011, D-177: a no-license business is `Matched` when one row of today's city list shares a
+/// LIC-011: a no-license business is `Matched` when one row of today's city list shares a
 /// name with it (business name, trade name or owner name, compared without case, spacing or
 /// punctuation) and no city license number on both sides disagrees; otherwise it stays `Pending`,
 /// to be read again against the next daily list. Activation with the identity code, keeping the
-/// join date, is `businesses`' (T081).
+/// join date, is `businesses`'.
 #[must_use]
 pub fn city_list_standing(business: &CityRecord, list: &[CityRecord]) -> CityListStanding {
-    let own = names(business);
-    let matched = list.iter().any(|row| {
-        numbers_agree(business, row) && names(row).iter().any(|name| own.contains(name))
-    });
+    standing_for(business, list)
+}
+
+/// Compare a business with candidate rows without copying the list.
+pub(crate) fn standing_for<'a>(
+    business: &CityRecord,
+    list: impl IntoIterator<Item = &'a CityRecord>,
+) -> CityListStanding {
+    let own = CityMatch::new(business);
+    let matched = list
+        .into_iter()
+        .any(|row| own.matches(&CityMatch::new(row)));
     if matched {
         CityListStanding::Matched
     } else {
@@ -186,34 +198,60 @@ pub fn city_list_standing(business: &CityRecord, list: &[CityRecord]) -> CityLis
     }
 }
 
-/// The non-empty compared forms of a record's names.
-fn names(record: &CityRecord) -> Vec<String> {
-    [
-        Some(&record.business_name),
-        record.trade_name.as_ref(),
-        record.owner_name.as_ref(),
-    ]
-    .into_iter()
-    .flatten()
-    .map(|name| compared(name))
-    .filter(|name| !name.is_empty())
-    .collect()
+#[cfg(test)]
+thread_local! {
+    /// Requests for a record's comparison names on this test thread.
+    pub(crate) static NAME_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-/// A license number entered by the business must equal the list's, when the list has one.
-fn numbers_agree(business: &CityRecord, row: &CityRecord) -> bool {
-    match (&business.license_number, &row.license_number) {
-        (Some(own), Some(listed)) => compared(own) == compared(listed),
-        (Some(_) | None, None) | (None, Some(_)) => true,
+/// Compared names and number for one business or city entry. A page keeps
+/// these only for the current list, so the next import is visible immediately.
+pub(crate) struct CityMatch {
+    names: Vec<String>,
+    number: Option<String>,
+}
+
+impl CityMatch {
+    /// Discard empty names, but keep a supplied punctuation-only number
+    /// distinct from a missing number.
+    pub(crate) fn new(record: &CityRecord) -> Self {
+        #[cfg(test)]
+        NAME_READS.set(NAME_READS.get() + 1);
+        Self {
+            names: names_of(record)
+                .map(compared)
+                .filter(|name| !name.is_empty())
+                .collect(),
+            number: record.license_number.as_deref().map(compared),
+        }
+    }
+
+    /// LIC-011. Any shared name counts unless both sides give conflicting numbers.
+    pub(crate) fn matches(&self, other: &Self) -> bool {
+        if let (Some(own), Some(listed)) = (&self.number, &other.number)
+            && (own.is_empty() || own != listed)
+        {
+            return false;
+        }
+        self.names.iter().any(|name| other.names.contains(name))
     }
 }
 
 /// LIC-011's comparison: lower case, letters and digits only, words joined by one space ("LLC"
-/// and "Inc" are kept, so such a difference goes to review); `own_record` uses it too.
+/// and "Inc" are kept, so such a difference goes to review); `own_record` uses it too. An accent
+/// counts, and is the same letter however it is encoded (NFC).
 pub(crate) fn compared(text: &str) -> String {
-    text.to_lowercase()
+    text.nfc()
+        .collect::<String>()
+        .to_lowercase()
         .split(|c: char| !c.is_alphanumeric())
         .filter(|word| !word.is_empty())
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// LIC-011: punctuation alone cannot identify a city record.
+pub(crate) fn city_number_key(number: &str) -> Option<String> {
+    let key = compared(number);
+    (!key.is_empty()).then_some(key)
 }

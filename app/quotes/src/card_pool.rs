@@ -1,48 +1,28 @@
-//! The card pool: everything matching needs to send one job's cards, read at send time (T251;
-//! CARD-001, CARD-002, CARD-004, CARD-016, BIZ-049, CON-020, LIC-043; D-1013, D-1014, D-1715,
-//! D-1760, D-2708, D-2712, D-2943).
+//! Reads everything needed to choose who gets a job's card, at the moment it is sent.
 //!
-//! [`card_pool`] builds the [`CardJob`] (the job's own town only, D-1014; the stored candidates,
-//! each with its category's license rule from the stored catalog; the scrubbed description) and
-//! the business pool for it: the businesses serving the town (`businesses::api::businesses_in_towns`)
-//! whose status `receives_cards` and for which `may_get_cards` holds now, each with its towns,
-//! ticked job types, overflow switch and licensing holder (`businesses::api::holding`, with a
-//! no-license business's stored names as `Known.city_names`, so a city-list match can stand;
-//! never an owner name), filtered through [`capable_pool`] by the job's band floor and recurring
-//! flag; and the owner pauses (`ops::api::is_paused`: the "all" switch and the category's trade
-//! switch). It never names another module's table.
+//! [`card_pool`] gathers the job's town and possible job types, the businesses that serve the town
+//! or whose radius reaches the job, their licenses and ticks, and the owner's pauses. A business
+//! keeps its state license classes only while its latest daily check is Active; [`card_pool_at`],
+//! which the card sender uses, also wants that check to be recent. [`pair_coverage`] counts who
+//! could take a request, and [`pair_pool_at`] sends to those same ones. A job with no known ZIP
+//! center is matched by town only.
 //!
-//! T249 (CARD-024, D-1519, D-1521): with the job's ZIP, [`card_pool`] also fills the [`Reach`]:
-//! the job's centroid (`catalog::api::zip_location`) and, for every other business with a service
-//! area, whatever town it serves, its base ZIP centroid and radius, all read in one statement
-//! (`businesses::api::service_areas`, T601, D-4196); a business whose radius reaches the job
-//! joins the pool by the same reads and skips, so a send scans `businesses.service_area` once,
-//! whatever the number of businesses with one. A job with no
-//! ZIP or no centroid, or a business with no service area or a base with no centroid, is towns only.
-//!
-//! T654 (CARD-015, LIC-008, D-4310, D-5117): a business keeps its ROC classes only while its
-//! latest daily check overall is Active (`licensing::api::latest_check_allows_card`).
-//! [`card_pool_at`], the card senders' entry, also needs that check under LIC-008's 72 hours old
-//! at the caller's `now`; plain [`card_pool`] (coverage counts and display names) has no clock
-//! and does not test the age. Neither reads the wall clock or the database's.
-//!
-//! T716 (D-4777, D-5333): [`pair_coverage`] counts a request's coverage from its stored (trade,
-//! job type) pairs, each candidate under its own trade's license rule, as INT-017 tells it, and
-//! [`pair_pool_at`] sends to the same pairs (D-5606); each pair's trade pause applies (CARD-016).
+//! Requirements: BIZ-049, CARD-001, CARD-002, CARD-004, CARD-015, CARD-016, CARD-024, CON-020,
+//! INT-017, LIC-008, LIC-043.
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::{
-    BusinessesError, Known, active_in_category, business, business_names, businesses_in_towns,
-    capabilities, holding, job_types, may_get_cards, service_areas, towns,
+use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::{
+    AccountStatus, BusinessesError, Known, active_in_category, business, business_names,
+    businesses_in_towns, capabilities, holding, job_types, may_get_cards, service_areas, towns,
 };
-use askhava_catalog::api::{Category, Centroid, category, service_area_towns, zip_location};
-use askhava_licensing::api::{
+use laftly_catalog::api::{Category, Centroid, category, service_area_towns, zip_location};
+use laftly_licensing::api::{
     CityRecord, ClassMap, FailureLimits, Freshness, Job, LicenseKind, RequestIntake, arizona_day,
     latest_check_allows_card, request_intake,
 };
-use askhava_ops::api::{Switch, is_paused};
-use jiff::{SignedDuration, Timestamp};
+use laftly_ops::api::{Switch, is_paused};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -56,6 +36,9 @@ use crate::rules::coverage_in_reach;
 use crate::service::MIN_ACTIVE_BUSINESSES;
 
 /// What one job's card send needs (CARD-001, CARD-016, CARD-020).
+///
+/// Everything is read when the card is sent, never earlier, so a business that paused, lost its
+/// license or changed its towns since the request began is treated as it stands now.
 #[derive(Debug, Clone)]
 pub struct CardPool {
     /// The shipped license map matching reads (LIC-043).
@@ -80,9 +63,20 @@ fn biz<T>(result: Result<T, BusinessesError>) -> Result<T, QuotesError> {
     result.map_err(|_| QuotesError::Business)
 }
 
-/// CARD-001, CARD-002, CARD-016, CARD-024, BIZ-049, D-2708: the pool for a job in `town` at `zip`
-/// (none: towns only) with the stored card's `facts`, scrubbed `text` and the homeowner's band
-/// floor (`None` when unanswered).
+/// Gathers the businesses that may get a job's card (CARD-001, CARD-002, CARD-016, CARD-024,
+/// BIZ-049).
+///
+/// - `town` is the job's own town. With `zip`, a business in another town joins too when its
+///   radius reaches the center of that ZIP; without it, or when a center is not known, only towns
+///   count.
+/// - `facts` holds the stored category and its possible job types, and `text` the scrubbed words.
+/// - `band_floor_cents` is the low end of the size or budget the homeowner chose, or `None`. A
+///   business whose largest job is below it is left out.
+///
+/// A business is in the pool only when its status lets it receive cards and its welcome email has
+/// gone. The licenses, ticks and pauses come along, for `rules` to judge. This function does not
+/// ask how old a license check is, so it suits counts and names; to send a card, use
+/// [`card_pool_at`].
 ///
 /// # Errors
 /// [`QuotesError::Database`] when the catalog, the town or a pause cannot be read (an unknown
@@ -94,16 +88,12 @@ pub async fn card_pool(
     text: String,
     band_floor_cents: Option<u64>,
 ) -> Result<CardPool, QuotesError> {
-    let any_age = Freshness {
-        checked_since: Timestamp::UNIX_EPOCH,
-        listed_since: arizona_day(Timestamp::UNIX_EPOCH),
-    };
-    pool_for(conn, job, (text, band_floor_cents), (any_age, None)).await
+    pool_for(conn, job, (text, band_floor_cents), any_age().into()).await
 }
 
-/// CARD-015, LIC-008, D-4310, D-5117: [`card_pool`] for a card send at the caller's `now` (the
+/// CARD-015, LIC-008: [`card_pool`] for a card send at the caller's `now` (the
 /// worker clock): a business keeps its ROC classes only when its latest daily check is Active
-/// and was made after `now` less LIC-008's 72 hours (`FailureLimits::default()`, D-5123) against
+/// and was made after `now` less LIC-008's 72 hours (`FailureLimits::default()`) against
 /// a list dated on or after that instant's Arizona day, so ROC cards stop at the check's
 /// `checked_at` plus 72 hours exactly.
 ///
@@ -116,10 +106,29 @@ pub async fn card_pool_at(
     band_floor_cents: Option<u64>,
     now: Timestamp,
 ) -> Result<CardPool, QuotesError> {
-    pool_for(conn, job, (text, band_floor_cents), (fresh_at(now), None)).await
+    pool_for(conn, job, (text, band_floor_cents), fresh_at(now).into()).await
 }
 
-/// CARD-001, CARD-016, LIC-043, D-5606: [`card_pool_at`] whose candidates are the job's stored
+/// CARD-018: [`card_pool_at`] with no ZIP and no band floor for business `id` alone, so a
+/// late card reads one business, not every one in the town.
+///
+/// # Errors
+/// As [`card_pool`].
+pub(crate) async fn late_pool_at(
+    conn: &mut PgConnection,
+    (town, facts): (&str, &CardFacts),
+    text: String,
+    id: Uuid,
+    now: Timestamp,
+) -> Result<CardPool, QuotesError> {
+    let read = Read {
+        only: Some(id),
+        ..fresh_at(now).into()
+    };
+    pool_for(conn, ((town, None), facts), (text, None), read).await
+}
+
+/// CARD-001, CARD-016, LIC-043: [`card_pool_at`] whose candidates are the job's stored
 /// (trade, job type) `pairs`, matched as [`pair_coverage`] counts them ([`pair_jobs`]), so the
 /// send reaches exactly the businesses the coverage line counted; each pair's own trade decides
 /// its license and its owner pause (a paused electrical trade stops a handyman job's electrical
@@ -134,11 +143,22 @@ pub async fn pair_pool_at(
     pairs: &[(String, String)],
     now: Timestamp,
 ) -> Result<CardPool, QuotesError> {
-    let fresh = fresh_at(now);
-    pool_for(conn, job, (text, band_floor_cents), (fresh, Some(pairs))).await
+    let read = Read {
+        pairs: Some(pairs),
+        ..fresh_at(now).into()
+    };
+    pool_for(conn, job, (text, band_floor_cents), read).await
 }
 
-/// LIC-008, D-5117: the freshness a send at `now` asks of a business's ROC check (72 hours).
+/// LIC-008: any latest Active check, however old.
+fn any_age() -> Freshness {
+    Freshness {
+        checked_since: Timestamp::UNIX_EPOCH,
+        listed_since: arizona_day(Timestamp::UNIX_EPOCH),
+    }
+}
+
+/// LIC-008: the freshness a send at `now` asks of a business's ROC check (72 hours).
 fn fresh_at(now: Timestamp) -> Freshness {
     let pause_after = FailureLimits::default().pause_after;
     let since = now.saturating_sub(pause_after).unwrap_or(now);
@@ -148,9 +168,9 @@ fn fresh_at(now: Timestamp) -> Freshness {
     }
 }
 
-/// CARD-001, LIC-043, INT-017, D-4777, D-5333: the request coverage of a job whose candidates
+/// CARD-001, LIC-043, INT-017: the request coverage of a job whose candidates
 /// are the stored (trade, job type) `pairs`, each matched under its own trade's license rule (so
-/// "breaker trips" under a handyman request needs the electrical license, D-105), counted as
+/// "breaker trips" under a handyman request needs the electrical license), counted as
 /// `service::request_coverage` counts: not covered unless the job's category opens
 /// ([`MIN_ACTIVE_BUSINESSES`]), else the in-reach count of [`card_pool`]'s pool. Pairs, not job
 /// type names, since one name can belong to two trades ("leak repair").
@@ -168,12 +188,12 @@ pub async fn pair_coverage(
     if request_intake(opening, active, MIN_ACTIVE_BUSINESSES) != RequestIntake::Open {
         return Ok(Coverage::NotCovered);
     }
-    let any_age = Freshness {
-        checked_since: Timestamp::UNIX_EPOCH,
-        listed_since: arizona_day(Timestamp::UNIX_EPOCH),
-    };
     let job = ((town, zip), facts);
-    let pool = pool_for(conn, job, (String::new(), None), (any_age, Some(pairs))).await?;
+    let read = Read {
+        pairs: Some(pairs),
+        ..any_age().into()
+    };
+    let pool = pool_for(conn, job, (String::new(), None), read).await?;
     let chosen = Pool {
         businesses: &pool.businesses,
         pauses: &pool.pauses,
@@ -181,15 +201,39 @@ pub async fn pair_coverage(
     Ok(coverage_in_reach(map, &pool.job, &chosen, &pool.reach))
 }
 
-/// The shared body of [`card_pool`], [`card_pool_at`], [`pair_pool_at`] and [`pair_coverage`]:
-/// `fresh` is how new a business's latest Active daily check must be for it to keep its ROC
-/// classes; `pairs`, when given, are the candidates, each under its own trade's rule
-/// ([`pair_jobs`]), and each pair's trade pause applies.
+/// What [`pool_for`] reads: every business the job reaches, unless it is told otherwise.
+///
+/// It is one struct so that the five functions above differ only in what they put here, and a rule
+/// about who is in the pool is written once.
+///
+/// Neither this file nor `rules` looks at the clock: the time comes from the caller, so a test can
+/// send a card at any moment it likes.
+struct Read<'a> {
+    /// How new a business's latest Active daily check must be for it to keep its ROC classes.
+    fresh: Freshness,
+    /// The candidates, each under its own trade's rule ([`pair_jobs`]) and trade pause.
+    pairs: Option<&'a [(String, String)]>,
+    /// The one business to read, whatever town it serves (matching still asks for the town).
+    only: Option<Uuid>,
+}
+
+impl From<Freshness> for Read<'_> {
+    fn from(fresh: Freshness) -> Self {
+        Self {
+            fresh,
+            pairs: None,
+            only: None,
+        }
+    }
+}
+
+/// The shared body of [`card_pool`], [`card_pool_at`], [`late_pool_at`], [`pair_pool_at`] and
+/// [`pair_coverage`].
 async fn pool_for(
     conn: &mut PgConnection,
     ((town, zip), facts): ((&str, Option<&str>), &CardFacts),
     (text, band_floor_cents): (String, Option<u64>),
-    (fresh, pairs): (Freshness, Option<&[(String, String)]>),
+    read: Read<'_>,
 ) -> Result<CardPool, QuotesError> {
     let stored = category(conn, &facts.category)
         .await
@@ -204,29 +248,31 @@ async fn pool_for(
         band_floor_cents,
         recurring: facts.candidates.iter().any(|t| recurring(&stored, t)),
     };
-    let (candidates, trades) = match pairs {
+    let (candidates, trades) = match read.pairs {
         Some(pairs) => pair_jobs(conn, &stored, pairs).await?,
         None => (
             candidate_jobs(&stored, &facts.candidates)?,
             vec![stored.clone()],
         ),
     };
-    let towns = [OfferTown {
-        code: place.code.clone(),
-        state: place.state.clone(),
-    }];
     let job_at = match zip {
         Some(z) => zip_location(z).map_err(|_| QuotesError::Database)?,
         None => None,
     };
-    let (ids, reach) = reached(conn, &place.code, job_at).await?;
-    let businesses = pooled(conn, &ids, fit, fresh).await?;
+    let (ids, reach) = match read.only {
+        Some(id) => (vec![id], Reach::default()),
+        None => reached(conn, &place.code, job_at).await?,
+    };
+    let businesses = pooled(conn, &ids, fit, read.fresh).await?;
     let pauses = owner_pauses(conn, &trades).await?;
     let fee_free = facts.candidates.iter().all(|t| fee_free(&stored, t));
     Ok(CardPool {
         map: ClassMap::shipped().map_err(|_| QuotesError::LicenseMap)?,
         job: CardJob {
-            towns: towns.to_vec(),
+            towns: vec![OfferTown {
+                code: place.code,
+                state: place.state,
+            }],
             candidates,
             text,
         },
@@ -272,7 +318,7 @@ fn candidate_jobs(stored: &Category, job_types: &[String]) -> Result<Vec<Job>, Q
         .collect())
 }
 
-/// LIC-043, CARD-001, D-4777, D-5606: each stored (trade, job type) pair with its own trade's
+/// LIC-043, CARD-001: each stored (trade, job type) pair with its own trade's
 /// license rule, read from the stored catalog (the job's own category is `stored`, already read),
 /// with every category the pairs name (`stored` first), whose owner pauses then apply.
 async fn pair_jobs(
@@ -297,9 +343,9 @@ async fn pair_jobs(
     Ok((jobs, trades))
 }
 
-/// CARD-016, OPS-003, D-5606: the "all" switch and the trade switch of each of `trades` (scoped
+/// CARD-016, OPS-003: the "all" switch and the trade switch of each of `trades` (scoped
 /// by the stored category's record ID). No town switch is read: no town has a record ID to scope
-/// one (D-3181).
+/// one.
 async fn owner_pauses(
     conn: &mut PgConnection,
     trades: &[Category],
@@ -319,7 +365,7 @@ async fn owner_pauses(
     })
 }
 
-/// CARD-001, CARD-024, D-1519, D-4196: the businesses serving `town`, then, for a job at
+/// CARD-001, CARD-024: the businesses serving `town`, then, for a job at
 /// `job_at`, every other business with a service area whose radius reaches it, whatever town it
 /// serves, with its reach; every service area comes from one read.
 async fn reached(
@@ -374,9 +420,9 @@ async fn pooled(
 }
 
 /// One business as matching reads it, or `None` when it may not get cards now (CARD-016,
-/// CON-020, D-1715). An active business has passed its identity check; its license standing is
-/// the holder's (D-3181), except that its ROC classes are kept only when its latest daily check
-/// overall is Active and within `fresh` (CARD-015, LIC-008, LIC-007, PICK-020, D-4310): otherwise
+/// CON-020). An active business has passed its identity check; its license standing is
+/// the holder's, except that its ROC classes are kept only when its latest daily check
+/// overall is Active and within `fresh` (CARD-015, LIC-008, LIC-007, PICK-020): otherwise
 /// `classes` is empty, so an ROC category gives no card, while agency, pest, handyman and
 /// no-license standing are unchanged.
 async fn one_business(
@@ -391,6 +437,41 @@ async fn one_business(
     if !record.status.receives_cards() || !consented {
         return Ok(None);
     }
+    Ok(Some(Pooled {
+        card: card_business(conn, (id, record.status), fresh).await?,
+        overflow_on: record.overflow_on,
+    }))
+}
+
+/// CARD-004: each of `holders` as matching reads it, whatever its status, consent or
+/// capability answers, since a holder's checklist keeps overflow off even while it is paused. A
+/// paused business gets no daily check, so its latest Active check counts at any age; an ID that
+/// is no business is left out.
+///
+/// # Errors
+/// [`QuotesError::Business`] or [`QuotesError::Database`].
+pub(crate) async fn holder_cards(
+    conn: &mut PgConnection,
+    holders: &[Uuid],
+) -> Result<Vec<CardBusiness>, QuotesError> {
+    let mut cards = Vec::with_capacity(holders.len());
+    for &id in holders {
+        let record = match business(conn, id).await {
+            Err(BusinessesError::UnknownBusiness) => continue,
+            read => biz(read)?,
+        };
+        cards.push(card_business(conn, (id, record.status), any_age()).await?);
+    }
+    Ok(cards)
+}
+
+/// The business `id` as matching reads it; its ROC classes only under a check within `fresh`
+/// ([`one_business`]).
+async fn card_business(
+    conn: &mut PgConnection,
+    (id, status): (Uuid, AccountStatus),
+    fresh: Freshness,
+) -> Result<CardBusiness, QuotesError> {
     let names = biz(business_names(conn, id).await)?.map(|n| CityRecord {
         business_name: n.business_name,
         trade_name: n.trade_name,
@@ -411,17 +492,13 @@ async fn one_business(
         .into_iter()
         .map(|c| (c.category, c.job_type))
         .collect();
-    let card = CardBusiness {
+    Ok(CardBusiness {
         id,
-        status: record.status,
+        status,
         verified: true,
         towns: biz(towns(conn, id).await)?.into_iter().collect(),
         ticked,
         classes,
         licenses: parts.holder,
-    };
-    Ok(Some(Pooled {
-        card,
-        overflow_on: record.overflow_on,
-    }))
+    })
 }

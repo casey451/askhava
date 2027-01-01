@@ -5,15 +5,15 @@
 //! link is the composition's (`messaging::api::sender_add` with the vault). The call and text
 //! routes are T398's. Fake numbers only (555-01xx) and fake IDs.
 
-use askhava_businesses::api::{
-    Acting, Roles, SenderLink, TeamError, add_member, add_owner, approve_phone, change_phone_at,
-    create, link_by_reply, link_phone, phone_standing, reject_phone, remove_member, waiting_phones,
-};
-use askhava_messaging::api::{OutboxError, sender_add, sender_business};
-use askhava_privacy::api::Vault;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use laftly_businesses::api::{
+    Acting, Roles, SenderLink, TeamError, add_member, add_owner, approve_phone, change_phone_at,
+    create, link_by_reply, link_phone, phone_standing, reject_phone, remove_member, waiting_phones,
+};
+use laftly_messaging::api::{OutboxError, sender_add, sender_business};
+use laftly_privacy::api::Vault;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -39,7 +39,7 @@ impl SenderLink for Directory {
 
 fn directory() -> Directory {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Directory(Vault::new(&key(0x54), &key(0x64), &url).expect("vault"))
 }
 
@@ -118,7 +118,7 @@ async fn set_facts(db: &mut PgConnection, line: Uuid) -> (Timestamp, Uuid, Strin
 /// TD-BIZ-52: a "Confirm and billing" member's link and a both-roles member's link each wait,
 /// found for no business, until the owner approves; then the business is found. Every link records
 /// when and by whom its number was set, and its last 4 digits only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_52_a_members_link_waits_for_the_owners_approval(pool: PgPool) {
     let dir = directory();
     let mut db = pool.acquire().await.expect("connection");
@@ -145,7 +145,7 @@ async fn td_biz_52_a_members_link_waits_for_the_owners_approval(pool: PgPool) {
 /// TD-BIZ-52: approval by a "Confirm and billing" member, a both-roles member, another business's
 /// owner, of an unknown line, and after another business linked the number, each leave the phone
 /// waiting, its number not found for its business, and no approval audit row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_52_planted_approvals_are_refused(pool: PgPool) {
     let dir = directory();
     let mut db = pool.acquire().await.expect("connection");
@@ -174,7 +174,7 @@ async fn td_biz_52_planted_approvals_are_refused(pool: PgPool) {
 
 /// TD-BIZ-52: a declined phone is gone: never found, approving it is not found, and the same
 /// number linked again is a new waiting phone.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_52_a_declined_phone_never_works(pool: PgPool) {
     let dir = directory();
     let mut db = pool.acquire().await.expect("connection");
@@ -198,7 +198,7 @@ async fn td_biz_52_a_declined_phone_never_works(pool: PgPool) {
 
 /// TD-BIZ-52: the owner's own links (main and staff) and the LINK-reply phone (T391) work at
 /// once; approving the owner's link is refused as not waiting.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_52_the_owners_links_work_at_once(pool: PgPool) {
     let dir = directory();
     let mut db = pool.acquire().await.expect("connection");
@@ -244,7 +244,7 @@ async fn td_biz_52_the_owners_links_work_at_once(pool: PgPool) {
 
 /// TD-BIZ-52: a member's change of an approved phone and of an owner-linked phone each leave the
 /// new and the old number unfound until the owner approves again; the owner's change works at once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_52_a_members_change_waits_again(pool: PgPool) {
     let dir = directory();
     let mut db = pool.acquire().await.expect("connection");
@@ -285,7 +285,7 @@ async fn td_biz_52_a_members_change_waits_again(pool: PgPool) {
 
 /// TD-BIZ-52: the owner's change of a waiting phone puts the new number in place approved, with
 /// the owner as the one who set it, and leaves no held digest of the old number.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_52_the_owners_change_of_a_waiting_phone_works_at_once(pool: PgPool) {
     let dir = directory();
     let mut db = pool.acquire().await.expect("connection");
@@ -306,7 +306,7 @@ async fn td_biz_52_the_owners_change_of_a_waiting_phone_works_at_once(pool: PgPo
 /// TD-BIZ-52: a waiting phone changed from A to B, then approved, finds B and never A, with no
 /// held digest of A left; an approval naming the time before the change is refused as number
 /// changed and B stays unfound.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_52_only_the_number_the_owner_saw_is_approved(pool: PgPool) {
     let dir = directory();
     let mut db = pool.acquire().await.expect("connection");
@@ -333,7 +333,7 @@ async fn td_biz_52_only_the_number_the_owner_saw_is_approved(pool: PgPool) {
 
 /// TD-BIZ-52: removing a member drops the held digests of their waiting phones, and no table or
 /// audit row holds a whole number.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_52_removal_drops_held_digests_and_no_number_is_stored(pool: PgPool) {
     let dir = directory();
     let mut db = pool.acquire().await.expect("connection");
@@ -362,7 +362,7 @@ async fn td_biz_52_removal_drops_held_digests_and_no_number_is_stored(pool: PgPo
 /// TD-BIZ-52, D-3640: an owner-linked phone a "Confirm and billing" member changed to a number
 /// that waits is dropped when that member is removed: its held digest is gone and the owner can
 /// no longer approve it, so the removed member's number never works.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_52_removal_drops_a_waiting_number_the_member_set(pool: PgPool) {
     let dir = directory();
     let mut db = pool.acquire().await.expect("connection");

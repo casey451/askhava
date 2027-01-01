@@ -55,7 +55,7 @@ export interface Journey {
   conversation: string; contact: string; job: string; path: string; pick: string;
   businesses: Candidate[]; selected: Candidate | undefined; fee: number; seen: Set<string>;
 }
-interface Message { id: string; template: string; body: string | null; key: string }
+interface Message { id: string; template: string; body: string | null; key: string; status: string }
 /** New journey state, without manufacturing any lifecycle rows. */
 export function journey(page: Page, control: Control, from: string, name: string, address: string): Journey {
   return { page, control, from, name, address, conversation: "", contact: "", job: "", path: "", pick: "", businesses: [], selected: undefined, fee: 0, seen: new Set() };
@@ -72,11 +72,11 @@ export async function text(j: Journey, body: string, sid = `SM${randomBytes(16).
 }
 /** Outbox bodies survive sender scrubbing via the exact provider message key (T861). */
 export async function messages(j: Journey): Promise<Message[]> {
-  const records = JSON.parse(psql(`SELECT coalesce(json_agg(json_build_object('id',id,'template',template_id,'body',body,'key',idempotency_key) ORDER BY created_at), '[]') FROM messaging.outbox WHERE recipient_id='${j.contact}'`)) as Message[];
+  const records = JSON.parse(psql(`SELECT coalesce(json_agg(json_build_object('id',id,'template',template_id,'body',body,'key',idempotency_key,'status',status) ORDER BY created_at), '[]') FROM messaging.outbox WHERE recipient_id='${j.contact}'`)) as Message[];
   return Promise.all(records.map(async (m) => {
     if (m.body !== null) return m;
     const sent = await j.control.sentTexts({ key: m.key });
-    expect(sent.length, "exact carrier MessageKey").toBe(1);
+    expect(sent.length, `exact carrier MessageKey for ${m.template}:${m.status}`).toBe(1);
     return { ...m, body: sent[0]?.body ?? "" };
   }));
 }
@@ -164,7 +164,11 @@ export async function fillQuote(j: Journey, diagnostic: boolean, note: string, d
     await drive.choose(p.locator(`input[name="${name}"][value="${value}"]`));
   }
   await drive.type(p.getByLabel("Date", { exact: true }), new Date(Date.parse(await j.control.now()) + 86_400_000).toISOString().slice(0, 10));
-  await drive.press(p.getByRole("button", { name: /^Send quote for job \d+$/ }));
+  await drive.press(p.getByRole("button", { name: /^(?:Review fee|Send quote) for job \d+$/ }));
+  if (await p.locator("#fee-review").isVisible()) {
+    await expect(p.locator("#fee-lines")).toContainText("fee is $75 (price $");
+    await drive.press(p.getByRole("button", { name: /^Send quote for job \d+$/ }));
+  }
 }
 /** Required share, Go back, bad and good Verify code, one real pick. */
 export async function pickQuote(j: Journey, n: number, drive: Driver = MOUSE): Promise<void> {
@@ -409,7 +413,7 @@ export async function faucet(j: Journey, _drive: Driver = MOUSE): Promise<void> 
   await say(j, "Nothing else", ["photo_ask"]);
   await say(j, "No photo", ["name_address"]);
   await text(j, `${j.name} ${j.address}`);
-  await notice(j, "card_shown");
+  await notice(j, "card_link");
   await text(j, "SEND");
   const ours = j.businesses.map((c) => c.id);
   const cards = () => psql(`SELECT business_id FROM quotes.job_card WHERE job_id='${j.job}'`).split("\n").filter(Boolean);
@@ -666,7 +670,7 @@ export async function closingNoCharge(j: Journey, _drive: Driver = MOUSE): Promi
 /** TD-PRIV-02 (T970): the sentinel run's inventory and fixture; absent, every step runs exactly as before. */
 const sentinels = new WeakMap<Journey, { inventory: Inventory; fixture: number }>();
 /** Her faucet request's texts up to the Confirm review page (`faucet`'s replies, `firmQuote`, her page pick). */
-const J2_TEXTS = ["consent", "zip_question", "how_soon", "coverage_count_one", ...Array<string>(5).fill("trade_question"), "photo_ask", "name_address", "card_shown", "request_out", "first_quote"];
+const J2_TEXTS = ["consent", "zip_question", "how_soon", "coverage_count_one", ...Array<string>(5).fill("trade_question"), "photo_ask", "name_address", "card_link", "request_out", "first_quote"];
 /** One business email `template` naming `subjects` (D-6967). */
 function mailTo(template: string, subjects: readonly string[]): Declared {
   return { surface: "email", template, subjects };
@@ -685,6 +689,20 @@ async function sentinelPreRelease(j: Journey, p: Page): Promise<void> {
   for (const b of j.businesses) run.inventory.business(b.id, j.job, [...account(b.id), cardNotice(b.id, j.job), mailTo("picks.open_cards_email", [b.id]), mailTo("pick_notice", [b.id, j.pick])]);
   run.inventory.page("card", "business", selected(j).id, j.job, await p.content());
   await run.inventory.checkpoint("pre-release", [j.job]);
+}
+/**
+ * D-7632: two messages still queued when `decline` ends, so the closing checkpoint passed only if it beat the senders: the
+ * declined pick's one lapse text (PICK-046) and, a day after `paid`'s release, its business's no-call reminder (TXT-026).
+ * The app clock moves a minute a try until both are sent; then each is declared.
+ */
+async function sentinelLate(paid: Journey, declined: Journey, inventory: Inventory): Promise<void> {
+  await expect.poll(async () => {
+    await declined.control.advanceClock(60);
+    return psql(`SELECT (SELECT string_agg(status, ',') FROM messaging.outbox WHERE template_id='pick_lapsed' AND '${declined.pick}'::uuid = ANY(subject_ids))
+      || '|' || (SELECT string_agg(status, ',') FROM messaging.email_outbox WHERE template_id='business_no_call_reminder' AND '${paid.pick}'::uuid = ANY(subject_ids))`);
+  }, { timeout: 90_000, intervals: [1_000] }).toBe("sent|sent");
+  inventory.homeowner(1, declined.contact, declined.job, [{ surface: "sms", template: "pick_lapsed", subjects: [declined.job, declined.pick] }]);
+  inventory.business(selected(paid).id, paid.job, [mailTo("business_no_call_reminder", [selected(paid).id, paid.job, paid.pick])]);
 }
 /** The J2 spec's paid and declined paths for the two sentinel fixtures, then the closing checkpoint. */
 export async function runSentinelJourney(options: JourneyOptions): Promise<void> {
@@ -707,6 +725,7 @@ export async function runSentinelJourney(options: JourneyOptions): Promise<void>
     await closingChecks(j);
     await decline(other, j);
     await closingNoCharge(other);
+    await sentinelLate(j, other, inventory);
     inventory.page("released-view", "business", selected(j).id, j.job, await options.page.content(), 0);
     await inventory.checkpoint("closing");
   } finally {

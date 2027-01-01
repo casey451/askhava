@@ -1,73 +1,77 @@
-//! The pick code and the "<number> YES" text pick (PICK-013 to PICK-016, PICK-031, PICK-032,
-//! PICK-036, PICK-055, CON-029; rust brain R11, R13).
+//! Takes a homeowner's pick, on the quote page or by text, and fixes the fee.
 //!
-//! [`send_code`] and [`check_code`] are the page pick's 6-digit Verify code: the caps and the clock
-//! are checked and the send or try recorded in a short transaction, and Verify is called after it
-//! commits, never inside it. The caller passes the destination number it read for the homeowner's
-//! own session; only her vault contact ID is stored. [`text_pick`] runs inside `intake`'s
-//! transaction under the homeowner lock: it plans with [`plan_text_pick`] and then picks, replaces
-//! the waiting pick, sends the Terms line first, asks which request, or gives the status reply.
-//! [`withdraw_paused`] is `intake`'s call on a CANCEL pause (CON-029). T246 (D-1516): the page
-//! pick, [`page_pick`], shares the text pick's end-move-insert core ([`place`]), and
-//! [`send_page_code`] and [`check_page_code`] read the homeowner's phone themselves through
-//! `privacy::api::read_for_pick_code`, so `portals` never sees the number. Events for the business
-//! (the pick notice, the withdrawal notice) are `core.task` rows with IDs only; their emails are
-//! other tasks' (D-491). T287 (D-1871): each new pick stores, in its own transaction, the
-//! introduction fee by job size fixed from its chosen quote (`payments::api::fix_fee_at_pick`).
-//! T340 (D-2331, D-3547): the fee's job facts come from the job's latest stored codes
-//! (`jobs::api::job_facts`) resolved by `payments::api::resolve_fee_facts`; unsettled facts refuse
-//! a non-emergency pick and price an emergency one on the default one-time facts with one High
-//! [`FEE_FACTS_ALERT`] naming the pick only. T341 (D-2332, D-2333, D-3580): a tiers quote is
-//! priced on the package the homeowner chose ([`page_pick_tier`], stored on `picks.pick`); a text
-//! pick of one stores nothing and replies with her quote-page link ([`PACKAGE_TEMPLATE`]); a
-//! per-visit price is priced on its stored visit schedule; this supersedes the NOTES.md T287 line's
-//! "a tiered quote, a per-visit period" have no fee.
-//! Never break (PICK-053, D-2332): a tier pick stores the package and its fee, a stale package
-//! (another name or price in that place) stores nothing, and the text reply keys its link token
-//! `IdSecret` v1; guarded by `tests/integration/tests/tier_and_visit_pick.rs`.
+//! [`text_pick`] runs inside `intake`'s transaction. [`page_pick`] shares its core, [`place`],
+//! which ends any waiting pick, moves the job and stores the new pick with its fee. Verify is
+//! called after the transaction commits, never inside one. [`send_page_code`] reads the phone
+//! itself, so `portals` never sees it.
+//! The fee comes from the chosen quote and the job's latest facts. Unsettled facts refuse a normal
+//! pick; an emergency pick is priced on default facts with one High alert ([`FEE_FACTS_ALERT`]).
+//! Never break: a package pick stores the package and its fee, a package that has since changed
+//! stores nothing, and a text can't pick a package.
+//! `tests/integration/tests/tier_and_visit_pick.rs` guards this.
+//! Requirements: CON-029, PICK-013 to PICK-016, PICK-031, PICK-032, PICK-036, PICK-053, PICK-055.
+
+// How a pick is stored. The Verify caps and clock are checked, and the send or try recorded, in a
+// short transaction of their own. The pick itself is one transaction: end the waiting pick, move
+// the job, read the chosen quote again under the job's lock, and store the pick with its fee.
+// A quote with packages is priced on the one the homeowner chose. A text can't name a package, so
+// it gets a link to the quote page instead (`PACKAGE_TEMPLATE`). A price per visit is priced on
+// its stored schedule.
+// The business's notices are queued as tasks that hold IDs only, and other files send them.
+// The text pick. `plan_text_pick` decides what a "<number> YES" does: send the Terms line first,
+// ask which request is meant, replace a waiting pick, store the pick, or answer with the status.
+// When a homeowner texts CANCEL, `intake` calls `withdraw_paused`, which withdraws the waiting
+// pick.
+// The page's code. The phone is read from the vault here, by the server's own lookup, and only the
+// contact's ID is stored with the code. Verify is an outside call, so it always waits until the
+// short transaction has committed. A refused send never reaches it.
 
 use std::sync::OnceLock;
 
 use crate::email_code::{conversation_address, destination_mac};
-use askhava_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_core::api::{Guarded, IdSecret, NewTask, brand, enqueue as enqueue_task};
-use askhava_jobs::api::quote_token::issue;
-use askhava_jobs::api::{current, job_facts, job_number, lock_for_quote_change, move_to};
-use askhava_messaging::api::{Language, NewText, Relation, enqueue, render};
-use askhava_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
-use askhava_payments::api::{
-    BusinessId, FeeQuote, JobCodes, JobFeeFacts, Period as FeePeriod, PeriodJob, PickedFee,
-    fee_at_pick, fee_terms_in_force, fix_fee_at_pick, resolve_fee_facts,
-};
-use askhava_privacy::api::{Vault, read_for_pick_code};
-use askhava_quotes::api::{
-    Period, Price, VisitSchedule, page_quotes, quoted_prices, shown_numbers, visit_schedule_of,
-};
 use hmac::Mac;
 use jiff::Timestamp;
 use jiff::tz::{TimeZone, offset};
+use laftly_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_core::api::database_failure as dberr;
+use laftly_core::api::{Guarded, IdSecret, NewTask, brand, enqueue as enqueue_task};
+use laftly_jobs::api::quote_token::live_or_issue;
+use laftly_jobs::api::{current, job_facts, job_number, lock_for_quote_change, move_to};
+use laftly_messaging::api::{
+    Exemption, Language, NewText, Relation, enqueue, enqueue_exempt, render,
+};
+use laftly_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
+use laftly_payments::api::{
+    BusinessId, FeeQuote, JobCodes, JobFeeFacts, Period as FeePeriod, PeriodJob, PickedFee,
+    fee_at_pick, fee_terms_in_force, fix_fee_at_pick, resolve_fee_facts,
+};
+use laftly_privacy::api::{Vault, read_for_pick_code};
+use laftly_quotes::api::{
+    Period, Price, VisitSchedule, page_quotes, quoted_prices, shown_numbers, visit_schedule_of,
+};
 use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::models::{self, PicksError};
+use crate::press_end::close_intent;
 use crate::rules::{
     CODE_TRIES, COOLDOWN, CodeState, CodeVia, JobView, Plan, SendAsk, SendRefused, Stage,
-    code_state, parse_code, plan_text_pick, read_text_pick, send_allowed,
+    code_state, parse_code, plan_text_pick, read_text_pick, send_allowed, tries_carried,
 };
 use crate::status::{pick_move, stage};
 
 /// "Reply <n> YES again to pick." with the share sentence and the Terms line (PICK-016, PICK-031).
 pub const TERMS_TEMPLATE: &str = "text_pick_terms";
-/// Which request? With the share sentence and the Terms line (D-068, PICK-031).
+/// Which request? With the share sentence and the Terms line (PICK-031).
 pub const WHICH_TEMPLATE: &str = "text_pick_which";
-/// The reply to a pick (PICK-045's words, D-068).
+/// The reply to a pick (PICK-045's words).
 pub const DONE_TEMPLATE: &str = "text_pick_done";
 /// No pickable quote has that number.
 pub const NO_QUOTE_TEMPLATE: &str = "text_pick_no_quote";
 /// A text pick of a tiers quote: nothing is picked; choose the package on her quote page, whose
-/// `{link}` this carries (PICK-053, PICK-015, D-2332, D-3580).
+/// `{link}` this carries (PICK-053, PICK-015).
 pub const PACKAGE_TEMPLATE: &str = "text_pick_package";
 /// The business confirmed; how to close (PICK-032).
 pub const CONFIRMED_TEMPLATE: &str = "text_pick_confirmed";
@@ -77,7 +81,7 @@ pub const WAITING_TEMPLATE: &str = "text_pick_waiting";
 pub const NONE_TEMPLATE: &str = "text_pick_none";
 /// The pick-notice event: payload `pick`, `job`, `business`; it goes at once (PICK-031).
 pub const PICK_MADE_KIND: &str = "picks.pick_made";
-/// FEE-005, D-2331: the High alert of an emergency pick priced on default facts; its subject is
+/// FEE-005: the High alert of an emergency pick priced on default facts; its subject is
 /// the pick (`picks.pick`), from which the job and its number follow; no homeowner detail.
 pub const FEE_FACTS_ALERT: &str = "picks.fee_facts_unsettled";
 /// The withdrawal-notice event for the business: payload `pick`, `job`, `business`, `reason`
@@ -87,7 +91,7 @@ pub const PICK_WITHDRAWN_KIND: &str = "picks.pick_withdrawn";
 pub const VERIFY_CAP_ALERT: &str = "picks.verify_daily_cap";
 
 /// The last line of every text that offers a text pick, by language, on the brand's domain
-/// (PICK-016, D-492, D-1932). Built once from `core::api::brand()`, which every binary installs
+/// (PICK-016). Built once from `core::api::brand()`, which every binary installs
 /// at start-up before anything renders, so the line is the same for the process's life.
 #[must_use]
 pub fn terms_line(language: Language) -> &'static str {
@@ -136,7 +140,7 @@ pub struct TextPickDone {
 }
 
 /// Handles a "<number> YES" text inside the caller's transaction (PICK-015, PICK-016, PICK-031,
-/// PICK-032, PICK-036, CON-029, D-068, D-147). `None` when the words are not a text pick.
+/// PICK-032, PICK-036, CON-029). `None` when the words are not a text pick.
 ///
 /// # Errors
 ///
@@ -160,6 +164,14 @@ pub async fn text_pick(
     let mut out = Out {
         secret,
         input,
+        job: match &plan {
+            Plan::Terms(job)
+            | Plan::NoQuote(job)
+            | Plan::Pick(job)
+            | Plan::Replace(job)
+            | Plan::Same(job) => Some(*job),
+            Plan::Which(_) | Plan::Paused(_) | Plan::Status => None,
+        },
         texts: Vec::new(),
     };
     let pick = match &plan {
@@ -191,6 +203,8 @@ pub async fn text_pick(
 struct Out<'a, 'b> {
     secret: &'a SecretString,
     input: &'a TextPickIn<'b>,
+    /// The job this reply concerns. A request for clarification has no single job.
+    job: Option<Uuid>,
     texts: Vec<Uuid>,
 }
 
@@ -227,9 +241,22 @@ impl Out<'_, '_> {
             relation: Relation::OpenRequest,
             body: &text.body,
         };
-        let (id, created) = enqueue(tx, self.secret, &new)
-            .await
-            .map_err(|_| PicksError::Outbox)?;
+        // Only the job this text is about can let it go through at night.
+        let emergency = match self.job {
+            Some(job) => {
+                current(tx, job)
+                    .await
+                    .map_err(|_| PicksError::Job)?
+                    .emergency
+            }
+            None => false,
+        };
+        let queued = if emergency {
+            enqueue_exempt(tx, self.secret, &new, Exemption::EmergencyJob).await
+        } else {
+            enqueue(tx, self.secret, &new).await
+        };
+        let (id, created) = queued.map_err(|_| PicksError::Outbox)?;
         self.texts.push(id);
         Ok((
             id,
@@ -241,7 +268,7 @@ impl Out<'_, '_> {
 
 /// The template version of a sent text, `<template>:<en|es>:<12 hex>`: template, language and the
 /// first 12 hex digits of the SHA256 of the exact words, so any wording change is a new version
-/// (PICK-016, D-492). Every sender recording the Terms line ([`record_terms_line`]) uses it.
+/// (PICK-016). Every sender recording the Terms line ([`record_terms_line`]) uses it.
 #[must_use]
 pub fn template_version(template: &str, language: Language, body: &str) -> String {
     let hash: String = Sha256::digest(body.as_bytes())
@@ -260,8 +287,8 @@ pub fn template_version(template: &str, language: Language, body: &str) -> Strin
 /// and whether it can be picked now; `None` for a number no quote holds.
 type Numbering = Vec<Option<(Uuid, bool)>>;
 
-/// The quote page's numbering until T441: its place in `quotes::api::page_quotes`' arrival order
-/// (PICK-008, D-084, D-3999).
+/// The quote page's numbering: a quote's place in `quotes::api::page_quotes`' arrival order
+/// (PICK-008). It can change, unlike the texts' numbering below.
 async fn page_numbering(tx: &mut PgConnection, job: Uuid) -> Result<Numbering, PicksError> {
     let quotes = page_quotes(tx, job).await.map_err(|_| PicksError::Quotes)?;
     Ok(quotes
@@ -270,7 +297,7 @@ async fn page_numbering(tx: &mut PgConnection, job: Uuid) -> Result<Numbering, P
         .collect())
 }
 
-/// PICK-008, PICK-016, D-2632, D-3999: the texts' numbering, the shown number every LIST and lapse
+/// PICK-008, PICK-016: the texts' numbering, the shown number every LIST and lapse
 /// text gives a quote (`quotes::api::shown_numbers`), which never changes; a number is pickable
 /// while its quote is on the page and available (confirmed, not withdrawn, not marked).
 async fn shown_numbering(tx: &mut PgConnection, job: Uuid) -> Result<Numbering, PicksError> {
@@ -297,7 +324,7 @@ fn business_at(numbering: &[Option<(Uuid, bool)>], quote: usize) -> Option<Uuid>
     numbering.get(at).copied().flatten().map(|(b, _)| b)
 }
 
-/// PICK-008, D-2632: the business a text's "<quote> YES" names on `job`, by its shown number.
+/// PICK-008: the business a text's "<quote> YES" names on `job`, by its shown number.
 pub(crate) async fn shown_business(
     tx: &mut PgConnection,
     job: Uuid,
@@ -306,7 +333,7 @@ pub(crate) async fn shown_business(
     Ok(business_at(&shown_numbering(tx, job).await?, quote))
 }
 
-/// One job as a text pick's plan sees it, numbered by shown number (D-2632, T564).
+/// One job as a text pick's plan sees it, numbered by shown number.
 pub(crate) async fn view(
     tx: &mut PgConnection,
     job: Uuid,
@@ -318,7 +345,7 @@ pub(crate) async fn view(
 
 /// One job as the plan sees it in `numbering`: stage, number, quotes, waiting pick and Terms line.
 /// The waiting pick's number is its business's number in `numbering`, never the stored
-/// `quote_number` (a page place until T441, D-3999).
+/// `quote_number` (which is a place on the page and can change).
 async fn view_in(
     tx: &mut PgConnection,
     (job, paused): (Uuid, bool),
@@ -347,19 +374,19 @@ async fn view_in(
     })
 }
 
-/// PICK-015, D-2206 (fourth audit F23): the view of `job` among `views`; `None` when it is not
-/// there, never another job's view (and an empty list gives `None`, no panic). TD-PICK-53.
+/// The view of `job` among `views`; `None` when it is not there, never another job's view
+/// (PICK-015, TD-PICK-53).
 pub(crate) fn find(views: &[JobView], job: Uuid) -> Option<&JobView> {
     views.iter().find(|v| v.job == job)
 }
 
-/// [`find`] for a caller: a missing view is [`PicksError::Job`], never another job's (D-2206).
+/// [`find`] for a caller: a missing view is [`PicksError::Job`], never another job's.
 fn view_of(views: &[JobView], job: Uuid) -> Result<&JobView, PicksError> {
     find(views, job).ok_or(PicksError::Job)
 }
 
 /// The request numbers as words, "1042, 1043 and 1044" ("y" in Spanish), as "Close which?" lists
-/// them (D-068).
+/// them.
 fn joined(numbers: &[i64], language: Language) -> String {
     let words: Vec<String> = numbers.iter().map(i64::to_string).collect();
     let and = match language {
@@ -373,7 +400,7 @@ fn joined(numbers: &[i64], language: Language) -> String {
 }
 
 /// Asks which request, listing every request number that takes a pick and giving the first as the
-/// example (`{job}` is the list, `{number}` the example; D-068, numbered as for CLOSE); the text
+/// example (`{job}` is the list, `{number}` the example; numbered as for CLOSE); the text
 /// ends with the Terms line, recorded for each listed job.
 async fn which(
     tx: &mut PgConnection,
@@ -395,433 +422,13 @@ async fn which(
     Ok(None)
 }
 
-/// No Terms line was sent for the job: send it with "Reply <n> YES again to pick." and record
-/// it; nothing is picked (PICK-016, D-492).
-async fn terms_first(
-    tx: &mut PgConnection,
-    out: &mut Out<'_, '_>,
-    job: &JobView,
-    quote: usize,
-) -> Result<Option<Uuid>, PicksError> {
-    let values = [
-        ("quoted", quote.to_string()),
-        ("job", job.number.to_string()),
-    ];
-    let subject = [job.job, out.input.inbox];
-    let (outbox, version) = out.say(tx, TERMS_TEMPLATE, &subject, &values).await?;
-    models::insert_terms_line(tx, (job.job, outbox), &version, out.input.at).await?;
-    Ok(None)
-}
-
-/// Picks quote `quote` of `job` by text (PICK-015, PICK-031, PICK-032), `quote` its shown number
-/// (PICK-008, D-2632): a waiting pick of the business that number names (compared by business,
-/// never by stored number, D-3999) is the same quote; the same quote again only
-/// repeats the reply; another quote is [`place`]d, but a tiers quote, whose package a text cannot
-/// name, stores nothing and gets [`package_reply`] (PICK-053, D-2332). A waiting pick that is no
-/// longer waiting when it is ended (the business confirmed it meanwhile) is
-/// [`PicksError::MovedOn`]: the caller rolls back and no second pick is made.
-async fn pick_quote(
-    tx: &mut PgConnection,
-    out: &mut Out<'_, '_>,
-    job: &JobView,
-    quote: usize,
-) -> Result<Option<Uuid>, PicksError> {
-    let input = out.input;
-    let Some(business) = shown_business(tx, job.job, quote).await? else {
-        return no_quote(tx, out, job, quote).await;
-    };
-    let waiting = models::waiting_pick(tx, job.job).await?;
-    let pick = match waiting {
-        Some((id, _, b)) if b == business => id,
-        _ if matches!(
-            quote_price(tx, job.job, business).await?,
-            Some(Price::Tiers(_))
-        ) =>
-        {
-            package_reply(tx, out, job, quote).await?;
-            return Ok(None);
-        }
-        _ => {
-            let by = (input.actor, input.at);
-            let chosen = (business, None);
-            let placed = place(tx, (job, waiting), chosen, by, Some(input.inbox)).await?;
-            let Some(pick) = placed else {
-                return no_quote(tx, out, job, quote).await;
-            };
-            pick
-        }
-    };
-    let values = [
-        ("quoted", quote.to_string()),
-        ("job", job.number.to_string()),
-    ];
-    out.say(tx, DONE_TEMPLATE, &[pick], &values).await?;
-    Ok(Some(pick))
-}
-
-/// PICK-008, D-2912: the no-such-quote reply for a quote withdrawn or made unavailable while the
-/// text pick waited on the job's lock; nothing was picked.
-async fn no_quote(
-    tx: &mut PgConnection,
-    out: &mut Out<'_, '_>,
-    job: &JobView,
-    quote: usize,
-) -> Result<Option<Uuid>, PicksError> {
-    let values = [
-        ("quoted", quote.to_string()),
-        ("job", job.number.to_string()),
-    ];
-    out.say(tx, NO_QUOTE_TEMPLATE, &[job.job, out.input.inbox], &values)
-        .await?;
-    Ok(None)
-}
-
-/// PICK-053, PICK-010, SEC-037, D-2332, D-3580: queues [`PACKAGE_TEMPLATE`] with her quote-page
-/// link `https://<domain>/q/<token>`. The token is issued by `jobs` (revoking her earlier one)
-/// with `IdSecret` version 1 over the `ID_SECRET` the text pick has, as the composition keys every
-/// link token; it is never logged. Issued in a savepoint that is rolled back when the outbox row
-/// was already there (a reprocessed inbound), so the link already queued stays live.
-async fn package_reply(
-    tx: &mut PgConnection,
-    out: &mut Out<'_, '_>,
-    job: &JobView,
-    quote: usize,
-) -> Result<(), PicksError> {
-    let key = IdSecret::new(1, out.secret.clone()).map_err(|_| PicksError::Job)?;
-    let mut point = tx.begin().await.map_err(|_| PicksError::Database)?;
-    let token = issue(&mut point, &key, job.job, out.input.at)
-        .await
-        .map_err(|_| PicksError::Job)?;
-    let values = [
-        ("quoted", quote.to_string()),
-        ("job", job.number.to_string()),
-        (
-            "link",
-            format!("https://{}/q/{}", brand().domain(), token.as_str()),
-        ),
-    ];
-    let subject = [job.job, out.input.inbox];
-    let (_, _, created) = out
-        .queue(&mut point, PACKAGE_TEMPLATE, &subject, &values)
-        .await?;
-    let ended = if created {
-        point.commit().await
-    } else {
-        point.rollback().await
-    };
-    ended.map_err(|_| PicksError::Database)
-}
-
-/// The stored price of `business`'s quote on `job`; none when it is withdrawn or its price does
-/// not read back.
-async fn quote_price(
-    tx: &mut PgConnection,
-    job: Uuid,
-    business: Uuid,
-) -> Result<Option<Price>, PicksError> {
-    let prices = quoted_prices(tx, job)
-        .await
-        .map_err(|_| PicksError::Quotes)?;
-    Ok(prices
-        .into_iter()
-        .find(|q| q.business == business && !q.withdrawn)
-        .and_then(|q| q.price))
-}
-
-/// The pick core both channels use (PICK-015, PICK-032, PICK-045, D-1516): ends the `waiting`
-/// pick of `job` as `replaced` with its business's withdrawal notice, moves the job from Quotes
-/// ready to Awaiting confirm (a job already there stays, so the Confirm window does not restart),
-/// and stores the new pick of `business`'s quote with its audit row and pick notice; `inbox` is the text
-/// pick's inbound text, `None` on the page (channel `page`); `tier` is the package chosen on a
-/// tiers quote (D-2332). The fee is fixed with the pick (`new_pick`, D-1871); no free win or
-/// release here. All of it runs in a savepoint: when `new_pick` finds the quote withdrawn or
-/// unavailable after the move it is rolled back and `None` is answered (PICK-008, D-2912).
-async fn place(
-    tx: &mut PgConnection,
-    view: (&JobView, Option<(Uuid, i32, Uuid)>),
-    quote: (Uuid, Option<&ChosenTier>),
-    by: (Actor, Timestamp),
-    inbox: Option<Uuid>,
-) -> Result<Option<Uuid>, PicksError> {
-    let mut point = tx.begin().await.map_err(|_| PicksError::Database)?;
-    let pick = moved_pick(&mut point, view, quote, by, inbox).await?;
-    let ended = if pick.is_some() {
-        point.commit().await
-    } else {
-        point.rollback().await
-    };
-    ended.map_err(|_| PicksError::Database)?;
-    Ok(pick)
-}
-
-/// [`place`]'s steps inside its savepoint: the waiting pick's end first (the pick row before
-/// the job row, as `cant_take_job` and the `backup_choice` callers lock them, so the two orders
-/// never deadlock), then the job's row lock (`jobs::api::lock_for_quote_change`, so a quote
-/// withdrawal holding it commits before the pick's re-read, even with no move; D-2912, D-3979),
-/// the job's move and the pick.
-async fn moved_pick(
-    tx: &mut PgConnection,
-    (job, waiting): (&JobView, Option<(Uuid, i32, Uuid)>),
-    quote: (Uuid, Option<&ChosenTier>),
-    (actor, at): (Actor, Timestamp),
-    inbox: Option<Uuid>,
-) -> Result<Option<Uuid>, PicksError> {
-    if let Some((old, _, business)) = waiting
-        && !end(tx, (job.job, old, business), "replaced", (actor, at)).await?
-    {
-        return Err(PicksError::MovedOn);
-    }
-    lock_for_quote_change(tx, job.job)
-        .await
-        .map_err(|_| PicksError::Job)?;
-    if let Some(arrow) = pick_move(job.stage) {
-        let moved = move_to(tx, job.job, arrow, at, actor).await;
-        if !matches!(moved, Ok(Guarded::Applied(()))) {
-            return Err(moved.map_or(PicksError::Job, |_| PicksError::MovedOn));
-        }
-    }
-    new_pick(tx, (job.job, quote, inbox), (actor, at)).await
-}
-
-/// Stores the pick with the fee fixed from its chosen quote (FEE-005, D-1871) and, on a tiers
-/// quote, its chosen package (PICK-053, D-2332), its audit row and the pick-notice event. A quote
-/// whose fee can't be fixed (a tiers quote with no or a stale package, a per-visit price with no
-/// schedule), or a non-emergency job whose facts are unsettled (D-2331), is
-/// [`PicksError::Quotes`] and nothing is stored; the caller rolls its transaction back. An
-/// emergency pick on default facts raises one [`FEE_FACTS_ALERT`]. PICK-008, PRIV-005, D-2912:
-/// under the job's row lock ([`moved_pick`] takes it) it re-reads the quote after the move, so a
-/// withdrawal committed after the caller's check is seen; a quote now withdrawn or unavailable
-/// stores nothing and is `None`. The pick is bound to `business`, never to a list place (D-2632):
-/// it stores the page place that business holds now as `quote_number` (T441 moves it, D-3999),
-/// and a business no longer on the page stores nothing.
-async fn new_pick(
-    tx: &mut PgConnection,
-    (job, (business, tier), inbox): (Uuid, (Uuid, Option<&ChosenTier>), Option<Uuid>),
-    (actor, at): (Actor, Timestamp),
-) -> Result<Option<Uuid>, PicksError> {
-    let page = page_numbering(tx, job).await?;
-    let Some(place) = page
-        .iter()
-        .position(|q| q.is_some_and(|(b, _)| b == business))
-    else {
-        return Ok(None);
-    };
-    if page[place] != Some((business, true)) {
-        return Ok(None);
-    }
-    let number = i32::try_from(place + 1).map_err(|_| PicksError::Quotes)?;
-    let (fee, unsettled) = picked_fee(tx, (job, business), tier).await?;
-    let row = (job, business, number, inbox);
-    let pick = models::insert_pick(tx, row, at).await?;
-    if let Some(tier) = tier {
-        store_tier(tx, pick, tier).await?;
-    }
-    fix_fee_at_pick(tx, pick, BusinessId(business), job, &fee, at)
-        .await
-        .map_err(|_| PicksError::Database)?;
-    if unsettled {
-        facts_alert(tx, pick).await?;
-    }
-    pick_audit(tx, actor, "picks.picked", pick).await?;
-    let payload = serde_json::json!({ "pick": pick, "job": job, "business": business });
-    event(tx, PICK_MADE_KIND, pick, payload, at).await?;
-    Ok(Some(pick))
-}
-
-/// PICK-053, D-2332, D-3575: writes the chosen package's index, name and price on `pick`, in the pick's
-/// transaction (migration 0179).
-async fn store_tier(
-    tx: &mut PgConnection,
-    pick: Uuid,
-    tier: &ChosenTier,
-) -> Result<(), PicksError> {
-    let index = i16::try_from(tier.index).map_err(|_| PicksError::Quotes)?;
-    let cents = i64::try_from(tier.cents).map_err(|_| PicksError::Quotes)?;
-    sqlx::query!(
-        "UPDATE picks.pick SET tier_index = $2, tier_name = $3, tier_cents = $4 WHERE id = $1",
-        pick,
-        index,
-        tier.name,
-        cents,
-    )
-    .execute(tx)
-    .await
-    .map(|_| ())
-    .map_err(|_| PicksError::Database)
-}
-
-/// FEE-005, FEE-007, FEE-045, REC-010, D-1415, D-1871, D-2331, D-2332, D-2333: the introduction
-/// fee by job size of `business`'s chosen quote on `job` (its package `tier` on a tiers quote),
-/// from its amounts, period and visit schedule and the job's facts under the fee terms in force,
-/// through `quotes::api`, `jobs::api` and `payments::api` only; `true` with it when an emergency
-/// job's unsettled facts were replaced by the defaults.
-async fn picked_fee(
-    tx: &mut PgConnection,
-    (job, business): (Uuid, Uuid),
-    tier: Option<&ChosenTier>,
-) -> Result<(PickedFee, bool), PicksError> {
-    let prices = quoted_prices(tx, job)
-        .await
-        .map_err(|_| PicksError::Quotes)?;
-    let price = prices
-        .into_iter()
-        .find(|q| q.business == business && !q.withdrawn)
-        .and_then(|q| q.price)
-        .ok_or(PicksError::Quotes)?;
-    let schedule = visit_schedule_of(tx, (job, business))
-        .await
-        .map_err(|_| PicksError::Quotes)?;
-    let (facts, unsettled) = job_fee_facts(tx, job).await?;
-    let (chosen, period, facts) =
-        fee_inputs(&price, (tier, schedule), facts).ok_or(PicksError::Quotes)?;
-    let terms = fee_terms_in_force(tx)
-        .await
-        .map_err(|_| PicksError::Database)?;
-    fee_at_pick(chosen, period, facts, terms.mode(), None)
-        .map(|fee| (fee, unsettled))
-        .map_err(|_| PicksError::Quotes)
-}
-
-/// FEE-004, FEE-045, D-2331: `job`'s fee facts from its latest stored codes, resolved by
-/// `payments`; `true` with them when they were unsettled (no row, an unknown code, candidates
-/// outside the category) on an emergency job, which takes [`JobFeeFacts::EMERGENCY_DEFAULT`].
-/// Unsettled facts on any other job are [`PicksError::Quotes`] (fail closed).
-async fn job_fee_facts(
-    tx: &mut PgConnection,
-    job: Uuid,
-) -> Result<(JobFeeFacts, bool), PicksError> {
-    let row = job_facts(tx, job).await.map_err(|_| PicksError::Database)?;
-    let codes = row.as_ref().map(|r| JobCodes {
-        category: &r.category,
-        job_types: &r.job_types,
-    });
-    let resolved = resolve_fee_facts(tx, codes)
-        .await
-        .map_err(|_| PicksError::Database)?;
-    if let Some(facts) = resolved {
-        return Ok((facts, false));
-    }
-    let emergency = current(tx, job)
-        .await
-        .map_err(|_| PicksError::Job)?
-        .emergency;
-    if emergency {
-        Ok((JobFeeFacts::EMERGENCY_DEFAULT, true))
-    } else {
-        Err(PicksError::Quotes)
-    }
-}
-
-/// FEE-005, D-2331: raises the High [`FEE_FACTS_ALERT`] about `pick`, by ID only, so the owner can
-/// check the fee stored on default facts before the business confirms.
-async fn facts_alert(tx: &mut PgConnection, pick: Uuid) -> Result<(), PicksError> {
-    let alert = NewAlert {
-        kind: FEE_FACTS_ALERT,
-        severity: Severity::High,
-        subject: Some(("picks.pick", pick)),
-    };
-    raise_alert(tx, &alert)
-        .await
-        .map(|_| ())
-        .map_err(|_| PicksError::Audit)
-}
-
-/// FEE-004, FEE-005, D-1415, D-2210, D-2331: the fee inputs a stored price and the job's `facts`
-/// give: the quote, its period and the job as the fee sees it (`JobFeeFacts::period_job`: one-time
-/// when every candidate is, else a period quote is a recurring job type and any other one-time;
-/// the $75 recurring cap, no flat-mode edit). A tiers quote is priced on the chosen package `tier`
-/// (D-2332) and a per-visit price on its visit `schedule` (REC-010, D-2333); with no package, a
-/// stale one (another name in that place) or no schedule there is no fee: none.
-fn fee_inputs(
-    price: &Price,
-    (tier, schedule): (Option<&ChosenTier>, Option<VisitSchedule>),
-    facts: JobFeeFacts,
-) -> Option<(FeeQuote, Option<FeePeriod>, PeriodJob)> {
-    let (chosen, period) = match price {
-        Price::Firm(cents) => (FeeQuote::Fixed(*cents), None),
-        Price::Range { low, high, .. } => (
-            FeeQuote::Range {
-                low: *low,
-                high: *high,
-            },
-            None,
-        ),
-        Price::Hourly { rate, hours } => (
-            FeeQuote::Hourly {
-                rate: *rate,
-                hours: *hours,
-            },
-            None,
-        ),
-        Price::VisitFee(fee) => (FeeQuote::DiagnosticVisit { visit_fee: *fee }, None),
-        Price::Monthly { cents, period, .. } => (
-            FeeQuote::Fixed(*cents),
-            Some(fee_period(*period, schedule)?),
-        ),
-        Price::Tiers(tiers) => (FeeQuote::Fixed(tier?.price_in(tiers)?), None),
-    };
-    let diagnostic_visit = matches!(
-        chosen,
-        FeeQuote::DiagnosticVisit { .. } | FeeQuote::Hourly { hours: None, .. }
-    );
-    Some((
-        chosen,
-        period,
-        facts.period_job(diagnostic_visit, period.is_some()),
-    ))
-}
-
-/// REC-002, REC-010, D-2333: the fee period of a stored quote period; a per-visit price takes its
-/// visit `schedule`'s (weekly visits are weekly, 52 / 12 a month), and has none without one.
-const fn fee_period(period: Period, schedule: Option<VisitSchedule>) -> Option<FeePeriod> {
-    match (period, schedule) {
-        (Period::Visit, Some(VisitSchedule::Weekly)) | (Period::Week, _) => Some(FeePeriod::Weekly),
-        (Period::Visit, Some(VisitSchedule::EveryTwoWeeks)) => Some(FeePeriod::EveryTwoWeeks),
-        (Period::Visit, Some(VisitSchedule::Monthly)) | (Period::Month, _) => {
-            Some(FeePeriod::Monthly)
-        }
-        (Period::Visit, Some(VisitSchedule::Quarterly)) | (Period::Quarter, _) => {
-            Some(FeePeriod::Quarterly)
-        }
-        (Period::Visit, Some(VisitSchedule::Yearly)) | (Period::Year, _) => Some(FeePeriod::Yearly),
-        (Period::Visit, None) => None,
-    }
-}
-
-/// The quote number of the pick on `job` waiting for Confirm, if any: the page checks it before
-/// sending a code, so picking that quote again sends none (PICK-032, D-1516). It is the page place
-/// the waiting pick's business holds now, compared by business (PICK-008, D-3999).
-///
-/// # Errors
-///
-/// [`PicksError::Database`].
-pub async fn waiting_quote(db: &mut PgConnection, job: Uuid) -> Result<Option<usize>, PicksError> {
-    let numbering = page_numbering(db, job).await?;
-    Ok(models::waiting_pick(db, job)
-        .await?
-        .and_then(|(_, _, business)| {
-            let at = numbering
-                .iter()
-                .position(|q| q.is_some_and(|(b, _)| b == business))?;
-            Some(at + 1)
-        }))
-}
-
-/// What [`page_pick`] did.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PagePick {
-    /// The new pick, now waiting for Confirm (PICK-045).
-    Picked(Uuid),
-    /// That quote already is the waiting pick: nothing new was stored.
-    Same(Uuid),
-    /// No pick can be taken: the job no longer takes one (from Payment pending on, or before
-    /// Quotes ready), the homeowner paused it (CON-029), or the quote is not on the page or no
-    /// longer available.
-    Taken,
-}
+mod fees;
+pub(crate) use fees::fee_inputs;
+pub use fees::{PagePick, fee_period, waiting_quote};
+use fees::{pick_quote, place, quote_price, terms_first};
 
 /// The page pick of quote `quote` on `job` (its homeowner pause passed by the caller), inside the
-/// caller's transaction (PICK-012, PICK-032, PICK-045, CON-029, D-1516): picked, the same quote
+/// caller's transaction (PICK-012, PICK-032, PICK-045, CON-029): picked, the same quote
 /// again, or taken, as [`PagePick`] says. A re-pick while one waits ends it as `replaced` with
 /// its withdrawal notice and does not restart the Confirm window. The pick is stored with
 /// channel `page` and no inbound text; nothing irreversible happens before Confirm.
@@ -843,7 +450,7 @@ pub async fn page_pick(
 
 /// [`page_pick`] with the package `tier` chosen on a tiers quote (`None` for any other quote):
 /// a waiting pick of the same quote (and, when one is named, the same package at the same name
-/// and price, D-3575) is [`PagePick::Same`]; the same quote with another package replaces it.
+/// and price) is [`PagePick::Same`]; the same quote with another package replaces it.
 async fn pick_on_page(
     tx: &mut PgConnection,
     (job, paused): (Uuid, bool),
@@ -857,7 +464,7 @@ async fn pick_on_page(
     bound_place(tx, (&view, business, tier), (actor, at)).await
 }
 
-/// PICK-008, PICK-032, D-2632, D-3999: picks `business`'s quote on `view`'s job. A waiting pick
+/// PICK-008, PICK-032: picks `business`'s quote on `view`'s job. A waiting pick
 /// of the same business (and, when one is named, the same package) is [`PagePick::Same`], compared
 /// by business, never by the stored number; anything else is [`place`]d.
 async fn bound_place(
@@ -876,12 +483,12 @@ async fn bound_place(
     Ok(placed.map_or(PagePick::Taken, PagePick::Picked))
 }
 
-/// PICK-008, PICK-016, PRIV-005, TERMS-016, D-2632, D-3999: the business-bound pick of shown
-/// number `quote` on `job`, `business` the business that number was shown for (from the LIST or
-/// lapse text, or a form carrying it, T441): [`PagePick::Taken`] when that number no longer maps
-/// to that business or can't be picked now, so nothing is stored, notified or charged for another
-/// business; otherwise as [`page_pick`] (channel `page`, the stored number the business's page
-/// place until T441).
+/// PICK-008, PICK-016, PRIV-005, TERMS-016: the business-bound pick of shown number `quote` on
+/// `job`, `business` the business that number was shown for (from the LIST or lapse text, or a
+/// form carrying it): [`PagePick::Taken`] when that number no longer maps to that business or
+/// can't be picked now, so nothing is stored, notified or charged for another business;
+/// otherwise as [`page_pick`] (channel `page`, the stored number the business's place on the
+/// page now).
 ///
 /// # Errors
 ///
@@ -927,14 +534,17 @@ async fn open_view(
 }
 
 /// The package stored on `pick`, if any (migration 0179).
-async fn stored_tier(tx: &mut PgConnection, pick: Uuid) -> Result<Option<ChosenTier>, PicksError> {
+pub(crate) async fn stored_tier(
+    tx: &mut PgConnection,
+    pick: Uuid,
+) -> Result<Option<ChosenTier>, PicksError> {
     let row = sqlx::query!(
         "SELECT tier_index, tier_name, tier_cents FROM picks.pick WHERE id = $1",
         pick
     )
     .fetch_one(tx)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(dberr(PicksError::Database))?;
     Ok(match (row.tier_index, row.tier_name, row.tier_cents) {
         (Some(index), Some(name), Some(cents)) => Some(ChosenTier {
             index: usize::try_from(index).map_err(|_| PicksError::Database)?,
@@ -945,7 +555,7 @@ async fn stored_tier(tx: &mut PgConnection, pick: Uuid) -> Result<Option<ChosenT
     })
 }
 
-/// The package the homeowner chose on a tiers quote's page (PICK-053, D-2332, D-3575): its place
+/// The package the homeowner chose on a tiers quote's page (PICK-053): its place
 /// on the quote (0 for the first), its name and its price as the page showed them, so any edit
 /// since (a rename or a new price) is caught and no fee is fixed on a price she never saw.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -980,12 +590,12 @@ pub enum TierPick {
 }
 
 /// The page pick of package `tier` of tiers quote `quote` on `job`, inside the caller's
-/// transaction (PICK-012, PICK-053, PICK-038, FEE-001, D-2332, D-3575): the fee is fixed from
+/// transaction (PICK-012, PICK-053, PICK-038, FEE-001): the fee is fixed from
 /// that package's price and the package is stored on the pick in the same transaction. A paused
 /// job, a closed quote or a job not taking a pick is [`PagePick::Taken`] first; a package the
 /// quote no longer has in that place at that name and price stores nothing and answers
 /// [`TierPick::Choose`] with the quote's packages; a quote that is not a tiers quote is
-/// [`page_pick`]. T440's quote page calls it; a pick of any other quote may stay [`page_pick`].
+/// [`page_pick`]. The quote page calls it; a pick of any other quote may stay [`page_pick`].
 ///
 /// # Errors
 ///
@@ -1027,6 +637,7 @@ async fn end(
     if !models::end_pick(tx, pick, reason, at).await? {
         return Ok(false);
     }
+    close_intent(tx, pick, at).await?;
     pick_audit(tx, actor, "picks.withdrawn", pick).await?;
     let payload = serde_json::json!({
         "pick": pick, "job": job, "business": business, "reason": reason,
@@ -1036,8 +647,8 @@ async fn end(
 }
 
 /// Withdraws the pick waiting for Confirm on each of `jobs`, paused by the homeowner's CANCEL, and
-/// enqueues each business's notice; no job status changes and timers keep running (CON-029,
-/// D-129, D-1245). Returns the withdrawn picks. `intake::on_opt_out` calls it in its transaction.
+/// enqueues each business's notice; no job status changes and timers keep running (CON-029).
+/// Returns the withdrawn picks. `intake::on_opt_out` calls it in its transaction.
 ///
 /// # Errors
 ///
@@ -1075,6 +686,7 @@ async fn status_reply(
             Stage::Ready | Stage::Waiting | Stage::Final => continue,
         };
         let values = [("job", v.number.to_string())];
+        out.job = Some(v.job);
         out.say(tx, template, &[v.job, inbox], &values).await?;
         said = true;
     }
@@ -1119,7 +731,8 @@ async fn pick_audit(
         .map_err(|_| PicksError::Audit)
 }
 
-/// Whether a text ending with the Terms line was sent for `job` (PICK-016; PICK-030 reads it).
+/// Used only by tests. Whether a text ending with the Terms line was sent for `job` (PICK-016,
+/// PICK-030).
 ///
 /// # Errors
 ///
@@ -1129,7 +742,7 @@ pub async fn terms_line_sent(db: &mut PgConnection, job: Uuid) -> Result<bool, P
 }
 
 /// Records a queued text ending with the Terms line for `job`: the outbox row, the template
-/// version ([`template_version`]) and the time (PICK-016, D-492, D-6916). `intake`'s LIST sender
+/// version ([`template_version`]) and the time (PICK-016). `intake`'s LIST sender
 /// calls it for each `quote_list` page and its job-text sender for a `pick_lapsed` text listing
 /// quotes, each in its own transaction.
 ///
@@ -1145,371 +758,9 @@ pub async fn record_terms_line(
     models::insert_terms_line(db, (job, outbox), version, at).await
 }
 
-/// Where a pick-code send or check is about: the job, the homeowner's vault contact and the
-/// destination number the caller read for her own session (never stored or logged).
-pub struct CodeTo<'a> {
-    /// The job being picked on.
-    pub job: Uuid,
-    /// Her vault contact ID: the per-number caps count by it (PICK-055, PRIV-002).
-    pub contact: Uuid,
-    /// The destination number, E.164.
-    pub to: &'a SecretString,
-}
-
-/// What [`send_code`] did.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CodeSent {
-    /// Verify accepted the send.
-    Sent,
-    /// Nothing was sent (PICK-013, PICK-055).
-    Refused(SendRefused),
-}
-
-/// The Arizona time zone (no daylight saving).
-fn arizona() -> TimeZone {
-    TimeZone::fixed(offset(-7))
-}
-
-/// Sends a 6-digit pick code by Verify (PICK-013, PICK-055, D-366): a text, or a voice call only
-/// when `ask.via` is her tap. The cooldown, then the caps of [`send_allowed`] are checked and the
-/// send recorded in one short transaction, under the contact's lock and then the Arizona day's
-/// (D-2335), so the global cap holds under concurrency; a global cap hit raises one High alert
-/// per Arizona day. Verify is called after the commit, under a key derived from the send's row
-/// (SEC-018).
-///
-/// # Errors
-///
-/// [`PicksError::Verify`] when Verify fails (the send still counts), [`PicksError::Database`] or
-/// [`PicksError::Audit`].
-pub async fn send_code<V: VerifyAdapter>(
-    pool: &PgPool,
-    (verify, secret): (&V, &SecretString),
-    to: &CodeTo<'_>,
-    ask: SendAsk,
-    (at, threshold): (Timestamp, i64),
-) -> Result<CodeSent, PicksError> {
-    let local = at.to_zoned(arizona());
-    let day = local.date();
-    let since = day
-        .to_zoned(arizona())
-        .map_err(|_| PicksError::Database)?
-        .timestamp();
-    let mut tx = pool.begin().await.map_err(|_| PicksError::Database)?;
-    models::lock_contact(&mut tx, to.contact).await?;
-    let ids = (to.job, to.contact);
-    if let Some((_, row, _, _)) = models::latest_code(&mut tx, ids).await?
-        && let CodeState::CoolingDown { until } = code_state(&row, at)
-    {
-        return Ok(CodeSent::Refused(SendRefused::CoolingDown(until)));
-    }
-    lock_verify_day(&mut tx, &day.to_string()).await?;
-    let counts = models::send_counts(&mut tx, ids, since).await?;
-    let ask = SendAsk {
-        local_hour: local.hour(),
-        ..ask
-    };
-    if let Err(refused) = send_allowed(ask, counts, threshold) {
-        if refused == SendRefused::GlobalCap
-            && models::cap_hit(&mut tx, &day.to_string(), at).await?
-        {
-            cap_alert(&mut tx).await?;
-        }
-        tx.commit().await.map_err(|_| PicksError::Database)?;
-        return Ok(CodeSent::Refused(refused));
-    }
-    let (channel, stored) = match ask.via {
-        CodeVia::Text => (CodeChannel::Sms, "sms"),
-        CodeVia::CallTapped => (CodeChannel::Call, "call"),
-    };
-    let row = models::insert_code(&mut tx, ids, (Uuid::new_v4(), stored, None), at).await?;
-    tx.commit().await.map_err(|_| PicksError::Database)?;
-    let key = IdempotencyKey::derive(secret, "verify.send", &[&row.to_string()]);
-    verify
-        .send_code(&key, to.to.expose_secret(), channel)
-        .await
-        .map_err(|_| PicksError::Verify)?;
-    Ok(CodeSent::Sent)
-}
-
-/// Serializes every code send of one Arizona day, keyed to `day` (`YYYY-MM-DD`), so the global
-/// daily count read by `send_counts` and the send recorded after it cannot interleave with another
-/// contact's: the global cap holds under concurrency (PICK-055, D-2335). Transaction-level, so it
-/// is released at the commit, before Verify is called; taken after the contact's lock, always in
-/// that order.
-pub(crate) async fn lock_verify_day(tx: &mut PgConnection, day: &str) -> Result<(), PicksError> {
-    sqlx::query!(
-        "SELECT pg_advisory_xact_lock(hashtextextended('picks.verify_day:' || $1::text, 55))",
-        day
-    )
-    .execute(tx)
-    .await
-    .map(|_| ())
-    .map_err(|_| PicksError::Database)
-}
-
-pub(crate) async fn cap_alert(tx: &mut PgConnection) -> Result<(), PicksError> {
-    let alert = NewAlert {
-        kind: VERIFY_CAP_ALERT,
-        severity: Severity::High,
-        subject: None,
-    };
-    raise_alert(tx, &alert)
-        .await
-        .map(|_| ())
-        .map_err(|_| PicksError::Audit)
-}
-
-/// What [`check_code`] found.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CodeCheck {
-    /// The code passed: the page may take the pick (T055).
-    Accepted,
-    /// Wrong; `left` tries remain.
-    Wrong {
-        /// Tries remaining.
-        left: i32,
-    },
-    /// The code is 10 minutes old or more, or the cooldown ended: send a new one.
-    Expired,
-    /// Five wrong tries: wait until this instant (D-015).
-    CoolingDown(Timestamp),
-    /// Not six digits; no try counted (PICK-014).
-    Malformed,
-    /// No code was sent for this job and number, or it was already used.
-    NoCode,
-}
-
-/// Checks a typed, pasted or autofilled code (PICK-013, PICK-014, D-015, D-101): the try is
-/// counted in a short locked transaction before Verify is asked, so concurrent tries never pass 5;
-/// the fifth wrong try starts the 15-minute cooldown.
-///
-/// # Errors
-///
-/// [`PicksError::Verify`] or [`PicksError::Database`].
-pub async fn check_code<V: VerifyAdapter>(
-    pool: &PgPool,
-    (verify, secret): (&V, &SecretString),
-    to: &CodeTo<'_>,
-    input: &str,
-    at: Timestamp,
-) -> Result<CodeCheck, PicksError> {
-    check_bound_code(pool, (verify, secret), to, (input, at), (false, None)).await
-}
-
-/// PICK-029, D-6325: validate the delivery binding under the contact/attempt lock.
-pub(crate) async fn check_bound_code<V: VerifyAdapter>(
-    pool: &PgPool,
-    (verify, secret): (&V, &SecretString),
-    to: &CodeTo<'_>,
-    (input, at): (&str, Timestamp),
-    (email, expected): (bool, Option<Uuid>),
-) -> Result<CodeCheck, PicksError> {
-    let Some(code) = parse_code(input) else {
-        return Ok(CodeCheck::Malformed);
-    };
-    let mut tx = pool.begin().await.map_err(|_| PicksError::Database)?;
-    models::lock_contact(&mut tx, to.contact).await?;
-    let Some((id, row, channel, digest)) =
-        models::latest_code(&mut tx, (to.job, to.contact)).await?
-    else {
-        return Ok(CodeCheck::NoCode);
-    };
-    if expected.is_some_and(|expected| expected != id)
-        || !destination_matches(secret, id, to.to, email, &channel, digest.as_deref())
-    {
-        return Ok(CodeCheck::NoCode);
-    }
-    match code_state(&row, at) {
-        CodeState::Open { .. } => {}
-        CodeState::Expired => return Ok(CodeCheck::Expired),
-        CodeState::CoolingDown { until } => return Ok(CodeCheck::CoolingDown(until)),
-        CodeState::Used => return Ok(CodeCheck::NoCode),
-    }
-    let tries = models::count_try(&mut tx, id, at).await?;
-    tx.commit().await.map_err(|_| PicksError::Database)?;
-    let valid = verify
-        .check_code(to.to.expose_secret(), code.digits())
-        .await
-        .map_err(|_| PicksError::Verify)?;
-    if valid {
-        let mut db = pool.acquire().await.map_err(|_| PicksError::Database)?;
-        models::mark_verified(&mut db, id, at).await?;
-        return Ok(CodeCheck::Accepted);
-    }
-    let left = CODE_TRIES - tries;
-    Ok(if left > 0 {
-        CodeCheck::Wrong { left }
-    } else {
-        CodeCheck::CoolingDown(at + COOLDOWN)
-    })
-}
-
-/// PICK-029, D-6325: an email cannot be checked as a phone code or at another address.
-fn destination_matches(
-    secret: &SecretString,
-    id: Uuid,
-    to: &SecretString,
-    email: bool,
-    channel: &str,
-    digest: Option<&[u8]>,
-) -> bool {
-    match (email, channel, digest) {
-        (true, "email", Some(digest)) => {
-            destination_mac(secret, id, to).verify_slice(digest).is_ok()
-        }
-        (false, "sms" | "call", None) => true,
-        _ => false,
-    }
-}
-
-/// The page code's keys: the Verify client, the vault the phone is read from and the secret its
-/// idempotency keys are derived under (PICK-013, SEC-018, D-1516).
-pub struct PageCodeKeys<'a, V> {
-    /// The Verify client (stand-in, sandbox or live by its base URL, D-453).
-    pub verify: &'a V,
-    /// The vault; only `picks` reads the phone, through `read_for_pick_code`.
-    pub vault: &'a Vault,
-    /// The `ID_SECRET`, for the send's idempotency key.
-    pub secret: &'a SecretString,
-}
-
-/// Her phone from the vault under `picks`' pick-code grant (one audited, counted read; PRIV-003).
-/// Any failure is [`PicksError::Database`], with no value in it (PRIV-016).
-async fn phone_of(
-    db: &mut PgConnection,
-    vault: &Vault,
-    contact: Uuid,
-) -> Result<SecretString, PicksError> {
-    read_for_pick_code(db, vault, contact)
-        .await
-        .ok()
-        .and_then(|details| details.phone)
-        .ok_or(PicksError::Database)
-}
-
-/// Sends the page pick's code to the vaulted phone of the job's homeowner `contact` (PICK-013,
-/// PICK-055, PRIV-003, D-1516): reads the phone with [`read_for_pick_code`] on a connection
-/// outside any transaction, then runs [`send_code`] (cooldown, caps, the High alert). The phone is
-/// never returned, logged or put in an error.
-///
-/// # Errors
-///
-/// As [`send_code`]; a failed vault read is [`PicksError::Database`].
-pub async fn send_page_code<V: VerifyAdapter>(
-    pool: &PgPool,
-    keys: &PageCodeKeys<'_, V>,
-    (job, contact): (Uuid, Uuid),
-    ask: SendAsk,
-    when: (Timestamp, i64),
-) -> Result<CodeSent, PicksError> {
-    let mut db = pool.acquire().await.map_err(|_| PicksError::Database)?;
-    let phone = phone_of(&mut db, keys.vault, contact).await?;
-    drop(db);
-    let to = CodeTo {
-        job,
-        contact,
-        to: &phone,
-    };
-    send_code(pool, (keys.verify, keys.secret), &to, ask, when).await
-}
-
-/// PICK-029: the last attempt's delivery channel, for page copy only, not authorization.
-///
-/// # Errors
-/// A failed query returns a picks database error.
-pub async fn page_code_channel(
-    db: &mut PgConnection,
-    ids: (Uuid, Uuid),
-) -> Result<Option<CodeChannel>, PicksError> {
-    Ok(models::latest_code(db, ids)
-        .await?
-        .map(|(_, _, channel, _)| match channel.as_str() {
-            "email" => CodeChannel::Email,
-            "call" => CodeChannel::Call,
-            _ => CodeChannel::Sms,
-        }))
-}
-
-/// Checks the page pick's code typed for job `job` against the phone of `contact` (PICK-013,
-/// PICK-014, D-1516): a malformed code is [`CodeCheck::Malformed`] at once, with no vault read
-/// and no try counted; otherwise the phone is read with [`read_for_pick_code`] and [`check_code`]
-/// runs. The phone is never returned, logged or put in an error.
-///
-/// # Errors
-///
-/// As [`check_code`]; a failed vault read is [`PicksError::Database`].
-pub async fn check_page_code<V: VerifyAdapter>(
-    pool: &PgPool,
-    keys: &PageCodeKeys<'_, V>,
-    (job, contact): (Uuid, Uuid),
-    input: &str,
-    at: Timestamp,
-) -> Result<CodeCheck, PicksError> {
-    if parse_code(input).is_none() {
-        return Ok(CodeCheck::Malformed);
-    }
-    let mut db = pool.acquire().await.map_err(|_| PicksError::Database)?;
-    let Some((id, _, channel, _)) = models::latest_code(&mut db, (job, contact)).await? else {
-        return Ok(CodeCheck::NoCode);
-    };
-    let email = channel == "email";
-    let destination = if email {
-        let Some(address) = conversation_address(&mut db, keys, contact).await? else {
-            return Ok(CodeCheck::NoCode);
-        };
-        address.0
-    } else {
-        phone_of(&mut db, keys.vault, contact).await?
-    };
-    drop(db);
-    let to = CodeTo {
-        job,
-        contact,
-        to: &destination,
-    };
-    check_bound_code(
-        pool,
-        (keys.verify, keys.secret),
-        &to,
-        (input, at),
-        (email, Some(id)),
-    )
-    .await
-}
-
-/// PICK-045: queue the Done event for a new served page pick, in the caller's transaction.
-/// Emergency jobs get no Done event; the payload carries only IDs and the current version.
-///
-/// # Errors
-/// [`PicksError::Job`] or [`PicksError::Database`]; the caller rolls back the pick.
-pub async fn queue_page_pick_done(
-    tx: &mut PgConnection,
-    (job, pick, business): (Uuid, Uuid, Uuid),
-    at: Timestamp,
-) -> Result<(), PicksError> {
-    let row = current(tx, job).await.map_err(|_| PicksError::Job)?;
-    if row.emergency {
-        return Ok(());
-    }
-    let kind = askhava_jobs::api::TEXT_KIND;
-    let template = "page_pick_done";
-    let payload = serde_json::json!({"job": job, "version": row.version,
-        "template": template, "values": {"pick": pick, "business": business}});
-    let mut task = NewTask::new(kind, payload, at);
-    task.dedupe_key = Some(format!("{kind}.{pick}.{template}"));
-    enqueue_task(tx, &task)
-        .await
-        .map_err(|_| PicksError::Database)
-        .map(drop)
-}
-
-/// PICK-045, D-6737: lock the event's waiting pick before any job lock, and verify its binding.
-///
-/// # Errors
-/// [`PicksError::Database`] on a failed read.
-pub async fn page_pick_done_waiting(
-    tx: &mut PgConnection,
-    (job, pick, business): (Uuid, Uuid, Uuid),
-) -> Result<bool, PicksError> {
-    Ok(models::lock_waiting(tx, pick).await? == Some((job, business)))
-}
+mod verification;
+pub use verification::{
+    CodeCheck, CodeSent, CodeTo, PageCodeKeys, check_code, check_page_code, page_code_channel,
+    page_pick_done_waiting, queue_page_pick_done, send_code, send_page_code,
+};
+pub(crate) use verification::{cap_alert, check_bound_code, lock_verify_day};

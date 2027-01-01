@@ -17,11 +17,12 @@
 // inbox check opens. When no ROC list is stored yet, the fixture's one row is stored first. POSTs
 // go with the browser's own headers (D-4292). Fake data only; no key
 // or value is printed or logged.
-import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { keyedIdSecret, keyedUrl, seal } from "./keyed";
+import { emailedCode } from "./j2";
+import { keyedUrl, seal } from "./keyed";
 
 /** The fixture ROC record's fake phone, as Verify gets it. */
 const RECORD_PHONE = "+19285550142";
@@ -36,11 +37,11 @@ function psql(sql: string): string {
   return done.stdout.trim();
 }
 
-/** Stores the fixture's ROC row as today's list when no ROC list is stored yet (LIC-007). */
+/** Stores the fixture's ROC row as today's list when no ROC list is stored yet (LIC-007). D-6981: the daily list run may insert the same (source, list_date) first; the seed then yields to it. */
 function storeRocList(): void {
   psql(`WITH i AS (INSERT INTO licensing.list_import (source, list_date, rows_recorded, rows_skipped)
       SELECT 'roc', current_date, 1, 0 WHERE NOT EXISTS (SELECT 1 FROM licensing.list_import WHERE source = 'roc')
-      RETURNING id)
+      ON CONFLICT (source, list_date) DO NOTHING RETURNING id)
     INSERT INTO licensing.agency_record (import_id, source, list_date, license_number, class_code, status, issued_on)
     SELECT id, 'roc', current_date, 'ROC100001', 'R-37', 'active', '2015-06-01' FROM i`);
 }
@@ -50,27 +51,6 @@ function standInCode(to: string): string {
   let sum = 0;
   for (let i = 0; i < to.length; i += 1) sum += to.charCodeAt(i);
   return String(sum % 1_000_000).padStart(6, "0");
-}
-
-/** `IdempotencyKey::derive`: HMAC-SHA256 under `secret` over each part's 8-byte length and bytes. */
-function derive(secret: string, parts: readonly string[]): string {
-  const mac = createHmac("sha256", secret);
-  for (const part of parts) {
-    const bytes = Buffer.from(part, "utf8");
-    const length = Buffer.alloc(8);
-    length.writeBigUInt64BE(BigInt(bytes.length));
-    mac.update(length).update(bytes);
-  }
-  return mac.digest("hex");
-}
-
-/** The emailed code of `business`'s open mailbox check, as `code_of` makes it (BIZ-040). */
-function emailedCode(business: string): string {
-  const row = psql(`SELECT id || '|' || floor(extract(epoch FROM sent_at))::bigint FROM businesses.mailbox_check
-    WHERE business_id = '${business}' AND open`);
-  const [id = "", sent = ""] = row.split("|");
-  const key = derive(keyedIdSecret(), ["businesses.mailbox_code", id, sent]);
-  return String(BigInt(`0x${key.slice(0, 12)}`) % 1_000_000n).padStart(6, "0");
 }
 
 /** The owner of `business` gets a fake texting line (sealed) and a sign-in link for `token`. */
@@ -98,7 +78,7 @@ async function verifyCode(phone: string): Promise<string> {
 /** The business the browser's sign-up binding cookie names (`<sign-up ID>.<salt>.<MAC>`). */
 async function boundBusiness(page: Page): Promise<string> {
   const cookies = await page.context().cookies(keyedUrl());
-  const binding = cookies.find((cookie) => cookie.name === "__Host-askhava-signup");
+  const binding = cookies.find((cookie) => cookie.name === "__Host-laftly-signup");
   return binding?.value.split(".")[0] ?? "";
 }
 

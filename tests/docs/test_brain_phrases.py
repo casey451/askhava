@@ -6,7 +6,7 @@ plus `docs/copy/copy-panel.md` and `docs/copy/voice-of-customer.md`, with WORD-0
 List B, allowed only when `test_wording_scan.negated` says so, after List A is removed. TXT-046: the six
 invitation lists of `docs/ai_smell.yaml` (`notice_invitations`, no negation allowance) over every notice
 source: message templates (brand filled), the email layout and the pages naming it, and the string
-literals of `app/messaging/src/*.rs` before `#[cfg(test)]`. Every pattern is case-insensitive; `W` below
+literals of `app/messaging/src/**/*.rs` before `#[cfg(test)]`. Every pattern is case-insensitive; `W` below
 stands for one word and its space. Every planted case is its own parametrized case; the brand is read from
 the brand file. Fake data only.
 
@@ -297,7 +297,8 @@ def notice_texts() -> dict[str, list[str]]:
             pages.append(path.relative_to(ROOT).as_posix())
     for rel in pages:
         found[rel] = [scan.reader(rel)[1]]
-    for path in sorted((ROOT / "app" / "messaging" / "src").glob("*.rs")):
+    source = ROOT / "app" / "messaging" / "src"
+    for path in sorted(p for p in source.rglob("*.rs") if "tests" not in p.relative_to(source).parts):
         found[path.relative_to(ROOT).as_posix()] = literals(path.read_text(encoding="utf-8"))
     return found
 

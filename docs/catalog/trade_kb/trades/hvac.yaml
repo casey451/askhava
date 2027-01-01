@@ -1,13 +1,13 @@
-# Ask Hava trade knowledge file: hvac
+# Laftly trade knowledge file: hvac
 # Schema: foundation/schema.yaml (v2). Items marked [judgment] are not from a cited source;
-# [unverified] = could not confirm in an official source. Ask Hava never diagnoses, prices, recommends or supervises work.
+# [unverified] = could not confirm in an official source. Laftly never diagnoses, prices, recommends or supervises work.
 trade: hvac
 display_name: Heating & cooling (AC, heat pumps, mini-splits, rooftop units)
 summary: 'Central AC, heat pumps, gas or electric furnaces, rooftop package units and ductless mini-splits. In Lake
   Havasu City this is the most time-sensitive trade: summer highs often pass 115 F, and a home with no cooling can
-  become dangerous for older adults, babies, people with medical needs and pets [judgment]. Ask Hava''s job is to
+  become dangerous for older adults, babies, people with medical needs and pets [judgment]. Laftly''s job is to
   learn the system type, what it is doing, its age (from the data plate photo), the refrigerant on the label and
-  the roof or yard access, then write a card a business can quote from. Ask Hava never says what is wrong, what
+  the roof or yard access, then write a card a business can quote from. Laftly never says what is wrong, what
   it costs, or whether to repair or replace. Swamp coolers have their own file (evaporative_coolers). Licensed work
   is ROC R-39 / CR-39 / CR-79 (residential) and refrigerant handling needs EPA Section 608 certification [S2][S3][S38].'
 job_types:
@@ -314,7 +314,7 @@ questions:
   - Not sure
   ask_if: job_type not in [ac_maintenance, thermostat_issue]
   changes_price: 'yes'
-  why: Repair vs replace is the biggest price split. Ask Hava does not suggest either; businesses quote in their
+  why: Repair vs replace is the biggest price split. Laftly does not suggest either; businesses quote in their
     own words. [judgment]
 - id: q3_symptom
   text: What is it doing right now?
@@ -327,7 +327,7 @@ questions:
   - Loud noise or bad smell
   ask_if: q2_scope in ['Fix what I have', 'Both, I want options', 'Not sure']
   changes_price: 'yes'
-  why: Symptom tells a business what parts and tools to bring. Ask Hava records it; it does not explain the cause.
+  why: Symptom tells a business what parts and tools to bring. Laftly records it; it does not explain the cause.
     [judgment]
 - id: q4_age
   text: About how old is the unit?

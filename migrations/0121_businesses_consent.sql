@@ -42,4 +42,4 @@ CREATE TABLE businesses.recruit_stop (
 
 -- Consent and stop rows are append-only (the schema default gives SELECT and INSERT only); the
 -- welcome row's sent_at is set once by the sender.
-GRANT UPDATE (sent_at) ON businesses.welcome TO askhava_app;
+GRANT UPDATE (sent_at) ON businesses.welcome TO laftly_app;

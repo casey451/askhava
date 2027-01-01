@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT agency, license_number, wood_destroying, weed_control FROM licensing.business_license WHERE business_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "agency",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "licensing.business_license",
+            "name": "agency"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "license_number",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "licensing.business_license",
+            "name": "license_number"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "wood_destroying",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "licensing.business_license",
+            "name": "wood_destroying"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "weed_control",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "licensing.business_license",
+            "name": "weed_control"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "280637f5ccd1cb32c0ca0c0d317658578c543e0ca26e353efbe8d144c304a691"
+}

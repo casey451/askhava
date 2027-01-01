@@ -5,27 +5,27 @@
 //! 72-hour no-call return, the dispute auto-submit mark and the fraud-warning end. Stripe is a
 //! scripted fake; every ID, name and number is fake.
 
-use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
-use askhava_calls::api::{AnsweredBy, Caller as CallCaller, LoggedCall};
-use askhava_core::api::{Guarded, brand};
-use askhava_jobs::api::{JobStatus, current, move_to};
-use askhava_messaging::api::{
+use jiff::civil::date;
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use laftly_calls::api::{AnsweredBy, Caller as CallCaller, LoggedCall};
+use laftly_core::api::{Guarded, brand};
+use laftly_jobs::api::{JobStatus, current, move_to};
+use laftly_messaging::api::{
     AreaCodes, IMPORTANT_TEMPLATES, Kind, Language, SendWindow, keyword, render,
 };
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
     CallRecord, Contact, DisputeOpened, EmailCheck, RefundDecision, RefundReason, RefundTrigger,
     Unmet, UnreachableFacts, record_dispute, request_refund,
 };
-use askhava_picks::api::{
+use laftly_picks::api::{
     AtNinetySix, MISSED_CALL_TEMPLATE, REMINDER_EMAIL_TEMPLATE, REMINDER_TEMPLATE, ReleasedPick,
     call_record, decide_at_96_hours, decision_template, dispute_auto_submit, fraud_warning,
     missed_call_at, missed_call_text, no_call_at_72_hours, queue_reminders, reminder_template,
     reminder_times, send_at,
 };
-use jiff::civil::date;
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -97,7 +97,7 @@ fn facts(calls: &[CallRecord], emergency: bool, contact: Contact) -> Unreachable
 
 fn decide(times: [Timestamp; 2], emergency: bool) -> RefundDecision {
     let calls = times.map(|t| call(t, AnsweredBy::Nobody));
-    askhava_payments::api::decide_unreachable(&facts(&calls, emergency, Contact::Call), az(9, 9, 0))
+    laftly_payments::api::decide_unreachable(&facts(&calls, emergency, Contact::Call), az(9, 9, 0))
 }
 
 /// TD-FEE-22: only attempts inside 8 a.m. to 8 p.m. count, 3 hours apart, any hour on an
@@ -120,13 +120,13 @@ fn td_fee_22_attempt_hours_spacing_notice_and_the_decision_reason() {
         notice_attempted: false,
         ..facts(&calls, false, Contact::Call)
     };
-    let none = askhava_payments::api::decide_unreachable(&silent, az(9, 9, 0));
+    let none = laftly_payments::api::decide_unreachable(&silent, az(9, 9, 0));
     assert_eq!(none, RefundDecision::NoRefund(Unmet::NoMissedCallNotice));
     let yes = UnreachableFacts {
         email_check: EmailCheck::Yes,
         ..facts(&calls, false, Contact::Email)
     };
-    let agreed = askhava_payments::api::decide_unreachable(&yes, az(9, 9, 0));
+    let agreed = laftly_payments::api::decide_unreachable(&yes, az(9, 9, 0));
     assert_eq!(agreed, RefundDecision::NoRefund(Unmet::EmailedAndAgreed));
     let templates = [one, paid, close, none, agreed].map(decision_template);
     let first = &[
@@ -235,7 +235,7 @@ fn td_txt_10_td_txt_13_the_no_call_reminders() {
 async fn seeded(pool: &PgPool, status: JobStatus, intent: &str) -> ReleasedPick<'static> {
     let at = az(1, 9, 0);
     let mut db = pool.acquire().await.expect("conn");
-    let job = askhava_jobs::api::create(&mut db, at, false, Actor::System)
+    let job = laftly_jobs::api::create(&mut db, at, false, Actor::System)
         .await
         .expect("job");
     let path = [
@@ -268,7 +268,7 @@ async fn seeded(pool: &PgPool, status: JobStatus, intent: &str) -> ReleasedPick<
             .await
             .expect("seed");
     }
-    let job_number = askhava_jobs::api::job_number(&mut db, job)
+    let job_number = laftly_jobs::api::job_number(&mut db, job)
         .await
         .expect("number");
     ReleasedPick {
@@ -322,7 +322,7 @@ const OPEN_LINE: &str =
 /// TD-JOB-07: a failed refund closes nothing and emails nothing; the next run refunds, closes the
 /// job (no check-in after), closes the line and emails the business once; the email YES stops
 /// refund and close; a job before 96 hours is untouched.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_07_the_unreachable_refund_closes_the_job_once(pool: PgPool) {
     let case = seeded(&pool, JobStatus::Connected, INTENT).await;
     let calls = unanswered();
@@ -362,7 +362,7 @@ async fn td_job_07_the_unreachable_refund_closes_the_job_once(pool: PgPool) {
 
 /// TD-JOB-07: a run that refunded but stopped before the close finishes on the next run (the pick
 /// now reads as refunded before): the job closes and the business is emailed once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_07_a_half_finished_run_closes_and_emails_once(pool: PgPool) {
     let case = seeded(&pool, JobStatus::Connected, INTENT).await;
     let secret = SecretString::from(SECRET.to_owned());
@@ -395,7 +395,7 @@ async fn td_job_07_a_half_finished_run_closes_and_emails_once(pool: PgPool) {
 
 /// TD-JOB-07: call contact with no call in 72 hours returns to Quotes ready (pick a no-show);
 /// email contact stays Connected until the day-3 NO, which returns it with the no-show recorded.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_07_no_call_in_72_hours_by_contact(pool: PgPool) {
     let case = seeded(&pool, JobStatus::Connected, INTENT).await;
     let mut db = pool.acquire().await.expect("conn");
@@ -423,7 +423,7 @@ async fn td_job_07_no_call_in_72_hours_by_contact(pool: PgPool) {
 
 /// TD-TXT-30, TD-TXT-10: the missed-call text is queued once, only when owed and her number may
 /// be texted (an opted-out number is "never sent"); the two reminders are queued once each.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_30_the_missed_call_text_and_reminders_are_queued_once(pool: PgPool) {
     let case = seeded(&pool, JobStatus::Connected, INTENT).await;
     let mut db = pool.acquire().await.expect("conn");
@@ -454,7 +454,7 @@ async fn td_txt_30_the_missed_call_text_and_reminders_are_queued_once(pool: PgPo
 }
 
 /// TD-FEE-39: a dispute is marked for auto-submit only with a release and a call attempt or 3DS.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_39_auto_submit(pool: PgPool) {
     seeded(&pool, JobStatus::PaymentPending, INTENT).await;
     let opened = DisputeOpened {
@@ -482,7 +482,7 @@ async fn td_fee_39_auto_submit(pool: PgPool) {
 /// refund row), ends the pick as fraud-refunded and returns the job to Quotes ready; a released
 /// pick (a caller's `true`, or a Connected job's `picks.release` row), a disputed (blocked) or
 /// failed refund change nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_39_the_fraud_warning(pool: PgPool) {
     let secret = SecretString::from(SECRET.to_owned());
     let (up, down) = ((&FakeStripe(true), &secret), (&FakeStripe(false), &secret));
@@ -522,4 +522,116 @@ async fn td_fee_39_the_fraud_warning(pool: PgPool) {
     assert_eq!(fraud_warning(&pool, up, ids, az(5, 9, 0)).await, Ok(false));
     assert_eq!(status(&mut db, connected.job).await, "connected");
     assert_eq!(count(&pool, ended, connected.pick).await, 0);
+}
+
+/// TD-FEE-71: run the same cancellation twice using its queued IDs and original time.
+async fn cancel_twice(pool: &PgPool, job: Uuid) {
+    use laftly_core::api::Claimed;
+    use laftly_picks::api::{
+        CANCEL_REFUND_KIND, StepParts, queue_cancel_refund, run_cancel_refund,
+    };
+    use std::sync::Arc;
+
+    let at = az(2, 10, 0);
+    let mut db = pool.acquire().await.expect("db");
+    let old = current(&mut db, job).await.expect("current").status;
+    let moved = move_to(&mut db, job, (old, JobStatus::Cancelled), at, Actor::System).await;
+    assert_eq!(moved, Ok(Guarded::Applied(())));
+    for _ in 0..2 {
+        queue_cancel_refund(&mut db, job, at).await.expect("queue");
+    }
+    drop(db);
+    let rows: Vec<(i64, serde_json::Value)> =
+        sqlx::query_as("SELECT id, payload FROM core.task WHERE kind = $1")
+            .bind(CANCEL_REFUND_KIND)
+            .fetch_all(pool)
+            .await
+            .expect("tasks");
+    assert_eq!(rows.len(), 1);
+    let (id, payload) = &rows[0];
+    assert_eq!(
+        *payload,
+        serde_json::json!({"job":job,"cancelled_at":at.to_string()})
+    );
+    let parts = Arc::new(StepParts {
+        stripe: Some(FakeStripe(true)),
+        secret: SecretString::from(SECRET.to_owned()),
+        vault: None,
+        postal: None,
+    });
+    for attempts in 1..=2 {
+        let task = Claimed {
+            id: *id,
+            kind: CANCEL_REFUND_KIND.to_owned(),
+            payload: payload.clone(),
+            attempts,
+        };
+        run_cancel_refund(pool.clone(), Arc::clone(&parts), task, az(3, 10, 0))
+            .await
+            .expect("check");
+    }
+}
+
+async fn release_and_log(pool: &PgPool, case: &ReleasedPick<'_>, who: &str, when: Timestamp) {
+    sqlx::query("INSERT INTO picks.release (pick_id, job_id, business_id, basis, released_at, contact_id, mail_chosen)
+                 VALUES ($1, $2, $3, 'paid', $4, $3, false)")
+        .bind(case.pick).bind(case.job).bind(BUSINESS).bind(az(1,9,0).to_sqlx())
+        .execute(pool).await.expect("release");
+    sqlx::query("INSERT INTO calls.call_log (line_id, call_sid, caller, answered_by, length_seconds, reached_45s, ended_at)
+                 SELECT id, 'CA' || md5(id::text), 'homeowner', $2, 20, false, $3
+                   FROM calls.number_pool WHERE job_id = $1")
+        .bind(case.job).bind(who).bind(when.to_sqlx()).execute(pool).await.expect("call");
+}
+
+const CANCELLED_ONCE: &str = "SELECT count(*) FROM payments.refund WHERE pick_id = $1 AND trigger = 'cancelled-before-talk' AND status = 'succeeded'";
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_fee_71_cancel_after_a_person_answered_refunds_nothing(pool: PgPool) {
+    let case = seeded(&pool, JobStatus::Connected, INTENT).await;
+    release_and_log(&pool, &case, "person", az(2, 9, 0)).await;
+    cancel_twice(&pool, case.job).await;
+    assert_eq!(
+        count(
+            &pool,
+            "SELECT count(*) FROM payments.refund WHERE pick_id = $1",
+            case.pick
+        )
+        .await,
+        0
+    );
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_fee_71_a_later_call_does_not_block_a_refund(pool: PgPool) {
+    let case = seeded(&pool, JobStatus::Connected, INTENT).await;
+    release_and_log(&pool, &case, "person", az(2, 11, 0)).await;
+    cancel_twice(&pool, case.job).await;
+    assert_eq!(count(&pool, CANCELLED_ONCE, case.pick).await, 1);
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_fee_71_cancel_while_waiting_for_settle_refunds_once(pool: PgPool) {
+    let case = waiting(&pool, INTENT).await;
+    cancel_twice(&pool, case.job).await;
+    assert_eq!(count(&pool, CANCELLED_ONCE, case.pick).await, 1);
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_fee_71_a_free_pick_is_never_refunded(pool: PgPool) {
+    let case = seeded(&pool, JobStatus::Connected, INTENT).await;
+    sqlx::query("UPDATE picks.pick SET status = 'free' WHERE id = $1")
+        .bind(case.pick)
+        .execute(&pool)
+        .await
+        .expect("free");
+    cancel_twice(&pool, case.job).await;
+    assert_eq!(
+        count(
+            &pool,
+            "SELECT count(*) FROM payments.refund WHERE pick_id = $1",
+            case.pick
+        )
+        .await,
+        0
+    );
 }

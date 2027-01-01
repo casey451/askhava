@@ -5,26 +5,28 @@
 //! session or a business or homeowner session gets a 4xx linking to `/owner/sign-in`; every
 //! answer is `no-store`; a cross-site `POST` (by `Sec-Fetch-Site` or `Origin`) or one with a
 //! wrong CSRF token is a 403, changes nothing and is logged as a `csrf_rejected` security event.
-//! The owner's pass phrase, token, secret, vendor and amounts are fake.
+//! The owner's pass phrase, token, secret, vendor and amounts are fake. L-1521: a minutes `POST`
+//! renders the scorecard on the connection that saved or refused the week.
 
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_core::api::{MIGRATOR, Settings};
-use askhava_ops::api::minutes_for_week;
-use askhava_portals::api::{
-    CookieJar, OwnerAuth, Realm, SecondFactor, bootstrap_owner, csrf_token, ensure_pre_session,
-    owner_sign_in, start_session,
-};
-use askhava_server::owner_reports::ReportSettings;
-use askhava_server::{RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, HeaderValue, Request, header};
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{MIGRATOR, Settings};
+use laftly_ops::api::minutes_for_week;
+use laftly_portals::api::{
+    CookieJar, OwnerAuth, Realm, SecondFactor, bootstrap_owner, csrf_token, ensure_pre_session,
+    owner_sign_in, start_session,
+};
+use laftly_server::owner_reports::ReportSettings;
+use laftly_server::{RouterParts, build_router};
 use secrecy::ExposeSecret;
 use sha1::Sha1;
 use sqlx::PgPool;
@@ -32,7 +34,11 @@ use sqlx::types::Uuid;
 use totp_rs::Secret;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
+#[path = "support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
+
 const TOKEN: &str = "fake-t305-bootstrap-token-0123456789";
 const PASSWORD: &str = "fake t305 owner pass phrase";
 const SCORECARD: &str = "/owner/scorecard";
@@ -74,16 +80,18 @@ struct Reply {
 async fn world(pool: &PgPool) -> World {
     let mut db = pool.acquire().await.expect("db");
     let now = Timestamp::now();
-    let enrolment = bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, now).await;
+    let enrolment = bootstrap_owner(&mut db, (Some(TOKEN), &vault()), PASSWORD, now).await;
     let base32 = enrolment.expect("bootstrap").totp_secret;
     let secret = Secret::try_from_base32(base32.expose_secret()).expect("base32");
     let code = totp_code(secret.as_bytes(), now);
-    let auth = OwnerAuth::new(HOST, "https://askhava.test").expect("party");
+    let auth = OwnerAuth::new(HOST, "https://laftly.test")
+        .expect("party")
+        .with_vault(Some(std::sync::Arc::new(vault())));
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     let jar = owner_sign_in(&mut db, CookieJar::new(), factor, &auth, now).await;
     let events = Events::default();
     let guard = tracing::subscriber::set_default(events.clone());
-    let parts = RouterParts::from((None, None, None, None));
+    let parts = RouterParts::from((None, None, None, None)).with_vault(Some(vault()));
     World {
         app: build_router(pool.clone(), Router::new(), parts),
         pool: pool.clone(),
@@ -175,10 +183,14 @@ async fn post(w: &World, path: &str, jar: &Jar, fields: &str) -> Reply {
 
 fn expense_fields() -> String {
     let today = jiff::Zoned::now()
-        .with_time_zone(askhava_core::api::arizona())
+        .with_time_zone(laftly_core::api::arizona())
         .date();
+    expense_fields_for(&today.to_string())
+}
+
+fn expense_fields_for(spent_on: &str) -> String {
     format!(
-        "spent_on={today}&vendor={}&amount=12.50&category=Software&note=",
+        "spent_on={spent_on}&vendor={}&amount=12.50&category=Software&note=",
         VENDOR.replace(' ', "+")
     )
 }
@@ -188,6 +200,67 @@ async fn week_minutes(w: &World) -> Option<(u32, u32)> {
     let mut db = w.pool.acquire().await.expect("db");
     let week = minutes_for_week(&mut db, Timestamp::now()).await;
     week.expect("minutes").map(|m| (m.recruiting(), m.other()))
+}
+
+/// A pool on `pool`'s database that counts every checkout (L-1521): `after_connect` for a
+/// new connection, `before_acquire` for one reused from the idle queue.
+async fn counted_pool(pool: &PgPool, checkouts: Arc<AtomicUsize>) -> PgPool {
+    let opened = Arc::clone(&checkouts);
+    sqlx::postgres::PgPoolOptions::new()
+        .after_connect(move |_, _| {
+            let opened = Arc::clone(&opened);
+            Box::pin(async move {
+                opened.fetch_add(1, Ordering::SeqCst);
+                Ok(())
+            })
+        })
+        .before_acquire(move |_, _| {
+            let checkouts = Arc::clone(&checkouts);
+            Box::pin(async move {
+                checkouts.fetch_add(1, Ordering::SeqCst);
+                Ok(true)
+            })
+        })
+        .connect_with(pool.connect_options().as_ref().clone())
+        .await
+        .expect("counted pool")
+}
+
+/// The signed-in owner world on `owner_reports`' routes alone, so the request-log writer
+/// cannot add a checkout while the minutes `POST` is counted (L-1521).
+async fn reports_world(pool: &PgPool) -> World {
+    let mut w = world(pool).await;
+    w.app = laftly_server::owner_reports::routes(pool.clone(), ReportSettings::default());
+    w
+}
+
+/// The scorecard figures, from the ladder through the minutes form (OPS-039).
+/// The saved or refused notice sits above this slice, so `GET` and `POST` match.
+fn scorecard_figures(html: &str) -> &str {
+    let start = html
+        .find("<h2>Paid introductions this month</h2>")
+        .expect("scorecard ladder");
+    let end = html
+        .find("<h2>Your minutes this week</h2>")
+        .expect("minutes form");
+    &html[start..end]
+}
+
+/// Empty-world scorecard values the minutes `POST` must still render (OPS-039).
+fn assert_empty_scorecard(html: &str) {
+    assert!(html.contains("<h1>Pilot scorecard</h1>"), "{html}");
+    let figures = scorecard_figures(html);
+    assert!(figures.contains("0 paid introductions"), "{figures}");
+    assert!(
+        figures.contains("Your minutes per paid introduction"),
+        "{figures}"
+    );
+    assert!(figures.contains("No data yet"), "{figures}");
+}
+
+/// Checkouts since `before`, after a request that must not touch the pool again.
+fn checkouts_since(checkouts: &AtomicUsize, before: usize) -> usize {
+    checkouts.load(Ordering::SeqCst) - before
 }
 
 /// The `security event` log lines captured, `[kind, route]` (SEC-048).
@@ -258,6 +331,10 @@ async fn td_sec_48_the_owner_sees_each_report(pool: PgPool) {
     let scorecard = get(&w, SCORECARD, &w.jar).await.text;
     assert!(scorecard.contains(&format!(r#"action="{MINUTES}""#)));
     assert!(scorecard.contains(&format!(r#"name="csrf" value="{}""#, csrf(&w.jar))));
+    assert!(
+        scorecard.contains("Pilot week"),
+        "with no launch date the current Arizona week is week one"
+    );
     let money = get(&w, &format!("{MONEY}?month=2026-10"), &w.jar)
         .await
         .text;
@@ -277,6 +354,7 @@ async fn td_sec_48_the_owner_sees_each_report(pool: PgPool) {
 /// its month's page after a 303, and a bad one is refused with the values kept.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_sec_48_the_owner_saves_minutes_and_an_expense(pool: PgPool) {
+    clear_of_the_hour().await;
     let w = world(&pool).await;
     let saved = post(&w, MINUTES, &w.jar, "recruiting=90&other=45").await;
     assert_eq!(saved.status, 200, "{}", saved.text);
@@ -286,17 +364,84 @@ async fn td_sec_48_the_owner_saves_minutes_and_an_expense(pool: PgPool) {
     assert_eq!(bad.status, 400);
     assert!(bad.text.contains(r#"value="lots""#), "the value is kept");
     assert_eq!(week_minutes(&w).await, Some((90, 45)), "nothing changed");
-    let added = post(&w, EXPENSE, &w.jar, &expense_fields()).await;
+    let page = get(&w, "/owner/money?month=2002-04", &w.jar).await;
+    let month_field = r#"name="viewed_month" value="2002-04""#;
+    assert!(page.text.contains(month_field));
+    let id = page
+        .text
+        .split_once(r#"name="submission_id" value=""#)
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .expect("expense submission ID")
+        .0;
+    let fields = format!(
+        "{}&submission_id={id}&viewed_month=2002-04",
+        // L-0402. Form-encoded spaces around the last day of a leap month.
+        expense_fields_for("+2024-02-29+")
+    );
+    let added = post(&w, EXPENSE, &w.jar, &fields).await;
     assert_eq!(added.status, 303, "{}", added.text);
-    assert!(added.location.starts_with(&format!("{MONEY}?month=")));
+    assert_eq!(added.location, format!("{MONEY}?month=2024-02"));
     let month = get(&w, &added.location, &w.jar).await;
     assert!(month.text.contains(VENDOR), "the expense is listed");
-    let wrong = expense_fields().replace("amount=12.50", "amount=abc");
+    let wrong = fields.replace("amount=12.50", "amount=abc");
     let refused = post(&w, EXPENSE, &w.jar, &wrong).await;
     assert_eq!(refused.status, 400);
     assert!(refused.text.contains(r#"value="abc""#), "the value is kept");
+    assert!(refused.text.contains(month_field));
     let page = get(&w, &added.location, &w.jar).await.text;
     assert_eq!(page.matches(VENDOR).count(), 1, "one expense stored");
+}
+
+/// L-1521 (OPS-039): a saved or refused minutes `POST` renders the same scorecard values as
+/// `GET` and takes two pool checkouts: the owner session, then record and render.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l_1521_minutes_post_renders_on_the_recording_connection(pool: PgPool) {
+    clear_of_the_hour().await;
+    let checkouts = Arc::new(AtomicUsize::new(0));
+    let w = reports_world(&counted_pool(&pool, Arc::clone(&checkouts)).await).await;
+    let before_get = checkouts.load(Ordering::SeqCst);
+    let shown = get(&w, SCORECARD, &w.jar).await;
+    assert_eq!(shown.status, 200, "{}", shown.text);
+    assert_eq!(checkouts_since(&checkouts, before_get), 2, "GET checkouts");
+    assert_empty_scorecard(&shown.text);
+
+    let before_save = checkouts.load(Ordering::SeqCst);
+    let saved = post(&w, MINUTES, &w.jar, "recruiting=90&other=45").await;
+    assert_eq!(saved.status, 200, "{}", saved.text);
+    assert_eq!(
+        checkouts_since(&checkouts, before_save),
+        2,
+        "saved POST checkouts"
+    );
+    assert!(saved.text.contains("Your minutes for this week are saved."));
+    assert_empty_scorecard(&saved.text);
+    let after_save = get(&w, SCORECARD, &w.jar).await;
+    assert_eq!(
+        scorecard_figures(&saved.text),
+        scorecard_figures(&after_save.text)
+    );
+    assert_eq!(week_minutes(&w).await, Some((90, 45)));
+
+    let before_refuse = checkouts.load(Ordering::SeqCst);
+    let bad = post(&w, MINUTES, &w.jar, "recruiting=lots&other=45").await;
+    assert_eq!(bad.status, 400, "{}", bad.text);
+    assert_eq!(
+        checkouts_since(&checkouts, before_refuse),
+        2,
+        "refused POST checkouts"
+    );
+    assert!(bad.text.contains(r#"value="lots""#), "the value is kept");
+    assert!(
+        bad.text.contains(r#"value="45""#),
+        "the other value is kept"
+    );
+    assert_empty_scorecard(&bad.text);
+    let after_refuse = get(&w, SCORECARD, &w.jar).await;
+    assert_eq!(
+        scorecard_figures(&bad.text),
+        scorecard_figures(&after_refuse.text)
+    );
+    assert_eq!(week_minutes(&w).await, Some((90, 45)), "nothing changed");
 }
 
 /// TD-SEC-48 (SEC-005, SEC-034): no session, a business session and a homeowner session get a
@@ -380,20 +525,20 @@ async fn td_sec_48_forged_posts_are_refused_and_logged(pool: PgPool) {
 
 fn settings(extra: &[(&str, &str)]) -> Settings {
     let base = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
     ];
     let pairs = base.iter().chain(extra);
     Settings::from_pairs(pairs.map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))).expect("settings")
 }
 
-/// OPS-047, D-5318: `ASKHAVA_PILOT_PUSHED_TRADES` is comma-separated code names, trimmed, empty
+/// OPS-047, D-5318: `LAFTLY_PILOT_PUSHED_TRADES` is comma-separated code names, trimmed, empty
 /// ones dropped, none by default; the report settings read it beside the scorecard lines, and
 /// their defaults equal the settings with no key set.
 #[test]
 fn the_pushed_trades_and_report_settings_parse() {
     assert!(settings(&[]).pilot_pushed_trades().is_empty());
-    let pushed = settings(&[("ASKHAVA_PILOT_PUSHED_TRADES", " plumbing, ,hvac ")]);
+    let pushed = settings(&[("LAFTLY_PILOT_PUSHED_TRADES", " plumbing, ,hvac ")]);
     assert_eq!(pushed.pilot_pushed_trades(), ["plumbing", "hvac"]);
     assert!(ReportSettings::from_settings(&pushed).is_ok());
     let defaults = format!("{:?}", ReportSettings::default());
@@ -405,4 +550,77 @@ fn the_pushed_trades_and_report_settings_parse() {
         ),
         "the defaults are the unset settings"
     );
+}
+
+/// The assembled router with `LAFTLY_LAUNCH_DATE` set to `launch`.
+fn app_with_launch(pool: &PgPool, launch: Timestamp) -> Router {
+    let stamp = launch.to_string();
+    let reports =
+        ReportSettings::from_settings(&settings(&[("LAFTLY_LAUNCH_DATE", stamp.as_str())]))
+            .expect("reports");
+    let parts = RouterParts::from((None, None, None, None))
+        .with_vault(Some(vault()))
+        .with_report_settings(reports);
+    build_router(pool.clone(), Router::new(), parts)
+}
+
+/// L-0530 (OPS-039, D-019): immediately before launch the served scorecard is pre-launch; at
+/// launch it shows week one.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l_0530_the_served_scorecard_is_pre_launch_until_launch(pool: PgPool) {
+    let w = world(&pool).await;
+    let ahead = Timestamp::now() + SignedDuration::from_hours(1);
+    let before = World {
+        app: app_with_launch(&pool, ahead),
+        pool: w.pool.clone(),
+        jar: w.jar.clone(),
+        events: w.events.clone(),
+        _guard: w._guard,
+    };
+    let page = get(&before, SCORECARD, &before.jar).await;
+    assert_eq!(page.status, 200, "{}", page.text);
+    assert!(
+        !page.text.contains("Pilot week 1"),
+        "before launch the served page must not show week one: {}",
+        page.text
+    );
+    assert!(
+        page.text.contains("The pilot has not started yet"),
+        "pre-launch state: {}",
+        page.text
+    );
+    assert!(
+        !page.text.contains("sc-green")
+            && !page.text.contains("sc-amber")
+            && !page.text.contains("sc-red"),
+        "no grading before launch: {}",
+        page.text
+    );
+
+    let launched_at = Timestamp::now() - SignedDuration::from_secs(1);
+    let at = World {
+        app: app_with_launch(&pool, launched_at),
+        pool: before.pool.clone(),
+        jar: before.jar.clone(),
+        events: before.events.clone(),
+        _guard: before._guard,
+    };
+    let launched = get(&at, SCORECARD, &at.jar).await;
+    assert_eq!(launched.status, 200, "{}", launched.text);
+    assert!(
+        launched.text.contains("Pilot week 1"),
+        "at launch the served page shows week one: {}",
+        launched.text
+    );
+}
+
+/// Fake vault keys; they seal the owner's authenticator secret (L-0393).
+fn vault() -> laftly_privacy::api::Vault {
+    use base64::Engine as _;
+    let key = |b: u8| {
+        let text = base64::engine::general_purpose::STANDARD.encode([b; 32]);
+        secrecy::SecretString::from(format!("1:{text}"))
+    };
+    let url = secrecy::SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    laftly_privacy::api::Vault::new(&key(0x39), &key(0x93), &url).expect("vault")
 }

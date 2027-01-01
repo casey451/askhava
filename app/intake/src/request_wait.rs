@@ -1,10 +1,15 @@
-//! INT-019, INT-049: the no-job request clock, superseded by the first job's own clock.
+//! Reminds, then closes, a request that stopped before it had a job.
+//!
+//! The reminder goes after 24 hours and the close after 72. Once a job opens, the job's own
+//! no-reply timer in `handlers` takes over.
+//! Requirements: INT-019, INT-049.
 use std::sync::Arc;
 
-use askhava_core::api::{Claimed, Clock, HandlerError, NewTask, Registry, enqueue};
-use askhava_messaging::api::{Language, SendWindow, render, send_window, spanish_switch};
-use askhava_ops::api::{Actor, AuditEntry, Change, audit, audited};
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::database_failure;
+use laftly_core::api::{Claimed, Clock, HandlerError, NewTask, Registry, enqueue};
+use laftly_messaging::api::{Language, SendWindow, render, send_window, spanish_switch};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit, audited};
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::{Connection, PgConnection, PgPool, types::Uuid};
@@ -13,6 +18,7 @@ use crate::handlers::{queue_body, texting_window};
 use crate::job_texts::JobTextKeys;
 use crate::models::{self, ConversationRow, IntakeError};
 use crate::rules::language_from_code;
+use crate::safe_again::reminder_template;
 use crate::service::may_text_request;
 
 const KIND: &str = "intake.request_no_reply";
@@ -191,7 +197,10 @@ async fn step(
     } else {
         None
     };
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     // Homeowner first, then conversation: the order every inbound intake path uses, so a reply
     // racing this step waits instead of deadlocking.
     models::lock_homeowner(&mut tx, row.homeowner_id).await?;
@@ -200,7 +209,9 @@ async fn step(
         return Ok(());
     };
     apply(&mut tx, secret, &row, wait, gate).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))
 }
 
 async fn apply(
@@ -270,10 +281,10 @@ async fn tell(
     let Some((contact, code)) = models::recipient(db, wait.request).await? else {
         return Ok(());
     };
-    let template = if wait.step == "remind" {
-        "request_reminder"
+    let (template, hold) = if wait.step == "remind" {
+        reminder_template(db, wait.request, "request_reminder").await?
     } else {
-        "request_closed_no_reply"
+        ("request_closed_no_reply", None)
     };
     let language = language_from_code(&code);
     let spanish = language == Language::Es
@@ -284,6 +295,7 @@ async fn tell(
     let body = render(template, language, spanish, &[])
         .map_err(|_| IntakeError::Template)?
         .body;
-    queue_body(db, secret, (contact, template), &[wait.request], &body).await?;
+    let subject: Vec<Uuid> = [wait.request].into_iter().chain(hold).collect();
+    queue_body(db, secret, (contact, template), &subject, &body).await?;
     Ok(())
 }

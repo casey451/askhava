@@ -2,7 +2,7 @@
 
 `RulesBridge` runs `app/server/src/bin/rules_bridge.rs` as one long-lived process and speaks JSON lines
 `{id, call, args}` to it (`app/server/rules_bridge.schema.json`). `active()` gives the one bridge of this
-process when `ASKHAVA_RULES_BRIDGE` names the binary (twin/gate.py --bridge sets it), else None and the twin
+process when `LAFTLY_RULES_BRIDGE` names the binary (twin/gate.py --bridge sets it), else None and the twin
 keeps its own Python rules (the tests in tests/twin, which break those rules on purpose, run that way).
 
 The adapters below put the twin's names into the app's: a quote into a fee request (FEE-001, REC-002), a
@@ -41,7 +41,7 @@ class RulesBridge:
 
     def __init__(self, path):
         if not os.path.isfile(path):
-            raise BridgeError(f"no rules_bridge binary at {path} (cargo build -p askhava-server --bin rules_bridge)")
+            raise BridgeError(f"no rules_bridge binary at {path} (cargo build -p laftly-server --bin rules_bridge)")
         self.proc = subprocess.Popen([path], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
         self.n = 0
         self.cache = {}
@@ -69,8 +69,8 @@ _ACTIVE = {}
 
 
 def active():
-    """The process's bridge when ASKHAVA_RULES_BRIDGE is set, else None (the twin's own rules)."""
-    path = os.environ.get("ASKHAVA_RULES_BRIDGE")
+    """The process's bridge when LAFTLY_RULES_BRIDGE is set, else None (the twin's own rules)."""
+    path = os.environ.get("LAFTLY_RULES_BRIDGE")
     if not path:
         return None
     if path not in _ACTIVE:

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (EXISTS (SELECT 1 FROM intake.homeowner h WHERE h.contact_id = $1)\n             OR EXISTS (SELECT 1 FROM intake.property p WHERE p.contact_id = $1)\n             OR EXISTS (SELECT 1 FROM intake.consent_phone_wait w WHERE w.contact_id = $1)\n             OR EXISTS (SELECT 1 FROM intake.web_chat_session s WHERE s.contact_id = $1\n               AND (s.verified_at IS NOT NULL OR s.code_used_at IS NOT NULL\n                 OR s.conversation_id IS NOT NULL))) AS \"kept!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kept!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "c842d35388d911b78bf82bf1827df48b9eb52ecfd239db7d1663c0ef66131f50"
+}

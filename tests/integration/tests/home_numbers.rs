@@ -4,14 +4,14 @@
 //! computed numbers, with their date range and trade count, at 50; that the numbers come only
 //! from the card and quote records (`quotes::api::home_numbers`, read as the app role): an
 //! unconfirmed quote counts for nothing, a job's first card starts its wait and each job's trade is
-//! its `jobs` facts' category; and that `ASKHAVA_HOME_NUMBERS_MIN_JOBS` moves the threshold.
+//! its `jobs` facts' category; and that `LAFTLY_HOME_NUMBERS_MIN_JOBS` moves the threshold.
 //! Rows are seeded straight into each module's tables, with fake IDs and fake wording only.
 
-use askhava_core::api::Settings;
-use askhava_integration::set_app_role;
-use askhava_quotes::api::home_numbers;
-use askhava_site::api::{SitePages, home_html};
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::Settings;
+use laftly_integration::set_app_role;
+use laftly_quotes::api::home_numbers;
+use laftly_site::api::{SitePages, home_html};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -23,9 +23,9 @@ const TRADES: [&str; 3] = ["pool_service", "hvac", "handyman"];
 /// Settings with `extra` pairs on top of the two required keys (fake URL).
 fn settings(extra: &[(&str, &str)]) -> SitePages {
     let mut pairs = vec![
-        ("ASKHAVA_APP_ENV".to_owned(), "ci".to_owned()),
+        ("LAFTLY_APP_ENV".to_owned(), "ci".to_owned()),
         (
-            "ASKHAVA_DATABASE_URL".to_owned(),
+            "LAFTLY_DATABASE_URL".to_owned(),
             "postgres://fake@localhost/fake".to_owned(),
         ),
     ];
@@ -102,7 +102,7 @@ fn at(text: &str) -> Timestamp {
 
 /// TD-JOB-04 (WEB-028, D-466, D-468): no number at 49 requests sent; at 50 the three computed
 /// numbers with their date range and trade count.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_04_no_numbers_at_49_and_three_numbers_at_50(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     for i in 0..49 {
@@ -122,13 +122,13 @@ async fn td_job_04_no_numbers_at_49_and_three_numbers_at_50(pool: PgPool) {
 
 /// TD-JOB-04 (WEB-028, D-466): the figures come from the card and quote records as the app role:
 /// an unconfirmed quote counts for nothing and the wait runs from a job's first card.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_job_04_numbers_come_from_the_card_and_quote_records(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     for i in 0..50 {
         seed_job(&mut db, i).await;
     }
-    set_app_role(&mut db).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut db).await.expect("SET ROLE laftly_app");
     assert_eq!(home_numbers(&mut db, 51).await.expect("read"), None);
     let found = home_numbers(&mut db, 50)
         .await
@@ -145,11 +145,11 @@ async fn td_job_04_numbers_come_from_the_card_and_quote_records(pool: PgPool) {
     assert_eq!(found.trades, 3);
 }
 
-/// WEB-028, D-3878: `ASKHAVA_HOME_NUMBERS_MIN_JOBS` moves the threshold; with no card at all the
+/// WEB-028, D-3878: `LAFTLY_HOME_NUMBERS_MIN_JOBS` moves the threshold; with no card at all the
 /// page shows none whatever the setting.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_threshold_is_a_setting(pool: PgPool) {
-    let low = settings(&[("ASKHAVA_HOME_NUMBERS_MIN_JOBS", "2")]);
+    let low = settings(&[("LAFTLY_HOME_NUMBERS_MIN_JOBS", "2")]);
     let html = home_html(&pool, &low).await.expect("home");
     assert!(!html.contains("requests so far"));
     let mut db = pool.acquire().await.expect("db");
@@ -159,9 +159,9 @@ async fn the_threshold_is_a_setting(pool: PgPool) {
     let html = home_html(&pool, &low).await.expect("home");
     assert!(html.contains("Requests sent to businesses: 2"));
     let pairs = [
-        ("ASKHAVA_APP_ENV", "ci"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
-        ("ASKHAVA_HOME_NUMBERS_MIN_JOBS", "0"),
+        ("LAFTLY_APP_ENV", "ci"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_HOME_NUMBERS_MIN_JOBS", "0"),
     ];
     let refused = Settings::from_pairs(pairs.map(|(k, v)| (k.to_owned(), v.to_owned())));
     assert!(refused.is_err(), "a threshold of 0 is refused");

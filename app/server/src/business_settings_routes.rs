@@ -1,36 +1,13 @@
-//! The served service-area settings, "This inbox is shared" switch and homeowner-calls contact
-//! card (BIZ-010, BIZ-058, SEC-027, BIZ-046, SEC-019, A11Y-030; T733, D-4727, D-4822, D-5318).
+//! Serves the service-area settings, the shared-inbox switch and the homeowner-calls contact card.
 //!
-//! [`routes`] serves `GET` and `POST` [`SERVICE_AREA_SETTINGS_ROUTE`] over `portals`'
-//! `service_area_settings_page` and `change_service_area`, `POST` [`SHARED_INBOX_ROUTE`] over
-//! `set_inbox_shared` and `GET` [`CONTACT_CARD_ROUTE`] over `contact_card`; `build_router` always
-//! merges it. Every route reads `business_principal` first (no business person: `signed_out`), is
-//! `no-store`, and each `POST` passes `refuse_cross_site` and the CSRF form check and parses its
-//! form once (an unknown, repeated or bad field is a 422 that changes nothing, SEC-010).
-//!
-//! The settings page shows the stored base ZIP and radius to the owner or a "Confirm and billing"
-//! member; anyone else gets the one not-found page and an `authz_denied` event (SEC-019,
-//! SEC-048). A refused change re-renders with its problems and the typed values (422, A11Y-030);
-//! a saved one renders with its status line. The switch acts on the signed-in member's own inbox:
-//! with no step-up in the last 5 minutes it is a 303 to the step-up page returning to the portal
-//! home, else (or when turning it on without a texting phone, which changes nothing) a 303 to the
-//! home. Whether the member has a texting phone comes from `sign_in_lines` alone; no phone value
-//! leaves the vault. The card holds only the current masked pool numbers, never a homeowner's.
+//! "This inbox is shared" makes later confirmations ask for a code, so changing it needs a code
+//! from the last 5 minutes. The switch acts on the signed-in person's own inbox only. The contact
+//! card holds only Laftly's current masked numbers, never a homeowner's.
+//! Requirements: A11Y-030, BIZ-010, BIZ-046, BIZ-058, SEC-010, SEC-019, SEC-027, SEC-048.
 
 use std::net::IpAddr;
 use std::sync::Arc;
 
-use askhava_adapters::api::PoolNumber;
-use askhava_businesses::api::{service_area, sign_in_lines};
-use askhava_core::api::{Clock, SystemClock};
-use askhava_portals::api::{
-    AreaChangeError, AreaSettings, BUSINESS_HOME_ROUTE, BusinessPrincipal, CONTACT_CARD_ROUTE,
-    CodeTo, CookieJar, CsrfField, CsrfForm, Need, SERVICE_AREA_SETTINGS_ROUTE, SHARED_INBOX_ROUTE,
-    SecurityEvent, SecurityEventKind, SharedInboxError, WebSecurity, admit_security_event,
-    business_principal, change_service_area, contact_card, contact_card_name, csrf_token, no_store,
-    record_security_event, refuse_cross_site, security_event_client, service_area_settings_page,
-    set_inbox_shared, signed_out,
-};
 use axum::Router;
 use axum::extract::{Extension, FromRef, Request, State};
 use axum::http::header::{CONTENT_DISPOSITION, CONTENT_TYPE};
@@ -38,6 +15,17 @@ use axum::http::{HeaderValue, StatusCode};
 use axum::middleware::{Next, from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
+use laftly_adapters::api::PoolNumber;
+use laftly_businesses::api::{service_area, sign_in_lines};
+use laftly_core::api::{Clock, SystemClock};
+use laftly_portals::api::{
+    AreaChangeError, AreaSettings, BUSINESS_HOME_ROUTE, BusinessPrincipal, CONTACT_CARD_ROUTE,
+    CodeTo, CookieJar, CsrfField, CsrfForm, Need, Refusal, SERVICE_AREA_SETTINGS_ROUTE,
+    SHARED_INBOX_ROUTE, SecurityEventKind, SharedInboxError, WebSecurity, business_principal,
+    change_service_area, contact_card, contact_card_name, csrf_token, no_store, record_refusal,
+    refuse_cross_site, security_event_client, service_area_settings_page, set_inbox_shared,
+    signed_out,
+};
 use secrecy::SecretString;
 use sqlx::PgPool;
 
@@ -63,7 +51,7 @@ impl FromRef<Settings> for WebSecurity {
 #[derive(Clone, Copy)]
 struct ClientIp(IpAddr);
 
-/// BIZ-010, SEC-027, BIZ-046: the three paths over `pool`, the card listing the masked `numbers`.
+/// The three paths over `pool`, the card listing the masked `numbers` (BIZ-010, SEC-027, BIZ-046).
 pub fn routes(pool: PgPool, numbers: &[PoolNumber]) -> Router {
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let security = WebSecurity::new(pool.clone(), Arc::clone(&clock));
@@ -97,35 +85,27 @@ async fn note_client(mut request: Request, next: Next) -> Response {
     next.run(request).await
 }
 
-/// A failed read, change or render: a bare 500, logged once here without values (R5).
+/// A failed read, change or render: a bare 500, logged once here without values.
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "business settings route failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
 }
 
-/// SEC-019, SEC-048: the portal's one not-found answer, recorded as an `authz_denied` event for
-/// `who` under the per-client cap; a failure to record is logged once and never changes it.
+/// The portal's one not-found answer, recorded as an `authz_denied` event for `who` under the
+/// per-client cap; a failure to record is logged once and never changes it (SEC-019, SEC-048).
 async fn denied(
     state: &Settings,
     (ip, route): (IpAddr, &str),
     who: &BusinessPrincipal,
 ) -> Response {
-    let now = state.clock.now();
-    if admit_security_event(SecurityEventKind::AuthzDenied, ip, route, now) {
-        let event = SecurityEvent {
-            kind: SecurityEventKind::AuthzDenied,
-            route,
-            request_id: None,
-            actor_ref: Some(who.member()),
-        };
-        let recorded = match state.pool.acquire().await {
-            Ok(mut db) => record_security_event(&mut db, &event, now).await.is_ok(),
-            Err(_) => false,
-        };
-        if !recorded {
-            tracing::error!(route, "security event not recorded");
-        }
-    }
+    let refusal = Refusal {
+        kind: SecurityEventKind::AuthzDenied,
+        route: route.to_owned(),
+        request_id: None,
+        client: ip,
+        actor_ref: Some(who.member()),
+    };
+    record_refusal(&state.pool, refusal, state.clock.now()).await;
     let page = format!(
         "<!doctype html><html lang=\"en\"><head><title>Page not found</title></head><body><main>\
          <h1>We can't find that page</h1><p>The link may be old, or it may be for a different \
@@ -272,7 +252,7 @@ async fn area_post(
     }
 }
 
-/// `POST` [`SHARED_INBOX_ROUTE`] (SEC-027, SEC-038, D-333, D-478): marks or unmarks the signed-in
+/// `POST` [`SHARED_INBOX_ROUTE`] (SEC-027, SEC-038): marks or unmarks the signed-in
 /// member's own inbox shared through `set_inbox_shared`; a stale step-up is a 303 to the step-up
 /// page, anything else a 303 to the portal home (where a refused "mark" still shows unmarked).
 async fn shared_post(
@@ -311,7 +291,7 @@ async fn shared_post(
 /// SEC-038: the step-up page, returning to the portal home after the code.
 const STEP_UP_TO_HOME: &str = "/b/step-up?return=%2Fb";
 
-/// `GET` [`CONTACT_CARD_ROUTE`] (BIZ-046, CALL-017, D-344): the "<brand> homeowner calls" vCard
+/// `GET` [`CONTACT_CARD_ROUTE`] (BIZ-046, CALL-017): the "<brand> homeowner calls" vCard
 /// download holding exactly the current masked pool numbers; no homeowner detail. Changes nothing.
 async fn card_get(State(state): State<Settings>, jar: CookieJar) -> Response {
     if let Err(answer) = signed_in(&state, &jar).await {
@@ -329,7 +309,7 @@ async fn card_get(State(state): State<Settings>, jar: CookieJar) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use askhava_portals::api::BUSINESS_STEP_UP_ROUTE;
+    use laftly_portals::api::BUSINESS_STEP_UP_ROUTE;
 
     #[test]
     fn the_step_up_return_is_the_portal_home() {

@@ -6,8 +6,8 @@
 //! Intake job's 72-hour wait at the reply, then go to `receive_text`; an opt-out or HELP text
 //! restarts nothing. LIST with a quoted job is the integration test's.
 
-use askhava_jobs::api::current;
 use jiff::Timestamp;
+use laftly_jobs::api::current;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 
@@ -78,7 +78,7 @@ async fn timer_from(db: &mut Db, job: Uuid) -> Timestamp {
 
 /// TD-INT-08 (INT-019, D-807): a reply in an open request restarts the wait at the reply (the
 /// new reminder and close count from it), and it still reaches `receive_text`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_08_a_reply_through_the_dispatcher_restarts_the_wait(mut db: Db) {
     let (id, job) = request(&mut db, 0x9001, az("02T10:00:00")).await;
     let msg = text(0x9001, "it drips under the sink", az("02T15:00:00"));
@@ -91,7 +91,7 @@ async fn td_int_08_a_reply_through_the_dispatcher_restarts_the_wait(mut db: Db) 
 
 /// TD-INT-08 (INT-019, CON-008, CON-018): an opt-out or HELP text, already answered by
 /// `messaging`, restarts no wait.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_08_an_opt_out_or_help_text_restarts_nothing(mut db: Db) {
     let (_, job) = request(&mut db, 0x9002, az("02T10:00:00")).await;
     let before = timer_from(&mut db, job).await;
@@ -111,7 +111,7 @@ async fn td_int_08_an_opt_out_or_help_text_restarts_nothing(mut db: Db) {
 /// TD-TXT-11 (TXT-031, D-1197): LIST or LISTA in an open request with no quoted job queues no
 /// list and is heard as a reply (the wait restarts); the quoted-job case is
 /// `tests/integration/tests/inbound_text_route.rs`'s, which can build a quote.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_11_list_with_no_quoted_job_is_heard_as_a_reply(mut db: Db) {
     let (id, job) = request(&mut db, 0x9003, az("02T10:00:00")).await;
     for (words, hour) in [("LIST", "12"), ("lista 7", "13")] {

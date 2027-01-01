@@ -1,10 +1,11 @@
-//! The `jobs` rows and their queries, all in the `jobs` schema (JOB-001, JOB-002, JOB-005).
+//! The `jobs` tables and the queries on them.
 //!
-//! A status is read and written only as [`JobStatus::code`]; a stored code that names no status is
-//! a database fault, never guessed at.
+//! A stored status code that names no known status is a fault, never guessed at.
+//! Requirements: JOB-001, JOB-002, JOB-005.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 use thiserror::Error;
@@ -36,9 +37,9 @@ pub struct JobRow {
     pub emergency: bool,
     /// When the job entered its status.
     pub status_at: Timestamp,
-    /// The instant the status's wait counts from: the entry, or a later restart (D-807).
+    /// The instant the status's wait counts from: the entry, or a later restart.
     pub timer_from: Timestamp,
-    /// Bumped on every restart of the wait; a timer for another timer version is stale (D-807).
+    /// Bumped on every restart of the wait; a timer for another timer version is stale.
     pub timer_version: i32,
 }
 
@@ -60,7 +61,7 @@ pub(crate) async fn insert_job(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| JobsError::Database)
+    .map_err(database_failure(JobsError::Database))
 }
 
 /// Reads job `id`'s current status, version and entry time (JOB-006).
@@ -72,7 +73,7 @@ pub(crate) async fn load(db: &mut PgConnection, id: Uuid) -> Result<JobRow, Jobs
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| JobsError::Database)?
+    .map_err(database_failure(JobsError::Database))?
     .ok_or(JobsError::NotFound)?;
     Ok(JobRow {
         status: JobStatus::from_code(&row.status).ok_or(JobsError::Database)?,
@@ -84,9 +85,41 @@ pub(crate) async fn load(db: &mut PgConnection, id: Uuid) -> Result<JobRow, Jobs
     })
 }
 
+/// Reads the jobs `ids` (each once) as [`load`] reads one, by ID; one that is missing is an error.
+pub(crate) async fn load_all(
+    db: &mut PgConnection,
+    ids: &[Uuid],
+) -> Result<Vec<(Uuid, JobRow)>, JobsError> {
+    let rows = sqlx::query!(
+        "SELECT id, status, version, emergency, status_at, timer_from, timer_version \
+         FROM jobs.job WHERE id = ANY($1) ORDER BY id",
+        ids
+    )
+    .fetch_all(db)
+    .await
+    .map_err(database_failure(JobsError::Database))?;
+    if rows.len() != ids.len() {
+        return Err(JobsError::NotFound);
+    }
+    rows.into_iter()
+        .map(|row| {
+            let status = JobStatus::from_code(&row.status).ok_or(JobsError::Database)?;
+            let job = JobRow {
+                status,
+                version: row.version,
+                emergency: row.emergency,
+                status_at: row.status_at.to_jiff(),
+                timer_from: row.timer_from.to_jiff(),
+                timer_version: row.timer_version,
+            };
+            Ok((row.id, job))
+        })
+        .collect()
+}
+
 /// Moves job `id` to `to` only if it is still in `from` (and at the timer's `(version,
 /// timer_version)`, when given), restarting its wait at `at`; none when it moved on (JOB-004,
-/// JOB-006, D-807).
+/// JOB-006).
 pub(crate) async fn guarded_move(
     db: &mut PgConnection,
     id: Uuid,
@@ -109,12 +142,12 @@ pub(crate) async fn guarded_move(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| JobsError::Database)?;
+    .map_err(database_failure(JobsError::Database))?;
     Ok(row.map(|r| (r.version, r.timer_version, r.emergency)))
 }
 
 /// Restarts job `id`'s wait in `status` to count from `from`, only if it is still in `status` and
-/// `from` is not before the current start; returns the new fence, none otherwise (D-807).
+/// `from` is not before the current start; returns the new fence, none otherwise.
 pub(crate) async fn restart_wait(
     db: &mut PgConnection,
     id: Uuid,
@@ -131,7 +164,7 @@ pub(crate) async fn restart_wait(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| JobsError::Database)?;
+    .map_err(database_failure(JobsError::Database))?;
     Ok(row.map(|r| (r.version, r.timer_version, r.emergency)))
 }
 
@@ -154,6 +187,6 @@ pub(crate) async fn insert_history(
     )
     .execute(db)
     .await
-    .map_err(|_| JobsError::Database)?;
+    .map_err(database_failure(JobsError::Database))?;
     Ok(())
 }

@@ -10,10 +10,10 @@ Moved here verbatim from `docs/architecture.md` (D-6022), whose index lists ever
 
 | Component | Version | How verified | Note |
 |---|---|---|---|
-| Rust | 1.99.0 (2026-10-01), `rust-toolchain.toml` with clippy and rustfmt | Rust release channel; installed and used in this session | 1.99.1 (2026-10-15) is past the cutoff; T009 reads its notes and takes it only for a security fix |
+| Rust | 1.100.1 (2026-11-27), `rust-toolchain.toml` with clippy and rustfmt | Rust release channel (`channel-rust-stable.toml`) | Was 1.99.0 (2026-10-01) until D-7589 |
 | Edition | 2024 | the scratch workspace built with it | |
 | PostgreSQL | 16 (16.15 in the build VM) | `psql --version` | Railway's minor version and the CI service image digest: **verify at T009** |
-| Node | 22 (22.23.4 in the build VM) | `node --version` | Only for `tsc`, eslint and Playwright; never in the production image |
+| Node | 26 LTS (26.15.1 in the Dockerfile browser stage; `node-version: "26"` in the workflows; the build VM still has 22; D-7588) | `node --version` | Only for `tsc`, eslint and Playwright; never in the production image |
 
 **Runtime crates** (each MIT, Apache-2.0, BSD-3-Clause, Unlicense or MPL-2.0; `deny.toml` allows those plus the permissive licenses their dependencies use: MIT-0, ISC, Zlib, Unicode-3.0 and CDLA-Permissive-2.0, and skips the unpublished first-party crates)
 
@@ -46,7 +46,7 @@ Moved here verbatim from `docs/architecture.md` (D-6022), whose index lists ever
 | image (`jpeg`, `png`, `webp`, no default features, D-1790) | 0.25.10 (2026-03-10) | MIT OR Apache-2.0 | Photo re-encoding with metadata removed (PRIV-014), under explicit decode limits (PRIV-025). HEIC is not decoded at launch: the upload form accepts `image/jpeg,image/png,image/webp` so phones convert, and a HEIC upload gets the PRIV-025 reply (D-480, D-481) |
 | tracing / tracing-subscriber (`json`, `env-filter`) | 0.1.44 / 0.3.23 | MIT | Structured logs with redaction |
 | sentry (no default features, D-4287: `backtrace`, `contexts`, `debug-images`, `logs`, `metrics`, `panic`, `release-health`, `rustls`, `reqwest`, `tracing`; no `transport`, so no `native-tls`) | 0.49.3 (2026-09-21) | MIT | Error reports with PII off |
-| thiserror / base64 / age | 2.0.21 / 0.23.1 / =0.11.5 (`default-features = false`; never `ssh` or `plugin`, D-4707) | MIT OR Apache-2.0 | Error types; encoding (automod dropped, D-481: `lib.rs` is hand-written and the runner is serial); `age` encrypts the nightly export to an offline X25519 recipient's public key (PRIV-024, T109, D-3883, D-4707; cargo-audit and cargo-deny results in D-4697) |
+| thiserror / base64 / age | 2.0.21 / 0.23.1 / =0.13.0 (`default-features = false`, `legacy` for X25519, never `ssh` or `plugin`, D-4707) | MIT OR Apache-2.0 | Error types; encoding (automod dropped, D-481: `lib.rs` is hand-written and the runner is serial); `age` encrypts the nightly export to an offline X25519 recipient's public key (PRIV-024, T109, D-3883, D-4707; D-7711) |
 
 **Development and checks**
 
@@ -64,9 +64,9 @@ Moved here verbatim from `docs/architecture.md` (D-6022), whose index lists ever
 | typescript | 6.0.3 (2026-04-16) | Apache-2.0 | `tsc --strict` for the browser extras (7.0.2 is the native compiler and typescript-eslint 8.71.2 requires `>=4.8.4 <6.1.0`; checked on npm, D-481) |
 | @playwright/test | 1.64.1 (2026-10-14) | Apache-2.0 | e2e and accessibility journeys |
 | @axe-core/playwright | 4.13.0 (2026-08-11) | MPL-2.0 | axe in Playwright; 4.14.0 is past the cutoff |
-| eslint / typescript-eslint | 10.12.0 / 8.71.2 | MIT | TypeScript lint |
+| eslint / typescript-eslint | 10.12.0 / 8.71.2 | MIT | TypeScript lint. The shared minimatch override is 11.0.25 (BlueOak-1.0.0, D-7729). |
 | gitleaks | 8.28.0 (pinned with its SHA-256 in `ci.yml` and `backup-runner.yml`, run with `--redact --verbose`, D-582) | MIT | Secret scan |
-| stripe/stripe-mock image, OWASP ZAP image, Docker base image | `rust:1.99.0-slim-trixie`, `debian:trixie-slim` and `node:22.23.4-trixie-slim` (the browser-script stage; digests in `Dockerfile`, D-652, D-1281); stripe-mock `v0.206.0` (digest in `ci.yml`'s `E2e` job, D-1282); the ZAP image **verify at T009** | — | Pinned by digest (SEC-021); the runtime is a Debian slim image with `libssl3t64`, CA certificates and PostgreSQL 16's client tools (`postgresql-client-16` from the PostgreSQL apt repository, its signing key pinned by fingerprint in the `pgdg` stage, `/usr/lib/postgresql/16/bin` first on `PATH`; T109, D-4708) |
+| stripe/stripe-mock image, OWASP ZAP image, Docker base image | `rust:1.100.1-trixie`, `debian:trixie-slim` and `node:26.15.1-trixie-slim` (the browser-script stage; digests in `Dockerfile`, D-652, D-1281); stripe-mock `v0.206.0` (digest in `ci.yml`'s `E2e` job, D-1282); the ZAP image **verify at T009** | — | Pinned by digest (SEC-021); the runtime is a Debian slim image with `libssl3t64`, CA certificates and PostgreSQL 16's client tools (`postgresql-client-16` from the PostgreSQL apt repository, its signing key pinned by fingerprint in the `pgdg` stage, `/usr/lib/postgresql/16/bin` first on `PATH`; T109, D-4708) |
 
 The architecture test's own helpers (a TOML reader, `regex`, `walkdir` or `cargo_metadata`) are pinned by T175 under the new-library rule and added to `kit/allowed_crates.txt` in the same decision (D-481). `Ci`'s caches, profile and jobs are under Build caches in `docs/architecture/harness-checks.md` (D-2782).
 

@@ -1,12 +1,14 @@
-//! Unit tests for the Twilio media delete (INT-044, SEC-018, SEC-032; T794, D-5251): a recording
-//! local server stands in for Twilio, so a test sees every request that left, or that none did.
-//! Fake SIDs and numbers only.
+//! Tests the delete of a picture text's media at Twilio.
+//!
+//! A local server records every request, so a test sees what left, or that nothing did. Fake data
+//! only.
+//! Requirements: INT-044, SEC-018, SEC-032.
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 
-use askhava_core::api::Settings;
+use laftly_core::api::Settings;
 use secrecy::SecretString;
 
 use crate::api::{AdapterError, IdempotencyKey, SmsMediaDelete, TwilioConfig, twilio_clients};
@@ -45,17 +47,17 @@ fn client(port: u16) -> impl SmsMediaDelete {
     let pool: Vec<String> = (100..110).map(|n| format!("+1500555{n:04}")).collect();
     let pool = pool.join(",");
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "ci"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
-        ("ASKHAVA_TWILIO_ACCOUNT_SID", AC),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_APP_ENV", "ci"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_TWILIO_ACCOUNT_SID", AC),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_NUMBERS", pool.as_str()),
-        ("ASKHAVA_TWILIO_BASE_URL", base.as_str()),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", base.as_str()),
+        ("LAFTLY_MASKED_NUMBERS", pool.as_str()),
+        ("LAFTLY_TWILIO_BASE_URL", base.as_str()),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", base.as_str()),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))

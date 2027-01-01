@@ -1,0 +1,121 @@
+# Laftly trade knowledge file: pressure_washing
+# Schema: foundation/schema.yaml (v2), cut to job types, questions and photo asks (D-7587).
+# Taken from PR #55 (AI research, not verified facts). Laftly never diagnoses, prices, recommends or supervises work.
+trade: pressure_washing
+display_name: Pressure washing
+job_types:
+- id: driveway_garage
+  label: Driveway, garage floor or sidewalk
+  site_visit_usually_needed: 'no'
+- id: patio_pool_deck
+  label: Patio, pavers or pool deck
+  site_visit_usually_needed: 'no'
+- id: house_wash
+  label: House exterior wash (soft wash of stucco, siding, eaves)
+  site_visit_usually_needed: sometimes
+- id: roof_wash
+  label: Roof wash (tile, shingle, foam or metal)
+  site_visit_usually_needed: sometimes
+- id: fence_wall
+  label: Fence or block wall
+  site_visit_usually_needed: 'no'
+- id: dock_ramp
+  label: Private dock or boat ramp
+  site_visit_usually_needed: sometimes
+- id: seal_paint_route
+  label: Sealing, staining or painting after a wash (goes to painting)
+  site_visit_usually_needed: sometimes
+questions:
+- id: q1_surface
+  text: What needs washing?
+  options:
+  - Driveway or garage
+  - Patio or pool deck
+  - House walls
+  - Roof
+  - Wall, fence or dock
+  - Several areas
+  ask_if: always
+  changes_price: 'yes'
+- id: q2_area_size
+  text: About how big is the area?
+  options:
+  - Small (1 car or less)
+  - Medium (2 to 3 cars)
+  - Large (more than 3 cars)
+  - Not sure
+  ask_if: q1_surface in ['Driveway or garage', 'Patio or pool deck', 'Wall, fence or dock', 'Several areas']
+  changes_price: 'yes'
+- id: q3_home_size
+  text: About how big is the home?
+  options:
+  - Under 1,500 sq ft
+  - 1,500 to 2,500 sq ft
+  - Over 2,500 sq ft
+  - Not sure
+  ask_if: q1_surface in ['House walls', 'Roof', 'Several areas']
+  changes_price: 'yes'
+- id: q4_stories
+  text: How many stories?
+  options:
+  - '1'
+  - 2 or more
+  - Not sure
+  ask_if: q1_surface in ['House walls', 'Roof', 'Several areas']
+  changes_price: 'yes'
+- id: q5_stains
+  text: Any stains that need extra work?
+  options:
+  - Oil or grease
+  - Orange or white sprinkler marks
+  - Rust
+  - Green or black growth
+  - No, just dirt
+  - Not sure
+  ask_if: always
+  changes_price: 'yes'
+- id: q6_material
+  text: What is the surface made of?
+  options:
+  - Plain concrete
+  - Pavers or stone
+  - Painted or coated concrete
+  - Stucco or block
+  - Wood or composite
+  - Not sure
+  ask_if: always
+  changes_price: 'yes'
+- id: q7_water
+  text: Is there a working outdoor faucet the business can use?
+  options:
+  - 'Yes'
+  - No, the water is off or the home is empty
+  - Not sure
+  ask_if: always
+  changes_price: 'yes'
+photos_to_request:
+- id: p1_whole_area
+  ask: A wide photo of the whole area you want washed, taken from the ground.
+  for_job_types:
+  - all
+- id: p2_worst_stain
+  ask: A close photo of the worst stain or mark you can reach from the ground.
+  for_job_types:
+  - driveway_garage
+  - patio_pool_deck
+  - house_wash
+  - fence_wall
+  - dock_ramp
+- id: p3_house_front
+  ask: A photo of the front of the house from the street, showing the whole height.
+  for_job_types:
+  - house_wash
+  - roof_wash
+- id: p4_roof
+  ask: A photo of the roof taken from the ground only. Please do not climb.
+  for_job_types:
+  - roof_wash
+- id: p5_faucet
+  ask: A photo of the outdoor faucet nearest the area.
+  for_job_types:
+  - all

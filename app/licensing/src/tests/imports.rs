@@ -1,6 +1,6 @@
-//! The pure list readers in `src/imports.rs` (CARD-015, LIC-006, LIC-007, LIC-010): the header
-//! check, skipped and counted malformed rows, the truncated-list refusals (D-905), quoted fields, field
-//! limits, dates and statuses. Every license number, business and owner name here is fake.
+//! Tests the readers of the daily license lists.
+//! Bad headers, bad rows, cut-off lists, quoted fields, limits and dates. Every name is fake.
+//! Requirements: CARD-015, LIC-006, LIC-007, LIC-010.
 
 use crate::imports::{
     CITY_HEADER, ImportError, ROC_HEADER, normalise_license_number, parse_city_list,
@@ -38,6 +38,24 @@ fn roc_rows_take_class_status_and_date_from_the_list() {
     assert!(list.rows[1..].iter().all(|r| r.status.code() == "inactive"));
     assert!(list.rows[1..].iter().all(|r| !r.status.is_active()));
     assert_eq!(list.rows[1].issued_on, None);
+}
+
+/// LIC-007, L-0928: spaces around a status are read past, as in every other field, so a padded
+/// Suspended row is never dropped beside its Active one; a status with more words is still unknown.
+#[test]
+fn a_padded_status_is_read_like_every_other_field() {
+    let text = roc(&[
+        "ROC000001,CR-37,Active,",
+        "ROC000001,CR-37, Suspended ,",
+        "ROC000002,CR-37,\tACTIVE ,",
+        "ROC000003,CR-37,not active,",
+    ]);
+    let list = parse_roc_list(&text).expect("three good, one bad");
+    let codes: Vec<&str> = list.rows.iter().map(|r| r.status.code()).collect();
+    assert_eq!(
+        (codes, list.skipped),
+        (vec!["active", "inactive", "active"], 1)
+    );
 }
 
 #[test]

@@ -1,29 +1,30 @@
-//! A quote's PICK-040 quote facts, stored with the quote and read back for its card and for the
-//! quote form's "Same as last time" pre-fill (PICK-040, PICK-051; D-233, D-283, D-3134, D-3190).
+//! Stores the facts a business gives with a quote, and reads them back.
 //!
-//! [`submit_quote_with_facts`] runs `intake::submit_quote` inside its own transaction (whose
-//! `begin` becomes a savepoint) and, only when the quote is `Saved`, writes the five answers to
-//! `quotes.quote_facts` (migration 0168) with the job's type code read through `jobs::api`, so a
-//! quote and its facts commit together and a refused quote stores neither. An edit replaces the
-//! answers (PICK-051). The earliest visit stays on `quotes.quote`: [`stored_facts`] and
-//! [`last_facts`] read it from there, and the visit inside the `facts` argument is never stored.
-//! The answers are the business's own statements; nothing here sets or checks them (PICK-040).
+//! A quote and its facts commit together, and a refused quote stores neither. The earliest visit
+//! stays with the quote. [`last_facts`] fills the form with "Same as last time". These are the
+//! business's own statements; nothing here checks them.
+//!
+//! Requirements: PICK-040, PICK-051.
 
-use askhava_jobs::api::job_facts;
+use std::collections::HashMap;
+
 use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
+use laftly_jobs::api::job_facts;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
+use crate::formats::{VisitSchedule, store_schedule};
 use crate::intake::{DayPart, Quote, Submitted, submit_quote};
 use crate::models::QuotesError;
 use crate::quote_card::{Parts, Permit, QuoteFacts, Spanish, TripFee};
 
-/// PICK-040, PICK-051, D-3134: stores `quote` through `submit_quote` and, only when it answers
+/// PICK-040, PICK-051: stores `quote` through `submit_quote` and, only when it answers
 /// [`Submitted::Saved`], `facts`' five answers in the same transaction, replacing any earlier ones
 /// (an edit). The job's type code is the first candidate of its latest `jobs::api::job_facts` row,
-/// none while the job has no row (D-3190). `facts.earliest_visit` is not stored: the quote's own
+/// none while the job has no row. `facts.earliest_visit` is not stored: the quote's own
 /// earliest visit is the one read back. Any other answer stores nothing and is returned as it is.
 ///
 /// # Errors
@@ -37,10 +38,31 @@ pub async fn submit_quote_with_facts(
     facts: &QuoteFacts,
     now: Timestamp,
 ) -> Result<Submitted, QuotesError> {
-    let mut tx = db.begin().await.map_err(|_| QuotesError::Database)?;
+    submit_scheduled_quote_with_facts(db, (job, business), quote, facts, None, now).await
+}
+
+/// PICK-040, REC-010. Save the visit schedule used to show the fee in the same transaction.
+///
+/// # Errors
+/// The errors of [`submit_quote_with_facts`] or a database error saving the schedule.
+pub async fn submit_scheduled_quote_with_facts(
+    db: &mut PgConnection,
+    (job, business): (Uuid, Uuid),
+    quote: &Quote,
+    facts: &QuoteFacts,
+    schedule: Option<VisitSchedule>,
+    now: Timestamp,
+) -> Result<Submitted, QuotesError> {
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(QuotesError::Database))?;
     let submitted = submit_quote(&mut tx, (job, business), quote, now).await?;
     if submitted != Submitted::Saved {
         return Ok(submitted);
+    }
+    if schedule.is_some() {
+        store_schedule(&mut tx, (job, business), schedule).await?;
     }
     let job_type = job_facts(&mut tx, job)
         .await
@@ -65,15 +87,18 @@ pub async fn submit_quote_with_facts(
     )
     .execute(&mut *tx)
     .await
-    .map_err(|_| QuotesError::Database)?;
-    tx.commit().await.map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
+    tx.commit()
+        .await
+        .map_err(database_failure(QuotesError::Database))?;
     Ok(Submitted::Saved)
 }
 
 /// PICK-040: the quote facts of `business`'s quote on `job`: its stored answers with the quote's
 /// earliest visit, or none when the quote has no facts row or no earliest visit (a card is then
-/// not built, D-3134). Withdrawn or unconfirmed quotes are read too; the card read decides what
-/// is shown.
+/// not built). No page calls it: it stays for the tests that ask about one quote in many
+/// places, through the statement the quote cards run. Withdrawn or unconfirmed quotes are read too;
+/// the card read decides what is shown.
 ///
 /// # Errors
 ///
@@ -83,23 +108,47 @@ pub async fn stored_facts(
     job: Uuid,
     business: Uuid,
 ) -> Result<Option<QuoteFacts>, QuotesError> {
-    let row = sqlx::query!(
-        "SELECT f.trip_fee, f.parts, f.permit, f.may_change, f.spanish, \
-         q.earliest_visit::text AS visit, q.visit_part \
-         FROM quotes.quote_facts f JOIN quotes.quote q USING (job_id, business_id) \
-         WHERE f.job_id = $1 AND f.business_id = $2",
-        job,
-        business
-    )
-    .fetch_optional(conn)
-    .await
-    .map_err(|_| QuotesError::Database)?;
-    let Some(r) = row else { return Ok(None) };
-    let answers = (r.trip_fee, r.parts, r.permit, r.may_change, r.spanish);
-    facts_of(&answers, r.visit.as_deref(), r.visit_part.as_deref())
+    let mut stored = stored_facts_of(conn, job, &[business]).await?;
+    Ok(stored.remove(&business))
 }
 
-/// PICK-040, D-233, D-283: the facts of `business`'s most recently recorded quote on a job of
+/// PICK-040: [`stored_facts`] of each of `businesses`' quotes on `job`, by business, read in
+/// one statement; a quote with none is absent.
+///
+/// # Errors
+///
+/// [`QuotesError::Database`].
+pub async fn stored_facts_of(
+    conn: &mut PgConnection,
+    job: Uuid,
+    businesses: &[Uuid],
+) -> Result<HashMap<Uuid, QuoteFacts>, QuotesError> {
+    let rows = sqlx::query!(
+        "SELECT f.business_id, f.trip_fee, f.parts, f.permit, f.may_change, f.spanish, \
+         q.earliest_visit AS \"visit?: jiff_sqlx::Date\", q.visit_part \
+         FROM quotes.quote_facts f JOIN quotes.quote q USING (job_id, business_id) \
+         WHERE f.job_id = $1 AND f.business_id = ANY($2)",
+        job,
+        businesses
+    )
+    .fetch_all(conn)
+    .await
+    .map_err(database_failure(QuotesError::Database))?;
+    let mut stored = HashMap::with_capacity(rows.len());
+    for r in rows {
+        let answers = (r.trip_fee, r.parts, r.permit, r.may_change, r.spanish);
+        if let Some(facts) = facts_of(
+            &answers,
+            r.visit.map(jiff_sqlx::Date::to_jiff),
+            r.visit_part.as_deref(),
+        )? {
+            stored.insert(r.business_id, facts);
+        }
+    }
+    Ok(stored)
+}
+
+/// PICK-040: the facts of `business`'s most recently recorded quote on a job of
 /// `job_type` that has an earliest visit, for the quote form's pre-fill (`portals::api::prefill`
 /// drops the visit), or none for its first quote of that type. Another business's or another
 /// type's answers are never read.
@@ -114,7 +163,7 @@ pub async fn last_facts(
 ) -> Result<Option<QuoteFacts>, QuotesError> {
     let row = sqlx::query!(
         "SELECT f.trip_fee, f.parts, f.permit, f.may_change, f.spanish, \
-         q.earliest_visit::text AS visit, q.visit_part \
+         q.earliest_visit AS \"visit?: jiff_sqlx::Date\", q.visit_part \
          FROM quotes.quote_facts f JOIN quotes.quote q USING (job_id, business_id) \
          WHERE f.business_id = $1 AND f.job_type = $2 \
          AND q.earliest_visit IS NOT NULL AND q.visit_part IS NOT NULL \
@@ -124,10 +173,14 @@ pub async fn last_facts(
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     let Some(r) = row else { return Ok(None) };
     let answers = (r.trip_fee, r.parts, r.permit, r.may_change, r.spanish);
-    facts_of(&answers, r.visit.as_deref(), r.visit_part.as_deref())
+    facts_of(
+        &answers,
+        r.visit.map(jiff_sqlx::Date::to_jiff),
+        r.visit_part.as_deref(),
+    )
 }
 
 /// The stored codes, in column order: trip fee, parts, permit, may change, Spanish.
@@ -137,10 +190,9 @@ type Answers = (String, String, String, bool, String);
 /// migration's checks would refuse is a [`QuotesError::Database`].
 fn facts_of(
     answers: &Answers,
-    visit: Option<&str>,
+    date: Option<Date>,
     part: Option<&str>,
 ) -> Result<Option<QuoteFacts>, QuotesError> {
-    let date = visit.and_then(|d| d.parse::<Date>().ok());
     let Some(earliest_visit) = date.zip(part.and_then(DayPart::from_code)) else {
         return Ok(None);
     };
@@ -171,7 +223,7 @@ fn from_code<T: Copy, const N: usize>(
 }
 
 /// The `quotes.quote_facts.trip_fee` code, also the quote form's own code (`portals::api::prefill`
-/// calls this one copy, T517).
+/// calls this one copy).
 #[must_use]
 pub const fn trip_code(t: TripFee) -> &'static str {
     match t {

@@ -1,22 +1,24 @@
-//! Storing the catalog and switching categories (LIC-001, LIC-002, LIC-003, LIC-004, AI-017).
+//! Stores the catalog in the database and switches categories on and off.
 //!
-//! Every function takes the caller's connection. Loading never switches an existing category on:
-//! the switch is the owner's setting, and the file only decides where a new category starts
-//! (LIC-003). It does switch off, with a system audit row, a category that is now not offered, has
-//! a ROC kind with no classes, or is gone from the file (LIC-003, LIC-004, AI-017). Switching writes the new state and an `ops` audit row in one transaction (LIC-002).
-//! Switching on stores `switched_on_at`, which [`trades_opened`] reads for the free first win's
-//! join dates (FEE-010, D-195, D-3779).
+//! Loading never switches an existing category on, because that is the owner's choice; the file
+//! decides only where a new one starts. Loading does switch off a category that is now not offered,
+//! lacks its license classes or is gone from the file. A switch commits with its audit row.
+//!
+//! Requirements: AI-017, FEE-010, LIC-001, LIC-002, LIC-003, LIC-004.
 
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+use std::collections::HashMap;
+
 use jiff::Timestamp;
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
 use crate::loader::normalize;
 use crate::models::{Catalog, CatalogError, Category, CategoryDef, JobType};
 
+#[track_caller]
 fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, CatalogError> {
-    r.map_err(|_| CatalogError::Database)
+    r.map_err(laftly_core::api::database_failure(CatalogError::Database))
 }
 
 /// Stores the catalog in one transaction: the not-offered list, then each category with its job
@@ -105,7 +107,7 @@ async fn switch_off_unsafe(tx: &mut PgConnection, catalog: &Catalog) -> Result<(
 }
 
 /// Stores one category. A new category the file has on gets `switched_on_at = now()`; the
-/// `ON CONFLICT` update never touches `enabled` or `switched_on_at` (LIC-003, FEE-010, D-3779).
+/// `ON CONFLICT` update never touches `enabled` or `switched_on_at` (LIC-003, FEE-010).
 async fn store_category(tx: &mut PgConnection, def: &CategoryDef) -> Result<(), CatalogError> {
     let id = db(sqlx::query_scalar!(
         "INSERT INTO catalog.category \
@@ -227,6 +229,27 @@ pub(crate) async fn category(
     }))
 }
 
+/// The name of each stored category of `codes` ([`crate::api::category`]'s), by code, read in one
+/// statement; a code the catalog does not hold is absent (LIC-001, OPS-040).
+///
+/// # Errors
+///
+/// [`CatalogError::Database`].
+pub async fn category_names(
+    conn: &mut PgConnection,
+    codes: &[String],
+) -> Result<HashMap<String, String>, CatalogError> {
+    let rows = db(sqlx::query!(
+        "SELECT c.code, c.name FROM catalog.category c \
+         JOIN catalog.license_rule l ON l.category_id = c.id \
+         JOIN catalog.fee_rule f ON f.category_id = c.id WHERE c.code = ANY($1)",
+        codes
+    )
+    .fetch_all(conn)
+    .await)?;
+    Ok(rows.into_iter().map(|r| (r.code, r.name)).collect())
+}
+
 /// The codes of the categories now switched on, sorted (LIC-003).
 pub(crate) async fn enabled_codes(conn: &mut PgConnection) -> Result<Vec<String>, CatalogError> {
     db(
@@ -234,6 +257,21 @@ pub(crate) async fn enabled_codes(conn: &mut PgConnection) -> Result<Vec<String>
             .fetch_all(conn)
             .await,
     )
+}
+
+/// The categories now switched on, sorted, each with its job type names (LIC-003).
+pub(crate) async fn enabled_job_types(
+    conn: &mut PgConnection,
+) -> Result<Vec<(String, Vec<String>)>, CatalogError> {
+    let rows = db(sqlx::query!(
+        "SELECT c.code, coalesce(array_agg(j.name ORDER BY j.name) \
+         FILTER (WHERE j.name IS NOT NULL), '{}') AS \"jobs!\" \
+         FROM catalog.category c LEFT JOIN catalog.job_type j ON j.category_id = c.id \
+         WHERE c.enabled GROUP BY c.code ORDER BY c.code"
+    )
+    .fetch_all(conn)
+    .await)?;
+    Ok(rows.into_iter().map(|r| (r.code, r.jobs)).collect())
 }
 
 /// True when `name` (any case, `_` or space) is one of the kinds not offered at launch (LIC-004).
@@ -252,7 +290,7 @@ pub(crate) async fn is_not_offered(
 }
 
 /// Switches a category on or off for the owner and logs it (LIC-002). An off-to-on switch sets
-/// `switched_on_at` to now; switching off keeps it (FEE-010, D-195, D-3779). Returns false, writing
+/// `switched_on_at` to now; switching off keeps it (FEE-010). Returns false, writing
 /// nothing, when it was already in that state. A not-offered kind (LIC-004) and a ROC category with
 /// no resolved class (LIC-003, AI-017) cannot be switched on.
 pub(crate) async fn set_enabled(
@@ -308,7 +346,7 @@ pub(crate) async fn set_enabled(
     Ok(true)
 }
 
-/// FEE-010, D-195, D-3779: the stored switch-on time (`switched_on_at`, the latest off-to-on) of
+/// FEE-010: the stored switch-on time (`switched_on_at`, the latest off-to-on) of
 /// every listed category that has one, whether it is on or off now, in code order. Unknown codes
 /// and categories never switched on give nothing. Read-only; the caller builds `JoinDates`.
 ///
@@ -330,4 +368,34 @@ pub async fn trades_opened(
         .into_iter()
         .map(|m| Timestamp::from_microsecond(m).map_err(|_| CatalogError::Database))
         .collect()
+}
+
+/// LIC-002: hold the selected switches through the caller's sign-up transaction.
+pub(crate) async fn lock_enabled(
+    conn: &mut PgConnection,
+    codes: &[String],
+) -> Result<Vec<String>, CatalogError> {
+    db(sqlx::query_scalar!(
+        "SELECT code FROM catalog.category WHERE enabled AND code = ANY($1) ORDER BY code FOR SHARE",
+        codes
+    )
+    .fetch_all(conn)
+    .await)
+}
+
+/// LIC-001: whether any stored category of `codes` has a license kind in `kinds`.
+pub(crate) async fn any_license_kind(
+    conn: &mut PgConnection,
+    codes: &[String],
+    kinds: &[&str],
+) -> Result<bool, CatalogError> {
+    db(sqlx::query_scalar!(
+        "SELECT EXISTS (SELECT 1 FROM catalog.category c \
+         JOIN catalog.license_rule l ON l.category_id = c.id \
+         WHERE c.code = ANY($1) AND l.kind = ANY($2)) AS \"any!\"",
+        codes,
+        kinds as &[&str]
+    )
+    .fetch_one(conn)
+    .await)
 }

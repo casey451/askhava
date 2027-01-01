@@ -1,18 +1,14 @@
-//! The intake golden run (OPS-040, INT-040, D-395, D-493): every row of
-//! `docs/catalog/intake_golden.yaml` is routed with no human and the share that reaches the right
-//! trade, job type and first question is stored once per catalog version in
-//! `intake.golden_result`, which T210's monthly report reads through `intake::api`.
+//! Scores the keyword reading against a stored set of example messages.
 //!
-//! The run uses the AI-off path (keyword rules, [`HIGH_CONFIDENCE`]) because the build has no real
-//! model; a row is right only when [`decide`] goes on with no question at the row's trade and job
-//! type and the trade's set opens with the row's question. [`catalog_version`] is a fingerprint of
-//! the compiled-in catalog, question bank and golden set, so a new build with a changed file runs
-//! once (the worker calls [`run_golden`] at start-up). `test_set.csv` uses the knowledge base's
-//! own trade and job-type codes, which map to no catalog job type yet, so it is not run here
-//! (D-1271). The 90% target is the report's; nothing here blocks on it.
+//! The worker runs it at start-up, once per version of the catalog, question bank and example set,
+//! and stores the share that reaches the right trade, job type and first question.
+//! The keyword rules were written beside these examples and no AI takes part, so the score is not
+//! the accuracy to expect from real messages. Nothing blocks on it.
+//! Requirements: INT-040, OPS-040.
 
-use askhava_catalog::api::{QuestionBank, question_bank};
 use jiff::Timestamp;
+use laftly_catalog::api::{QuestionBank, question_bank};
+use laftly_core::api::database_failure;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use sqlx::PgConnection;
@@ -88,12 +84,30 @@ pub fn reaches(row: &GoldenRow, bank: &QuestionBank) -> bool {
     routed && first.is_some_and(|q| q.id == row.question)
 }
 
+/// Counts [`score`] calls in this crate's tests.
+#[cfg(test)]
+static SCORE_CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Resets the test-only [`score`] call counter.
+#[cfg(test)]
+pub(crate) fn reset_score_calls() {
+    SCORE_CALLS.store(0, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// How many times [`score`] has run since the last reset.
+#[cfg(test)]
+pub(crate) fn score_calls() -> usize {
+    SCORE_CALLS.load(std::sync::atomic::Ordering::SeqCst)
+}
+
 /// The run's counts for `version` (OPS-040).
 ///
 /// # Errors
 ///
 /// [`IntakeError::Catalog`] when the bank or the golden set does not load.
 pub fn score(version: &str, at: Timestamp) -> Result<GoldenResultRow, IntakeError> {
+    #[cfg(test)]
+    SCORE_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let bank = question_bank().map_err(|_| IntakeError::Catalog)?;
     let rows = golden_rows()?;
     let right = rows.iter().filter(|r| reaches(r, &bank)).count();
@@ -106,8 +120,9 @@ pub fn score(version: &str, at: Timestamp) -> Result<GoldenResultRow, IntakeErro
     })
 }
 
-/// OPS-040, D-493: runs the golden set for `version` unless it already has a stored run, and
-/// returns the new run; `None` when the version was already run.
+/// OPS-040: runs the golden set for `version` unless it already has a stored run, and
+/// returns the new run; `None` when the version was already run. A stored version skips scoring;
+/// the insert still uses `ON CONFLICT DO NOTHING` for concurrent start-up.
 ///
 /// # Errors
 ///
@@ -117,6 +132,9 @@ pub async fn run_golden_for(
     version: &str,
     at: Timestamp,
 ) -> Result<Option<GoldenResultRow>, IntakeError> {
+    if models::golden_exists(db, version).await? {
+        return Ok(None);
+    }
     let row = score(version, at)?;
     Ok(models::insert_golden(db, &row).await?.then_some(row))
 }
@@ -133,13 +151,28 @@ pub async fn run_golden(
     run_golden_for(db, &catalog_version(), at).await
 }
 
-/// Every stored run, newest first, for T210's report (OPS-040).
+/// The newest stored run, the one the monthly report shows; `None`
+/// before the first run (OPS-040).
 ///
 /// # Errors
 ///
 /// [`IntakeError::Database`].
-pub async fn golden_results(db: &mut PgConnection) -> Result<Vec<GoldenResultRow>, IntakeError> {
-    models::golden_rows(db).await
+pub async fn latest_golden_result(
+    db: &mut PgConnection,
+) -> Result<Option<GoldenResultRow>, IntakeError> {
+    let row = sqlx::query!(
+        "SELECT catalog_version, rows_total, rows_right, ran_at \
+         FROM intake.golden_result ORDER BY ran_at DESC, id LIMIT 1"
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(database_failure(IntakeError::Database))?;
+    Ok(row.map(|r| GoldenResultRow {
+        catalog_version: r.catalog_version,
+        rows_total: r.rows_total,
+        rows_right: r.rows_right,
+        ran_at: r.ran_at.to_jiff(),
+    }))
 }
 
 impl GoldenResultRow {

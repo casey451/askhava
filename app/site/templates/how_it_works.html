@@ -1,9 +1,9 @@
 {% extends "site_layout.html" %}
-{#- The how-it-works page (T102; WEB-001, WEB-009, WEB-026), worded from docs/copy/site-copy.md;
+{#- The how-it-works page (WEB-001, WEB-009, WEB-026), worded from docs/copy/site-copy.md;
     its Spanish page is es_how_it_works.html (WEB-002). The fee amounts come from the fee tiers
-    (`payments::api::Tier`), so the WEB-026 sentence always matches the fee settings (D-384). The
-    three steps sit in ruled sections with their numbers set in the serif (T609, D-4246); the start
-    link reads "Get quotes" (D-5279). -#}
+    (`payments::api::Tier`), so the WEB-026 sentence always matches the fee settings. The
+    three steps sit in ruled sections with their numbers set in the serif; the start
+    link reads "Get quotes". -#}
 {% block title %}How it works{% endblock %}
 {% block content %}
 <h1>How it works</h1>
@@ -27,7 +27,7 @@
 </div>
 
 <h2>What it costs</h2>
-<p data-fixed="WEB-026">The business you choose pays {{ askhava_core::api::brand().display_name() }} a set introduction fee (${{ fees.small }}, ${{ fees.medium }} or ${{ fees.large }}, by quote size). You pay {{ askhava_core::api::brand().display_name() }} nothing.</p>
+<p data-fixed="WEB-026">The business you choose pays {{ laftly_core::api::brand().display_name() }} a set introduction fee (${{ fees.small }}, ${{ fees.medium }} or ${{ fees.large }}, by quote size). You pay {{ laftly_core::api::brand().display_name() }} nothing.</p>
 <p>If none of the quotes suit you, you can close the request.</p>
 
 <h2>Start a request</h2>

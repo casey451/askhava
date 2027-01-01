@@ -14,20 +14,20 @@
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
-use askhava_businesses::api::{ConsentChannel, add_owner, create, may_text, record_consent};
-use askhava_core::api::{Clock, ManualClock, WorkerId, claim};
-use askhava_messaging::api::{
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
+use laftly_businesses::api::{ConsentChannel, add_owner, create, may_text, record_consent};
+use laftly_core::api::{Clock, ManualClock, WorkerId, claim};
+use laftly_messaging::api::{
     CLOSE_TEXTS, EXPIRED_ACTION, EmailError, LinePhones, NewText, OutboxSender, PhoneUnread,
     Relation, SendChecks, SendingNumber, enqueue, expire_job_rows, run_send_due, schedule_send_due,
     sender_add,
 };
-use askhava_privacy::api::{
+use laftly_privacy::api::{
     BusinessContactError, BusinessPurpose, Vault, read_staff_phone, store_staff_phone,
 };
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -71,10 +71,10 @@ impl SendChecks for Side {
         conn: &mut PgConnection,
         business: Uuid,
         phone: Uuid,
-    ) -> Result<bool, askhava_messaging::api::EmailError> {
+    ) -> Result<bool, laftly_messaging::api::EmailError> {
         may_text(conn, business, phone)
             .await
-            .map_err(|_| askhava_messaging::api::EmailError::Database)
+            .map_err(|_| laftly_messaging::api::EmailError::Database)
     }
 
     async fn accept_by(
@@ -118,7 +118,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x51), &key(0x61), &url).expect("vault")
 }
 
@@ -243,7 +243,7 @@ async fn count(pool: &PgPool, sql: &'static str, arg: &str) -> i64 {
 /// D-4051, D-4913 (TXT-035, BIZ-032, BIZ-037, SEC-047): a notice row and an auto reply to a
 /// consented linked phone go once from the business number, each read audited once, and the
 /// number is in clear in no audit row or outbox column; `Notice` still opens no phone.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_consented_phones_rows_are_sent_once_on_the_business_line(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let line = linked(&mut db, SHOP, true).await;
@@ -289,7 +289,7 @@ async fn a_consented_phones_rows_are_sent_once_on_the_business_line(pool: PgPool
 /// CON-019, D-2042, D-4913: a phone without the box, a recipient that is a business ID (queued
 /// before this change) and a line whose number is gone expire with one audit row each; the
 /// refused rows read nothing and nothing reaches the carrier.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_refused_unlinked_or_unreadable_phone_expires_the_row(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let unticked = linked(&mut db, SHOP, false).await;
@@ -321,7 +321,7 @@ async fn a_refused_unlinked_or_unreadable_phone_expires_the_row(pool: PgPool) {
 
 /// TXT-035, D-4913: with the switch off, with no business number, or without the builder, a
 /// business row waits unread; switched on with a number it then goes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn business_rows_wait_while_the_line_is_closed(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let line = linked(&mut db, SHOP, true).await;
@@ -353,7 +353,7 @@ async fn business_rows_wait_while_the_line_is_closed(pool: PgPool) {
 
 /// QH-001, QH-003, D-4764 (5): a 213 business phone is held by Arizona's window unread, then by
 /// Los Angeles' own (the one read that sends nothing), and goes at 8 a.m. there.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_213_business_phone_gets_its_own_zones_quiet_hours(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let line = linked(&mut db, LA_SHOP, true).await;
@@ -387,9 +387,9 @@ async fn a_213_business_phone_gets_its_own_zones_quiet_hours(pool: PgPool) {
     assert_eq!(status(&pool, id).await.0, "sent");
 }
 
-/// QH-001, D-4764 (4): the clock is read for each row, so in a batch that starts at 7:59:20 p.m.
-/// the row reached after 8 p.m. is held to 8 a.m., never sent.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+/// QH-001, D-4764 (4), L-2229: with a row check and a handoff check 40 seconds
+/// apart, the first send is at 7:59:20 p.m. and the next row reaches 8 p.m.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn each_row_is_checked_against_its_own_send_time(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let line = linked(&mut db, SHOP, true).await;
@@ -408,7 +408,7 @@ async fn each_row_is_checked_against_its_own_send_time(pool: PgPool) {
         false,
     )
     .await;
-    let clock = StepClock(at("2026-11-11T02:58:40Z"), AtomicI64::new(0));
+    let clock = StepClock(at("2026-11-11T02:58:00Z"), AtomicI64::new(0));
     let calls = run(&pool, Arc::new(clock), (true, Some(BUSINESS_LINE))).await;
     assert_eq!(calls.len(), 1);
     assert_eq!(status(&pool, first).await.0, "sent");
@@ -422,7 +422,7 @@ async fn each_row_is_checked_against_its_own_send_time(pool: PgPool) {
 /// QH-007, D-4764 (3): a closed job's queued and held rows created before the close expire, each
 /// with one audit row; every close text survives, and so do another job's row and a row created
 /// after the close time.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_closed_jobs_rows_expire_except_the_close_texts(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (job, other, her) = (
@@ -465,7 +465,7 @@ async fn a_closed_jobs_rows_expire_except_the_close_texts(pool: PgPool) {
 
 /// L-1476, D-7412 (CON-019, TXT-035): a consent that cannot be read at the send (here its table is
 /// away) holds the row for its retry, never expires it as refused; once the read works it goes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_unreadable_consent_holds_the_row_and_it_goes_later(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let line = linked(&mut db, SHOP, true).await;
@@ -490,4 +490,29 @@ async fn an_unreadable_consent_holds_the_row_and_it_goes_later(pool: PgPool) {
     let later = run_at(&pool, "2026-11-10T19:31:00Z", side).await;
     assert_eq!(later, vec![(SHOP.to_owned(), BUSINESS_LINE.to_owned())]);
     assert_eq!(status(&pool, id).await.0, "sent");
+}
+
+/// BIZ-032: without a fresh role check a queued receipt expires, even with consent.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_sender_without_a_billing_check_does_not_send_charge_details(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let line = linked(&mut db, SHOP, true).await;
+    switch(&mut db, true).await;
+    let row = queue(
+        &mut db,
+        laftly_messaging::api::CHARGE_REPLY_TEMPLATE,
+        (line, Uuid::new_v4()),
+        false,
+    )
+    .await;
+    assert!(
+        run_at(&pool, NOON, (true, Some(BUSINESS_LINE)))
+            .await
+            .is_empty()
+    );
+    assert_eq!(status(&pool, row).await.0, "expired");
+    assert_eq!(
+        count(&pool, READS, "vault_read.server.business_text").await,
+        0
+    );
 }

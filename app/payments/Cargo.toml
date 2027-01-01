@@ -1,17 +1,17 @@
 [package]
-name = "askhava-payments"
-description = "Ask Hava payments: the append-only money ledger and its one writer, ledger_append (FEE-028, FEE-032), and the introduction fee by job size (FEE-001); Stripe customers and saved cards (FEE-014, FEE-036); Stripe charges, refunds, disputes and the nightly reconcile come in later tasks"
+name = "laftly-payments"
+description = "Laftly payments: the append-only money ledger and its one writer, ledger_append (FEE-028, FEE-032), and the introduction fee by job size (FEE-001); Stripe customers and saved cards (FEE-014, FEE-036); Stripe charges, refunds, disputes and the nightly reconcile come in later tasks"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
-askhava-adapters = { workspace = true }
-askhava-catalog = { workspace = true }
-askhava-core = { workspace = true }
-askhava-ops = { workspace = true }
-askhava-privacy = { workspace = true }
+laftly-adapters = { workspace = true }
+laftly-catalog = { workspace = true }
+laftly-core = { workspace = true }
+laftly-ops = { workspace = true }
+laftly-privacy = { workspace = true }
 axum = { workspace = true }
 jiff = { workspace = true }
 jiff-sqlx = { workspace = true, features = ["postgres"] }

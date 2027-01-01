@@ -10,19 +10,19 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use askhava_adapters::api::{AdapterError, LicenseSource};
-use askhava_businesses::api::{AccountStatus, Acting, Roles, add_member, add_owner, create};
-use askhava_core::api::{Claimed, Guarded};
-use askhava_jobs::api::{JobStatus, current, move_to};
-use askhava_ops::api::Actor;
-use askhava_picks::api::{
+use jiff::Timestamp;
+use jiff::civil::date;
+use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{AdapterError, LicenseSource};
+use laftly_businesses::api::{AccountStatus, Acting, Roles, add_member, add_owner, create};
+use laftly_core::api::{Claimed, Guarded};
+use laftly_jobs::api::{JobStatus, TIMER_KIND, current, move_to, run_timer};
+use laftly_ops::api::Actor;
+use laftly_picks::api::{
     BUSINESS_NOTICE_KIND, CONFIRM_ENDS_KIND, ConfirmSettings, LicenseAtPick, PICK_MADE_KIND,
     PicksError, Refusal, StoredFacts, check_at_confirm, check_at_pick, notice_sent,
     run_confirm_ends, run_pick_notice,
 };
-use jiff::Timestamp;
-use jiff::civil::date;
-use jiff_sqlx::ToSqlx;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -60,7 +60,7 @@ async fn picked_job(
     at: Timestamp,
 ) -> (Uuid, Uuid) {
     let mut db = pool.acquire().await.expect("conn");
-    let job = askhava_jobs::api::create(&mut db, at, emergency, Actor::System)
+    let job = laftly_jobs::api::create(&mut db, at, emergency, Actor::System)
         .await
         .expect("job");
     for step in [
@@ -110,7 +110,7 @@ async fn job_status(pool: &PgPool, job: Uuid) -> &'static str {
 /// TD-PICK-09, TD-JOB-03 (PICK-019, D-345, D-381, D-482): the window counts from the notice's real
 /// send, held at 7:41 p.m. by the email limit, and ends at 11:41 the next day; the window's end
 /// expires the pick and returns the job to Quotes ready; run again, it does nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_09_no_confirm_in_4_business_hours_returns_to_quotes_ready(pool: PgPool) {
     let (job, pick) = picked(&pool, Uuid::from_u128(0xb063), az(9, 17, 0)).await;
     let mut db = pool.acquire().await.expect("conn");
@@ -139,7 +139,7 @@ async fn td_pick_09_no_confirm_in_4_business_hours_returns_to_quotes_ready(pool:
 
 /// TD-PICK-09 (PICK-019, D-192, D-491): 3 business hours by the setting end at 10:41; a stale
 /// timer from an earlier start does nothing once the window restarted later.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_09_the_window_is_a_setting_and_stale_timers_do_nothing(pool: PgPool) {
     let (job, pick) = picked(&pool, Uuid::from_u128(0xb064), az(9, 17, 0)).await;
     let mut db = pool.acquire().await.expect("conn");
@@ -161,7 +161,7 @@ async fn td_pick_09_the_window_is_a_setting_and_stale_timers_do_nothing(pool: Pg
 
 /// PICK-019, D-807, D-1503: the sender telling the same send twice restarts `jobs`' backstop once
 /// and queues one window end, with the same deadline both times.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_09_a_repeated_send_restarts_nothing(pool: PgPool) {
     let (job, pick) = picked(&pool, Uuid::from_u128(0xb067), az(9, 9, 0)).await;
     let mut db = pool.acquire().await.expect("conn");
@@ -182,7 +182,7 @@ async fn td_pick_09_a_repeated_send_restarts_nothing(pool: PgPool) {
 /// PICK-019, PICK-035, PICK-044, D-1503: a notice held until after `jobs` returned the job to
 /// Quotes ready (its backstop, or an emergency's 60 minutes) starts no window, so no "Accept by"
 /// goes, and the dead pick is stored as expired; nothing is queued.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_09_a_notice_held_past_the_backstop_expires_the_pick(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     for (business, emergency) in [(0xb068, false), (0xb069, true)] {
@@ -201,7 +201,7 @@ async fn td_pick_09_a_notice_held_past_the_backstop_expires_the_pick(pool: PgPoo
 
 /// PICK-044: an emergency job still waiting keeps `jobs`' 60 clock minutes, so the send starts no
 /// business-hour window and the pick keeps waiting.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_09_an_emergency_keeps_its_60_minutes(pool: PgPool) {
     let (job, pick) = picked_job(&pool, (Uuid::from_u128(0xb06a), true), az(9, 9, 0)).await;
     let mut db = pool.acquire().await.expect("conn");
@@ -211,10 +211,46 @@ async fn td_pick_09_an_emergency_keeps_its_60_minutes(pool: PgPool) {
     assert_eq!(job_status(&pool, job).await, "awaiting_confirm");
 }
 
+/// L-3350, L-3353, L-3356 (PICK-044, D-7580): an emergency notice sent 20 minutes after the pick
+/// gives the business 60 clock minutes from the send, in the Confirm-end task and `jobs`' timer
+/// alike; the timers of the pick's own hour do nothing, and a repeat of the same send restarts and
+/// queues nothing.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3350_a_late_emergency_notice_ends_60_minutes_after_the_send(pool: PgPool) {
+    let (job, pick) = picked_job(&pool, (Uuid::from_u128(0xb06b), true), az(9, 9, 0)).await;
+    let old_timers = tasks(&pool, TIMER_KIND).await;
+    let mut db = pool.acquire().await.expect("conn");
+    let sent = notice_sent(&mut db, pick, az(9, 9, 20), ConfirmSettings::default()).await;
+    assert_eq!(sent, Ok(None));
+    let ends = tasks(&pool, CONFIRM_ENDS_KIND).await;
+    assert_eq!(ends.len(), 1);
+    assert_eq!(ends[0].1, az(9, 10, 20), "the Confirm-end task");
+    let timers = tasks(&pool, TIMER_KIND).await;
+    assert_eq!(timers.len(), old_timers.len() + 1);
+    assert_eq!(timers[old_timers.len()].1, az(9, 10, 20), "`jobs`' timer");
+    let before = current(&mut db, job).await.expect("job");
+    let again = notice_sent(&mut db, pick, az(9, 9, 20), ConfirmSettings::default()).await;
+    assert_eq!(again, Ok(None));
+    let after = current(&mut db, job).await.expect("job");
+    assert_eq!(after.timer_version, before.timer_version, "no restart");
+    assert_eq!(tasks(&pool, CONFIRM_ENDS_KIND).await, ends);
+    assert_eq!(tasks(&pool, TIMER_KIND).await, timers);
+    for (payload, _) in old_timers {
+        let ran = run_timer(pool.clone(), claimed(payload)).await;
+        ran.expect("stale");
+    }
+    assert_eq!(job_status(&pool, job).await, "awaiting_confirm");
+    run_confirm_ends(pool.clone(), claimed(ends[0].0.clone()))
+        .await
+        .expect("ends");
+    assert_eq!(pick_status(&pool, pick).await, "expired");
+    assert_eq!(job_status(&pool, job).await, "quotes_ready");
+}
+
 /// TD-PICK-15 (PICK-037, D-191, D-492): the pick notice goes once to the owner and the "Confirm
 /// and billing" member, never to a "Cards and quotes" member, with the job number and the
 /// window's length; the emergency subject only on an emergency job.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_15_the_notice_goes_to_the_owner_and_billing_members(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let business = create(&mut db, false, az(1, 9, 0)).await.expect("business");
@@ -288,7 +324,7 @@ fn facts(account: AccountStatus) -> StoredFacts {
 /// TD-PICK-09 (PICK-020, D-056): one live lookup at the pick; with the lookup down and no daily
 /// result the pick waits; Confirm uses the stored results with no second lookup, and refuses a
 /// paused account, a passed license-end date, a stale check and a pick past its window.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_09_license_at_the_pick_and_at_confirm(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let business = Uuid::from_u128(0xb065);
@@ -344,4 +380,57 @@ async fn td_pick_09_license_at_the_pick_and_at_confirm(pool: PgPool) {
         past,
     );
     assert_eq!(expired.await, Ok(Err(Refusal::Expired)));
+}
+
+/// L-3113 (PICK-020, D-056): a stored Active check counts while it is under 24 hours old. At exactly
+/// 24 hours it does not, at the pick with the lookup down or at Confirm; a microsecond earlier it
+/// does, at both.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3113_a_check_exactly_24_hours_old_is_no_longer_fresh(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let who = (Uuid::from_u128(0xb067), NUMBER);
+    let fake = |answer| Fake {
+        answer,
+        calls: AtomicUsize::new(0),
+    };
+    let checked = check_at_pick(&mut db, &fake(Some(ACTIVE)), who, az(9, 10, 0)).await;
+    assert_eq!(checked, Ok(LicenseAtPick::Eligible));
+    // A lookup is stored at the later of the caller's clock and the database's (D-7021), which is past
+    // this fixed day: put it back on the fixed clock.
+    sqlx::query("UPDATE licensing.license_check SET checked_at = $1")
+        .bind(az(9, 10, 0).to_sqlx())
+        .execute(&mut *db)
+        .await
+        .expect("on the fixed clock");
+    let edge = az(10, 10, 0);
+    let before = edge - jiff::SignedDuration::from_micros(1);
+    for (now, pick, confirm) in [
+        (before, LicenseAtPick::Eligible, Ok(())),
+        (edge, LicenseAtPick::Waits, Err(Refusal::License)),
+    ] {
+        let at_pick = check_at_pick(&mut db, &fake(None), who, now).await;
+        assert_eq!(at_pick, Ok(pick), "{now}");
+        let active = facts(AccountStatus::Active);
+        let at_confirm = check_at_confirm(&mut db, who, active, (now, az(30, 12, 0))).await;
+        assert_eq!(at_confirm, Ok(confirm), "{now}");
+    }
+}
+
+/// L-3152 (PICK-019, D-491): a lapse stopped because the job could not be moved is not stored as a
+/// database fault, and nothing of it is kept.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3152_a_failed_lapse_names_its_step(pool: PgPool) {
+    let (_, pick) = picked(&pool, Uuid::from_u128(0xb068), az(9, 10, 0)).await;
+    let mut db = pool.acquire().await.expect("conn");
+    let due = notice_sent(&mut db, pick, az(9, 10, 0), ConfirmSettings::default()).await;
+    assert!(matches!(due, Ok(Some(_))), "{due:?}");
+    let ends = tasks(&pool, CONFIRM_ENDS_KIND).await;
+    sqlx::query("ALTER TABLE jobs.status_history RENAME TO status_history_away")
+        .execute(&pool)
+        .await
+        .expect("moves fail");
+    let ran = run_confirm_ends(pool.clone(), claimed(ends[0].0.clone())).await;
+    let said = ran.expect_err("the move failed").0;
+    assert_eq!(said, "the pick's lapse could not read or move the job");
+    assert_eq!(pick_status(&pool, pick).await, "awaiting_confirm");
 }

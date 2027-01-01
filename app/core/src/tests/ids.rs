@@ -1,17 +1,17 @@
-//! Derived IDs, link tokens and webhook event keys (TD-CARD-06, TD-PICK-12, TD-SEC-16, TD-SEC-18;
-//! CARD-017, PICK-028, SEC-017, SEC-037, SEC-039).
+//! Tests derived IDs, link tokens and webhook event keys.
 //!
-//! Example cases: IDs are stable, differ by kind, job, business and secret; a token changes with
-//! its salt; a secret, salt or token of the wrong shape is refused; nothing secret reaches
-//! `Debug`; event keys keep Twilio pairs apart. The database cases (re-issue, revoke, 404,
-//! exactly-once) are in `tests/integration/tests/webhook_dedupe.rs`. All values are fake.
+//! IDs are stable and differ by kind, job, business and secret; a token changes with its salt; a
+//! malformed secret, salt or token is refused; nothing secret reaches `Debug`. The database cases
+//! are in `tests/integration/tests/webhook_dedupe.rs`. All values are fake.
+//! Test design: TD-CARD-06, TD-PICK-12, TD-SEC-16, TD-SEC-18.
+//! Requirements: CARD-017, PICK-028, SEC-017, SEC-037, SEC-039.
 
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 
 use crate::ids::{
     IdError, IdKind, IdSecret, LinkKind, LinkSalt, LinkToken, card_id, derive_id, link_token,
-    pick_id, quote_id,
+    pick_id, quote_id, sha256_hex,
 };
 use crate::webhooks::{Dedupe, EventKey, WebhookError};
 
@@ -131,6 +131,53 @@ fn weak_secrets_are_refused_and_nothing_secret_is_printed() {
     let shown = format!("{salt:?}");
     assert_eq!(shown, "LinkSalt([redacted])");
     assert!(!shown.contains("171") && !shown.contains("ab"));
+    let top = IdSecret::MAX_VERSION;
+    let key = || SecretString::from("fake-id-secret-for-tests-00000000".to_owned());
+    assert!(IdSecret::new(top, key()).is_ok());
+    assert_eq!(
+        IdSecret::new(top + 1, key()).unwrap_err(),
+        IdError::WeakSecret,
+        "the tables keep the version as smallint (L-1255)"
+    );
+}
+
+/// CON-005, D-3844: sha256_hex returns the exact 64-character lowercase hex digest for empty,
+/// ASCII and accented Spanish UTF-8 text, with a leading zero kept.
+#[test]
+fn sha256_hex_matches_exact_lowercase_digests() {
+    let cases = [
+        (
+            "",
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        ),
+        (
+            "abc",
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+        ),
+        (
+            "Hola, mundo",
+            "02e1557c91cd1834cce0b9a824283e1cedf497ed0037338a284aaa70b68b536e",
+        ),
+        (
+            "Hola, ¿cómo estás? Año, niño, corazón.",
+            "a33ff20c0bfb201d83d484ee3275c6728ce6a40fc67d58f22ad41a059c515721",
+        ),
+        (
+            "El niño pidió un presupuesto. Año 84.",
+            "0b0784ec2f52a16d81013d1b2ab0ea7ddf72b33cdf14655a79549bcc012fc499",
+        ),
+    ];
+    for (text, want) in cases {
+        let got = sha256_hex(text);
+        assert_eq!(got, want, "{text:?}");
+        assert_eq!(got.len(), 64);
+        assert!(
+            got.bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        );
+    }
+    assert!(sha256_hex("Hola, mundo").starts_with('0'));
+    assert!(sha256_hex("El niño pidió un presupuesto. Año 84.").starts_with('0'));
 }
 
 /// TD-SEC-18: Twilio status pairs and voice steps are distinct keys; bad parts are refused.

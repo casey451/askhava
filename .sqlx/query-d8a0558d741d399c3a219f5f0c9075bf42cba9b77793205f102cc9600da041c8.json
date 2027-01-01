@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH l AS (INSERT INTO licensing.list_import (source, list_date, rows_recorded, rows_skipped) VALUES ('city', '2026-01-01'::date + $1::int, 1, 0) RETURNING id, list_date) INSERT INTO licensing.city_license_entry (import_id, source, list_date, business_name, trade_name, owner_name) SELECT id, 'city', list_date, $2, $3, $4 FROM l",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d8a0558d741d399c3a219f5f0c9075bf42cba9b77793205f102cc9600da041c8"
+}

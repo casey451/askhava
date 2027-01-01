@@ -8,8 +8,8 @@
 //! mid-conversation opens through the carrier entry that writes its `sms` record, as production
 //! does; bare `on_text` stays only for the no-record refusal case (T873, D-6145).
 
-use askhava_messaging::api::{Language, Registry, render};
 use jiff::{SignedDuration, Timestamp};
+use laftly_messaging::api::{Language, Registry, render};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 
@@ -82,6 +82,34 @@ fn td_int_01_the_911_list_matches_by_stem() {
         Check::Clear
     );
     assert_eq!(check("smoke alarm beeps every minute", false), Check::Clear);
+}
+
+/// INT-037: distinguish a location from a battery clue. A real alarm takes precedence.
+#[test]
+fn beeping_alarm_requires_a_whole_battery_clue() {
+    for words in [
+        "smoke alarm beeping on the lower floor",
+        "smoke alarm beeping upstairs",
+        "CO alarm beeping by the lowest stair",
+    ] {
+        assert_eq!(check(words, false), Check::BeepQuestion, "{words}");
+    }
+    for words in [
+        "CO alarm beeping, display reads LOW!",
+        "smoke alarm beeping once a minute downstairs",
+        "smoke alarm beeping, battery's dead",
+        "smoke alarm beeping, battery’s dead",
+        "smoke detector beeping, changed batteries",
+        "la alarma de humo pita, batería baja",
+        "el detector de humo está pitando, cambié las baterías",
+        "la alarma de humo pita cada minuto",
+    ] {
+        assert_eq!(check(words, false), Check::Clear, "{words}");
+    }
+    assert_eq!(
+        check("smoke alarm beeping, low battery, now going off", false),
+        Check::Match(Hazard::CoAlarm)
+    );
 }
 
 /// TD-INT-01 (INT-002, D-165): street names never match: not in the name-and-address answer, and
@@ -165,8 +193,135 @@ fn td_int_01_no_false_matches() {
         "spark plugs and shock absorbers",
         "car alarms going off",
         "internet lines down",
+        "El quemador de la estufa no prende, revisen el cable",
+        "cambiar los quemadores y un interruptor",
+        "Install a sparkling new outlet",
+        "I want the switch plates sparkling clean",
+        "Cuanto tiempo toma arreglar el quemador?",
+        "¿Cuánto tiempo toma cambiar un foco quemado?",
+        "el foco está quemado, puedo tomar una foto",
+        "planta de tomate quemada por el sol",
+        "ya hemos tomado fotos del foco quemado",
+        "la alarma del carro está sonando",
+        "la alarma de mi coche no para, suena toda la noche",
+        "la alarma contra robo está sonando",
+        "la alarma del despertador suena",
+        "my car alarm keeps beeping",
+        "alarm clock beeping",
+        "la alarma del carro está pitando",
+        "non-smoking household, need a painter",
+        "Non smoking home, the switch plate is cracked",
+        "no smoking please, need a painter",
+        "replace the no-smoking sign by the outlet",
+        "I smoked a brisket and now the sink drain is clogged",
+        "smoked ribs grease clogged my drain",
+        "casa de no fumar, necesito pintor",
     ] {
         assert_eq!(check(words, false), Check::Clear, "{words}");
+    }
+}
+
+/// INT-002, D-7632 (L-1650): "no smoking" and smoked food hide no smoke said beside them, and a bare
+/// "smoked" or "smoking" is still smoke, in English and Spanish.
+#[test]
+fn td_int_01_no_smoking_and_smoked_food_hide_no_smoke() {
+    for (words, hazard) in [
+        ("the oven is smoking", Hazard::SmokeFire),
+        ("the dryer smoked and then quit", Hazard::SmokeFire),
+        ("my oven smoked up the kitchen", Hazard::SmokeFire),
+        ("the oven smoked the turkey", Hazard::SmokeFire),
+        (
+            "I smoked a brisket and the vent is smoking",
+            Hazard::SmokeFire,
+        ),
+        ("non-smoking house but I see smoke", Hazard::SmokeFire),
+        ("non smoking house, outlet is smoking", Hazard::Electrical),
+        ("No. Smoking outlet in the hall", Hazard::Electrical),
+        ("is it hot? no, smoking", Hazard::SmokeFire),
+        ("the outlet smoked", Hazard::Electrical),
+        ("casa de no fumar pero hay humo", Hazard::SmokeFire),
+        ("sale humo del horno", Hazard::SmokeFire),
+    ] {
+        assert_eq!(check(words, false), Check::Match(hazard), "{words}");
+    }
+}
+
+/// INT-002, INT-037, D-982, D-7632 (L-1654, L-1657): a car, burglar or security alarm said in either
+/// language hides no home alarm beside it, and one that senses carbon monoxide counts.
+#[test]
+fn td_int_01_a_car_or_security_alarm_hides_no_home_alarm() {
+    for words in [
+        "la alarma está sonando",
+        "la alarma de la casa está sonando",
+        "la alarma de la cocina suena, no es la alarma del carro",
+        "suena la alarma del garaje",
+        "la alarma de monóxido está sonando",
+        "suena la alarma de seguridad",
+        "las alarmas de seguridad están sonando",
+        "My security alarm says CO and is going off",
+        "the burglar alarm panel reads carbon and is going off",
+        "la alarma de seguridad de monóxido está sonando",
+        "la alarma de seguridad de CO está sonando",
+        "the security alarm says carbon monoxide and is going off",
+        "car alarm and CO alarm going off",
+        "el detector está sonando",
+    ] {
+        assert_eq!(
+            check(words, false),
+            Check::Match(Hazard::CoAlarm),
+            "{words}"
+        );
+    }
+    for words in [
+        "the smoke alarm beeps, not my car alarm",
+        "la alarma pita",
+        "la alarma de seguridad está pitando",
+        "My security alarm keeps beeping CO",
+        "My security alarm keeps beeping carbonmonoxide",
+        "My security alarm keeps beeping C.O.",
+        "My security alarm keeps beeping CO2",
+        "My security alarm keeps beeping C0",
+        "My security alarm keeps beeping carbo nmonoxide",
+        "la alarma del carro no, la alarma de humo está pitando",
+        "the security alarm for carbon monoxide is beeping",
+    ] {
+        assert_eq!(check(words, false), Check::BeepQuestion, "{words}");
+    }
+}
+
+/// INT-002, D-7632 (L-1653, L-1655): a burner, "sparkling new" and the verb "tomar" never hide a
+/// sparking, smoking or burning part said beside them, and a scorch mark still counts.
+#[test]
+fn td_int_01_words_near_an_electric_stem_hide_no_hazard() {
+    for words in [
+        "el quemador echa chispas por el cable",
+        "el quemador funciona pero el cable se quema",
+        "el enchufe tiene marcas de quemaduras",
+        "la toma echa chispas",
+        "las tomas están quemadas",
+        "la tomada echa chispas",
+        "el tomarcorriente echa chispas",
+        "la tomar corriente saca chispas",
+        "la tomar de corriente saca chispas",
+        "la tomar echa chispas",
+        "la toman echa chispas",
+        "las tomara estan quemadas",
+        "No Smoking outlet in the hall",
+        "el tomarcoriente echa chispas",
+        "el tomacorriente se está quemando",
+        "¿cuánto tiempo toma venir? la toma echa chispas",
+        "my outlet is sparkling",
+        "the outlet is sparkling white and hot",
+        "the outlet is sparkling water got in it",
+        "the new outlet sparks",
+        "sparkling new outlet is sparking",
+        "the outlet is sparkling. New smell too",
+    ] {
+        assert_eq!(
+            check(words, false),
+            Check::Match(Hazard::Electrical),
+            "{words}"
+        );
     }
 }
 
@@ -322,13 +477,62 @@ fn td_int_13_negated_answers_are_not_today() {
     assert_eq!(urgency("not today, in a few days"), Some(Urgency::FewDays));
     assert_eq!(urgency("by 12/1"), Some(Urgency::ByDay));
     assert_eq!(urgency("by Friday please"), Some(Urgency::ByDay));
+    assert_eq!(urgency("by May"), Some(Urgency::ByDay));
+    assert_eq!(urgency("by Friday"), Some(Urgency::ByDay));
+    assert_eq!(urgency("by Fri"), Some(Urgency::ByDay));
+    assert_eq!(urgency("para mayo"), Some(Urgency::ByDay));
+    assert_eq!(urgency("by tomorrow"), Some(Urgency::ByDay));
+    assert_eq!(urgency("by next week"), Some(Urgency::ByDay));
+    assert_ne!(urgency("by maybe"), Some(Urgency::ByDay));
+    assert_ne!(urgency("by maybe next week"), Some(Urgency::ByDay));
     assert_eq!(urgency("1) today"), Some(Urgency::Today));
     assert_eq!(choice("not an emergency, regular"), Some(Choice::Regular));
     assert_eq!(choice("not an emergency"), None);
     assert_eq!(choice("emergency please"), Some(Choice::Emergency));
 }
 
-/// TD-INT-10 (INT-025, D-128, D-419): the safe replies, and what does not count.
+/// TD-INT-13 (INT-030, D-7632, L-1667): a "today" or "urgent" word with a negation on it in its own
+/// clause is not Today; a negation of something else leaves it Today.
+#[test]
+fn td_int_13_a_negation_near_urgent_is_read_in_its_clause() {
+    for words in [
+        "not very urgent",
+        "not super urgent",
+        "it's not all that urgent",
+        "nothing urgent",
+        "doesn't need to be today",
+        "it doesn't have to be today, not very urgent",
+        "I don't need it today",
+        "no es muy urgente",
+        "no es tan urgente",
+        "nada urgente",
+        "no tiene que ser hoy",
+        "not today, sure",
+    ] {
+        assert_eq!(urgency(words), None, "{words}");
+    }
+    assert_eq!(
+        urgency("not very urgent, in the next few days"),
+        Some(Urgency::FewDays)
+    );
+    for words in [
+        "very urgent",
+        "it's not just urgent, it's an emergency",
+        "no water, urgent",
+        "no hot water today",
+        "I can't wait, it's urgent",
+        "toilet does not flush, need it today",
+        "no, it's urgent",
+        "not sure what broke but it's urgent",
+        "no tengo agua, es urgente",
+        "no puedo esperar, hoy",
+        "es muy urgente",
+    ] {
+        assert_eq!(urgency(words), Some(Urgency::Today), "{words}");
+    }
+}
+
+/// TD-INT-10 (INT-025, D-128, D-7635): the safe replies, and what does not count.
 #[test]
 fn td_int_10_safe_replies() {
     for words in [
@@ -342,8 +546,9 @@ fn td_int_10_safe_replies() {
     ] {
         assert!(is_safe_reply(words), "{words}");
     }
+    // D-7635: a bare yes or ok may only mean "got it", so she is asked again.
     for words in ["ok", "OK", "yes", "Yes"] {
-        assert!(is_safe_reply(words), "{words}");
+        assert!(!is_safe_reply(words), "{words}");
     }
     for words in [
         "not safe",
@@ -412,7 +617,7 @@ fn en(id: &str, values: &[(&str, &str)]) -> String {
 /// `text` with the brand file's names in place of its brand tokens, the Spanish names when
 /// `spanish` (WORD-001, WORD-008, D-1932).
 fn branded(text: &str, spanish: bool) -> String {
-    askhava_core::api::brand()
+    laftly_core::api::brand()
         .fill(text, spanish)
         .expect("the brand fills")
 }
@@ -529,7 +734,7 @@ async fn send(db: &mut Db, contact: Uuid, minute: i64, said: &str) -> Handled {
 /// TD-INT-01, TD-INT-16 (INT-002, INT-003, INT-005, INT-024, D-436): a match mid-conversation gets
 /// the 911 text and holds the cards until SAFE; the request continues after SAFE; a new number's
 /// "smell gas" gets the 911 text first, the consent text second.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_01_a_match_mid_conversation_holds_cards_until_safe(mut db: Db) {
     let first = Uuid::from_u128(0x391);
     let opened = send(&mut db, first, 0, "my sink is leaking").await;
@@ -543,7 +748,11 @@ async fn td_int_01_a_match_mid_conversation_holds_cards_until_safe(mut db: Db) {
     let still = send(&mut db, first, 3, "what do I do").await;
     assert_eq!((still.texts.len(), still.screened), (0, Screened::Clear));
     assert!(safe_hold(&mut db, id).await.expect("hold"));
-    let safe = send(&mut db, first, 4, "ok").await;
+    // D-7635: a bare "ok" may only mean "got it", so the hold stays.
+    let ok = send(&mut db, first, 4, "ok").await;
+    assert_eq!(ok.screened, Screened::Clear);
+    assert!(safe_hold(&mut db, id).await.expect("hold"));
+    let safe = send(&mut db, first, 5, "we're ok").await;
     assert_eq!(safe.screened, Screened::Safe);
     assert!(
         safe.texts.is_empty(),
@@ -565,7 +774,7 @@ async fn td_int_01_a_match_mid_conversation_holds_cards_until_safe(mut db: Db) {
 
 /// TD-INT-10 (INT-026, D-477): the caller's emergency flag (the AI reading) never sends the 911
 /// text when no stem matches; a stem match sends it even when the flag is off.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_10_the_ai_flag_never_stands_in_for_the_stem_match(mut db: Db) {
     let ai_says = Inbound {
         emergency: true,
@@ -593,7 +802,7 @@ async fn td_int_10_the_ai_flag_never_stands_in_for_the_stem_match(mut db: Db) {
 }
 
 /// TD-INT-01 (INT-002, D-165): the name-and-address answer is never screened.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_01_the_address_answer_is_never_screened(mut db: Db) {
     let contact = Uuid::from_u128(0x395);
     send(&mut db, contact, 0, "my sink is leaking").await;
@@ -615,7 +824,7 @@ async fn td_int_01_the_address_answer_is_never_screened(mut db: Db) {
 
 /// TD-INT-01 (INT-037, D-361): "smoke detector beeping" gets the INT-037 question after the
 /// consent text; answer 2 sends the 911 text and holds the cards; answer 1 continues as regular.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_01_a_beeping_alarm_gets_the_question(mut db: Db) {
     let alarm = Uuid::from_u128(0x396);
     let asked = send(&mut db, alarm, 0, "smoke detector beeping").await;
@@ -647,7 +856,7 @@ async fn td_int_01_a_beeping_alarm_gets_the_question(mut db: Db) {
 /// TD-INT-01 (INT-037, D-361, D-7405, L-1901): a second beeping-alarm text in the same request asks
 /// the INT-037 question again, and the answer after that newest ask is heard: "2" sends the 911
 /// text and holds the cards, though the first ask's "1" is still stored.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_01_a_reasked_beep_question_hears_its_new_answer(mut db: Db) {
     let contact = Uuid::from_u128(0x3a2);
     let asked = send(&mut db, contact, 0, "smoke detector beeping").await;
@@ -706,7 +915,7 @@ fn td_int_01_a_question_is_open_only_after_its_newest_ask() {
 }
 
 /// TD-INT-01 (INT-037, D-7405, L-1901): sweeps [`BEEP_RUNS`], each in its own request.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_01_every_beep_ask_is_answered_by_the_next_reply(mut db: Db) {
     for (n, (run, want)) in BEEP_RUNS.iter().enumerate() {
         let contact = Uuid::from_u128(0x3b00 + n as u128 * 0x10);
@@ -727,7 +936,7 @@ async fn td_int_01_every_beep_ask_is_answered_by_the_next_reply(mut db: Db) {
 /// TD-INT-01, TD-INT-10 (INT-004, INT-005, D-982): while the hold is on, another match sends no
 /// second 911 text; "we're safe outside but still smell gas" keeps the hold and sends nothing;
 /// a later plain SAFE ends it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_01_one_911_text_while_the_hold_is_on(mut db: Db) {
     let contact = Uuid::from_u128(0x399);
     let opened = send(&mut db, contact, 0, "smell gas").await;
@@ -757,7 +966,7 @@ async fn td_int_01_one_911_text_while_the_hold_is_on(mut db: Db) {
 }
 
 /// T873, D-6145: deliberately bare on_text has no SMS consent; refusal still holds and alerts.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn request_without_consent_still_holds_and_alerts(mut db: Db) {
     let contact = Uuid::from_u128(0x3a1);
     let opened = on_text(
@@ -797,17 +1006,79 @@ async fn request_without_consent_still_holds_and_alerts(mut db: Db) {
     .expect("warning source");
     assert_eq!(source.as_deref(), Some("none"));
     let her = ("privacy.contact", contact);
-    let alert = askhava_messaging::api::CALL_BACK_ALERT;
+    let alert = laftly_messaging::api::CALL_BACK_ALERT;
     assert!(
-        askhava_ops::api::alert_open(&mut db, alert, her)
+        laftly_ops::api::alert_open(&mut db, alert, her)
             .await
             .expect("alert")
     );
     let request = ("intake.conversation", id);
     let action = "intake.emergency_matched";
     assert!(
-        askhava_ops::api::audited(&mut db, action, request)
+        laftly_ops::api::audited(&mut db, action, request)
             .await
             .expect("audit")
     );
+}
+
+/// L-1662, INT-002, INT-037, CALL-022: naming equipment near a switch supplies no smoke.
+#[test]
+fn smoke_equipment_near_wiring_does_not_trigger_an_electrical_emergency() {
+    for (words, expected) in [
+        ("Install a smoke detector by the switch", Check::Clear),
+        ("Replace smoke-detector next to outlet", Check::Clear),
+        ("Switch and smoke‑alarm installation", Check::Clear),
+        ("100 Smoketree\nAve", Check::Clear),
+        ("Replace smoke alarms near the breaker panel", Check::Clear),
+        (
+            "Cambiar detector de humo junto al interruptor",
+            Check::Clear,
+        ),
+        ("Smoke alarm beeping by the outlet", Check::BeepQuestion),
+        ("Smoke detector by switch chirps, low battery", Check::Clear),
+    ] {
+        assert_eq!(check(words, false), expected, "{words}");
+        assert!(!crate::emergency::safety_call_trigger(words), "{words}");
+    }
+}
+
+/// Independent danger evidence still takes precedence over the equipment name.
+#[test]
+fn smoke_equipment_keeps_active_electrical_and_alarm_reports() {
+    for (words, hazard) in [
+        (
+            "Smoke detector by the switch is smoking",
+            Hazard::Electrical,
+        ),
+        ("Smoke alarm and smoke from the panel", Hazard::Electrical),
+        ("A plug is burning under a smoke alarm", Hazard::Electrical),
+        ("Smoke detector by a sparking outlet", Hazard::Electrical),
+        ("Smoke alarm by the switch going off", Hazard::CoAlarm),
+    ] {
+        assert_eq!(check(words, false), Check::Match(hazard), "{words}");
+        assert!(crate::emergency::safety_call_trigger(words), "{words}");
+    }
+}
+
+/// INT-002, L-1662: punctuation folded to a space must not turn a smoke
+/// report and an independent sentence into a device name.
+#[test]
+fn smoke_equipment_exclusions_stop_at_clause_boundaries() {
+    for words in [
+        "Outlet emitting smoke. Detector is broken",
+        "Switch producing smoke, alarm is dead",
+        "Smoke\nDetector broken near the switch",
+        "Smoke! Alarm by outlet failed",
+        "Breaker giving off smoke; detector needs service",
+    ] {
+        assert_eq!(
+            check(words, false),
+            Check::Match(Hazard::Electrical),
+            "{words}"
+        );
+        assert!(crate::emergency::safety_call_trigger(words), "{words}");
+    }
+    let report = "I see smoke. Alarm is broken.";
+    assert_eq!(check(report, false), Check::Match(Hazard::SmokeFire));
+    assert!(crate::emergency::safety_call_trigger(report));
 }

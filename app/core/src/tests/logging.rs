@@ -1,8 +1,9 @@
-//! Logs and Sentry events hold no contact value (PRIV-016, PRIV-017, PRIV-028; TD-PRIV-13).
+//! Tests that logs and error reports hold no contact value.
 //!
-//! The sentinels are the values of `tests/fixtures` (T010, D-109), repeated
-//! here because `core` is layer 0 and depends on no other first-party crate.
-//! Log output is captured from the real JSON layer into a buffer.
+//! The planted values repeat those of `tests/fixtures`, because this crate depends on no other of
+//! ours. The output is captured from the real JSON layer.
+//! Test design: TD-PRIV-13.
+//! Requirements: PRIV-016, PRIV-017, PRIV-028.
 
 use std::io;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -12,8 +13,8 @@ use axum::body::Body;
 use axum::http::Request;
 use axum::routing::get;
 use sentry::protocol::{
-    Breadcrumb, Context, Event, Exception, Log, LogLevel, Request as SentryRequest, TraceContext,
-    User,
+    Breadcrumb, Context, Event, Exception, Frame, Log, LogLevel, Request as SentryRequest,
+    Stacktrace, Thread, TraceContext, User,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -22,7 +23,8 @@ use tower_http::trace::TraceLayer;
 use tracing_subscriber::layer::SubscriberExt;
 
 use crate::logging::{
-    REDACTED, Redacted, json_layer, request_span, scrub_event, scrub_text, sentry_options,
+    REDACTED, Redacted, json_layer, request_span, scrub_event, scrub_own_text, scrub_text,
+    sentry_options,
 };
 use crate::settings::Environment;
 
@@ -233,6 +235,40 @@ fn sentry_event_leaves_with_no_sentinel() {
     ));
 }
 
+/// TD-PRIV-13; PRIV-017, L-2640: an exception's and a thread's raw stack trace leaves with no
+/// local variable, as the processed one does.
+#[test]
+fn l2640_raw_stack_traces_leave_with_no_frame_vars() {
+    let trace = || {
+        let mut frame = Frame::default();
+        frame
+            .vars
+            .insert("to".to_owned(), Value::from(SENTINEL_PHONE));
+        Some(Stacktrace {
+            frames: vec![frame],
+            ..Default::default()
+        })
+    };
+    let mut event = Event::default();
+    event.exception.values.push(Exception {
+        stacktrace: trace(),
+        raw_stacktrace: trace(),
+        ..Default::default()
+    });
+    event.threads.values.push(Thread {
+        stacktrace: trace(),
+        raw_stacktrace: trace(),
+        ..Default::default()
+    });
+    assert!(
+        serde_json::to_string(&event)
+            .unwrap()
+            .contains(SENTINEL_PHONE)
+    );
+    let json = serde_json::to_string(&scrub_event(event)).unwrap();
+    assert_no_sentinel(&json);
+}
+
 /// PRIV-017, D-690: Sentry's options drop every log record, so no log body is forwarded.
 #[test]
 fn sentry_options_drop_every_log_record() {
@@ -263,4 +299,55 @@ fn scrubber_keeps_ordinary_text() {
         scrub_text("mail canary@example.com, then stop"),
         "mail [redacted] then stop"
     );
+}
+
+/// PRIV-017 (L-2638, D-7651): a phone number is masked whatever signs, spaces or digits of
+/// another script split it; the marks around it and shorter numbers stay.
+#[test]
+fn l2638_a_number_split_by_any_separator_is_masked() {
+    for number in [
+        "928/555/0199",
+        "928,555,0199",
+        "928_555_0199",
+        "928\u{a0}555\u{a0}0199",
+        "928\u{202f}555\u{2009}0199",
+        "555\u{2013}0199",
+        "928\u{2011}555\u{2212}0199",
+        "555\u{200b}0199",
+        "(928)\t555\n0199",
+        "\u{ff19}\u{ff12}\u{ff18}-\u{ff15}\u{ff15}\u{ff15}-\u{ff10}\u{ff11}\u{ff19}\u{ff19}",
+        "\u{665}\u{665}\u{665} \u{660}\u{661}\u{669}\u{669}",
+    ] {
+        assert_eq!(
+            scrub_text(&format!("call {number}, then stop")),
+            "call [redacted], then stop",
+            "{number:?}"
+        );
+    }
+    assert_eq!(scrub_text("GET /to/5550199/x"), "GET /to/[redacted]/x");
+    for plain in [
+        "job 42 failed after 3 tries",
+        "job 42, 3 tries, 1500 ms",
+        "at src/lib.rs, line 120, column 45",
+        "retry 1/3 at 10:15, 2 of 3 left",
+        "took 12,500 us \u{2013} 3 rows",
+    ] {
+        assert_eq!(scrub_text(plain), plain);
+    }
+}
+
+/// PRIV-031, PRIV-017 (D-7651): a person's own copy keeps her dates and amounts; a phone number and
+/// an email are still masked.
+#[test]
+fn her_own_copy_keeps_dates_and_amounts() {
+    for kept in [
+        "come on 12/24/2026",
+        "quotes of 1200, 950, 750",
+        "$1,200,000",
+        "10:15, 2/3",
+    ] {
+        assert_eq!(scrub_own_text(kept), kept);
+    }
+    let text = "call (928) 555-0199 or canary@example.com now";
+    assert_eq!(scrub_own_text(text), "call [redacted] or [redacted] now");
 }

@@ -27,7 +27,7 @@ CREATE TABLE calls.link_request (
   CHECK (used_at IS NULL OR used_at < expires_at)
 );
 CREATE INDEX link_request_business_idx ON calls.link_request (business_id, expires_at);
-GRANT UPDATE (used_at), DELETE ON calls.link_request TO askhava_app;
+GRANT UPDATE (used_at), DELETE ON calls.link_request TO laftly_app;
 
 CREATE TABLE calls.link_request_digest (
   request_id uuid NOT NULL REFERENCES calls.link_request (id) ON DELETE CASCADE,
@@ -35,7 +35,7 @@ CREATE TABLE calls.link_request_digest (
   digest bytea NOT NULL CHECK (octet_length(digest) = 32),
   PRIMARY KEY (request_id, index_version)
 );
-GRANT DELETE ON calls.link_request_digest TO askhava_app;
+GRANT DELETE ON calls.link_request_digest TO laftly_app;
 
 CREATE TABLE calls.link_reply_refusal (
   key_version smallint NOT NULL CHECK (key_version > 0),
@@ -44,4 +44,4 @@ CREATE TABLE calls.link_reply_refusal (
   refused smallint NOT NULL CHECK (refused BETWEEN 1 AND 3),
   PRIMARY KEY (key_version, digest, az_day)
 );
-GRANT UPDATE (refused) ON calls.link_reply_refusal TO askhava_app;
+GRANT UPDATE (refused) ON calls.link_reply_refusal TO laftly_app;

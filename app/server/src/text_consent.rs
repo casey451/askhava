@@ -1,32 +1,26 @@
-//! The served business text-consent page (CON-019, BIZ-036, TXT-035, SEC-004, SEC-009; T522,
-//! D-3879, D-3881).
+//! Serves the page where a business person agrees to get texts on their own phone.
 //!
-//! [`routes`] serves `GET` and `POST` [`TEXT_CONSENT_ROUTE`] over `portals`' `text_consent_page`
-//! and `record_text_consent`; `build_router` always merges it. Both read `business_principal`
-//! first (no business person: `signed_out`, the 4xx with the sign-in link), are `no-store`, and
-//! the `POST` passes `refuse_cross_site` and the CSRF form check before anything else; an unknown
-//! field is a 422 that changes nothing (SEC-010). The business-texting switch is
-//! `messaging::api::load_lines`' stored business line, never a constant: while it is off the page
-//! shows no box and a `POST` stores nothing. A `POST` stores a ticked box only for a phone the
-//! signed-in member linked and only for the number version shown; a changed number shows the page
-//! again with the new last 4 digits. No whole number is read here (PRIV-002).
+//! While business texting is switched off the page shows no box and a post stores nothing. A tick
+//! counts only for the phone the person linked, and only for the number that was shown: if it has
+//! changed since, the page is shown again. Only the last four digits appear here.
+//! Requirements: BIZ-036, CON-019, PRIV-002, SEC-004, SEC-009, SEC-010, TXT-035.
 
 use std::sync::Arc;
 
-use askhava_businesses::api::member_text_lines;
-use askhava_core::api::{Clock, SystemClock};
-use askhava_messaging::api::load_lines;
-use askhava_portals::api::{
-    BusinessPrincipal, CookieJar, CsrfField, CsrfForm, TEXT_CONSENT_ROUTE, TextConsentNote,
-    TextConsentOutcome, WebSecurity, business_principal, csrf_token, no_store, record_text_consent,
-    refuse_cross_site, signed_out, text_consent_page,
-};
 use axum::Router;
 use axum::extract::{FromRef, State};
 use axum::http::StatusCode;
 use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
+use laftly_businesses::api::member_text_lines;
+use laftly_core::api::{Clock, SystemClock};
+use laftly_messaging::api::load_lines;
+use laftly_portals::api::{
+    BusinessPrincipal, CookieJar, CsrfField, CsrfForm, TEXT_CONSENT_ROUTE, TextConsentNote,
+    TextConsentOutcome, WebSecurity, business_principal, csrf_token, no_store, record_text_consent,
+    refuse_cross_site, signed_out, text_consent_page,
+};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -44,7 +38,7 @@ impl FromRef<Texts> for WebSecurity {
     }
 }
 
-/// CON-019, BIZ-036: `GET` and `POST` [`TEXT_CONSENT_ROUTE`] over `pool`.
+/// `GET` and `POST` [`TEXT_CONSENT_ROUTE`] over `pool` (CON-019, BIZ-036).
 pub fn routes(pool: PgPool) -> Router {
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let security = WebSecurity::new(pool.clone(), Arc::clone(&clock));
@@ -60,7 +54,7 @@ pub fn routes(pool: PgPool) -> Router {
         .layer(from_fn(no_store))
 }
 
-/// A failed read, change or render: a bare 500, logged once here without values (R5).
+/// A failed read, change or render: a bare 500, logged once here without values.
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "business text consent route failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
@@ -152,7 +146,7 @@ impl ConsentForm {
     }
 }
 
-/// `POST` [`TEXT_CONSENT_ROUTE`] (CON-019, BIZ-036, TXT-035, D-2707): stores the ticked box for
+/// `POST` [`TEXT_CONSENT_ROUTE`] (CON-019, BIZ-036, TXT-035): stores the ticked box for
 /// one of the member's own phones at the number version shown; an unticked box is a 422 with the
 /// error, a changed number or another phone shows the page again, and texting off stores nothing.
 async fn page_post(

@@ -1,4 +1,4 @@
-//! In-crate tests for `askhava-messaging`.
+//! In-crate tests for `laftly-messaging`.
 
 mod area_codes;
 mod optout_words;

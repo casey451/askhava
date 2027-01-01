@@ -1,4 +1,7 @@
-//! INT-050, TXT-018, CON-025: once-per-request web update selection; no carrier sends.
+//! Asks a web homeowner, once per request, how to send quote updates.
+//!
+//! Everything here answers on the page. No text goes out.
+//! Requirements: CON-025, INT-050, TXT-018.
 use crate::handlers::{PageReply, page_reply};
 use crate::models::IntakeError;
 use crate::replies::RawReply;
@@ -7,11 +10,11 @@ use crate::service::{TextIn, request_language};
 use crate::web_update_store::{
     WebUpdateMark as Mark, has_web_update_mark, mark_web_update, store_web_update_address,
 };
-use askhava_messaging::api::{
+use laftly_messaging::api::{
     CONFIRMATION_TEMPLATE, Detected, Language, RevokeChannel, UpdateChannel, render,
     suppress_indexed, update_channel,
 };
-use askhava_privacy::api::{phone_digests, update_status};
+use laftly_privacy::api::{phone_digests, update_status};
 use secrecy::ExposeSecret;
 use sqlx::{PgConnection, types::Uuid};
 

@@ -1,16 +1,16 @@
-//! The owner flag inputs from `jobs` (OPS-031; D-3880, D-3881, D-4037, D-4053, T523).
+//! Records check-in answers, and counts the unhappy ones for the owner's warning flags.
 //!
-//! [`record_check_in_answer`] writes one `ops` audit row per applied check-in answer (action
-//! [`CHECK_IN_ANSWER`], subject the job, field code `<day3|day14>_<answer>`, a code name only,
-//! PRIV-028) in the caller's transaction. [`connected_answers`] reads, for given job IDs and a
-//! month, the jobs that became Connected in it and those of them whose connection drew a day-3 NO
-//! or OTHER: a row counts for a connection only when written at or after that move into Connected
-//! and before the job's next one, in any month (D-4053). Counts and IDs only; the 30% and the two
-//! months are T524's settings.
+//! [`record_check_in_answer`] writes one audit row per answer, as a code name only.
+//! [`connected_by_window`] gives a month's connected jobs and those whose homeowner then said NO or
+//! OTHER. An answer counts for a connection only when it came after it and before the next one.
+//! Requirements: OPS-031, PRIV-028.
 
-use askhava_ops::api::{Actor, AuditEntry, Change, audit, audit_subjects};
+use std::collections::{HashMap, HashSet};
+
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
+use laftly_ops::api::{Actor, AuditEntry, Change, audit, audit_subjects};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -63,7 +63,7 @@ fn field_code(check: CheckIn, answer: Answer) -> &'static str {
     CODES[usize::from(check == CheckIn::Day14)][column]
 }
 
-/// OPS-031, D-4053: one [`CHECK_IN_ANSWER`] row for `answer` to `check` on job `job`, in the
+/// OPS-031: one [`CHECK_IN_ANSWER`] row for `answer` to `check` on job `job`, in the
 /// caller's transaction, so it commits or rolls back with the answer it records.
 ///
 /// # Errors
@@ -88,18 +88,48 @@ pub async fn record_check_in_answer(
         .map_err(|_| JobsError::Database)
 }
 
-/// OPS-031, D-4053: of `jobs`, those that moved into Connected at or after `from` and before
-/// `to`, and of those the ones whose connection drew a `day3_no` or `day3_other` row (read through
-/// `ops::api::audit_subjects`) before the job's next move into Connected.
+/// One move into Connected: its job, its time and whether it drew a NO or OTHER.
+struct Connection {
+    job: Uuid,
+    at: Timestamp,
+    answered: bool,
+}
+
+/// OPS-031: for each of `groups`' jobs and each of `windows` (`from` counted, `to`
+/// not), in their order, the jobs that moved into Connected in it, and of those the ones whose
+/// connection drew a `day3_no` or `day3_other` row (read through `ops::api::audit_subjects`) before
+/// the job's next move into Connected. All from one read of the moves and one of the answer rows.
 ///
 /// # Errors
 ///
 /// [`JobsError::Database`].
-pub async fn connected_answers(
+pub async fn connected_by_window(
+    db: &mut PgConnection,
+    groups: &[&[Uuid]],
+    windows: &[(Timestamp, Timestamp)],
+) -> Result<Vec<Vec<ConnectedAnswers>>, JobsError> {
+    let from = windows.iter().map(|w| w.0).min();
+    let to = windows.iter().map(|w| w.1).max();
+    let Some(span) = from.zip(to) else {
+        return Ok(vec![Vec::new(); groups.len()]);
+    };
+    let moves = connections(db, &groups.concat(), span).await?;
+    Ok(groups
+        .iter()
+        .map(|jobs| {
+            let jobs: HashSet<Uuid> = jobs.iter().copied().collect();
+            let own: Vec<&Connection> = moves.iter().filter(|m| jobs.contains(&m.job)).collect();
+            windows.iter().map(|w| answers_in(&own, *w)).collect()
+        })
+        .collect())
+}
+
+/// The moves into Connected of `jobs` in `[from, to)`, by job, then time.
+async fn connections(
     db: &mut PgConnection,
     jobs: &[Uuid],
     (from, to): (Timestamp, Timestamp),
-) -> Result<ConnectedAnswers, JobsError> {
+) -> Result<Vec<Connection>, JobsError> {
     let spans = sqlx::query!(
         r#"SELECT job_id AS "job!", at AS "at!: jiff_sqlx::Timestamp",
                   next AS "next?: jiff_sqlx::Timestamp"
@@ -112,25 +142,38 @@ pub async fn connected_answers(
     )
     .fetch_all(&mut *db)
     .await
-    .map_err(|_| JobsError::Database)?;
+    .map_err(database_failure(JobsError::Database))?;
     let rows = audit_subjects(db, CHECK_IN_ANSWER, from, Timestamp::MAX)
         .await
         .map_err(|_| JobsError::Database)?;
-    let mut out = ConnectedAnswers::default();
-    for s in spans {
-        let (at, next) = (s.at.to_jiff(), s.next.map(|n| n.to_jiff()));
-        let answered = rows.iter().any(|r| {
-            r.subject_id == s.job
-                && r.field.as_deref().is_some_and(|f| NO_OR_OTHER.contains(&f))
-                && r.at >= at
-                && next.is_none_or(|n| r.at < n)
-        });
-        if out.connected.last() != Some(&s.job) {
-            out.connected.push(s.job);
-        }
-        if answered && out.no_or_other.last() != Some(&s.job) {
-            out.no_or_other.push(s.job);
+    let mut said: HashMap<Uuid, Vec<Timestamp>> = HashMap::new();
+    for r in rows {
+        if r.field.as_deref().is_some_and(|f| NO_OR_OTHER.contains(&f)) {
+            said.entry(r.subject_id).or_default().push(r.at);
         }
     }
-    Ok(out)
+    let moves = spans.into_iter().map(|s| {
+        let (at, next) = (s.at.to_jiff(), s.next.map(|n| n.to_jiff()));
+        let counts = |t: &Timestamp| *t >= at && next.is_none_or(|n| *t < n);
+        Connection {
+            job: s.job,
+            at,
+            answered: said.get(&s.job).is_some_and(|rows| rows.iter().any(counts)),
+        }
+    });
+    Ok(moves.collect())
+}
+
+/// The connected jobs of `moves` (by job, then time) in `[from, to)`, each once.
+fn answers_in(moves: &[&Connection], (from, to): (Timestamp, Timestamp)) -> ConnectedAnswers {
+    let mut out = ConnectedAnswers::default();
+    for m in moves.iter().filter(|m| m.at >= from && m.at < to) {
+        if out.connected.last() != Some(&m.job) {
+            out.connected.push(m.job);
+        }
+        if m.answered && out.no_or_other.last() != Some(&m.job) {
+            out.no_or_other.push(m.job);
+        }
+    }
+    out
 }

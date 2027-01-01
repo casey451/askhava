@@ -7,9 +7,9 @@
 //! `reply_words`; [`READS`] runs one table of replies through every one of them, so an unclear
 //! reply is never read as the safe, affirmative or chosen answer anywhere. Fake words only.
 
-use askhava_ai::api::WriteSources;
-use askhava_catalog::api::question_bank;
-use askhava_privacy::api::{CommonWords, Known, NameMemory, scrub};
+use laftly_ai::api::WriteSources;
+use laftly_catalog::api::question_bank;
+use laftly_privacy::api::{CommonWords, Known, NameMemory, scrub};
 
 use crate::api::{AiTurn, BankRun, BankSettings, Given, Heard, Next};
 use crate::emergency::{
@@ -35,14 +35,14 @@ fn td_int_10_a_far_negation_is_not_safe() {
 }
 
 /// TD-INT-10 (INT-025, D-982, D-7406), L-1676: a one-word reply asked as a question is not the
-/// safe reply; the same word without the mark still is.
+/// safe reply; nor, since D-7635, is the same word without the mark, which may only mean "got it".
 #[test]
 fn td_int_10_a_one_word_question_is_not_safe() {
     for words in ["ok?", "Yes?", "¿sí?", "¿si?", "okay??"] {
         assert!(!is_safe_reply(words), "{words}");
     }
     for words in ["ok", "Yes", "si", "sí"] {
-        assert!(is_safe_reply(words), "{words}");
+        assert!(!is_safe_reply(words), "{words}");
     }
 }
 
@@ -247,7 +247,7 @@ const READS: &[Read] = &[
     read("it's not going off", false, None, (None, false, None)),
     read("No, it keeps going off", false, NO, (None, true, None)),
     read("la alarma no para", false, None, (None, true, None)),
-    read("yes", true, YES, (None, false, None)),
+    read("yes", false, YES, (None, false, None)),
     read("Yes, we're safe", true, YES, (None, false, None)),
     read("no", false, NO, (None, false, None)),
     read(
@@ -302,5 +302,66 @@ fn every_safety_reader_reads_unclear_replies_as_unclear() {
         assert_eq!(choice(w), row.choice, "choice: {w}");
         assert_eq!(beep_is_alarm(w), row.beep_two, "beep: {w}");
         assert_eq!(urgency(w), row.soon, "how soon: {w}");
+    }
+}
+
+/// INT-006, INT-015, D-7406, L-1666: a direct adjective stays with its
+/// emergency answer. A new clause and a leading numeric choice still decide.
+#[test]
+fn td_int_16_negated_emergency_modifiers_do_not_dispatch() {
+    for words in [
+        "not a real emergency",
+        "this isn't an actual emergency",
+        "not really an emergency",
+        "not actually an emergency",
+        "not actually a real emergency",
+        "not really a genuine emergency",
+        "no es una verdadera emergencia",
+        "no es una emergencia real",
+    ] {
+        assert_eq!(choice(words), None, "{words}");
+        let regular = format!("{words}, regular");
+        assert_eq!(choice(&regular), Some(Choice::Regular), "{regular}");
+    }
+    for words in [
+        "It's a real emergency",
+        "No, it's an actual emergency",
+        "No, actually an emergency",
+        "not a real emergency earlier, now an emergency",
+        "1 not an actual emergency",
+    ] {
+        assert_eq!(choice(words), Some(Choice::Emergency), "{words}");
+    }
+    assert_eq!(choice("2 a real emergency"), Some(Choice::Regular));
+}
+
+/// INT-006, INT-015, D-7406, L-3402: a questioned or hedged "regular" is never a sure choice; a
+/// questioned or hedged emergency, or a leading number, still reads as its answer.
+#[test]
+fn l3402_question_or_hedged_choice_is_unclear() {
+    for words in [
+        "regular?",
+        "¿normal?",
+        "maybe regular",
+        "I think regular",
+        "probably normal",
+        "tal vez regular",
+        "is it regular",
+        "maybe 1",
+    ] {
+        assert_eq!(choice(words), None, "{words}");
+    }
+    for (words, want) in [
+        ("regular", Choice::Regular),
+        ("1", Choice::Emergency),
+        ("2", Choice::Regular),
+        ("emergency", Choice::Emergency),
+        ("1?", Choice::Emergency),
+        ("1, how soon can they come?", Choice::Emergency),
+        ("es una emergencia", Choice::Emergency),
+        ("it's an emergency, can they come now?", Choice::Emergency),
+        ("I think it's an emergency", Choice::Emergency),
+    ] {
+        assert_eq!(choice(words), Some(want), "{words}");
     }
 }

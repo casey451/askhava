@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE ai.call_budget SET last_used_at = last_used_at - make_interval(days => $1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "62c9e43e44188ce16cf6eb1d5c2e8019d8ed47364fbdfd46a5faa4ef9a795af8"
+}

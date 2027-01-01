@@ -1,63 +1,47 @@
-//! Late job cards for a business that became eligible (T677; CARD-018, CARD-024, CARD-020;
-//! D-042, D-1021, D-4360, D-5075).
+//! Sends the cards of open jobs to a business that has just become able to take them.
 //!
-//! `businesses` queues one `businesses.became_eligible` task (`business` only) when a business
-//! moves into a status that receives cards, or adds a town, a job type or a tick
-//! (`businesses::api::BECAME_ELIGIBLE_KIND`). [`run_became_eligible`] handles it: [`late_cards`]
-//! lists the jobs whose card went out (`quotes.shown_card` with `sent_at`) in a category the
-//! business ticked and whose card it does not hold, and for each, in one transaction, locks the
-//! job's row (`jobs::api::lock_for_quote_change`), goes on only while the job `takes_late_cards`
-//! (Open or No quotes yet), builds the pool from the stored card and the job's town as the card
-//! sender does (`card_pool_at` at its `now`), keeps in it only the job's card holders and the business itself (so
-//! only that business can get a new card, and overflow still reads the holders), records the cards
-//! through [`send_late_cards_in_reach`] (sent now, so each card's 24 hours start now) and queues
-//! its notice: `queue_card_notice`, or
-//! `queue_emergency_card` for an emergency job's card. A rerun records nothing new and the notices
-//! are deduplicated per job and business, so nothing goes twice (JOB-006).
+//! `businesses` queues one task when a business is activated or adds a town, a job type or a tick.
+//! Each open job is locked, matched again and carded once; a second run adds nothing. No card goes
+//! before the welcome email, so the task waits for it. Known gap: the ZIP, the size of the job and
+//! the homeowner's language are in `intake`, which this crate can't read. So a late card matches by
+//! town only, has no Spanish line, and never goes to a business that set a largest job.
 //!
-//! No card goes before the welcome email (CON-020), which `businesses` queues on the first
-//! activation and sends later: while an eligible business may not get cards yet and its status
-//! moved less than [`WELCOME_WAIT`] ago, the run queues the task again for [`WELCOME_RECHECK`]
-//! later (`businesses::api::queue_eligible`, D-5076) and sends nothing.
-//!
-//! Known gap (D-5075): the job's ZIP, the homeowner's band answer and her language live in
-//! `intake`, a higher layer this crate cannot read, so a late card matches by towns only (no
-//! radius reach), with no band floor, and without the CARD-012 Spanish line. So no business with
-//! a largest-job limit gets a late card while the band is unknown (CARD-001, BIZ-049, D-5077).
+//! Requirements: BIZ-049, CARD-001, CARD-012, CARD-018, CARD-020, CARD-024, CON-020, JOB-006.
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::{
     LargestJob, business, capabilities, job_types, may_get_cards, queue_eligible,
 };
-use askhava_catalog::api::service_area_towns;
-use askhava_core::api::{Claimed, HandlerError};
-use askhava_jobs::api::{job_number, lock_for_quote_change};
-use jiff::{SignedDuration, Timestamp};
+use laftly_catalog::api::service_area_towns;
+use laftly_core::api::database_failure as dberr;
+use laftly_core::api::{Claimed, HandlerError};
+use laftly_jobs::api::{current, job_number, lock_for_quote_change};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::card_notices::{CardNotice, queue_card_notice};
-use crate::card_pool::{CardPool, card_pool_at};
+use crate::card_pool::{CardPool, holder_cards, late_pool_at};
 use crate::emergency_card_notice::queue_emergency_card;
 use crate::job_text::{StoredCard, description, sent_card};
 use crate::models::{self, CardLines, Pool, QuotesError, Recipient};
-use crate::service::send_late_cards_in_reach;
+use crate::rules::match_job_covered;
 
-/// Business texting is off until a business number exists (D-492), as in the card sender.
+/// Business texting is off until a business number exists, as in the card sender.
 const BUSINESS_TEXTING_ON: bool = false;
-/// The handler's fixed failure sentences (no values, rust brain R5).
+/// The handler's fixed failure sentences (no values).
 const BAD_PAYLOAD: &str = "businesses.became_eligible payload is not a business";
 const FAILED: &str = "the late card sender failed";
-/// CON-020, D-5076: how long after a status move the run waits for the welcome email.
+/// CON-020: how long after a status move the run waits for the welcome email.
 const WELCOME_WAIT: SignedDuration = SignedDuration::from_hours(24);
-/// CON-020, D-5076: how soon a run held for the welcome email looks again.
+/// CON-020: how soon a run held for the welcome email looks again.
 const WELCOME_RECHECK: SignedDuration = SignedDuration::from_mins(5);
 
-/// CARD-018, CARD-024, CARD-020, D-4360: sends business `id` the card of every job it may now
+/// CARD-018, CARD-024, CARD-020: sends business `id` the card of every job it may now
 /// get while the job is Open or No quotes yet, with its card notice, at `now`; no other business
 /// gets a card. A business with a largest-job limit gets none, since the band is unknown here
-/// (CARD-001, BIZ-049, D-5077). Returns the jobs whose card `id` got.
+/// (CARD-001, BIZ-049). Returns the jobs whose card `id` got.
 ///
 /// # Errors
 ///
@@ -95,14 +79,17 @@ pub async fn late_cards(
     let categories: Vec<String> = categories.into_iter().collect();
     let mut got = Vec::new();
     for job in uncarded_jobs(db, id, &categories).await? {
-        if !job_late_cards(db, (job, id), now).await?.is_empty() {
+        if !job_late_cards(db, (job, id), found.overflow_on, now)
+            .await?
+            .is_empty()
+        {
             got.push(job);
         }
     }
     Ok(got)
 }
 
-/// CARD-001, BIZ-049, D-5077: business `id` answered a largest-job limit, which the unknown band
+/// CARD-001, BIZ-049: business `id` answered a largest-job limit, which the unknown band
 /// could exceed.
 async fn limited(db: &mut PgConnection, id: Uuid) -> Result<bool, QuotesError> {
     let answers = capabilities(db, &[id])
@@ -129,22 +116,40 @@ async fn uncarded_jobs(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| QuotesError::Database)
+    .map_err(dberr(QuotesError::Database))
 }
 
-/// CARD-018, CARD-024, D-1021, D-5077: business `id`'s late card of `job` and its notice in one
-/// transaction, under the job's row lock; nothing unless the job `takes_late_cards`. The pool keeps
-/// only the job's card holders and `id`, so no other business gets a card.
+/// CARD-018, CARD-024: business `id`'s late card of `job` and its notice in one
+/// transaction, under the job's row lock; nothing unless the job `takes_late_cards` and `id`, read
+/// again here, still has no largest-job limit. The pool holds only `id`, so no other
+/// business gets a card. The card holders matter only to overflow; when `overflow` says
+/// `id` has it on, they are read before the lock, which then waits on `id`'s own reads and on any
+/// holder new since.
 async fn job_late_cards(
     db: &mut PgConnection,
     (job, id): (Uuid, Uuid),
+    overflow: bool,
     now: Timestamp,
 ) -> Result<Vec<Recipient>, QuotesError> {
-    let mut tx = db.begin().await.map_err(|_| QuotesError::Database)?;
+    let status = current(db, job).await.map_err(|_| QuotesError::Job)?.status;
+    if !status.takes_late_cards() {
+        return Ok(Vec::new());
+    }
+    let mut read = Vec::new();
+    let mut covering = Vec::new();
+    if overflow {
+        read = models::card_holders(db, job).await?;
+        covering = holder_cards(db, &read).await?;
+    }
+    let mut tx = db.begin().await.map_err(dberr(QuotesError::Database))?;
     let status = lock_for_quote_change(&mut tx, job)
         .await
         .map_err(|_| QuotesError::Job)?;
-    if !status.takes_late_cards() {
+    if !status.takes_late_cards() || limited(&mut tx, id).await? {
+        return Ok(Vec::new());
+    }
+    let holders = models::card_holders(&mut tx, job).await?;
+    if holders.contains(&id) {
         return Ok(Vec::new());
     }
     let Some(stored) = sent_card(&mut tx, job).await? else {
@@ -157,22 +162,19 @@ async fn job_late_cards(
         .await?
         .map(|d| d.text())
         .unwrap_or_default();
-    let pool = card_pool_at(&mut tx, ((&town, None), &stored.facts), text, None, now).await?;
-    let holders = models::card_holders(&mut tx, job).await?;
-    let kept: Vec<_> = pool
-        .businesses
-        .iter()
-        .filter(|p| p.card.id == id || holders.contains(&p.card.id))
-        .cloned()
-        .collect();
+    let pool = late_pool_at(&mut tx, (&town, &stored.facts), text, id, now).await?;
+    if pool.businesses.iter().any(|p| p.overflow_on) {
+        let unread: Vec<Uuid> = holders.into_iter().filter(|h| !read.contains(h)).collect();
+        covering.extend(holder_cards(&mut tx, &unread).await?);
+    }
     let chosen = Pool {
-        businesses: &kept,
+        businesses: &pool.businesses,
         pauses: &pool.pauses,
     };
-    let matched = (&pool.job, &chosen, &pool.reach);
-    let new = send_late_cards_in_reach(&mut tx, pool.map, job, matched, now).await?;
+    let new = match_job_covered(pool.map, &pool.job, &chosen, &covering, &pool.reach);
+    models::insert_cards(&mut tx, job, &new, now).await?;
     notices(&mut tx, &stored, &pool, &new, now).await?;
-    tx.commit().await.map_err(|_| QuotesError::Database)?;
+    tx.commit().await.map_err(dberr(QuotesError::Database))?;
     Ok(new)
 }
 

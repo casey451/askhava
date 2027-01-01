@@ -1,18 +1,16 @@
-//! The EMERGENCY job card notice and who gets it when (CARD-021, BIZ-007, BIZ-037, QH-004,
-//! QH-005, INT-029, INT-030; T150, D-344, D-346, D-492).
+//! Queues the message about an emergency job, and decides who gets it at night.
 //!
-//! For a job the homeowner chose as an emergency, [`queue_emergency_card`] queues the card notice
-//! by email with the subject [`emergency_card_subject`] and the first line
-//! [`EMERGENCY_FIRST_LINE`]. Between 8 a.m. and 8 p.m. Arizona time every card recipient gets it
-//! at once; between 8 p.m. and 8 a.m. only the people `businesses::api::night_people` names (the
-//! "Emergency emails at any hour" switch on, at a business ticked after-hours and not suspended)
-//! get it at once and every other recipient at 8 a.m. ([`split`]). No call is placed (BIZ-039).
-//! It runs as soon as the job is released at ZIP-in (INT-029), before the trade questions.
+//! By day every business that gets the card hears at once. Between 8 p.m. and 8 a.m. only people
+//! who turned on "Emergency emails at any hour" do, and the rest hear at 8 a.m. ([`split`]). It
+//! goes by email, never by a call. The card is sent as soon as the ZIP is known, before the trade
+//! questions.
+//!
+//! Requirements: BIZ-007, BIZ-037, BIZ-039, CARD-021, INT-029, INT-030, QH-004, QH-005.
 
-use askhava_businesses::api::{NoticePurpose, may_get_cards, night_people, notice_recipients};
-use askhava_core::api::{NewTask, add_business_minutes, brand, enqueue, is_business_hours};
-use askhava_messaging::api::BUSINESS_NOTICE_KIND;
 use jiff::Timestamp;
+use laftly_businesses::api::{NoticePurpose, may_get_cards, night_people, notice_recipients};
+use laftly_core::api::{NewTask, add_business_minutes, brand, enqueue, is_business_hours};
+use laftly_messaging::api::BUSINESS_NOTICE_KIND;
 use serde_json::Value;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -20,11 +18,13 @@ use sqlx::types::Uuid;
 use crate::card_notices::{CardNotice, card_payload};
 use crate::models::QuotesError;
 
-/// CARD-021: the first line of every EMERGENCY card notice.
+/// The first line of every EMERGENCY card notice (CARD-021).
+/// It says that the homeowner chose it, because Laftly does not judge how urgent a job is, and
+/// asks for a quote at once.
 pub const EMERGENCY_FIRST_LINE: &str =
     "EMERGENCY: the homeowner chose emergency. Quote as soon as you can.";
 
-/// CARD-021: "Ask Hava: EMERGENCY <category> job in <town>. Quote as soon as you can."
+/// CARD-021: "Laftly: EMERGENCY <category> job in <town>. Quote as soon as you can."
 #[must_use]
 pub fn emergency_card_subject(category: &str, town: &str) -> String {
     let b = brand().short_name();

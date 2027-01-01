@@ -17,6 +17,10 @@ jobs:
     uses: ./.github/workflows/twin.yml
   a11y:
     uses: ./.github/workflows/a11y.yml
+    # a11y.yml asks for actions: read (its identical-tree pass, D-7647), so the call must grant it, as ci's does.
+    permissions:
+      contents: read
+      actions: read
   named-mutants:
     # Every entry of tests/mutation/mutants.toml, applied in place; any survivor fails the night and so
     # makes main red (BUILD_BRIEF.md:472, docs/test-design.md section 4, D-481).
@@ -27,20 +31,20 @@ jobs:
       postgres:
         image: postgres:16@sha256:1beaa3084eee2676f20a9cd9928f0bf2c5bf674f8e49f81017912183d377c61c
         env:
-          POSTGRES_USER: askhava_ci
+          POSTGRES_USER: laftly_ci
           POSTGRES_HOST_AUTH_METHOD: trust
-          POSTGRES_DB: askhava_ci
+          POSTGRES_DB: laftly_ci
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U askhava_ci"
+          --health-cmd "pg_isready -U laftly_ci"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: postgres://askhava_ci@localhost:5432/askhava_ci
+      DATABASE_URL: postgres://laftly_ci@localhost:5432/laftly_ci
       SQLX_OFFLINE: "true"
       CARGO_INCREMENTAL: "0"
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: PostgreSQL 16's initdb, pg_ctl and pg_dump first on the path (D-4708)
@@ -51,9 +55,9 @@ jobs:
           "$pg16/initdb" --version && echo "$pg16" >> "$GITHUB_PATH"
       - name: Database roles, toolchain and migrations (as in Ci's Coverage job)
         run: |
-          for role in askhava_app askhava_migrator; do
+          for role in laftly_app laftly_migrator; do
             psql "$DATABASE_URL" -qc "CREATE ROLE ${role} NOLOGIN"
-            psql "$DATABASE_URL" -qc "GRANT ${role} TO askhava_ci" >/dev/null
+            psql "$DATABASE_URL" -qc "GRANT ${role} TO laftly_ci" >/dev/null
           done
           rustup toolchain install "$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" --profile minimal
           for f in $(ls migrations/*.sql | sort); do psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -f "$f"; done
@@ -75,20 +79,20 @@ jobs:
       postgres:
         image: postgres:16@sha256:1beaa3084eee2676f20a9cd9928f0bf2c5bf674f8e49f81017912183d377c61c
         env:
-          POSTGRES_USER: askhava_ci
+          POSTGRES_USER: laftly_ci
           POSTGRES_HOST_AUTH_METHOD: trust
-          POSTGRES_DB: askhava_ci
+          POSTGRES_DB: laftly_ci
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U askhava_ci"
+          --health-cmd "pg_isready -U laftly_ci"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: postgres://askhava_ci@localhost:5432/askhava_ci
+      DATABASE_URL: postgres://laftly_ci@localhost:5432/laftly_ci
       SQLX_OFFLINE: "true"
       CARGO_INCREMENTAL: "0"
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: PostgreSQL 16's initdb, pg_ctl and pg_dump first on the path (D-4708)
@@ -99,9 +103,9 @@ jobs:
           "$pg16/initdb" --version && echo "$pg16" >> "$GITHUB_PATH"
       - name: Database roles, toolchain and cargo-mutants 27.1.0
         run: |
-          for role in askhava_app askhava_migrator; do
+          for role in laftly_app laftly_migrator; do
             psql "$DATABASE_URL" -qc "CREATE ROLE ${role} NOLOGIN"
-            psql "$DATABASE_URL" -qc "GRANT ${role} TO askhava_ci" >/dev/null
+            psql "$DATABASE_URL" -qc "GRANT ${role} TO laftly_ci" >/dev/null
           done
           rustup toolchain install "$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)" --profile minimal
           cargo install cargo-mutants --version 27.1.0 --locked
@@ -118,7 +122,7 @@ jobs:
             2|3) echo "cargo-mutants: survivors or timeouts, see the artifact (report only, D-1286)" ;;
             *) echo "cargo-mutants failed to run (exit $code)"; exit "$code" ;;
           esac
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: cargo-mutants
@@ -132,7 +136,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: The comparison fails on a planted extra or missing address, then the published list is compared
@@ -183,7 +187,7 @@ jobs:
       TESTED_SHA: ${{ github.sha }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: claude/kit-state
       - name: Record the result

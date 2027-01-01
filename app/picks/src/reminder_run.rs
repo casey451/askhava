@@ -1,30 +1,25 @@
-//! The Confirm reminders' run (PICK-037, PICK-043, PICK-044, BIZ-037, QH-004; T682, D-4361,
-//! D-5034).
+//! Sends each Confirm reminder at its time while the pick still waits.
 //!
-//! `handlers::notice_sent` calls [`remind`] at the pick notice's send, which queues one
-//! [`CONFIRM_REMINDER_KIND`] task `{pick, start}` at the first reminder's time. Each run
-//! ([`run_confirm_reminder_at`]) re-reads the pick and lists its reminders again from the window's
-//! current end, so a HOLD or the bounce grace moves them (PICK-043). It sends nothing unless the
-//! pick still waits, its job is still Awaiting confirm (not cancelled, closed or pressed) and the
-//! window is open. The newest due reminder is claimed once (`claim_reminder`) and goes as one
-//! `BUSINESS_NOTICE_KIND` task carrying `reminder_lines` as its own `subject` and `first_line`
-//! over the pick notice's words. The run then queues itself at the next reminder, or at the
-//! window's end, where an extended window is read again. A non-emergency reminder never goes
-//! between 8 p.m. and 8 a.m., nor in the last [`QUIET_MARGIN`] before 8 p.m. (QH-005, D-5035:
-//! `messaging` never holds such a notice, so it must not be queued where a slow or retried send
-//! would land at night): the run waits for 8 a.m. An emergency pick's one reminder goes at
-//! any hour: by day to every person who gets picks, at night only to the people
-//! `emergency_pick_plan` names, and to nobody when there are none.
+//! `handlers::notice_sent` calls [`remind`], which queues the first run. Each run reads the pick
+//! and its window again, so a Hold moves the reminders, and sends nothing once the pick or job
+//! moved on. [`run_confirm_reminder_at`] claims the newest due reminder once, then queues the
+//! next.
+//!
+//! A normal reminder never goes between 8 p.m. and 8 a.m., nor in the last [`QUIET_MARGIN`]
+//! before 8 p.m.: `messaging` doesn't hold these notices, so a slow or retried send would land at
+//! night. An emergency reminder goes at any hour, at night only to people who asked for that.
+//!
+//! Requirements: BIZ-037, PICK-037, PICK-043, PICK-044, QH-004, QH-005.
 
-use askhava_businesses::api::{NoticePurpose, notice_addresses};
-use askhava_core::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::{NoticePurpose, notice_addresses};
+use laftly_core::api::{
     Claimed, HandlerError, NewTask, add_business_minutes, enqueue, is_business_hours,
 };
-use askhava_jobs::api::{
+use laftly_jobs::api::{
     JobRow, JobStatus, current, entered_payment_pending_since, job_number, rules::timeout,
 };
-use askhava_messaging::api::Language;
-use jiff::{SignedDuration, Timestamp};
+use laftly_messaging::api::Language;
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -43,12 +38,12 @@ use crate::status::awaits_confirm;
 /// The `core.task` kind of a waiting pick's reminder run (PICK-037).
 pub const CONFIRM_REMINDER_KIND: &str = "picks.confirm_reminder";
 
-/// QH-005, PICK-037, D-5035: a non-emergency reminder is queued only when this much time is left
+/// QH-005, PICK-037: a non-emergency reminder is queued only when this much time is left
 /// before 8 p.m., because `messaging` sends it without its own quiet-hours hold; a later one
 /// waits for 8 a.m.
 pub(crate) const QUIET_MARGIN: SignedDuration = SignedDuration::from_mins(15);
 
-/// QH-005, D-5035: when a non-emergency reminder may next be queued, at or after `now`: `None`
+/// QH-005: when a non-emergency reminder may next be queued, at or after `now`: `None`
 /// when that is `now` itself (8 a.m. to 8 p.m. with [`QUIET_MARGIN`] to spare), else the next
 /// 8 a.m.
 fn quiet_until(now: Timestamp) -> Option<Timestamp> {
@@ -85,6 +80,11 @@ pub async fn run_confirm_reminder_at(
 /// Awaiting confirm that never entered Payment pending since `start`; otherwise the newest due
 /// reminder goes once, while the window is open and (off an emergency job, QH-005) it is 8 a.m.
 /// to 8 p.m. less [`QUIET_MARGIN`], and the next run is queued.
+///
+/// A Hold moves the window's end, so no run trusts the time it was queued
+/// for: it lists the reminders again from the window as it stands. The last
+/// run falls at the window's end, where an extended window is read once
+/// more.
 ///
 /// # Errors
 /// [`PicksError::Job`] or [`PicksError::Database`].
@@ -146,7 +146,7 @@ async fn window(
         .map(|due| (due, reminders(start, due, hold_offered, rules))))
 }
 
-/// PICK-037, PICK-044, BIZ-037, D-5034: queues reminder `r` of `pick` as one
+/// PICK-037, PICK-044, BIZ-037: queues reminder `r` of `pick` as one
 /// `BUSINESS_NOTICE_KIND` task at `now`, to the owner and every "Confirm and billing" member; an
 /// emergency one sent between 8 p.m. and 8 a.m. only to the people [`emergency_pick_plan`] names
 /// then (switched on, at an after-hours business not suspended), and nothing to nobody. It carries `emergency: true` with its own `subject` and `first_line`

@@ -1,16 +1,16 @@
-//! When the daily open-cards email goes, and to whom (CARD-022; T198, D-330, D-345, D-359, D-380,
-//! D-1993).
+//! Decides when a person gets the open-cards email, and which cards it lists.
 //!
-//! `messaging` cannot read `businesses`, `quotes` or `picks`, so the composer in `picks`
-//! (`open_cards_email.rs`) gathers the facts and asks [`digest_goes`]. A person's chosen times are
-//! minutes after midnight Arizona time (`businesses::api::OpenCardsTime::minute`: 480, 720 or
-//! 1020); [`slot_due`] names the chosen time whose hour `now` falls in, so a scheduled run at
-//! 17:00 or a little after sends the 5 p.m. email. A card is listed only with at least
-//! [`MIN_LEFT`] of its quote window left ([`listable`]); the window itself is never changed
-//! (PICK-001). Never to a paused business or one set to busy. Email only, class bulk (OPS-038).
+//! `picks` gathers the facts and asks [`digest_goes`], because `messaging`
+//! can't read them. [`slot_due`] matches the hour the person chose, so a run a
+//! little late still sends. A card is listed only with [`MIN_LEFT`] of its
+//! window left. A paused or busy business gets nothing. The window itself is
+//! never changed here, and the email is bulk, so it waits when the day's limit
+//! is nearly used.
+//!
+//! Requirements: CARD-022, OPS-038, PICK-001.
 
-use askhava_core::api::arizona_time;
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::arizona_time;
 
 /// CARD-022: the least quote-window time a card needs to be listed, 1 hour (a setting).
 pub const MIN_LEFT: SignedDuration = SignedDuration::from_hours(1);
@@ -50,7 +50,7 @@ pub fn listable(end: Timestamp, now: Timestamp, min_left: SignedDuration) -> boo
     end.duration_since(now) >= min_left
 }
 
-/// CARD-022, D-330, D-345, D-359: whether `facts`' person gets the open-cards email at `now`: a
+/// CARD-022: whether `facts`' person gets the open-cards email at `now`: a
 /// chosen time is due, the business is neither paused nor busy, and a card is listable or a pick
 /// waits.
 #[must_use]

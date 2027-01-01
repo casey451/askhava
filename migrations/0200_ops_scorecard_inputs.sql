@@ -18,7 +18,7 @@ CREATE TABLE ops.not_a_fit_answer (
   PRIMARY KEY (business_id, job_id)
 );
 CREATE INDEX not_a_fit_answer_at_idx ON ops.not_a_fit_answer (answered_at);
-REVOKE UPDATE, DELETE, TRUNCATE ON ops.not_a_fit_answer FROM askhava_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON ops.not_a_fit_answer FROM laftly_app;
 
 CREATE TABLE ops.minutes_entry (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -29,4 +29,4 @@ CREATE TABLE ops.minutes_entry (
   entered_at timestamptz NOT NULL
 );
 CREATE INDEX minutes_entry_week_idx ON ops.minutes_entry (week, id);
-REVOKE UPDATE, DELETE, TRUNCATE ON ops.minutes_entry FROM askhava_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON ops.minutes_entry FROM laftly_app;

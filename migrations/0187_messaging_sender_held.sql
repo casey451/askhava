@@ -14,5 +14,5 @@ CREATE TABLE messaging.sender_held (
   PRIMARY KEY (line_id, index_version),
   UNIQUE (index_version, digest)
 );
-REVOKE ALL ON messaging.sender_held FROM askhava_app;
-GRANT SELECT, INSERT, DELETE ON messaging.sender_held TO askhava_app;
+REVOKE ALL ON messaging.sender_held FROM laftly_app;
+GRANT SELECT, INSERT, DELETE ON messaging.sender_held TO laftly_app;

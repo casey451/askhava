@@ -1,39 +1,28 @@
-//! The owner's pilot scorecard page and its weekly minutes form (OPS-039, CALL-024, OPS-046,
-//! OPS-047; T158, D-396, D-458, D-468, D-3753, D-3877, D-3890, D-4202, D-4280).
+//! The owner's pilot scorecard, and the form for the weekly minutes spent.
 //!
-//! [`owner_scorecard_page`] computes no input itself: every count comes from another crate's
-//! scorecard reader (`quotes`, `picks`, `payments`, `jobs`, `intake`, `calls`, `businesses`,
-//! `ops`), and this module only combines them (shares, per-introduction ratios, per-week averages,
-//! the ladder) and colors them with T621's judge (`scorecard_lines`). No `payments` or `picks`
-//! table stores a trade, so each trade's job IDs come from `quotes::api::jobs_by_trade` and go to
-//! every per-job reader; the total is all those jobs. Two windows: the Arizona week holding `now`
-//! (from Monday 00:00) and the pilot to date (from [`ScorecardInputs::pilot_start`]); the ladder
-//! counts the Arizona month. Requests and sign-ups by source, intake completion, minutes per paid
-//! introduction and the BIZ-054 leaving and pause answers are total only (their readers take no
-//! job IDs). T622's panels (`scorecard_panels`) add OPS-046's email panel and OPS-047's figures
-//! for the pushed trades. Refunds and bank disputes are rates over the window's own charges, never
-//! over 100%, and a window with none shows its plain counts (D-5081). A color is also written as a word, never shown by color alone. The page
-//! decides nothing: a GET reads only, and no color raises an alert, a task or a change (D-396,
-//! D-446). The one write is [`owner_record_minutes`], the weekly minutes form, through
-//! `ops::api::record_minutes`. `portals` cannot read `Settings`, so the serving route (T305,
-//! D-2128) passes [`ScorecardInputs`]. Counts, code names and record IDs only.
+//! Every count comes from another crate's reader. This file combines them into shares, averages and
+//! the ladder, for this week and for the pilot so far.
+//! Never break: the page decides nothing. No color raises an alert or changes anything, and each
+//! color is also a word. A window with no charges shows plain counts instead of a rate. Before the
+//! pilot starts there are no colors at all.
+//! Requirements: OPS-039, OPS-046, OPS-047, CALL-024, BIZ-054.
 
 use askama::Template;
-use askhava_businesses::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::{
     AskedBy, complaints_for_jobs, leaving_answers, signup_routes, signups_by_source,
 };
-use askhava_calls::api::calls_answered;
-use askhava_core::api::arizona_time;
-use askhava_intake::api::{cards_approved, intake_completion, requests_by_source};
-use askhava_jobs::api::{jobs_by_trade as routable_jobs, requests_per_week};
-use askhava_ops::api::{WeekMinutes, minutes_for_week, record_minutes};
-use askhava_payments::api::{Share, charge_outcomes, free_share, ledger_totals, paying_again};
-use askhava_picks::api::{confirmed_share, diagnostic_share, picked_requests};
-use askhava_quotes::api::{
-    active_businesses, diagnostic_quotes, jobs_by_trade, notes_returned, quotes_per_business,
-    request_quotes, requests_with_quotes,
+use laftly_calls::api::calls_answered;
+use laftly_core::api::arizona_time;
+use laftly_intake::api::{cards_approved, intake_completion, requests_by_source};
+use laftly_jobs::api::{jobs_by_trade as routable_jobs, requests_per_week};
+use laftly_ops::api::{WeekMinutes, minutes_for_week, record_minutes};
+use laftly_payments::api::{Share, charge_outcomes, free_shares, ledger_totals, paying_again};
+use laftly_picks::api::{confirmed_share, diagnostic_share, picked_requests};
+use laftly_quotes::api::{
+    TradeJobs, active_businesses, diagnostic_quotes, jobs_by_trade, jobs_carded_in, notes_returned,
+    quotes_per_business, request_quotes, requests_with_quotes,
 };
-use jiff::{SignedDuration, Timestamp};
 use serde::Deserialize;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -43,7 +32,7 @@ use crate::owner_portal::OwnerToolError;
 use crate::scorecard_lines::{Color, LadderRung, Measure as M, ScorecardLines, color, ladder_rung};
 use crate::scorecard_panels::{EmailPanel, TradeFigures, email_panel, trade_figures};
 
-/// OPS-039, D-3890: the scorecard page's fixed path (served by T305).
+/// The scorecard page's path (OPS-039).
 pub const OWNER_SCORECARD_ROUTE: &str = "/owner/scorecard";
 /// OPS-039: where the weekly minutes form posts.
 pub const OWNER_SCORECARD_MINUTES_ROUTE: &str = "/owner/scorecard/minutes";
@@ -69,7 +58,8 @@ pub struct ScorecardInputs {
     pub lines: ScorecardLines,
     /// `Settings::sales_tax_set_aside_basis_points()`, for net per paid introduction.
     pub set_aside_basis_points: u16,
-    /// The pilot's first instant; pilot week 1 starts here.
+    /// The pilot's first instant; pilot week 1 starts here. Before this instant the page is
+    /// pre-launch.
     pub pilot_start: Timestamp,
     /// The pushed trades' code names, for OPS-047's figures.
     pub pushed: Vec<String>,
@@ -165,6 +155,8 @@ struct PanelTrade {
 #[derive(Template)]
 #[template(path = "scorecard.html")]
 struct ScorecardView<'a> {
+    /// True while `now` is before the pilot start: no week number and no graded figures.
+    pre_launch: bool,
     pilot_week: u32,
     scopes: Vec<Scope>,
     ladder: [u32; 3],
@@ -179,7 +171,7 @@ struct ScorecardView<'a> {
     refused: Option<&'a MinutesForm>,
 }
 
-/// OPS-039, CALL-024, D-458, D-468: each measure's row label.
+/// OPS-039, CALL-024: each measure's row label.
 fn label(m: M) -> &'static str {
     match m {
         M::QuotedWithin24h => "Requests with 1 or more quotes within 24 hours",
@@ -243,7 +235,7 @@ fn share(measure: M, s: Option<Share>) -> Fig {
     })
 }
 
-/// OPS-039, D-5081: a refund or dispute rate over the window's charges; with no charge, "No data
+/// OPS-039: a refund or dispute rate over the window's charges; with no charge, "No data
 /// yet" uncolored and, when any were recorded in the window, their plain count beside it.
 fn rate(measure: M, s: Option<Share>, in_window: i64) -> Fig {
     let mut f = share(measure, s);
@@ -273,16 +265,17 @@ fn dollars(measure: M, cents: Option<i64>) -> Fig {
     fig(measure, cents.and_then(|c| ratio(c, 100)), |_| text)
 }
 
-/// OPS-039, D-468: request, first-quote and pick figures of `jobs` in `w`.
+/// OPS-039: request, first-quote and pick figures of `jobs` in `w`; the request-level ones
+/// read only `carded`, those of `jobs` carded in `w`.
 async fn quote_figs(
     c: &mut PgConnection,
-    jobs: &[Uuid],
+    (jobs, carded): (&[Uuid], &[Uuid]),
     w: Window,
 ) -> Result<Vec<Fig>, OwnerToolError> {
-    let rq = read!(request_quotes(c, jobs, w.0, w.1));
+    let rq = read!(request_quotes(c, carded, w.0, w.1));
     let (n, within) = rq.map_or((0, [0; 3]), |r| (r.requests, r.within_24_hours));
-    let one = read!(requests_with_quotes(c, jobs, w, 1));
-    let two = read!(requests_with_quotes(c, jobs, w, 2));
+    let one = read!(requests_with_quotes(c, carded, w, 1));
+    let two = read!(requests_with_quotes(c, carded, w, 2));
     let pairs = read!(diagnostic_quotes(c, jobs));
     Ok(vec![
         share(M::QuotedWithin24h, part(within[0], n)),
@@ -309,7 +302,7 @@ async fn quote_figs(
     ])
 }
 
-/// OPS-039, D-468: confirmations, active businesses, quotes per win (a win is a confirmed pick)
+/// OPS-039: confirmations, active businesses, quotes per win (a win is a confirmed pick)
 /// and returned notes (PICK-052) of `jobs` in `w`.
 async fn pick_figs(
     c: &mut PgConnection,
@@ -334,13 +327,14 @@ async fn pick_figs(
     ])
 }
 
-/// OPS-039, FEE-046, D-458, D-5081: the money figures of `jobs` in `w`, and the paid
+/// OPS-039, FEE-046: the money figures of `jobs` in `w`, and the paid
 /// introductions; refunds and disputes are rates over the window's own charges.
 async fn money_figs(
     c: &mut PgConnection,
     jobs: &[Uuid],
     w: Window,
     set_aside: u16,
+    free: Option<Share>,
 ) -> Result<(Vec<Fig>, i64), OwnerToolError> {
     let t = read!(ledger_totals(c, jobs, w.0, w.1));
     let o = read!(charge_outcomes(c, jobs, w.0, w.1));
@@ -351,7 +345,7 @@ async fn money_figs(
             M::NetPerIntroduction,
             t.and_then(|t| t.net_per_introduction_cents(set_aside)),
         ),
-        share(M::FreeShare, read!(free_share(c, jobs, w.0, w.1))),
+        share(M::FreeShare, free),
         rate(
             M::Refunds,
             part(o.refunded, o.charges),
@@ -370,28 +364,56 @@ async fn money_figs(
     Ok((figs, paid))
 }
 
+/// A window's routable jobs and requests started, each trade with its count, and the jobs carded in
+/// it, read once for every scope.
+struct Asked {
+    carded: Vec<TradeJobs>,
+    routable: Vec<(String, usize)>,
+    started: Vec<(Option<String>, i64)>,
+}
+
+impl Asked {
+    async fn read(c: &mut PgConnection, w: Window) -> Result<Self, OwnerToolError> {
+        let routable = read!(routable_jobs(c, w)).into_iter();
+        let started = read!(requests_per_week(c, w)).into_iter();
+        Ok(Self {
+            carded: read!(jobs_carded_in(c, w)),
+            routable: routable.map(|t| (t.trade, t.jobs.len())).collect(),
+            started: started.map(|r| (r.trade, r.requests)).collect(),
+        })
+    }
+
+    /// The jobs of `trade`, or of all with `None`, carded in the window.
+    fn carded(&self, trade: Option<&str>) -> Vec<Uuid> {
+        let in_trade = |t: &&TradeJobs| trade.is_none_or(|want| t.trade == want);
+        let trades = self.carded.iter().filter(in_trade);
+        trades.flat_map(|t| t.jobs.iter().copied()).collect()
+    }
+
+    /// The routable jobs and the requests started of `trade`, or of all with `None`.
+    fn of(&self, trade: Option<&str>) -> (usize, i64) {
+        let in_trade = |t: Option<&str>| trade.is_none_or(|want| t == Some(want));
+        let routable = self.routable.iter().filter(|(t, _)| in_trade(Some(t)));
+        let started = (self.started.iter()).filter(|(t, _)| in_trade(t.as_deref()));
+        (
+            routable.map(|(_, n)| n).sum(),
+            started.map(|(_, n)| n).sum(),
+        )
+    }
+}
+
 /// OPS-039, CALL-024, BIZ-053: calls, complaints per 20 routable requests, cards, sign-ups of
 /// `trade` (all with `None`) and requests started per week in `w`.
 async fn people_figs(
     c: &mut PgConnection,
     (jobs, trade): (&[Uuid], Option<&str>),
-    w: Window,
+    (w, asked): (Window, &Asked),
 ) -> Result<Vec<Fig>, OwnerToolError> {
     let calls = read!(calls_answered(c, jobs, w));
     let complaints = read!(complaints_for_jobs(c, jobs, w));
     let cards = read!(cards_approved(c, jobs, w));
     let signups = read!(signup_routes(c, w, trade));
-    let in_trade = |t: Option<&str>| trade.is_none_or(|want| t == Some(want));
-    let routable: usize = read!(routable_jobs(c, w))
-        .iter()
-        .filter(|t| in_trade(Some(&t.trade)))
-        .map(|t| t.jobs.len())
-        .sum();
-    let started: i64 = read!(requests_per_week(c, w))
-        .iter()
-        .filter(|r| in_trade(r.trade.as_deref()))
-        .map(|r| r.requests)
-        .sum();
+    let (routable, started) = asked.of(trade);
     let routable = i64::try_from(routable).map_err(db)?;
     let n = signups.signups;
     Ok(vec![
@@ -414,18 +436,19 @@ async fn people_figs(
 }
 
 /// Every figure of one scope (a trade's jobs, or all with `None`) in `w`; the total adds intake
-/// completion and Casey's minutes per paid introduction.
+/// completion and the owner's minutes per paid introduction.
 async fn scope_figs(
     c: &mut PgConnection,
     (jobs, trade): (&[Uuid], Option<&str>),
-    w: Window,
+    (w, asked): (Window, &Asked),
     set_aside: u16,
+    free: Option<Share>,
 ) -> Result<Vec<Fig>, OwnerToolError> {
-    let mut figs = quote_figs(c, jobs, w).await?;
+    let mut figs = quote_figs(c, (jobs, &asked.carded(trade)), w).await?;
     figs.extend(pick_figs(c, jobs, w).await?);
-    let (money, paid) = money_figs(c, jobs, w, set_aside).await?;
+    let (money, paid) = money_figs(c, jobs, w, set_aside, free).await?;
     figs.extend(money);
-    figs.extend(people_figs(c, (jobs, trade), w).await?);
+    figs.extend(people_figs(c, (jobs, trade), (w, asked)).await?);
     if trade.is_none() {
         let intake = read!(intake_completion(c, w));
         figs.push(share(
@@ -456,7 +479,7 @@ async fn minutes_fig(c: &mut PgConnection, w: Window, paid: i64) -> Result<Fig, 
     ))
 }
 
-/// OPS-039, D-4280: a figure with its color word from T621's judge.
+/// OPS-039: a figure with its color word from the judge.
 fn cell(f: Fig, pilot_week: u32, lines: &ScorecardLines) -> Cell {
     let judged = f
         .value
@@ -473,7 +496,7 @@ fn cell(f: Fig, pilot_week: u32, lines: &ScorecardLines) -> Cell {
     }
 }
 
-/// OPS-039, INT-047, BIZ-053, BIZ-054 (D-4202): the source, step and answer counts of `w`, in
+/// OPS-039, INT-047, BIZ-053, BIZ-054: the source, step and answer counts of `w`, in
 /// [`LISTS`] order; total only.
 async fn counts(c: &mut PgConnection, w: Window) -> Result<[Counts; 4], OwnerToolError> {
     let requests = read!(requests_by_source(c, w))
@@ -514,7 +537,7 @@ async fn counts(c: &mut PgConnection, w: Window) -> Result<[Counts; 4], OwnerToo
     ])
 }
 
-/// OPS-047: T622's figures as the page words them.
+/// OPS-047: the figures as the page words them.
 fn panel_trade(f: TradeFigures) -> PanelTrade {
     let per_pick = f.quotes_per_pick.iter().map(|b| {
         let words = b.quotes_per_pick_tenths().map_or_else(
@@ -544,6 +567,7 @@ fn arizona_monday(t: Timestamp) -> Result<Timestamp, OwnerToolError> {
 }
 
 /// The page's week and pilot windows, the Arizona month's start and the pilot week at `now`.
+/// The caller takes the pre-launch path when `start` is after `now`.
 fn windows(
     now: Timestamp,
     start: Timestamp,
@@ -559,22 +583,63 @@ fn windows(
     Ok((week, (start, now), month.timestamp(), pilot_week))
 }
 
+/// The minutes notice fields shared by the launched and pre-launch pages.
+fn notice_fields(notice: Option<&MinutesNotice>) -> (bool, Option<&MinutesForm>) {
+    let saved = notice == Some(&MinutesNotice::Saved);
+    let refused = match notice {
+        Some(MinutesNotice::Refused(form)) => Some(form),
+        _ => None,
+    };
+    (saved, refused)
+}
+
+/// OPS-039: the pre-launch scorecard. No scorecard read and no color; the minutes form
+/// stays so the owner can still record this week's minutes.
+fn pre_launch_page(
+    (csrf, notice): (&str, Option<&MinutesNotice>),
+) -> Result<String, OwnerToolError> {
+    let (saved, refused) = notice_fields(notice);
+    ScorecardView {
+        pre_launch: true,
+        pilot_week: 0,
+        scopes: Vec::new(),
+        ladder: [0, 0, 0],
+        paid_month: Cell {
+            text: String::new(),
+            color: None,
+        },
+        rung: "",
+        lists: Vec::new(),
+        email: None,
+        panels: Vec::new(),
+        csrf,
+        minutes_route: OWNER_SCORECARD_MINUTES_ROUTE,
+        saved,
+        refused,
+    }
+    .render()
+    .map_err(db)
+}
+
 /// One scope per trade after the total, each row the week's and the pilot's figure.
 async fn scopes(
     c: &mut PgConnection,
-    all: &[Uuid],
+    (all, trades): (&[Uuid], &[TradeJobs]),
     (week, pilot): (Window, Window),
     inputs: &ScorecardInputs,
     pilot_week: u32,
 ) -> Result<Vec<Scope>, OwnerToolError> {
-    let trades = read!(jobs_by_trade(c, pilot.1));
+    let shares = read!(free_shares(c, all, (week.0, pilot.0), pilot.1));
     let named = trades
         .iter()
         .map(|t| (t.jobs.as_slice(), Some(t.trade.as_str())));
+    let (asked_week, asked_pilot) = (Asked::read(c, week).await?, Asked::read(c, pilot).await?);
     let mut scopes = Vec::with_capacity(trades.len() + 1);
     for scope in std::iter::once((all, None)).chain(named) {
-        let w = scope_figs(c, scope, week, inputs.set_aside_basis_points).await?;
-        let p = scope_figs(c, scope, pilot, inputs.set_aside_basis_points).await?;
+        let [weekly, to_date] = shares.for_jobs(scope.0);
+        let rate = inputs.set_aside_basis_points;
+        let w = scope_figs(c, scope, (week, &asked_week), rate, weekly).await?;
+        let p = scope_figs(c, scope, (pilot, &asked_pilot), rate, to_date).await?;
         let rows = w.into_iter().zip(p).map(|(w, p)| Row {
             label: label(w.measure),
             week: cell(w, pilot_week, &inputs.lines),
@@ -591,7 +656,7 @@ async fn scopes(
     Ok(scopes)
 }
 
-/// OPS-039, D-458: this month's paid introductions with their color, and the ladder rung.
+/// OPS-039: this month's paid introductions with their color, and the ladder rung.
 async fn ladder(
     c: &mut PgConnection,
     all: &[Uuid],
@@ -613,6 +678,7 @@ async fn ladder(
 /// OPS-039, CALL-024, OPS-046, OPS-047: the owner's pilot scorecard at `now`, every measure per
 /// trade and in total for the week and the pilot to date, colored against `inputs.lines`, with
 /// the minutes form (`csrf` its token) and what `notice` says of the last form sent. Reads only.
+/// Before `inputs.pilot_start` the page is pre-launch and ungraded.
 ///
 /// # Errors
 ///
@@ -623,14 +689,15 @@ pub async fn owner_scorecard_page(
     (csrf, notice): (&str, Option<&MinutesNotice>),
     now: Timestamp,
 ) -> Result<String, OwnerToolError> {
+    if now < inputs.pilot_start {
+        return pre_launch_page((csrf, notice));
+    }
     let (week, pilot, month, pilot_week) = windows(now, inputs.pilot_start)?;
-    let mut all: Vec<Uuid> = read!(jobs_by_trade(c, now))
-        .into_iter()
-        .flat_map(|t| t.jobs)
-        .collect();
+    let trades = read!(jobs_by_trade(c, now));
+    let mut all: Vec<Uuid> = trades.iter().flat_map(|t| t.jobs.iter().copied()).collect();
     all.sort_unstable();
     all.dedup();
-    let scopes = scopes(c, &all, (week, pilot), inputs, pilot_week).await?;
+    let scopes = scopes(c, (&all, &trades), (week, pilot), inputs, pilot_week).await?;
     let (paid_month, rung) = ladder(c, &all, (month, now), inputs, pilot_week).await?;
     let (lists_week, lists_pilot) = (counts(c, week).await?, counts(c, pilot).await?);
     let lists = LISTS.into_iter().zip(lists_week).zip(lists_pilot);
@@ -640,7 +707,9 @@ pub async fn owner_scorecard_page(
         let figures = read!(trade_figures(c, &pushed, w));
         panels.push((when, figures.into_iter().map(panel_trade).collect()));
     }
+    let (saved, refused) = notice_fields(notice);
     ScorecardView {
+        pre_launch: false,
         pilot_week,
         scopes,
         ladder: inputs.lines.ladder(),
@@ -651,11 +720,8 @@ pub async fn owner_scorecard_page(
         panels,
         csrf,
         minutes_route: OWNER_SCORECARD_MINUTES_ROUTE,
-        saved: notice == Some(&MinutesNotice::Saved),
-        refused: match notice {
-            Some(MinutesNotice::Refused(form)) => Some(form),
-            _ => None,
-        },
+        saved,
+        refused,
     }
     .render()
     .map_err(db)

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM intake.intake_answer a WHERE a.id = ANY($1) AND EXISTS\n         (SELECT 1 FROM intake.conversation c WHERE c.id = a.conversation_id AND c.homeowner_id = $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2c04ca58d7031182a256d3cecbe194c854011be8247f45539d0f1f0e76de7125"
+}

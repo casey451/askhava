@@ -21,27 +21,31 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_core::api::{Settings, TestControl};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{TextIn, receive_text};
-use askhava_messaging::api::{NewText, Relation, enqueue, texts_on};
-use askhava_portals::api::{
-    CookieJar, HomeFacts, Realm, TEXTS_OFF_LINE, csrf_token, ensure_pre_session, start_session,
-};
-use askhava_privacy::api::{DELETE_CONFIRMATION, NewContact, Vault, store_contact};
-use askhava_server::homeowner_portal::HomeownerVerify;
-use askhava_server::{RouterParts, build_router, session_minter, webhooks};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{HeaderMap, HeaderValue, Request, header};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_core::api::{Settings, TestControl};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{TextIn, receive_text};
+use laftly_messaging::api::{NewText, Relation, enqueue, texts_on};
+use laftly_portals::api::{
+    CookieJar, HomeFacts, Realm, TEXTS_OFF_LINE, csrf_token, ensure_pre_session, start_session,
+};
+use laftly_privacy::api::{DELETE_CONFIRMATION, NewContact, Vault, store_contact};
+use laftly_server::homeowner_portal::HomeownerVerify;
+use laftly_server::{Hooks, RouterParts, build_router, session_minter, webhooks};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 use tower::ServiceExt;
+
+#[path = "support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
 
 /// Her fake number, address, and the right fake code.
 const HER: (&str, &str) = ("+19285550111", "12 Example Way");
@@ -57,6 +61,7 @@ struct FakeVerify {
     checks: Arc<AtomicUsize>,
     to: Arc<Mutex<Vec<String>>>,
     stalled: bool,
+    check_takes: std::time::Duration,
 }
 
 impl FakeVerify {
@@ -111,6 +116,7 @@ impl VerifyAdapter for FakeVerify {
     async fn check_code(&self, to: &str, code: &str) -> Result<bool, AdapterError> {
         self.keep(to);
         self.checks.fetch_add(1, Ordering::SeqCst);
+        tokio::time::sleep(self.check_takes).await;
         Ok(code == CODE)
     }
 }
@@ -122,26 +128,26 @@ fn vault_key(byte: u8) -> String {
 /// Dev settings with the Twilio webhooks configured from fake values.
 fn pairs() -> Vec<(String, String)> {
     let fixed = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
-        ("ASKHAVA_PUBLIC_BASE_URL", "https://askhava.example"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("LAFTLY_PUBLIC_BASE_URL", "https://laftly.example"),
         (
-            "ASKHAVA_ID_SECRET",
+            "LAFTLY_ID_SECRET",
             "test-only-id-secret-not-a-real-key-0001",
         ),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
-        ("ASKHAVA_TWILIO_BASE_URL", "http://127.0.0.1:1"),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_TWILIO_BASE_URL", "http://127.0.0.1:1"),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
     ];
     let mut pairs: Vec<(String, String)> = fixed
         .iter()
@@ -154,7 +160,7 @@ fn pairs() -> Vec<(String, String)> {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(vault_key(b));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x51), &key(0x52), &url).expect("vault")
 }
 
@@ -167,6 +173,16 @@ fn app(pool: &PgPool, verify: &FakeVerify) -> Router {
     assert!(hooks.is_some(), "the webhooks are configured");
     let parts = RouterParts::from((hooks, None, None, None))
         .with_homeowner_verify(Some(HomeownerVerify::new(verify.clone())));
+    build_router(pool.clone(), control.router(), parts)
+}
+
+/// The assembled router with no Twilio webhooks or vault, and no Verify part.
+fn app_without_hooks(pool: &PgPool) -> Router {
+    let pairs = pairs();
+    let settings = Settings::from_pairs(pairs.clone()).expect("fake settings");
+    let control = TestControl::from_settings(&settings, pairs).expect("test control");
+    let hooks: Hooks = (None, None, None, None);
+    let parts = RouterParts::from(hooks);
     build_router(pool.clone(), control.router(), parts)
 }
 
@@ -246,7 +262,7 @@ fn request(path: &str, jar: &CookieJar, (form, site): (Option<&str>, Site)) -> R
         .collect();
     let mut builder = Request::builder()
         .uri(path)
-        .header(header::HOST, "askhava.example")
+        .header(header::HOST, "laftly.example")
         .header(header::COOKIE, cookie.join("; "));
     builder = match site {
         Site::Own | Site::WrongToken => builder.header("sec-fetch-site", "same-origin"),
@@ -393,7 +409,7 @@ impl tracing::Subscriber for Events {
 
 /// TD-PRIV-21 (SEC-008): a number on file gets one code and the same page as a number not on
 /// file, which gets none; the right code signs her in to her own home, a wrong one does not.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_21_sign_in_by_texted_code_and_the_same_answer_for_any_number(pool: PgPool) {
     let verify = FakeVerify::default();
     let app = app(&pool, &verify);
@@ -439,7 +455,7 @@ async fn td_priv_21_sign_in_by_texted_code_and_the_same_answer_for_any_number(po
 /// TD-PRIV-21, L-0107 (SEC-008, D-7402): the number she types is read once; its `+1` and ten
 /// digits find her contact and are the only `To` Verify is given, for the send and the check, so
 /// a number typed with spaces, brackets, dots or a bare `+` texts and checks her own number.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_21_verify_gets_the_number_her_contact_was_found_by(pool: PgPool) {
     let verify = FakeVerify::default();
     let app = app(&pool, &verify);
@@ -457,7 +473,7 @@ async fn td_priv_21_verify_gets_the_number_her_contact_was_found_by(pool: PgPool
 
 /// TD-PRIV-21 (PRIV-021, SEC-046, PRIV-016): each home shows only her own record, and another
 /// homeowner's proof reads only that homeowner's facts, whose `Debug` prints none of them.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_21_the_home_shows_only_her_own_record(pool: PgPool) {
     let verify = FakeVerify::default();
     let app = app(&pool, &verify);
@@ -485,7 +501,7 @@ async fn td_priv_21_the_home_shows_only_her_own_record(pool: PgPool) {
 
 /// TD-PRIV-21 (CON-035): the switch puts her number on the suppression list at once and confirms
 /// on screen; the home then shows no switch.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_21_texts_off_lists_her_number_at_once(pool: PgPool) {
     let verify = FakeVerify::default();
     let app = app(&pool, &verify);
@@ -516,7 +532,7 @@ async fn td_priv_21_texts_off_lists_her_number_at_once(pool: PgPool) {
 /// TD-PRIV-21 (SEC-008, SEC-034): none, a business or owner session and an ended homeowner
 /// session each get a 401 linking to `/h/sign-in` with no detail, on the home and the switch,
 /// and the switch changes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_21_no_homeowner_session_gets_the_sign_in_link_and_no_detail(pool: PgPool) {
     let verify = FakeVerify::default();
     let app = app(&pool, &verify);
@@ -550,7 +566,7 @@ async fn td_priv_21_no_homeowner_session_gets_the_sign_in_link_and_no_detail(poo
 
 /// TD-PRIV-21 (SEC-042, SEC-048): a cross-site `POST` by `Sec-Fetch-Site` or by `Origin`, or one
 /// with a wrong CSRF token, is a 403 that changes nothing, sends nothing and is logged.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_21_cross_site_and_wrong_token_posts_are_refused_and_logged(pool: PgPool) {
     let verify = FakeVerify::default();
     let app = app(&pool, &verify);
@@ -588,8 +604,9 @@ async fn td_priv_21_cross_site_and_wrong_token_posts_are_refused_and_logged(pool
 
 /// TD-PRIV-21 (SEC-014, D-2206): unknown numbers spend the IP's send limit and get nothing; past
 /// it a number on file gets the same page and no code.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_21_a_send_past_the_limit_sends_nothing(pool: PgPool) {
+    clear_of_the_hour().await;
     let verify = FakeVerify::default();
     let app = app(&pool, &verify);
     contact(&pool, HER).await;
@@ -619,8 +636,9 @@ async fn td_priv_21_a_send_past_the_limit_sends_nothing(pool: PgPool) {
 
 /// TD-PRIV-21 (SEC-014, SEC-020, D-2206): past the IP's try limit even the right code after a
 /// real send calls no Verify and signs nobody in.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_21_a_check_past_the_limit_calls_no_verify(pool: PgPool) {
+    clear_of_the_hour().await;
     let verify = FakeVerify::default();
     let app = app(&pool, &verify);
     contact(&pool, HER).await;
@@ -654,7 +672,7 @@ async fn td_priv_21_a_check_past_the_limit_calls_no_verify(pool: PgPool) {
 
 /// TD-PICK-36 (D-1954, D-4013): the code page never waits on Verify, so a number on file answers
 /// as fast as one that is not; a Verify that never finishes still gets the page at once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_36_the_code_page_does_not_wait_on_verify(pool: PgPool) {
     let verify = FakeVerify {
         stalled: true,
@@ -670,6 +688,48 @@ async fn td_pick_36_the_code_page_does_not_wait_on_verify(pool: PgPool) {
     assert_eq!(reply.status, 200);
     assert!(reply.text.contains("If we have that number"));
     verify.sent(1).await;
+}
+
+/// TD-PRIV-21, L-0106 (SEC-008, D-1954): a code check that signs no one in answers no sooner than
+/// one second after it was asked, for a number not on file as for one whose wrong code Verify took
+/// its time over, and Verify's time is inside that second, not added to it (one quicker answer in a
+/// few tries proves it, on a slow machine too).
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_priv_21_a_code_checks_time_does_not_show_a_number_on_file(pool: PgPool) {
+    let window = std::time::Duration::from_secs(1);
+    let verify = FakeVerify {
+        check_takes: window,
+        ..FakeVerify::default()
+    };
+    let app = app(&pool, &verify);
+    contact(&pool, HER).await;
+    let jar = browser(&app).await;
+    call(
+        &app,
+        "/h/sign-in",
+        &jar,
+        (Some(&phone_field(HER.0)), Site::Own),
+    )
+    .await;
+    verify.sent(1).await;
+    let timed = async |phone: &str| {
+        let form = format!("{}&code=654321", phone_field(phone));
+        let started = std::time::Instant::now();
+        let reply = call(&app, "/h/sign-in/code", &jar, (Some(&form), Site::Own)).await;
+        assert_eq!(reply.status, 400);
+        started.elapsed()
+    };
+    let unknown = timed(OTHER.0).await;
+    assert!(unknown >= window, "a number not on file shows: {unknown:?}");
+    let mut quickest = std::time::Duration::MAX;
+    for _ in 0..4 {
+        quickest = quickest.min(timed(HER.0).await);
+        if quickest < window * 2 {
+            break;
+        }
+    }
+    assert!(quickest < window * 2, "the second began late: {quickest:?}");
+    assert!(verify.checks.load(Ordering::SeqCst) > 0, "Verify was asked");
 }
 
 /// One request of `contact`'s by text (`intake::api::receive_text`: her request, its consent
@@ -764,7 +824,7 @@ fn assert_download_masked(value: &serde_json::Value) -> usize {
 /// TD-PRIV-21 (PRIV-031, SEC-046): her file is a JSON download holding only her own request,
 /// consent record and held text, the text's phone number and web address masked.
 /// D-6527 (exact masking check; timestamps excluded only by key, and only if they parse as times).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_21_download_my_data_holds_only_her_own_items(pool: PgPool) {
     let verify = FakeVerify::default();
     let app = app(&pool, &verify);
@@ -812,9 +872,43 @@ async fn td_priv_21_download_my_data_holds_only_her_own_items(pool: PgPool) {
     assert_eq!(verify.sends.load(Ordering::SeqCst), 0);
 }
 
+/// TD-PRIV-21 (PRIV-031, D-7651): the amounts in her own held text stay in her file as written,
+/// while a phone number beside them is masked.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_priv_21_her_own_amounts_stay_in_her_file(pool: PgPool) {
+    let verify = FakeVerify::default();
+    let app = app(&pool, &verify);
+    let her = contact(&pool, HER).await;
+    held(&pool, her, "Fake prices 1200, 950, 750, call 928-555-0199").await;
+    let jar = her_jar(&pool, her).await;
+    let file = call(&app, "/h/my-data", &jar, (None, Site::Own)).await;
+    assert_eq!(file.status, 200);
+    assert!(
+        file.text
+            .contains("Fake prices 1200, 950, 750, call [redacted]"),
+        "her own amounts were masked"
+    );
+}
+
+/// L-0114 (PRIV-031): without the webhook vault, the download still returns her non-vault
+/// records: her requests, consent and held messages, with no vault read.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l0114_download_works_without_the_webhook_vault(pool: PgPool) {
+    let app = app_without_hooks(&pool);
+    let her = contact(&pool, HER).await;
+    held(&pool, her, "Fake note for her").await;
+    let jar = her_jar(&pool, her).await;
+    let file = call(&app, "/h/my-data", &jar, (None, Site::Own)).await;
+    assert_eq!(file.status, 200);
+    let json: serde_json::Value = serde_json::from_str(&file.text).expect("a JSON file");
+    assert_eq!(json["requests"].as_array().map(Vec::len), Some(1));
+    assert_eq!(json["consent"].as_array().map(Vec::len), Some(1));
+    assert!(file.text.contains("Fake note for her"));
+}
+
 /// TD-PRIV-21 (PRIV-031, D-2348): a copy request acts only after its code: a wrong code hands
 /// nothing over, "Text me the code again" sends it again, and the right code answers her file.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_21_a_copy_request_hands_over_the_file_only_after_its_code(pool: PgPool) {
     let verify = FakeVerify::default();
     let app = app(&pool, &verify);
@@ -862,7 +956,7 @@ async fn td_priv_21_a_copy_request_hands_over_the_file_only_after_its_code(pool:
 
 /// TD-PRIV-21 (PRIV-031, PRIV-011): a delete request deletes nothing on a wrong code and, on the
 /// right one, answers the PRIV-011 sentence; her address is gone from her page.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_21_a_delete_request_acts_only_after_its_code(pool: PgPool) {
     let verify = FakeVerify::default();
     let app = app(&pool, &verify);
@@ -896,8 +990,9 @@ async fn td_priv_21_a_delete_request_acts_only_after_its_code(pool: PgPool) {
 
 /// TD-PRIV-21 (SEC-014, D-2206): past the IP's send limit a request texts no code; past the IP's
 /// try limit even the right code on a sent request calls no Verify and hands nothing over.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_21_request_codes_past_the_limits_send_and_check_nothing(pool: PgPool) {
+    clear_of_the_hour().await;
     let verify = FakeVerify::default();
     let app = app(&pool, &verify);
     let her = contact(&pool, HER).await;
@@ -943,7 +1038,7 @@ async fn td_priv_21_request_codes_past_the_limits_send_and_check_nothing(pool: P
 /// TD-PRIV-21 (SEC-008, SEC-034, SEC-042, SEC-048): on the four data routes none, a business or
 /// owner session and an ended one get the 401 linking to `/h/sign-in` with no detail; a
 /// cross-site or wrong-token `POST` of hers is a 403, logged, that sends and checks nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_21_the_data_routes_keep_the_doors(pool: PgPool) {
     let verify = FakeVerify::default();
     let app = app(&pool, &verify);

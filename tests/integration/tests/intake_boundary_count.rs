@@ -9,29 +9,29 @@
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::{
-    Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
-    set_job_types, set_towns, welcome_sent,
-};
-use askhava_catalog::api::{category, load_embedded};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
-    AUTO_SEND_AFTER, COUNT_MANY_TEMPLATE, COUNT_ONE_TEMPLATE, CardStep, CardsOutKeys, CardsSent,
-    Handled, Preview, RawReply, Reply, TextIn, WHICH_FITS_TEMPLATE, answer_card, jobs_of_contact,
-    receive_raw_reply, send_approved, show_card,
-};
-use askhava_integration::set_app_role;
-use askhava_licensing::api::{ROC_HEADER, import_city_list, import_roc_list};
-use askhava_ops::api::{Actor, Switch, set_switch};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
-    CardFacts, CardParts, Coverage, DEFAULT_MIN_WORDS, Place, build_card, card_digest, keep_card,
-    pair_coverage,
-};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use jiff::civil::date;
+use laftly_businesses::api::{
+    Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
+    set_job_types, set_towns, welcome_sent,
+};
+use laftly_catalog::api::{category, load_embedded};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
+    AUTO_SEND_AFTER, COUNT_MANY_TEMPLATE, COUNT_ONE_TEMPLATE, CardStep, CardsOutKeys, CardsSent,
+    Handled, Preview, RawReply, Reply, TextIn, WHICH_FITS_TEMPLATE, answer_card, jobs_of_contact,
+    receive_raw_reply, send_approved, show_card,
+};
+use laftly_integration::set_app_role;
+use laftly_licensing::api::{ROC_HEADER, import_city_list, import_roc_list};
+use laftly_ops::api::{Actor, Switch, set_switch};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
+    CardFacts, CardParts, Coverage, DEFAULT_MIN_WORDS, Place, build_card, card_digest, keep_card,
+    pair_coverage,
+};
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -146,7 +146,7 @@ async fn handyman_breaker(db: &mut PgConnection) -> Coverage {
 
 /// D-4777 (CARD-001, LIC-043, D-105): "handyman needed, breaker panel keeps tripping" never counts
 /// a handyman without the electrical license; a city-list handyman also holding R-11 counts.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_53_a_boundary_job_type_needs_its_own_license(mut db: Db) {
     lists(&mut db).await;
     business(&mut db, (&[], true), DOOR).await;
@@ -175,7 +175,7 @@ fn text_in(contact: u128, words: &str, minute: i64) -> TextIn<'_> {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x75), &key(0x76), &url).expect("vault")
 }
 
@@ -217,12 +217,12 @@ async fn kept(db: &mut PgConnection, contact: u128) -> Vec<String> {
 
 /// D-4777, D-4618, INT-007: a two-word "water heater" opens its job on the ZIP's turn and keeps
 /// plumbing's "water heater replacement": the R-37 holder counts, the handyman does not.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_53_water_heater_keeps_its_licensed_job_type(mut db: Db) {
     lists(&mut db).await;
     business(&mut db, (&[ROC[1].0], false), HEATER).await;
     business(&mut db, (&[], true), HEATER).await;
-    set_app_role(&mut db).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut db).await.expect("SET ROLE laftly_app");
     sent(&mut db, 0x0555_0401, "water heater", 0).await;
     let got = sent(&mut db, 0x0555_0401, HOME_ZIP, 1).await;
     assert_eq!(got.first(), Some(&COUNT_ONE_TEMPLATE), "{got:?}");
@@ -231,10 +231,10 @@ async fn td_int_53_water_heater_keeps_its_licensed_job_type(mut db: Db) {
 
 /// D-5400 (PRIV-008, INT-007): a job opened on the ZIP's turn keeps the first text's words,
 /// scrubbed as a job opened at the first text keeps them: no 555 number, and only one row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_53_the_zip_turn_keeps_the_scrubbed_first_words(mut db: Db) {
     lists(&mut db).await;
-    set_app_role(&mut db).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut db).await.expect("SET ROLE laftly_app");
     sent(&mut db, 0x0555_0402, "plumber 928-555-0142", 0).await;
     sent(&mut db, 0x0555_0402, HOME_ZIP, 1).await;
     let words = kept(&mut db, 0x0555_0402).await;
@@ -373,7 +373,7 @@ async fn door_then_breaker(db: &mut PgConnection, contact: u128) -> &'static str
 /// handymen and both get the card; a handyman job whose stored pairs hold electrical's breaker
 /// trips counts only the R-11 handyman and only it gets the card, never the unlicensed one,
 /// though the stored card's facts name door repair only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_53_the_send_reaches_exactly_the_counted_businesses(mut db: Db) {
     lists(&mut db).await;
     business(&mut db, (&[], true), DOOR).await;
@@ -385,7 +385,7 @@ async fn td_int_53_the_send_reaches_exactly_the_counted_businesses(mut db: Db) {
     .fetch_one(&mut *db)
     .await
     .expect("licensed");
-    set_app_role(&mut db).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut db).await.expect("SET ROLE laftly_app");
     let chose = her(&mut db, "+19285550163").await;
     let told = fit_request(&mut db, chose, (HANDYMAN_BREAKER, "door repair")).await;
     assert_eq!(told, COUNT_MANY_TEMPLATE);
@@ -399,7 +399,7 @@ async fn td_int_53_the_send_reaches_exactly_the_counted_businesses(mut db: Db) {
 /// D-5606 (CARD-016, OPS-003): with the electrical trade paused by the owner, a handyman job
 /// whose stored pairs hold electrical's breaker trips counts nobody and its card goes to nobody,
 /// the R-11 handyman included; unpaused, the same pairs count it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_53_a_paused_pair_trade_counts_and_sends_to_nobody(mut db: Db) {
     lists(&mut db).await;
     business(&mut db, (&[ROC[0].0], true), DOOR).await;
@@ -446,10 +446,10 @@ async fn consents(db: &mut PgConnection, contact: u128) -> i64 {
 /// D-5617 (INT-038, PRIV-008): a two-word trade-naming first text holds its scrubbed words under
 /// the request's own ID; "I'm 12" before the ZIP purges them with the request, and the consent
 /// record stays.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_38_an_under_13_purge_takes_the_held_first_words(mut db: Db) {
     lists(&mut db).await;
-    set_app_role(&mut db).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut db).await.expect("SET ROLE laftly_app");
     let contact = 0x0555_0405;
     sent(&mut db, contact, "water heater", 0).await;
     assert_eq!(held(&mut db, contact).await, 1, "held before the ZIP");

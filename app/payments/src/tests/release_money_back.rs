@@ -1,22 +1,19 @@
-//! FEE-026, PICK-022, SEC-030 (D-4419): a refund or a dispute sets no `ended_at` and Stripe still
-//! reports the intent `succeeded`, so every way a paid pick is cleared reads them before it
-//! clears. A pick whose stored success was refunded (here by Casey's press) or disputed before
-//! Stripe's resend of its success is never cleared by `paid_release` (L-0752), and the same holds
-//! for `held_release` and the re-clear's `Releasable::from_stored_success` (the class guard: one
-//! table over the three makers);
-//! none queues a late-success refund, since the money is already back or held by the bank.
+//! Checks that a pick whose money went back is never released.
 //!
-//! Stripe is a fake whose intent has succeeded for the pick; the webhook is signed with a fake
-//! secret. All IDs are fake.
+//! A refund or a dispute doesn't end the pick, and Stripe still calls the payment succeeded, so all
+//! three ways to clear a paid pick must read them first. None queues another refund: the money is
+//! already back, or held by the bank.
+//! Stripe is a fake, and the webhook is signed with a fake secret. All IDs are fake.
+//! Requirements: FEE-026, PICK-022, SEC-030.
 
-use askhava_adapters::api::{
+use hmac::{Hmac, KeyInit, Mac};
+use jiff::Timestamp;
+use laftly_adapters::api::{
     AdapterError, Charge, Delivery, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
     WebhookVendor, verify_webhook,
 };
-use askhava_core::api::{NewTask, enqueue};
-use askhava_privacy::api::ReleaseBasis;
-use hmac::{Hmac, KeyInit, Mac};
-use jiff::Timestamp;
+use laftly_core::api::{NewTask, enqueue};
+use laftly_privacy::api::ReleaseBasis;
 use secrecy::SecretString;
 use serde_json::json;
 use sha2::Sha256;
@@ -210,7 +207,7 @@ async fn clear(pool: &PgPool, maker: Maker) -> Result<ReleaseBasis, ReleaseError
 
 /// L-0752: Casey refunds a stored success before Stripe's resend of its event; the resend clears
 /// nothing and queues no late-success refund.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn paid_release_refuses_a_pick_refunded_after_its_success(pool: PgPool) {
     stored_success(&pool).await;
     money_back(&pool, MoneyBack::Refunded).await;
@@ -222,7 +219,7 @@ async fn paid_release_refuses_a_pick_refunded_after_its_success(pool: PgPool) {
 }
 
 /// Control: with no refund and no dispute each maker clears the stored success.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn every_maker_clears_a_stored_success(pool: PgPool) {
     stored_success(&pool).await;
     for maker in [Maker::Paid, Maker::Held, Maker::Reclear] {
@@ -243,13 +240,13 @@ async fn no_maker_clears(pool: &PgPool, how: MoneyBack) {
 }
 
 /// Class guard (L-0752): no maker clears a refunded pick.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn no_maker_clears_a_refunded_pick(pool: PgPool) {
     no_maker_clears(&pool, MoneyBack::Refunded).await;
 }
 
 /// Class guard (L-0752): no maker clears a disputed pick.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn no_maker_clears_a_disputed_pick(pool: PgPool) {
     no_maker_clears(&pool, MoneyBack::Disputed).await;
 }

@@ -1,7 +1,7 @@
 //! Re-keying the suppression list and retiring an index key version (PRIV-024, CON-035, CON-013;
 //! D-079, D-4418, D-4748).
 //!
-//! Proves, against PostgreSQL as `askhava_app`: a v1-only opt-out gains its v2 row with the first
+//! Proves, against PostgreSQL as `laftly_app`: a v1-only opt-out gains its v2 row with the first
 //! row's event and time, v1 is then retired and dropped, the start check passes and `send_checked`
 //! still refuses the number; a retirement is refused for the active version and while one listing
 //! (one no contact's phone matches, which the batch counts and leaves) lacks its v2 row; an
@@ -13,25 +13,25 @@ use std::fmt::Write as _;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use askhava_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
-use askhava_integration::set_app_role;
-use askhava_messaging::api::{
+use base64::Engine as _;
+use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
+use jiff::Timestamp;
+use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
+use laftly_integration::set_app_role;
+use laftly_messaging::api::{
     INDEX_VERSION_RETIRED_ACTION, NewText, OutboxError, RekeyError, Relation, RevokeChannel, To,
     check_suppression_versions, enqueue, listing_key, rekey_suppression_batch,
     retire_index_version, send_checked, still_unlisted, suppress,
 };
-use askhava_ops::api::export_audit;
-use askhava_privacy::api::{IndexPurpose, NewContact, Vault, rotate_batch, store_contact};
-use base64::Engine as _;
-use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
-use jiff::Timestamp;
+use laftly_ops::api::export_audit;
+use laftly_privacy::api::{IndexPurpose, NewContact, Vault, rotate_batch, store_contact};
 use secrecy::SecretString;
 use sqlx::pool::PoolConnection;
 use sqlx::types::Uuid;
 use sqlx::{Connection as _, PgConnection, PgPool, Postgres};
 use tokio::task::JoinHandle;
 
-const DB_URL: &str = "postgres://askhava_app@db.invalid:5432/askhava";
+const DB_URL: &str = "postgres://laftly_app@db.invalid:5432/laftly";
 const PHONE: &str = "+19285550171";
 const ORPHAN: &str = "+19285550172";
 
@@ -58,7 +58,7 @@ fn now() -> Timestamp {
 
 async fn app_conn(pool: &PgPool) -> PoolConnection<Postgres> {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
@@ -202,7 +202,7 @@ async fn try_send(
         subject: &[Uuid::from_u128(1)],
         recipient: her,
         relation: Relation::OpenRequest,
-        body: "Ask Hava: fake body",
+        body: "Laftly: fake body",
     };
     let id = enqueue(conn, &id_secret, &new).await.expect("queued").0;
     let carrier = FakeCarrier::default();
@@ -217,7 +217,7 @@ async fn try_send(
 
 /// PRIV-024, CON-013, CON-035: a v1-only opt-out gains its v2 row, v1 is retired and dropped, and
 /// the number is still refused every text; nothing in the trail holds her number or a digest.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_v1_only_opt_out_is_rekeyed_and_still_refused_after_v1_is_dropped(pool: PgPool) {
     let logs = Arc::new(Mutex::new(Vec::new()));
     let _guard = tracing::subscriber::set_default(Capture(Arc::clone(&logs)));
@@ -260,7 +260,7 @@ async fn a_v1_only_opt_out_is_rekeyed_and_still_refused_after_v1_is_dropped(pool
 
 /// PRIV-024: retiring is refused for the active version and while one listing lacks its v2 row;
 /// a listing no contact's phone matches is counted and left, and nothing is removed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn retiring_is_refused_while_a_listing_lacks_its_active_row(pool: PgPool) {
     let logs = Arc::new(Mutex::new(Vec::new()));
     let _guard = tracing::subscriber::set_default(Capture(Arc::clone(&logs)));
@@ -306,7 +306,7 @@ async fn retiring_is_refused_while_a_listing_lacks_its_active_row(pool: PgPool) 
 
 /// PRIV-003, D-752: the batch's vault read is refused inside a caller's transaction, whose
 /// rollback could undo its audit rows; the error names nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_batch_refuses_a_connection_inside_a_transaction(pool: PgPool) {
     let logs = Mutex::new(Vec::new());
     let mut conn = app_conn(&pool).await;
@@ -318,7 +318,7 @@ async fn the_batch_refuses_a_connection_inside_a_transaction(pool: PgPool) {
     assert_clean(&mut conn, &logs, &[RekeyError::Vault]).await;
 }
 
-/// On a new `askhava_app` connection, runs the batch, or with `opt_out` a portal opt-out of
+/// On a new `laftly_app` connection, runs the batch, or with `opt_out` a portal opt-out of
 /// `PHONE`, in its own task, and returns once its backend waits on the number's lock.
 async fn spawn_waiting(
     pool: &PgPool,
@@ -362,7 +362,7 @@ async fn seen_waiting(observer: &mut PgConnection, pid: i32) {
 
 /// CON-035, D-4418: while the number's lock is held, the batch and an opt-out arriving on a second
 /// connection both wait; after the commit each finishes and the number has one row per version.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_opt_out_during_the_run_leaves_one_listing_per_version(pool: PgPool) {
     let mut observer = app_conn(&pool).await;
     store(&mut observer, PHONE).await;
@@ -411,7 +411,7 @@ async fn an_opt_out_during_the_run_leaves_one_listing_per_version(pool: PgPool) 
 
 /// PRIV-024, CON-035, D-5012: a number that opted out under v1 and again after v2 was added has
 /// rows of two events; the batch gives both the earliest event and time, so v1 can be retired.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_second_opt_out_after_v2_is_aligned_to_the_first_event(pool: PgPool) {
     let mut conn = app_conn(&pool).await;
     store(&mut conn, PHONE).await;

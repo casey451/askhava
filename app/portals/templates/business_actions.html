@@ -1,27 +1,27 @@
 {% extends "business_layout.html" %}
-{#- The business action pages an email link opens and the quote form (T148; BIZ-038, SEC-026,
+{#- The business action pages an email link opens and the quote form (BIZ-038, SEC-026,
     A11Y-023, PICK-006, PICK-039, PICK-040). Every page works without JavaScript and says what it
     will do before its one button acts; the Confirm window shows as an end time, never a countdown.
-    The quote form shows the fee lines before submit and every quote fact as a required choice. A
+    The quote form shows how the fee is set, then the fee lines once it has a price, and every quote fact as a required choice. A
     failed submit gives an "Error: " title, a focused summary and the same message by each field
     (A11Y-030). A quote over the largest-job answer shows the focused warning and the
-    `over_largest` field (the warned cents) before the send button (T155; BIZ-049). The optional
+    `over_largest` field (the warned cents) before the send button (BIZ-049). The optional
     "Auto-confirm and pay if picked" box follows the fee lines only when `auto_box` is given,
-    unticked unless the quote's box is ticked now, with its own authorization (T209; PICK-048).
+    unticked unless the quote's box is ticked now, with its own authorization (PICK-048).
     The job page shows the card, answers, photos, project file and any concept image with its
-    label on the image's alt text and beside it (T212; CARD-023, INT-044 to INT-046), the WORD-002
+    label on the image's alt text and beside it (CARD-023, INT-044 to INT-046), the WORD-002
     business statement under the card and, with `p.not_a_fit`, "Not a fit for us" with one button
-    per reason (T479; CARD-020, PICK-057). With `price`
+    per reason (CARD-020, PICK-057). With `price`
     the quote form shows only the job's one format's price fields beside its plain definition (no
     visit fee on a range job), a per-visit price's required visit schedule and the notes box; with
-    `p.controls` the job page shows the business's own quote controls (T164; PICK-051 to PICK-053,
-    REC-010). With `area` the service-area settings form changes the base ZIP and radius with
+    `p.controls` the job page shows the business's own quote controls (PICK-051 to PICK-053,
+    REC-010) and, while its pick waits, the link to the Confirm page (BIZ-038). With `area` the service-area settings form changes the base ZIP and radius with
     sign-up's labels, hints and messages, an "Error: " title and focused summary after a refusal,
-    and a status line present at load (T249; BIZ-010, BIZ-058, A11Y-030). An action page's one
+    and a status line present at load (BIZ-010, BIZ-058, A11Y-030). An action page's one
     labelled number field (Busy's days, Away's hours back) keeps a refused value and shows its
-    error by the field and in a focused summary (T543; BIZ-034, A11Y-030). A failed page renders
+    error by the field and in a focused summary (BIZ-034, A11Y-030). A failed page renders
     its summary first in main, before the h1 and the stylesheet link; a package fault marks only
-    the named package's name or price (T657; A11Y-030, D-4326). -#}
+    the named package's name or price (A11Y-030). -#}
 {% macro radio(name, value, label, current) %}<div><input type="radio" id="{{ name }}-{{ value }}" name="{{ name }}" value="{{ value }}"{% if current == value %} checked{% endif %}> <label for="{{ name }}-{{ value }}">{{ label }}</label></div>{% endmacro %}
 {% macro err(f, name) %}{% if let Some(m) = f.error_for(name) %}<p id="{{ name }}-error" class="field-error">Error: {{ m }}</p>{% endif %}{% endmacro %}
 {% macro money(pr, name, label, value) %}<label for="{{ name }}">{{ label }}</label>
@@ -55,17 +55,28 @@
 <ul>{% for (code, label) in n.reasons() %}<li><button type="submit" name="reason" value="{{ code }}">{{ label }}</button></li>{% endfor %}</ul>
 </fieldset>
 </form>
-{% endif %}{% if let Some(c) = p.controls %}<h2>Your quote</h2>
+{% endif %}{% if let Some(c) = p.controls %}{% if let Some(to) = c.confirm %}<p id="confirm-link"><a href="{{ to }}" class="button">Confirm job {{ p.job_number }}</a></p>
+{% endif %}{% if c.sample %}<p><a href="/b/jobs/{{ p.job_number }}/sample-pick">Send a sample pick</a></p>
+{% endif %}<h2>Your quote</h2>
 {% if c.standing() %}<p id="quote-controls-line">You can change or withdraw your quote until the homeowner picks one. Withdrawing takes it off the homeowner's page, and you can send a new one until they pick.</p>
-<p><a id="edit-quote" href="{{ c.edit_link }}">Change your quote</a></p>
+<form method="post" action="{{ c.edit_action }}" novalidate>
+<input type="hidden" name="csrf" value="{{ c.csrf }}">
+<button id="edit-quote" type="submit">Change your quote</button>
+</form>
 <form method="post" action="{{ c.withdraw_action }}" novalidate>
 <input type="hidden" name="csrf" value="{{ c.csrf }}">
 <button type="submit">Withdraw your quote</button>
 </form>
 {% else if c.withdrawn() %}<p id="quote-controls-line">You withdrew your quote. You can send a new one until the homeowner picks one.</p>
-<p><a id="edit-quote" href="{{ c.edit_link }}">Send a new quote</a></p>
+<form method="post" action="{{ c.edit_action }}" novalidate>
+<input type="hidden" name="csrf" value="{{ c.csrf }}">
+<button id="edit-quote" type="submit">Send a new quote</button>
+</form>
 {% else if c.not_sent() %}<p id="quote-controls-line">You haven't quoted this job yet.</p>
-<p><a id="edit-quote" class="button" href="{{ c.edit_link }}">Send a quote</a></p>
+<form method="post" action="{{ c.edit_action }}" novalidate>
+<input type="hidden" name="csrf" value="{{ c.csrf }}">
+<button id="edit-quote" class="button" type="submit">Send a quote</button>
+</form>
 {% else %}<p id="quote-controls-line">The homeowner has picked a quote, so you can't change or withdraw yours now.</p>
 {% endif %}{% endif %}
 {% if !p.answers.is_empty() %}<h2>What the homeowner told us</h2>
@@ -106,7 +117,7 @@
 {% else if pr.code() == "tiers" %}<fieldset id="tiers"><legend>Packages (up to 3)</legend>
 {% for (name, cents) in pr.fields.tiers %}{% let i = loop.index %}{% let n = format!("tier{i}_name") %}{% let c = format!("tier{i}_price") %}{% let l = format!("Package {i} price ($)") %}<label for="{{ n }}">Package {{ loop.index }} name</label>
 {% if let Some(m) = pr.error_for(n.as_str()) %}<p id="{{ n }}-error" class="field-error">Error: {{ m }}</p>
-{% endif %}<input type="text" id="{{ n }}" name="{{ n }}" value="{{ name }}"{% if pr.error_for(n.as_str()).is_some() %} aria-describedby="{{ n }}-error" aria-invalid="true"{% endif %}>
+{% endif %}<input type="text" id="{{ n }}" name="{{ n }}" maxlength="100" value="{{ name }}"{% if pr.error_for(n.as_str()).is_some() %} aria-describedby="{{ n }}-error" aria-invalid="true"{% endif %}>
 {% call money(pr, c.as_str(), l.as_str(), cents) %}{% endcall %}{% endfor %}</fieldset>
 {% else if pr.code() == "monthly" %}{% call money(pr, "amount", "Price ($)", pr.fields.amount) %}{% endcall %}<fieldset id="per"{% if pr.error_for("per").is_some() %} aria-describedby="per-error"{% endif %}><legend>What does this price cover?</legend>
 {% if let Some(m) = pr.error_for("per") %}<p id="per-error" class="field-error">Error: {{ m }}</p>
@@ -122,10 +133,16 @@
 {% endfor %}</fieldset>
 {% call money(pr, "setup", "One-time setup charge ($, optional)", pr.fields.setup) %}{% endcall %}{% else if pr.code() == "diagnostic_visit" %}{% call money(pr, "amount", "Visit fee ($)", pr.fields.amount) %}{% endcall %}<p id="visit-fee-hint">You'll price the work after you've seen the job.</p>
 {% else %}{% call money(pr, "amount", "Price ($)", pr.fields.amount) %}{% endcall %}{% endif %}
+{% if let Some(ticked) = pr.certification %}<div>
+{% if let Some(m) = pr.error_for("certified") %}<p id="certified-error" class="field-error">Error: {{ m }}</p>
+{% endif %}<input type="checkbox" id="certified" name="certified" value="yes" required{% if ticked %} checked{% endif %}{% if pr.error_for("certified").is_some() %} aria-invalid="true" aria-describedby="certified-error"{% endif %}>
+<label for="certified">I certify this is the full price for casual or minor work, under $1,000 including parts and labor. I haven't split a larger job to stay under the limit. This job needs no permit and includes no gas, smoke alarm or sprinkler work.</label>
+</div>{% endif %}
 <label for="notes">Note for the homeowner (optional, up to 300 characters)</label>
-<p id="notes-hint">Keep it about the job. Leave out your phone number, email, links and any request to pay outside {{ askhava_core::api::brand().display_name() }}. If the homeowner picks your quote and you accept the introduction, {{ askhava_core::api::brand().display_name() }} puts you in touch.</p>
+<p id="notes-hint">Keep it about the job. Leave out your phone number, email, links and any request to pay outside {{ laftly_core::api::brand().display_name() }}. If the homeowner picks your quote and you accept the introduction, {{ laftly_core::api::brand().display_name() }} puts you in touch.</p>
 {% if let Some(m) = pr.note_error() %}<p id="notes-error" class="field-error">Error: {{ m }}</p>
-{% endif %}<textarea id="notes" name="notes" maxlength="300" aria-describedby="notes-hint{% if pr.note_problem.is_some() %} notes-error{% endif %}">{{ pr.note }}</textarea>
+{% endif %}<textarea id="notes" name="notes" maxlength="300" aria-describedby="notes-hint{% if pr.note_problem.is_some() %} notes-error{% endif %}">
+{{ pr.note }}</textarea>
 {% endif %}<fieldset id="trip_fee"{% call errby(f, "trip_fee") %}{% endcall %}><legend>Trip fee counts toward the repair</legend>
 {% call err(f, "trip_fee") %}{% endcall %}
 {% call radio("trip_fee", "counts", "Yes", f.values.trip_fee.as_str()) %}{% endcall %}
@@ -173,8 +190,12 @@
 <p id="minutes-hint">A rough guess is fine. The homeowner never sees it.</p>
 {% call err(f, "minutes") %}{% endcall %}
 <input type="text" id="minutes" name="minutes" inputmode="numeric" aria-describedby="minutes-hint{% if f.error_for("minutes").is_some() %} minutes-error{% endif %}"{% if f.error_for("minutes").is_some() %} aria-invalid="true"{% endif %} value="{{ f.values.minutes }}">
-<h2>Your fee if picked</h2>
-<ul id="fee-lines">{% for line in f.fee_lines %}<li>{{ line }}</li>{% endfor %}</ul>
+{% if !f.fee_lines.is_empty() %}
+<input type="hidden" name="reviewed_fee" value="{{ laftly_core::api::sha256_hex(f.fee_lines.join("\n").as_str()) }}">
+{% if f.problems.is_empty() && !price_error && warning.is_none() %}<p id="fee-review" tabindex="-1" autofocus>Your quote hasn't been sent. Check the fee below, then send your quote.</p>
+{% endif %}{% endif %}<h2>Your fee if picked</h2>
+{% if let Some(rule) = fee_rule %}<p id="fee-rule">{{ rule }}</p>
+{% endif %}<ul id="fee-lines">{% for line in f.fee_lines %}<li>{{ line }}</li>{% endfor %}</ul>
 {% if let Some(b) = auto_box %}<fieldset id="auto_confirm-box"><legend>Auto-confirm (optional)</legend>
 <p id="auto_confirm-terms">{{ b.authorization }}</p>
 <p id="auto_confirm-hint">Ticking this box needs a new code. We'll send it to you first.</p>
@@ -183,7 +204,7 @@
 {% endif %}{% if let Some(w) = warning %}{% if f.problems.is_empty() %}<p id="largest-warning" role="alert" tabindex="-1" autofocus>{{ w.text }}</p>
 <input type="hidden" name="over_largest" value="{{ w.cents }}">
 {% endif %}{% endif %}{% if f.same_as_last %}<button type="submit" name="same" value="yes">Same as last time</button>
-{% endif %}<button type="submit">Send quote for job {{ f.job_number }}</button>
+{% endif %}<button type="submit">{% if self.needs_price() %}Review fee{% else %}Send quote{% endif %} for job {{ f.job_number }}</button>
 </form>
 {% else if let Some(s) = area %}
 <h1>Where you take jobs</h1>

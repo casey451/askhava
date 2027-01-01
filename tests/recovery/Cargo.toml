@@ -1,6 +1,6 @@
 [package]
-name = "askhava-recovery-tests"
-description = "Ask Hava recovery test layer: restore and failure-recovery tests through each module's api (SEC-029, D-488)"
+name = "laftly-recovery-tests"
+description = "Laftly recovery test layer: restore and failure-recovery tests through each module's api (SEC-029, D-488)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,14 +11,14 @@ workspace = true
 
 [dev-dependencies]
 age = { workspace = true }
-askhava-adapters = { workspace = true }
-askhava-core = { workspace = true }
-askhava-jobs = { workspace = true }
-askhava-messaging = { workspace = true }
-askhava-ops = { workspace = true }
-askhava-payments = { workspace = true }
-askhava-privacy = { workspace = true }
-askhava-recovery = { workspace = true }
+laftly-adapters = { workspace = true }
+laftly-core = { workspace = true }
+laftly-jobs = { workspace = true }
+laftly-messaging = { workspace = true }
+laftly-ops = { workspace = true }
+laftly-payments = { workspace = true }
+laftly-privacy = { workspace = true }
+laftly-recovery = { workspace = true }
 jiff = { workspace = true }
 sqlx = { workspace = true }
 tokio = { workspace = true }

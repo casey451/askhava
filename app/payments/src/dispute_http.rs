@@ -1,16 +1,23 @@
-//! [`DisputeStripe`] over the one HTTP Stripe client, `StripePayments` (FEE-027, FEE-050,
-//! D-2305).
+//! Sends dispute evidence to Stripe over the one HTTP Stripe client.
 //!
-//! `submit_evidence` sends the evidence pack's `evidence[…]` fields with `submit=true` through
-//! the adapter's `submit_dispute_evidence` (`POST /v1/disputes/{id}`) under the key
-//! `run_dispute_submit` derives from the dispute, so a rerun after a lost answer replays
-//! Stripe's first answer and submits once. Nothing here retries.
+//! It implements [`DisputeStripe`] for `StripePayments`. Before each try, `read_evidence_state`
+//! asks Stripe whether evidence was already accepted, so a lost answer never leads to a second
+//! submission.
+//! Requirements: FEE-027, FEE-050.
 
-use askhava_adapters::api::{AdapterError, IdempotencyKey, StripePayments};
+use laftly_adapters::api::{AdapterError, EvidenceState, IdempotencyKey, StripePayments};
 
 use crate::disputes::DisputeStripe;
 
 impl DisputeStripe for StripePayments {
+    async fn read_evidence_state(
+        &self,
+        dispute: &str,
+        intent: &str,
+    ) -> Result<EvidenceState, AdapterError> {
+        self.dispute_evidence_state(dispute, intent).await
+    }
+
     async fn submit_evidence(
         &self,
         idempotency: &IdempotencyKey,
@@ -25,10 +32,10 @@ impl DisputeStripe for StripePayments {
 #[cfg(test)]
 mod tests {
     //! TD-FEE-61 from Rust: `impl DisputeStripe for StripePayments` against the stand-in, and
-    //! the dispute it opened read back through `ReconcileStripe` (fake data only, D-2305).
+    //! the dispute it opened read back through `ReconcileStripe` (fake data only).
 
-    use askhava_adapters::api::AdapterError;
     use jiff::Timestamp;
+    use laftly_adapters::api::{AdapterError, EvidenceState};
 
     use crate::disputes::DisputeStripe;
     use crate::reconcile::ReconcileStripe;
@@ -53,11 +60,19 @@ mod tests {
             ("evidence[uncategorized_text]", "fake record".to_owned()),
             ("submit", "true".to_owned()),
         ];
+        assert_eq!(
+            stripe.read_evidence_state(&dispute, &intent).await,
+            Ok(EvidenceState::Open)
+        );
         let first = key("dp-submit");
         stripe
             .submit_evidence(&first, &dispute, &form)
             .await
             .expect("submitted");
+        assert_eq!(
+            stripe.read_evidence_state(&dispute, &intent).await,
+            Ok(EvidenceState::Submitted)
+        );
         stripe
             .submit_evidence(&first, &dispute, &form)
             .await

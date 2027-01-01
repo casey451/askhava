@@ -20,7 +20,7 @@ CREATE INDEX help_request_open_idx ON ops.help_request (asker_id, opened_at)
   WHERE closed_at IS NULL;
 CREATE INDEX help_request_notified_idx ON ops.help_request (notified_at)
   WHERE notified_at IS NOT NULL;
-GRANT UPDATE ON ops.help_request TO askhava_app;
+GRANT UPDATE ON ops.help_request TO laftly_app;
 
 CREATE TABLE ops.help_message (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -31,10 +31,10 @@ CREATE TABLE ops.help_message (
 );
 CREATE INDEX help_message_request_idx ON ops.help_message (request_id, at);
 CREATE INDEX help_message_body_idx ON ops.help_message (body_ref);
-REVOKE UPDATE, DELETE, TRUNCATE ON ops.help_message FROM askhava_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON ops.help_message FROM laftly_app;
 
 CREATE TABLE ops.help_keyword (
   contact_id uuid PRIMARY KEY,
   at timestamptz NOT NULL
 );
-GRANT UPDATE ON ops.help_keyword TO askhava_app;
+GRANT UPDATE ON ops.help_keyword TO laftly_app;

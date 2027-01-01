@@ -1,17 +1,14 @@
-//! The public face of `askhava-ai`: everything other crates may call (D-481).
+//! The public face of `laftly-ai`: everything other crates may call.
 //!
-//! [`read_intake`] reads one scrubbed request through the AI adapter once the AI-008 gate
-//! ([`ai_mode`], [`set_ai_switch`]) allows it (AI-001, AI-005, AI-008, AI-010, AI-013, AI-021,
-//! AI-023 to AI-025); [`weekly_counts`] gives the weekly summary's counts (AI-014); [`open_trades`] gives it the catalog's open trades (AI-005);
-//! [`screen_text`] screens any AI-written text before use (AI-021); [`accept_question`] and
-//! [`accept_document`] run the AI-019 checks on an AI-written question, card or project file and
-//! fall back to the fixed template or her scrubbed words (AI-019, AI-021); [`write_scoped`] makes
-//! one gated writing call (reword, follow-up, job card, project file) and checks its text (AI-010,
-//! AI-019, AI-028, AI-029); [`quote_summary`] returns no
-//! summary while AI quote summaries are off (AI-006, PICK-003, D-373). Nothing here sends a text,
-//! moves money, releases a detail or chooses a recipient (AI-006).
+//! [`read_intake`] reads one scrubbed request, once [`ai_mode`] says the AI may be used.
+//! [`screen_text`], [`accept_question`] and [`accept_document`] check AI-written text and fall back
+//! to fixed wording or the homeowner's own words. [`write_scoped`], the AI's own writing, is not
+//! connected yet, and [`quote_summary`] always returns nothing.
+//! Nothing here sends a text, moves money, releases a detail or chooses a recipient.
+//! Requirements: AI-001, AI-005, AI-006, AI-008, AI-010, AI-013, AI-014, AI-019, AI-021, AI-023,
+//! AI-024, AI-025, AI-028, AI-029, PICK-003.
 
-use askhava_privacy::api::ScrubbedText;
+use laftly_privacy::api::ScrubbedText;
 use sqlx::PgConnection;
 
 pub use crate::budget::{
@@ -19,8 +16,10 @@ pub use crate::budget::{
     FOLLOW_UPS_KEY, JOB_CALLS_KEY, PHOTO_CALLS_KEY, PHOTOS_KEY, QUOTE_READS_KEY, READINGS_KEY,
     REWORDS_KEY, REWORDS_PER_QUESTION_KEY, Step, TEXT_CHARS_KEY, admit, read_scoped,
 };
+pub use crate::budget_purge::purge_budgets;
 pub use crate::checklist::{
     ChecklistError, PolicyVersion, ProviderTerms, record_policy_version, record_provider_terms,
+    record_terms_submission,
 };
 pub use crate::health_figures::{AiFigures, ai_figures};
 pub use crate::models::{
@@ -43,30 +42,21 @@ pub use crate::writing::{
     WriteOff, Writing, write_scoped,
 };
 
-/// The categories switched on in the catalog with their job types, for the AI-005 check.
+/// The categories switched on in the catalog with their job types, for the AI-005 check, read in
+/// one statement.
 ///
 /// # Errors
 ///
 /// [`AiError::Database`] when the catalog cannot be read.
 pub async fn open_trades(db: &mut PgConnection) -> Result<OpenTrades, AiError> {
-    let codes = askhava_catalog::api::enabled_categories(db)
+    let entries = laftly_catalog::api::enabled_job_types(db)
         .await
         .map_err(|_| AiError::Database)?;
-    let mut entries = Vec::with_capacity(codes.len());
-    for code in codes {
-        let category = askhava_catalog::api::category(db, &code)
-            .await
-            .map_err(|_| AiError::Database)?;
-        if let Some(category) = category.filter(|c| c.enabled) {
-            let jobs = category.job_types.into_iter().map(|j| j.name).collect();
-            entries.push((category.code, jobs));
-        }
-    }
     Ok(OpenTrades::new(entries))
 }
 
 /// The AI summary of a business quote: none, for every quote, while AI quote summaries are off,
-/// as they are at launch (AI-006, PICK-003, D-373). Turning them on needs Casey's recorded
+/// as they are at launch (AI-006, PICK-003). Turning them on needs the owner's recorded
 /// decision and the privacy-policy sentence first, then a task that builds the summary.
 #[must_use]
 pub fn quote_summary(_quote: &ScrubbedText) -> Option<String> {

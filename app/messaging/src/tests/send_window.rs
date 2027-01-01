@@ -1,6 +1,8 @@
-//! The homeowner send window `intake` asks for (TD-QH-01: QH-001, QH-003, QH-006; D-1301). Fake
-//! numbers only: 555 exchanges under real area codes. The vault read and the suppression check of
-//! `send_window` run in `tests/integration/tests/homeowner_job_texts.rs`.
+//! Checks when a homeowner may be texted, by area code and time.
+//!
+//! The vault read and the suppression check are tested in
+//! `tests/integration/tests/homeowner_job_texts.rs`. Fake numbers only.
+//! Requirements: QH-001, QH-003, QH-006, TD-QH-01.
 
 use jiff::Timestamp;
 use proptest::prelude::*;
@@ -81,4 +83,27 @@ proptest! {
         };
         prop_assert_eq!(window(&table, phone, now).expect("window"), expected);
     }
+}
+
+/// QH-003. Concurrent sends share the validated zones. Custom tables remain independent.
+#[test]
+fn concurrent_sends_share_the_bundled_table() {
+    let other = std::thread::spawn(AreaCodes::embedded);
+    let local = AreaCodes::embedded().expect("bundled zones");
+    let remote = other.join().expect("worker").expect("bundled zones");
+    let zones = local.zones_for(PACIFIC).expect("Pacific");
+    assert!(std::ptr::eq(
+        zones,
+        remote.zones_for(PACIFIC).expect("Pacific")
+    ));
+    let custom = AreaCodes::parse(r#"{"America/Phoenix":["213"]}"#).expect("custom");
+    assert_ne!(zones, custom.zones_for(PACIFIC).expect("Arizona"));
+    assert!(AreaCodes::parse("bad table").is_err());
+    assert_eq!(
+        zones,
+        AreaCodes::embedded()
+            .expect("table")
+            .zones_for(PACIFIC)
+            .expect("Pacific")
+    );
 }

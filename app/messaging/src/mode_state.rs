@@ -1,33 +1,24 @@
-//! The stored texting mode of each audience's line and the paused-emergency follow-up (TXT-021 to
-//! TXT-024, TXT-035, INT-004; D-144, D-297, D-303, D-1804, D-1807, D-1843, D-2185 to D-2187).
+//! Stores whether each texting line is on, and follows up emergencies while texting is off.
 //!
-//! `messaging.mode_state` (migration `0169_messaging_mode_state.sql`) is append-only: each change
-//! inserts a whole row for one audience and the line is its latest row; with none the homeowner
-//! line is on and the business line off (TXT-035). [`load_lines`] builds `mode::Lines` from it with
-//! the configured numbers the caller passes. T108's owner portal calls [`switch_on`],
-//! [`switch_off`], [`record_suspension`], [`record_restore`] and [`set_launch_channel`]: the provider
-//! announces a suspension by email and console, never by webhook, so Casey records it (automatic
-//! detection from send refusals is not built, D-2185). Each change takes the table's advisory lock,
-//! writes nothing when it changes nothing, and writes its `ops.audit_log` row in the same
-//! transaction.
-//!
-//! An emergency message while the homeowner line is paused asks [`queue_paused_safety`] for a
-//! [`PAUSED_SAFETY_KIND`] task, because the vault refuses a read inside the inbound delivery's
-//! transaction (PRIV-003). [`run_paused_safety`] then reads her email on a bare connection and
-//! queues the INT-004 text by email when one is on file, else puts her on Casey's call list as a
-//! High [`CALL_BACK_ALERT`] on her contact ID (TXT-023, TXT-024, PRIV-006), once per inbox message.
-//! The worker registers it with [`SafetySender::call_list_only`] until a footer postal setting
-//! exists (D-2186).
+//! `messaging.mode_state` only grows: the newest row per audience is the line's state. With no row,
+//! homeowner texting is on and business texting off. The owner records a suspension by hand,
+//! because the provider announces one by email only; finding one from refused sends is not built.
+//! Each change and its audit row share one transaction.
+//! While texting is off, an emergency queues [`run_paused_safety`]: it emails the safety text when
+//! an email is on file, else puts the homeowner on the owner's call list. It is a separate task
+//! because the vault refuses a read inside the webhook's transaction.
+//! Requirements: OPS-032, INT-004, PRIV-003, PRIV-006, TXT-021 to TXT-023, TXT-024, TXT-035.
 
 use std::sync::Arc;
 
-use askhava_core::api::{Claimed, HandlerError, NewTask, enqueue};
-use askhava_ops::api::{
-    Actor, AuditEntry, Change, NewAlert, Severity, audit, audit_once, raise_alert,
-};
-use askhava_privacy::api::Vault;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
+use laftly_core::api::{Claimed, HandlerError, NewTask, enqueue};
+use laftly_ops::api::{
+    Actor, AuditEntry, Change, NewAlert, Severity, audit, audit_once, raise_alert,
+};
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;
@@ -48,8 +39,11 @@ use crate::templates::{Audience, Language, Registry};
 pub const PAUSED_SAFETY_KIND: &str = "messaging.paused_safety";
 /// The email key's template ID of the INT-004 text sent by email while texting is paused.
 pub const PAUSED_SAFETY_EMAIL: &str = "paused_safety_email";
-/// The INT-004 text's template (`intake::api::rules::SAFETY_TEMPLATE`, D-436).
-const INT_004_TEMPLATE: &str = "emergency_911";
+/// The INT-004 text's template (`intake::api::rules::SAFETY_TEMPLATE`).
+pub(crate) const INT_004_TEMPLATE: &str = "emergency_911";
+/// The INT-004 text's template for a person hurt or
+/// trapped (`intake::api::rules::HURT_TEMPLATE`).
+pub(crate) const INT_004_HURT_TEMPLATE: &str = "emergency_hurt";
 /// The `ops.audit_log` action claiming one inbox message's follow-up.
 const ROUTED_ACTION: &str = "messaging.paused_safety_routed";
 /// The `ops.audit_log` action of one stored mode change.
@@ -58,7 +52,7 @@ const CHANGED_ACTION: &str = "messaging.mode_changed";
 /// Why a stored mode change failed.
 #[derive(Debug, Error, Clone, Copy, PartialEq, Eq)]
 pub enum ModeStateError {
-    /// The change is refused, such as switching on before the provider's restore (D-144).
+    /// The change is refused, such as switching on before the provider's restore.
     #[error(transparent)]
     Refused(#[from] ModeError),
     /// TXT-035, TERMS-014: the business line stays off; the newest filed provider answer does not
@@ -102,7 +96,7 @@ pub async fn load_lines(
     })
 }
 
-/// TXT-021, D-297: the stored launch channel of `audience` (SMS when never set).
+/// TXT-021: the stored launch channel of `audience` (SMS when never set).
 ///
 /// # Errors
 ///
@@ -114,9 +108,9 @@ pub async fn launch_channel(
     Ok(stored(db, audience).await?.launch)
 }
 
-/// TXT-021, TXT-024, TXT-035, D-144: Casey (`owner`) switches `audience`'s texting on; refused
+/// TXT-021, TXT-024, TXT-035: the owner (`owner`) switches `audience`'s texting on; refused
 /// while the number is suspended, and a restored number becomes working. The business line is
-/// also refused unless the newest filed provider answer allows it and names a campaign (T527).
+/// also refused unless the newest filed provider answer allows it and names a campaign.
 /// True when anything changed.
 ///
 /// # Errors
@@ -128,7 +122,10 @@ pub async fn switch_on(
     audience: Audience,
     (owner, now): (Uuid, Timestamp),
 ) -> Result<bool, ModeStateError> {
-    let mut tx = db.begin().await.map_err(|_| ModeStateError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(ModeStateError::Database))?;
     lock(&mut tx).await?;
     if audience == Audience::Business && !business_texting_allowed(&mut tx).await? {
         return Err(ModeStateError::NotEligible);
@@ -142,11 +139,13 @@ pub async fn switch_on(
         })
     })
     .await?;
-    tx.commit().await.map_err(|_| ModeStateError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(ModeStateError::Database))?;
     Ok(changed)
 }
 
-/// TXT-021: Casey switches `audience`'s texting off (web-and-email mode); the other line is
+/// TXT-021: the owner switches `audience`'s texting off (web-and-email mode); the other line is
 /// untouched (TXT-035). True when it was on.
 ///
 /// # Errors
@@ -166,7 +165,7 @@ pub async fn switch_off(
     change(db, audience, (owner, now), off).await
 }
 
-/// TXT-022: Casey records the provider's suspension of `audience`'s number from `since`; one
+/// TXT-022: the owner records the provider's suspension of `audience`'s number from `since`; one
 /// already running keeps its start (`NumberState::suspend`).
 ///
 /// # Errors
@@ -187,7 +186,7 @@ pub async fn record_suspension(
     change(db, audience, (owner, now), suspend).await
 }
 
-/// TXT-024, D-144: Casey records the provider's confirmation that the number is restored; texting
+/// TXT-024: the owner records the provider's confirmation that the number is restored; texting
 /// stays off until [`switch_on`].
 ///
 /// # Errors
@@ -207,7 +206,7 @@ pub async fn record_restore(
     change(db, audience, (owner, now), restore).await
 }
 
-/// TXT-021, D-297: Casey sets `audience`'s launch channel; web-and-email also switches its texting
+/// TXT-021: the owner sets `audience`'s launch channel; web-and-email also switches its texting
 /// off, while SMS leaves the switch to [`switch_on`].
 ///
 /// # Errors
@@ -237,7 +236,10 @@ async fn change(
     (owner, now): (Uuid, Timestamp),
     f: impl FnOnce(Stored) -> Result<Stored, ModeError>,
 ) -> Result<bool, ModeStateError> {
-    let mut tx = db.begin().await.map_err(|_| ModeStateError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(ModeStateError::Database))?;
     lock(&mut tx).await?;
     let now_stored = stored(&mut tx, audience).await?;
     let next = f(now_stored)?;
@@ -245,6 +247,20 @@ async fn change(
         return Ok(false);
     }
     let id = insert(&mut tx, audience, next, (owner, now)).await?;
+    // OPS-032: only a new restoration belongs in the daytime push. The mode lock
+    // serializes reports, and a failed alert rolls back the state change with it.
+    if matches!(now_stored.state, NumberState::Suspended { .. })
+        && matches!(next.state, NumberState::Restored { .. })
+    {
+        let alert = NewAlert {
+            kind: laftly_ops::api::NUMBER_RESTORED_ALERT,
+            severity: Severity::Normal,
+            subject: Some(("messaging.mode_state", id)),
+        };
+        raise_alert(&mut tx, &alert)
+            .await
+            .map_err(|_| ModeStateError::Database)?;
+    }
     let entry = AuditEntry {
         actor: Actor::Owner(owner),
         action: CHANGED_ACTION,
@@ -255,19 +271,21 @@ async fn change(
     audit(&mut tx, &entry)
         .await
         .map_err(|_| ModeStateError::Database)?;
-    tx.commit().await.map_err(|_| ModeStateError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(ModeStateError::Database))?;
     Ok(true)
 }
 
 /// Takes `messaging.mode_state`'s advisory lock until the caller's transaction ends; the same
-/// session may take it again (a provider-answer filing switching the business line off, T527).
+/// session may take it again (a provider-answer filing switching the business line off).
 pub(crate) async fn lock(tx: &mut PgConnection) -> Result<(), ModeStateError> {
     sqlx::query_scalar!(
         r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(hashtextextended('messaging.mode_state', 0))) AS lock"#
     )
     .fetch_one(tx)
     .await
-    .map_err(|_| ModeStateError::Database)?;
+    .map_err(database_failure(ModeStateError::Database))?;
     Ok(())
 }
 
@@ -280,7 +298,7 @@ async fn stored(db: &mut PgConnection, audience: Audience) -> Result<Stored, Mod
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| ModeStateError::Database)?;
+    .map_err(database_failure(ModeStateError::Database))?;
     let Some(row) = row else {
         return Ok(Stored {
             texting_on: audience == Audience::Homeowner,
@@ -335,11 +353,12 @@ async fn insert(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| ModeStateError::Database)
+    .map_err(database_failure(ModeStateError::Database))
 }
 
 /// TXT-023, TXT-024: in the caller's transaction, asks once per inbox `message` for homeowner
-/// `her`'s paused-emergency follow-up in `language` (the INT-004 email or the call list).
+/// `her`'s paused-emergency follow-up: the INT-004 text `template` by email in `language`, or the call
+/// list.
 ///
 /// # Errors
 ///
@@ -347,11 +366,12 @@ async fn insert(
 pub async fn queue_paused_safety(
     db: &mut PgConnection,
     (her, message): (Uuid, Uuid),
-    language: Language,
+    (template, language): (&str, Language),
     now: Timestamp,
 ) -> Result<(), ModeStateError> {
     let code = if language == Language::Es { "es" } else { "en" };
-    let payload = json!({ "contact": her, "message": message, "language": code });
+    let payload =
+        json!({ "contact": her, "message": message, "language": code, "template": template });
     let mut task = NewTask::new(PAUSED_SAFETY_KIND, payload, now);
     task.dedupe_key = Some(format!("{PAUSED_SAFETY_KIND}.{message}"));
     enqueue(db, &task)
@@ -361,7 +381,7 @@ pub async fn queue_paused_safety(
 }
 
 /// What the [`PAUSED_SAFETY_KIND`] handler needs: the email keys when the composition has a
-/// footer postal line, else none, and then every homeowner goes on Casey's call list (D-2186).
+/// footer postal line, else none, and then every homeowner goes on the owner's call list.
 pub struct SafetySender {
     email: Option<EmailKeys>,
 }
@@ -396,8 +416,8 @@ impl SafetySender {
         Ok(Self { email: Some(keys) })
     }
 
-    /// TXT-023, D-2186: a sender with no email keys, which puts every homeowner on Casey's call
-    /// list; the worker registers this while no footer postal setting exists.
+    /// A sender with no email keys, which puts every homeowner on the owner's call list. The
+    /// worker uses it only without the postal setting or the vault keys (dev and CI) (TXT-023).
     #[must_use]
     pub fn call_list_only() -> Self {
         Self { email: None }
@@ -416,12 +436,12 @@ async fn email_on_file<'s>(
     found.is_ok_and(|e| e.is_some()).then_some(keys)
 }
 
-/// TXT-023, TXT-024, INT-004, D-2186: the [`PAUSED_SAFETY_KIND`] handler. Reads her email on a bare
+/// TXT-023, TXT-024, INT-004: the [`PAUSED_SAFETY_KIND`] handler. Reads her email on a bare
 /// connection (any vault failure counts as none, so she is called rather than missed), then in one
 /// transaction claims the inbox message once and queues the INT-004 text by email, or raises the
 /// High [`CALL_BACK_ALERT`] on her contact ID (no message detail, PRIV-006) that puts her on
-/// Casey's call list; a [`SafetySender::call_list_only`] always does the latter. A second run
-/// writes nothing.
+/// the owner's call list; a [`SafetySender::call_list_only`] always does the latter, and so does an
+/// email that can't be queued. A second run writes nothing.
 ///
 /// # Errors
 ///
@@ -444,6 +464,11 @@ pub async fn run_paused_safety(
         Some("es") => Language::Es,
         _ => Language::En,
     };
+    // A task queued by an older version may name no template.
+    let template = match task.payload["template"].as_str() {
+        Some(INT_004_HURT_TEMPLATE) => INT_004_HURT_TEMPLATE,
+        _ => INT_004_TEMPLATE,
+    };
     let mut conn = pool.acquire().await.map_err(|_| FAILED)?;
     let on_file = email_on_file(&mut conn, &sender, her).await;
     let mut tx = conn.begin().await.map_err(|_| FAILED)?;
@@ -457,11 +482,11 @@ pub async fn run_paused_safety(
     if !audit_once(&mut tx, &claim).await.map_err(|_| FAILED)? {
         return Ok(());
     }
-    if let Some(keys) = on_file {
-        safety_email(&mut tx, keys, (her, message), language)
-            .await
-            .map_err(|_| FAILED)?;
-    } else {
+    let emailed = match on_file {
+        Some(keys) => emailed(&mut tx, keys, (her, message), (template, language)).await?,
+        None => false,
+    };
+    if !emailed {
         let alert = NewAlert {
             kind: CALL_BACK_ALERT,
             severity: Severity::High,
@@ -472,17 +497,36 @@ pub async fn run_paused_safety(
     tx.commit().await.map_err(|_| FAILED)
 }
 
+/// Whether the INT-004 email was queued, under a savepoint: any failure undoes only the email, so
+/// she is called instead (TXT-023).
+async fn emailed(
+    tx: &mut PgConnection,
+    keys: &EmailKeys,
+    ids: (Uuid, Uuid),
+    words: (&str, Language),
+) -> Result<bool, HandlerError> {
+    const FAILED: HandlerError = HandlerError("paused safety email could not be stored");
+    let mut save = tx.begin().await.map_err(|_| FAILED)?;
+    if safety_email(&mut save, keys, ids, words).await.is_err() {
+        save.rollback().await.map_err(|_| FAILED)?;
+        tracing::warn!(message_id = %ids.1, "a paused 911 email could not be queued");
+        return Ok(false);
+    }
+    save.commit().await.map_err(|_| FAILED)?;
+    Ok(true)
+}
+
 /// Queues the INT-004 text, in `language` (its Spanish stays on), to homeowner `her` by email as
-/// the existing text-by-email notice (D-2186), keyed on the inbox `message`.
+/// the existing text-by-email notice, keyed on the inbox `message`.
 async fn safety_email(
     db: &mut PgConnection,
     sender: &EmailKeys,
     (her, message): (Uuid, Uuid),
-    language: Language,
+    (template, language): (&str, Language),
 ) -> Result<(), EmailError> {
     let registry = Registry::embedded().map_err(|_| EmailError::Template)?;
     let text = registry
-        .render(INT_004_TEMPLATE, language, true, &[])
+        .render(template, language, true, &[])
         .map_err(|_| EmailError::Template)?;
     let to = Recipient {
         id: her,

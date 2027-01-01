@@ -15,33 +15,33 @@
 
 use std::sync::Arc;
 
-use askhava_core::api::{IdSecret, LinkKind, LinkToken, ManualClock, link_token};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
-use askhava_jobs::api::quote_token::issue;
-use askhava_jobs::api::{JobStatus, job_number, move_to};
-use askhava_messaging::api::{UpdateChannel, update_channel};
-use askhava_ops::api::Actor;
-use askhava_portals::api::{
-    UPDATES_CONFIRM_ROUTE, UPDATES_ROUTE, quote_page_routes, quote_page_routes_with,
-};
-use askhava_privacy::api::{
-    Field, Purpose, Reader, UpdateAddress, UpdateStatus, Vault, VaultError, confirm_update_address,
-    mark_update_bounced, purge_contact, read_contact, read_update_address, store_update_address,
-    update_status,
-};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, header};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use laftly_core::api::{IdSecret, LinkKind, LinkToken, ManualClock, link_token};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
+use laftly_jobs::api::quote_token::issue;
+use laftly_jobs::api::{JobStatus, job_number, move_to};
+use laftly_messaging::api::{UpdateChannel, update_channel};
+use laftly_ops::api::Actor;
+use laftly_portals::api::{
+    UPDATES_CONFIRM_ROUTE, UPDATES_ROUTE, quote_page_routes, quote_page_routes_with,
+};
+use laftly_privacy::api::{
+    Field, Purpose, Reader, UpdateAddress, UpdateStatus, Vault, VaultError, confirm_update_address,
+    mark_update_bounced, purge_contact, read_contact, read_update_address, store_update_address,
+    update_status,
+};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const ID_KEY: &str = "fake-id-secret-for-tests-00000001";
 const ASK: &str = "What email should we use? We never share it with businesses.";
 const SENT: &str = "We sent a confirm link to that email.";
@@ -57,7 +57,7 @@ fn secret() -> IdSecret {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x29), &key(0x72), &url).expect("vault")
 }
 
@@ -193,6 +193,25 @@ async fn choose(pool: &PgPool, b: &Browser, token: &LinkToken, form: &str) -> St
     post(pool, b, (UPDATES_ROUTE, token), form).await
 }
 
+/// D-7605, D-7610: posts a different address, or "text only", over an unconfirmed one: the answer is
+/// a redirect to her page under a new link, whose token this returns.
+async fn correct(pool: &PgPool, b: &Browser, token: &LinkToken, form: &str) -> LinkToken {
+    let request = Request::post(UPDATES_ROUTE.replace("{token}", token.as_str()))
+        .header(header::HOST, HOST)
+        .header(header::ORIGIN, format!("https://{HOST}"))
+        .header("sec-fetch-site", "same-origin")
+        .header(header::COOKIE, &b.cookie)
+        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .body(Body::from(format!("csrf={}&{form}", b.csrf)))
+        .expect("request");
+    let response = app(pool, b.keyed).oneshot(request).await.expect("response");
+    assert_eq!(response.status().as_u16(), 303, "{form}");
+    let to = response.headers()[header::LOCATION].to_str().expect("path");
+    let new = LinkToken::parse(to.strip_prefix("/q/").expect("her page")).expect("token");
+    assert_ne!(new, *token);
+    new
+}
+
 async fn channel(pool: &PgPool, contact: Uuid) -> UpdateChannel {
     let mut db = pool.acquire().await.expect("db");
     update_channel(&mut db, contact).await.expect("channel")
@@ -213,7 +232,7 @@ fn page_with(token: &LinkToken, confirm: &LinkToken) -> String {
 
 /// TD-TXT-38: the two choices and no question; either asks; "pat@" gets the A11Y-030 error with
 /// the value kept; a second malformed address keeps text, says so and stores nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_38_the_page_asks_once_more_then_keeps_text(pool: PgPool) {
     let (token, contact) = open_job(&pool, 0x7291).await;
     let b = browser(&pool, &token, true).await;
@@ -246,7 +265,7 @@ async fn td_txt_38_the_page_asks_once_more_then_keeps_text(pool: PgPool) {
 /// TD-TXT-38, PICK-029, PRIV-001: a good address is sealed apart from the contact's email with
 /// source `quote_page`, the channel set; the page says a link went and shows no confirm button;
 /// the pick-code and conversation-email reads never return it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_38_a_good_address_is_sealed_apart_and_waits(pool: PgPool) {
     let (token, contact) = open_job(&pool, 0x7292).await;
     let b = browser(&pool, &token, true).await;
@@ -293,7 +312,7 @@ async fn td_txt_38_a_good_address_is_sealed_apart_and_waits(pool: PgPool) {
 /// TD-TXT-38, D-5340, SEC-026: only her current address's token shows "Confirm this email";
 /// opening it changes nothing; the press confirms once; no token, a wrong, used or earlier one
 /// shows no button and sets nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_38_only_the_emails_token_confirms_once(pool: PgPool) {
     let (token, contact) = open_job(&pool, 0x7293).await;
     let b = browser(&pool, &token, true).await;
@@ -329,7 +348,7 @@ async fn td_txt_38_only_the_emails_token_confirms_once(pool: PgPool) {
     .await
     .expect("audit");
     assert_eq!(confirms, 1, "confirmed once");
-    choose(&pool, &b, &token, "choice=email&email=pat2%40mail.test").await;
+    let token = correct(&pool, &b, &token, "choice=email&email=pat2%40mail.test").await;
     let second = state(&pool, contact).await.expect("replaced");
     assert_ne!(second.row, first.row);
     assert!(!second.confirmed, "a new address waits again");
@@ -341,12 +360,13 @@ async fn td_txt_38_only_the_emails_token_confirms_once(pool: PgPool) {
 
 /// TD-TXT-38, D-5442: "Text only" sets text; a bounce on text shows its note; a late bounce for
 /// a replaced address marks nothing; a new address clears the bounce.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_38_text_only_and_the_bounce_note(pool: PgPool) {
     let (token, contact) = open_job(&pool, 0x7294).await;
     let b = browser(&pool, &token, true).await;
     choose(&pool, &b, &token, "choice=both&email=pat%40mail.test").await;
-    let page = choose(&pool, &b, &token, "choice=text").await;
+    let token = correct(&pool, &b, &token, "choice=text").await;
+    let page = get(&pool, &b, &format!("/q/{}", token.as_str())).await;
     assert_eq!(channel(&pool, contact).await, UpdateChannel::Text);
     assert!(
         page.contains("Get updates by email instead</button>"),
@@ -365,7 +385,7 @@ async fn td_txt_38_text_only_and_the_bounce_note(pool: PgPool) {
         page.contains("Your email bounced, so updates go by text again."),
         "{page}"
     );
-    choose(&pool, &b, &token, "choice=email&email=pat3%40mail.test").await;
+    correct(&pool, &b, &token, "choice=email&email=pat3%40mail.test").await;
     let fresh = state(&pool, contact).await.expect("row");
     assert!(!fresh.bounced, "a new address clears the bounce");
     assert!(
@@ -378,7 +398,7 @@ async fn td_txt_38_text_only_and_the_bounce_note(pool: PgPool) {
 
 /// TD-TXT-38: another homeowner's confirm token shows nothing and confirms nothing on this page;
 /// the contact purge deletes the address.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_38_another_homeowners_token_changes_nothing(pool: PgPool) {
     let (token_a, contact_a) = open_job(&pool, 0x7295).await;
     let (token_b, contact_b) = open_job(&pool, 0x7296).await;
@@ -404,7 +424,7 @@ async fn td_txt_38_another_homeowners_token_changes_nothing(pool: PgPool) {
 
 /// TD-TXT-38 (D-5442): with no keys the page still asks and shows the A11Y-030 error, and a good
 /// address stores nothing and leaves text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_38_a_keyless_router_asks_and_stores_nothing(pool: PgPool) {
     let (token, contact) = open_job(&pool, 0x7297).await;
     let b = browser(&pool, &token, false).await;
@@ -419,7 +439,7 @@ async fn td_txt_38_a_keyless_router_asks_and_stores_nothing(pool: PgPool) {
 
 /// TD-TXT-38 (TXT-018, PRIV-001): an unknown contact gets no address row; a contact with no
 /// address reads `None`; an unknown row confirms and bounces nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_38_nothing_is_stored_or_changed_for_what_is_not_there(pool: PgPool) {
     let (_, contact) = open_job(&pool, 0x7298).await;
     let address = UpdateAddress::parse("pat@mail.test").expect("well formed");
@@ -442,4 +462,90 @@ async fn td_txt_38_nothing_is_stored_or_changed_for_what_is_not_there(pool: PgPo
             .await
             .expect("bounce")
     );
+}
+
+/// L-0906: in this test database only, pause SELECT after it has a statement
+/// snapshot. The simple view remains writable by the normal address store.
+async fn gate_address_reads(pool: &PgPool) {
+    sqlx::raw_sql(
+        "ALTER TABLE privacy.update_email RENAME TO update_email_data;
+         CREATE VIEW privacy.update_email AS
+         SELECT * FROM privacy.update_email_data
+         WHERE EXISTS (SELECT FROM pg_advisory_xact_lock(906));",
+    )
+    .execute(pool)
+    .await
+    .expect("gate address reads");
+}
+
+/// The reader must be waiting for this transaction, not just scheduled.
+async fn wait_for_address_snapshot(writer: &mut sqlx::PgConnection, pid: i32) {
+    let waiting = async {
+        loop {
+            let blocked: bool =
+                sqlx::query_scalar("SELECT pg_backend_pid() = ANY(pg_blocking_pids($1))")
+                    .bind(pid)
+                    .fetch_one(&mut *writer)
+                    .await
+                    .expect("reader lock");
+            if blocked {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(10), waiting)
+        .await
+        .expect("reader reached the address snapshot");
+}
+
+async fn concurrent_address_read(pool: &PgPool, contact: Uuid, replace: bool) {
+    let vault = vault();
+    let first = UpdateAddress::parse("first@example.test").expect("first");
+    let mut reader = pool.acquire().await.expect("reader");
+    let old = store_update_address(&mut reader, &vault, contact, &first, at(3))
+        .await
+        .expect("store");
+    let pid = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *reader)
+        .await
+        .expect("reader pid");
+    let mut writer = pool.begin().await.expect("writer");
+    sqlx::query("SELECT pg_advisory_xact_lock(906)")
+        .execute(&mut *writer)
+        .await
+        .expect("hold gate");
+    let change = async {
+        wait_for_address_snapshot(&mut writer, pid).await;
+        let next = if replace {
+            let new = UpdateAddress::parse("second@example.test").expect("second");
+            let row = store_update_address(&mut writer, &vault, contact, &new, at(4)).await;
+            Some(row.expect("replace"))
+        } else {
+            sqlx::query("DELETE FROM privacy.update_email WHERE contact_id = $1")
+                .bind(contact)
+                .execute(&mut *writer)
+                .await
+                .expect("delete");
+            None
+        };
+        writer.commit().await.expect("release gate");
+        next
+    };
+    let read = read_update_address(&mut reader, &vault, contact);
+    let (result, next) = tokio::join!(read, change);
+    let opened = result.expect("coherent read").expect("address at snapshot");
+    assert_eq!(opened.status.row, old);
+    assert!(opened.address.expose_secret() == "first@example.test");
+    assert_eq!(state(pool, contact).await.map(|s| s.row), next);
+}
+
+/// TXT-018, PRIV-003: replacing or deleting a row after the read starts
+/// cannot separate the sealed address from its original row ID.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn update_address_read_keeps_one_snapshot(pool: PgPool) {
+    let (_, contact) = open_job(&pool, 0x906).await;
+    gate_address_reads(&pool).await;
+    concurrent_address_read(&pool, contact, true).await;
+    concurrent_address_read(&pool, contact, false).await;
 }

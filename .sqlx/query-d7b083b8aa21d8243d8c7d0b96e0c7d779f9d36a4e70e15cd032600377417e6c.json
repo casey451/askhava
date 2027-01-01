@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE messaging.email_outbox SET first_unsure_at = COALESCE(first_unsure_at, $2), uncertain_usage_at = GREATEST(uncertain_usage_at, $2) WHERE id = $1 AND status = 'sending'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d7b083b8aa21d8243d8c7d0b96e0c7d779f9d36a4e70e15cd032600377417e6c"
+}

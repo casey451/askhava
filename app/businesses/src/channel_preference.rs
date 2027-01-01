@@ -1,15 +1,15 @@
-//! The business's notice channel (email, text or both) and the recipients of one notice with each
-//! person's channels (BIZ-019, BIZ-036, BIZ-037, TXT-035, TXT-037, D-307, D-308, D-491, D-492).
+//! Stores how a business gets its notices, by email, text or both, and lists who gets each one.
 //!
-//! Email is the default (no row in `businesses.notice_channel`) and the only choice while the
-//! business-texting switch is off; [`set_notice_channel`] refuses text or both then. The enqueuing
-//! module (`quotes`, `picks`, `businesses`) calls [`notice_recipients`] and puts the opaque IDs it
-//! returns in its `messaging.business_notice` payload; `messaging` never calls this crate. A phone
-//! listed here is only a candidate: the sender checks [`crate::api::may_text`] for it at send
-//! time (D-1715, D-1760).
+//! Email is the default, and the only choice while business texting is off. [`notice_recipients`]
+//! gives opaque IDs only. A phone it lists is only a candidate: the sender must ask
+//! [`crate::api::may_text`] again when it sends.
+//! Requirements: BIZ-019, BIZ-036, BIZ-037, TXT-035, TXT-037.
+
+use std::collections::BTreeMap;
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 use thiserror::Error;
@@ -67,7 +67,7 @@ impl From<TeamError> for ChannelError {
 /// text only and the person has a phone; the sender still falls back to the email (BIZ-019).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NoticeRecipient {
-    /// The opaque ID of the person's sign-in email (D-492).
+    /// The opaque ID of the person's sign-in email.
     pub mailbox: Uuid,
     /// Whether the notice goes to that email as well as any text.
     pub email: bool,
@@ -75,7 +75,7 @@ pub struct NoticeRecipient {
     pub phones: Vec<Uuid>,
 }
 
-/// BIZ-036, TXT-035, D-307: stores `channel` for `business`; text and both only while
+/// BIZ-036, TXT-035: stores `channel` for `business`; text and both only while
 /// `business_texting_on` (the switch, which needs the filed written answer and the business number).
 ///
 /// # Errors
@@ -100,7 +100,7 @@ pub async fn set_notice_channel(
     .execute(conn)
     .await
     .map(|_| ())
-    .map_err(|_| ChannelError::Database)
+    .map_err(database_failure(ChannelError::Database))
 }
 
 /// BIZ-036: the business's stored channel, email when it never chose.
@@ -117,17 +117,17 @@ pub async fn notice_channel(
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| ChannelError::Database)?;
+    .map_err(database_failure(ChannelError::Database))?;
     Ok(raw
         .as_deref()
         .map_or(NoticeChannel::Email, NoticeChannel::parse))
 }
 
-/// BIZ-019, BIZ-037, TXT-037, D-492: the people a notice of `purpose` goes to (the owner and every
+/// BIZ-019, BIZ-037, TXT-037: the people a notice of `purpose` goes to (the owner and every
 /// member whose roles fit it, owner first), each with their channels. While business texting is
 /// off (`business_texting_on` false) nobody gets a phone, whatever the stored choice. Only an
 /// approved phone (`approved_at` set) is listed, so a phone waiting for the owner's approval gets
-/// no notice text and a person whose only phones wait gets the email (BIZ-033, D-3081, IC-95).
+/// no notice text and a person whose only phones wait gets the email (BIZ-033, IC-95).
 ///
 /// # Errors
 /// [`ChannelError::Database`].
@@ -147,20 +147,20 @@ pub async fn notice_recipients(
         )
         .fetch_all(&mut *conn)
         .await
-        .map_err(|_| ChannelError::Database)?
+        .map_err(database_failure(ChannelError::Database))?
     } else {
         Vec::new()
     };
+    let mut linked: BTreeMap<Uuid, Vec<Uuid>> = BTreeMap::new();
+    for p in phones {
+        linked.entry(p.linked_by).or_default().push(p.id);
+    }
     let people = members(conn, business).await?;
     Ok(people
         .into_iter()
         .filter(|m| m.owner || m.roles.fits(purpose))
         .map(|m| {
-            let mine: Vec<Uuid> = phones
-                .iter()
-                .filter(|p| p.linked_by == m.id)
-                .map(|p| p.id)
-                .collect();
+            let mine = linked.remove(&m.id).unwrap_or_default();
             NoticeRecipient {
                 mailbox: m.mailbox,
                 email: channel != NoticeChannel::Text || mine.is_empty(),
@@ -168,4 +168,18 @@ pub async fn notice_recipients(
             }
         })
         .collect())
+}
+
+/// BIZ-032, BIZ-037: on an open business text line, is this phone still among the
+/// approved money recipients? The caller must also check consent for this number.
+///
+/// # Errors
+/// [`ChannelError::Database`] if the channel, phones or roles could not be read.
+pub async fn billing_phone(
+    conn: &mut PgConnection,
+    business: Uuid,
+    phone: Uuid,
+) -> Result<bool, ChannelError> {
+    let people = notice_recipients(conn, business, NoticePurpose::Money, true).await?;
+    Ok(people.iter().any(|p| p.phones.contains(&phone)))
 }

@@ -7,21 +7,21 @@
 //! second YES replaces a waiting pick and tells the first business, two jobs ask which, nothing
 //! waiting gets the status reply, and a CANCEL pause withdraws the waiting pick and blocks new ones.
 
-use askhava_core::api::Guarded;
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
+use laftly_core::api::Guarded;
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
     JobStart, Opened, PublishedTerms, TextIn, answer_text_pick, begin_job, on_opt_out,
     receive_text, terms_acceptances,
 };
-use askhava_jobs::api::{JobStatus, current, job_number, move_to, record_job_facts};
-use askhava_ops::api::Actor;
-use askhava_picks::api::rules::Plan;
-use askhava_picks::api::{
+use laftly_jobs::api::{JobStatus, current, job_number, move_to, record_job_facts};
+use laftly_ops::api::Actor;
+use laftly_picks::api::rules::Plan;
+use laftly_picks::api::{
     CONFIRMED_TEMPLATE, DONE_TEMPLATE, PICK_MADE_KIND, PICK_WITHDRAWN_KIND, TERMS_TEMPLATE,
     WAITING_TEMPLATE, WHICH_TEMPLATE, terms_line_sent,
 };
-use jiff::Timestamp;
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 
@@ -29,7 +29,7 @@ type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;
 
 /// The assent line every pick text ends with, on the brand file's domain.
 fn terms_line() -> String {
-    let domain = askhava_core::api::brand().domain();
+    let domain = laftly_core::api::brand().domain();
     format!("By picking, you agree to the Terms: {domain}/terms")
 }
 const TERMS: PublishedTerms<'static> = PublishedTerms {
@@ -70,7 +70,7 @@ async fn jobs_ready(db: &mut Db, her: Uuid, trades: &[&str], quotes: u128) -> (U
     );
     let handled = receive_text(db, &secret(), &first, Settings::default()).await;
     let id = handled.expect("open").conversation.expect("request");
-    askhava_catalog::api::load_embedded(db)
+    laftly_catalog::api::load_embedded(db)
         .await
         .expect("catalog");
     let types = ["leak repair".to_owned()];
@@ -171,7 +171,7 @@ async fn status(db: &mut Db, job: Uuid) -> &'static str {
 /// gets the Terms line and "Reply 2 YES again", recorded with its template version, and picks
 /// nothing; the repeat picks, logged with channel `text`, and stores one acceptance with channel
 /// `text_pick` and that inbound text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_40_terms_line_first_then_the_text_pick(mut db: Db) {
     let her = Uuid::from_u128(0x54_0001);
     let (id, jobs) = jobs_ready(&mut db, her, &["plumbing"], 2).await;
@@ -217,8 +217,8 @@ async fn td_pick_40_terms_line_first_then_the_text_pick(mut db: Db) {
 }
 
 /// TD-PICK-07 (PICK-015, PICK-031, D-068): from another phone nothing happens; with two jobs in
-/// Quotes ready Ask Hava asks which (ending with the Terms line), and the named request picks.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+/// Quotes ready Laftly asks which (ending with the Terms line), and the named request picks.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_07_another_phone_and_two_jobs(mut db: Db) {
     let her = Uuid::from_u128(0x54_0002);
     let (_, jobs) = jobs_ready(&mut db, her, &["plumbing", "electrical"], 2).await;
@@ -254,7 +254,7 @@ async fn td_pick_07_another_phone_and_two_jobs(mut db: Db) {
 /// TD-PICK-14 (PICK-032, PICK-036, D-147): "1 YES" then "2 YES" before Confirm moves the pick to
 /// quote 2, business 1's pick is cancelled and its notice enqueued; after the business's Confirm a
 /// YES gets the confirmed reply with how to close; with no job waiting the status reply goes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_14_replace_confirmed_and_status(mut db: Db) {
     let her = Uuid::from_u128(0x54_0003);
     let (_, jobs) = jobs_ready(&mut db, her, &["plumbing"], 2).await;
@@ -299,7 +299,7 @@ async fn td_pick_14_replace_confirmed_and_status(mut db: Db) {
 /// PICK-032: a business confirms the waiting pick while a second YES is replacing it. The second
 /// YES's withdrawal finds the pick no longer waiting, so it rolls back: no second pick, no
 /// withdrawal notice, no reply, and the business's confirmed pick stands.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_14_replace_after_the_business_confirmed_moves_on(pool: sqlx::PgPool) {
     let her = Uuid::from_u128(0x54_0007);
     let mut db = pool.acquire().await.expect("connection");
@@ -375,7 +375,7 @@ async fn open_job(db: &mut Db, her: Uuid) -> (Uuid, Uuid) {
 /// TD-CON-12 (CON-029, D-129): bare CANCEL or CANCELAR with a pick in Awaiting confirm withdraws
 /// the pick and enqueues the business's notice; the job keeps its status and still takes quotes;
 /// no new pick is taken and nothing is texted.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_12_cancel_withdraws_the_waiting_pick(mut db: Db) {
     for (n, word) in [(5_u128, "CANCEL"), (6, "cancelar")] {
         let her = Uuid::from_u128(0x54_0000 + n);

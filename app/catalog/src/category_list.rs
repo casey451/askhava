@@ -1,13 +1,13 @@
-//! The list of every stored category with its plural display name, and the kinds not offered, for
-//! the site's services and coverage pages (WEB-015, WEB-023, D-3879).
+//! Lists every stored category with its plural name, for the site's services and coverage pages.
 //!
-//! The plural is read from the catalog file compiled in (`loader::embedded`), never stored: the
-//! tables keep the code, name, switch and license kind, the file keeps the plural. A stored code the
-//! file lacks, or a category whose plural is empty, is an error, never a guessed name.
+//! The plural comes from the catalog file, the rest from the tables. A stored code that the file
+//! lacks, or an empty plural, is an error, never a guessed name.
+//! Requirements: WEB-015, WEB-023.
 
 use std::collections::BTreeMap;
 
 use sqlx::PgConnection;
+use sqlx::types::Uuid;
 
 use crate::loader;
 use crate::models::{Catalog, CatalogError};
@@ -15,6 +15,8 @@ use crate::models::{Catalog, CatalogError};
 /// One stored category as the site lists it (WEB-015, WEB-023).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CategoryListing {
+    /// The stored category's record ID, the scope of its trade pause (OPS-003).
+    pub id: Uuid,
     /// The code name, such as `plumbing_repair`.
     pub code: String,
     /// The display name, such as `Plumbing repair`.
@@ -36,12 +38,13 @@ pub struct CategoryList {
     pub not_offered: Vec<String>,
 }
 
+#[track_caller]
 fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, CatalogError> {
-    r.map_err(|_| CatalogError::Database)
+    r.map_err(laftly_core::api::database_failure(CatalogError::Database))
 }
 
 /// Every stored category with its plural from the compiled-in catalog, and the not-offered kinds
-/// (WEB-015, WEB-023, D-3879).
+/// (WEB-015, WEB-023).
 ///
 /// # Errors
 ///
@@ -67,7 +70,7 @@ pub async fn category_list_from(
         .map(|d| (d.id.as_str(), d.plural.as_str()))
         .collect();
     let rows = db(sqlx::query!(
-        "SELECT c.code, c.name, c.enabled, l.kind AS license_kind \
+        "SELECT c.id, c.code, c.name, c.enabled, l.kind AS license_kind \
          FROM catalog.category c JOIN catalog.license_rule l ON l.category_id = c.id \
          ORDER BY c.code"
     )
@@ -80,6 +83,7 @@ pub async fn category_list_from(
             return Err(CatalogError::Invalid);
         }
         categories.push(CategoryListing {
+            id: r.id,
             plural: plural.to_owned(),
             code: r.code,
             name: r.name,

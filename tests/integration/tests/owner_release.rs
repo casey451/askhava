@@ -9,15 +9,15 @@
 //! the job's newest release is re-sent. PostgreSQL through `#[sqlx::test]`; fake IDs only, and no
 //! contact detail is seeded.
 
-use askhava_ops::api::Actor;
-use askhava_picks::api::{BUSINESS_NOTICE_KIND, RELEASE_RESEND_ACTION, resend_key};
-use askhava_portals::api::{
-    CookieJar, OwnerAuth, OwnerToolError, ReleaseForm, ReleaseScreen, SecondFactor,
-    bootstrap_owner, owner_release_resend, owner_sign_in,
-};
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_ops::api::Actor;
+use laftly_picks::api::{BUSINESS_NOTICE_KIND, RELEASE_RESEND_ACTION, resend_key};
+use laftly_portals::api::{
+    CookieJar, OwnerAuth, OwnerToolError, ReleaseForm, ReleaseScreen, SecondFactor,
+    bootstrap_owner, owner_release_resend, owner_sign_in,
+};
 use sha1::Sha1;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -45,15 +45,22 @@ fn totp_code(secret: &[u8], now: Timestamp) -> String {
 
 /// The bootstrapped owner signed in at 0 with a TOTP code; the session's jar.
 async fn signed_in(db: &mut PgConnection) -> CookieJar {
-    bootstrap_owner(db, Some(TOKEN), PASSWORD, at(0))
+    bootstrap_owner(db, (Some(TOKEN), &vault()), PASSWORD, at(0))
         .await
         .expect("bootstrap");
-    let secret: Vec<u8> = sqlx::query_scalar("SELECT totp_secret FROM portals.owner_factor")
-        .fetch_one(&mut *db)
-        .await
-        .expect("secret");
+    let (factor, owner, sealed): (sqlx::types::Uuid, sqlx::types::Uuid, Vec<u8>) =
+        sqlx::query_as("SELECT id, owner_id, totp_secret FROM portals.owner_factor")
+            .fetch_one(&mut *db)
+            .await
+            .expect("secret");
+    let secret = vault()
+        .open_owner_totp((factor, owner), &sealed)
+        .expect("opened")
+        .to_vec();
     let code = totp_code(&secret, at(0));
-    let auth = OwnerAuth::new("askhava.test", "https://askhava.test").expect("relying party");
+    let auth = OwnerAuth::new("laftly.test", "https://laftly.test")
+        .expect("relying party")
+        .with_vault(Some(std::sync::Arc::new(vault())));
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     owner_sign_in(db, CookieJar::new(), factor, &auth, at(0))
         .await
@@ -62,7 +69,7 @@ async fn signed_in(db: &mut PgConnection) -> CookieJar {
 
 /// A fake business with an owner whose mailbox gets pick-and-release notices; the business ID.
 async fn business(db: &mut PgConnection) -> Uuid {
-    let id = askhava_businesses::api::create(db, false, at(0))
+    let id = laftly_businesses::api::create(db, false, at(0))
         .await
         .expect("business");
     sqlx::query(
@@ -79,12 +86,10 @@ async fn business(db: &mut PgConnection) -> Uuid {
 
 /// A new job and its number.
 async fn job(db: &mut PgConnection) -> (Uuid, i64) {
-    let job = askhava_jobs::api::create(db, at(0), false, Actor::System)
+    let job = laftly_jobs::api::create(db, at(0), false, Actor::System)
         .await
         .expect("job");
-    let number = askhava_jobs::api::job_number(db, job)
-        .await
-        .expect("number");
+    let number = laftly_jobs::api::job_number(db, job).await.expect("number");
     (job, number)
 }
 
@@ -142,7 +147,7 @@ async fn press(pool: &PgPool, jar: &CookieJar, job: &str, press: &str) -> Releas
         .expect("answered")
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_41_a_released_pick_is_resent_once_per_press_and_never_released_again(
     pool: PgPool,
 ) {
@@ -179,7 +184,7 @@ async fn td_pick_41_a_released_pick_is_resent_once_per_press_and_never_released_
     assert_eq!(count(&pool, RELEASES, None).await, 1);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_41_a_pick_with_no_release_is_refused_in_every_state(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let jar = signed_in(&mut db).await;
@@ -226,7 +231,7 @@ async fn td_pick_41_a_pick_with_no_release_is_refused_in_every_state(pool: PgPoo
     assert_eq!(count(&pool, AUDITS, Some(RELEASE_RESEND_ACTION)).await, 0);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_41_bad_input_and_a_signed_out_jar_queue_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let jar = signed_in(&mut db).await;
@@ -254,7 +259,7 @@ async fn td_pick_41_bad_input_and_a_signed_out_jar_queue_nothing(pool: PgPool) {
     assert_eq!(count(&pool, AUDITS, Some(RELEASE_RESEND_ACTION)).await, 0);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_41_only_the_newest_release_of_a_job_is_resent(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let jar = signed_in(&mut db).await;
@@ -272,4 +277,15 @@ async fn td_pick_41_only_the_newest_release_of_a_job_is_resent(pool: PgPool) {
         .expect("keys");
     assert_eq!(keys, vec![resend_key(newer, press_id)]);
     assert_ne!(keys[0], resend_key(older, press_id));
+}
+
+/// Fake vault keys; they seal the owner's authenticator secret (L-0393).
+fn vault() -> laftly_privacy::api::Vault {
+    use base64::Engine as _;
+    let key = |b: u8| {
+        let text = base64::engine::general_purpose::STANDARD.encode([b; 32]);
+        secrecy::SecretString::from(format!("1:{text}"))
+    };
+    let url = secrecy::SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    laftly_privacy::api::Vault::new(&key(0x39), &key(0x93), &url).expect("vault")
 }

@@ -1,22 +1,18 @@
-//! The inbox check after sign-up and the sample pick step (BIZ-042; T149, D-328, D-352, D-380,
-//! D-462).
+//! Checks that a new business really sees our emails.
 //!
-//! Once a person's address is verified, [`send_sample_card`] queues one [`SAMPLE_CARD_KIND`]
-//! task (IDs only, no job) whose sender renders [`sample_card_words`] (fake words, from
-//! `core::api::brand()`) and sends it through `messaging` from the same sender name and address as
-//! every business notice (SEC-025, D-1987); a resend is the same call. [`record_inbox_answer`] keeps the answer to "Did it arrive in your inbox?";
-//! [`record_ok_reply`] marks an OK reply to the sample, shown as "Reply received", never a
-//! command and never a help request. The sample pick step is offered the first time an owner or
-//! "Confirm and billing" person opens a real job card ([`offer_sample_pick`], never during
-//! sign-up); [`send_sample_pick`] queues [`SAMPLE_PICK_KIND`] ([`sample_pick_words`]) and [`record_pick_alert`] keeps a
-//! Yes for [`PICK_ALERT_YES_LIFE`], after which [`queue_pick_retests`] sends the re-test email.
-//! Nothing here reads or changes the account status, so none of it blocks activation, and the
-//! samples are not job cards, so no card count sees them. The words of each mail-app step live in
-//! `docs/copy/mail-app-steps.md`, read by `portals::email_check`.
+//! Once an address is verified, [`send_sample_card`] sends a made-up job card from the usual
+//! sender, and [`record_inbox_answer`] keeps the answer to "Did it arrive in your inbox?".
+//! [`queue_pick_retests`] tests again when a Yes is older than [`PICK_ALERT_YES_LIFE`]. Nothing
+//! here blocks activation, and samples never count as job cards.
+//!
+//! Not connected yet: noticing an emailed OK ([`record_ok_reply`]). See
+//! `docs/status.md`.
+//!
+//! Requirements: BIZ-042, SEC-025.
 
-use askhava_core::api::{NewTask, add_business_minutes, brand, enqueue};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::{NewTask, add_business_minutes, brand, enqueue};
 use serde_json::json;
 use sqlx::{Connection, PgConnection};
 
@@ -24,6 +20,9 @@ use crate::email_verification::EmailCheckError;
 use crate::team::Acting;
 
 /// The task whose sender emails the sample card ([`sample_card_words`]) to `to` (BIZ-042).
+///
+/// Its words are made up, and it holds no job. It comes from the same sender as a real card, so a
+/// mail program treats both alike.
 pub const SAMPLE_CARD_KIND: &str = "businesses.sample_card";
 /// The task whose sender emails the sample pick ([`sample_pick_words`]) to `to` (BIZ-042).
 pub const SAMPLE_PICK_KIND: &str = "businesses.sample_pick";
@@ -36,7 +35,7 @@ fn short(spanish: bool) -> &'static str {
     }
 }
 
-/// BIZ-042, D-1987: the sample card email's subject and body: "<brand>: Sample job card (not a
+/// BIZ-042: the sample card email's subject and body: "<brand>: Sample job card (not a
 /// real job)", made-up words only, in English or the Spanish draft.
 #[must_use]
 pub fn sample_card_words(spanish: bool) -> [String; 2] {
@@ -57,7 +56,7 @@ pub fn sample_card_words(spanish: bool) -> [String; 2] {
     ]
 }
 
-/// BIZ-042, D-1987: the sample pick email's subject and body: "<brand>: Sample pick (not a real
+/// BIZ-042: the sample pick email's subject and body: "<brand>: Sample pick (not a real
 /// job). Confirm by <time>." with `time` as the sender writes it (Arizona time).
 #[must_use]
 pub fn sample_pick_words(time: &str, spanish: bool) -> [String; 2] {
@@ -77,7 +76,7 @@ pub fn sample_pick_words(time: &str, spanish: bool) -> [String; 2] {
             .to_owned(),
     ]
 }
-/// How long a Yes to "Did your phone alert you?" lasts before the re-test (BIZ-042, D-380).
+/// How long a Yes to "Did your phone alert you?" lasts before the re-test (BIZ-042).
 pub const PICK_ALERT_YES_LIFE: SignedDuration = SignedDuration::from_hours(90 * 24);
 /// The sample pick's "Confirm by" time in business minutes (8 a.m. to 8 p.m. Arizona time,
 /// `core::api::add_business_minutes`): 4 business hours, as a real pick (PICK-019).
@@ -135,8 +134,16 @@ pub struct EmailCheck {
     pub reply_received: bool,
 }
 
+#[track_caller]
 fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, EmailCheckError> {
-    r.map_err(|_| EmailCheckError::Database)
+    r.map_err(laftly_core::api::database_failure(
+        EmailCheckError::Database,
+    ))
+}
+
+/// The queue and the answer check must identify the same member and send (BIZ-042).
+fn sample_key(kind: &str, by: Acting, second: i64) -> String {
+    format!("{kind}.{}.{second}", by.member)
 }
 
 /// Queues one `kind` task to the person's main address (IDs and a time only, PRIV-001).
@@ -156,7 +163,7 @@ async fn queue(
     let payload = json!({"business": by.business, "member": by.member, "to": [main],
         "confirm_by": confirm_by});
     let mut task = NewTask::new(kind, payload, now);
-    task.dedupe_key = Some(format!("{kind}.{}.{}", by.member, now.as_second()));
+    task.dedupe_key = Some(sample_key(kind, by, now.as_second()));
     enqueue(conn, &task)
         .await
         .map(|_| ())
@@ -185,7 +192,7 @@ pub async fn send_sample_card(
 }
 
 /// BIZ-042: stores `by`'s answer to "Did it arrive in your inbox?" while `by` is a current member
-/// of its business; any other pair writes nothing (D-4052 B31).
+/// of its business; any other pair writes nothing.
 ///
 /// # Errors
 /// [`EmailCheckError::Database`].
@@ -208,9 +215,9 @@ pub async fn record_inbox_answer(
     db(q.execute(conn).await).map(|_| ())
 }
 
-/// BIZ-042, BIZ-038, D-352: an email reply of OK to `by`'s sample card. It only records the time
-/// ("Reply received"); it runs no command and opens no help request. Only for a current member
-/// of `by.business` (D-4052 B31).
+/// Not connected yet: incoming email isn't read (see `docs/status.md`). An email reply of OK
+/// (BIZ-042, BIZ-038) to `by`'s sample card. It only records the time ("Reply received"); it runs
+/// no command and opens no help request. Only for a current member of `by.business`.
 ///
 /// # Errors
 /// [`EmailCheckError::Database`].
@@ -254,7 +261,7 @@ pub async fn email_check(
     )
 }
 
-/// BIZ-042, D-462: true exactly once per person, the first time an owner or "Confirm and billing"
+/// BIZ-042: true exactly once per person, the first time an owner or "Confirm and billing"
 /// member opens a real job card; never for a "Cards and quotes"-only member.
 ///
 /// # Errors
@@ -277,8 +284,8 @@ pub async fn offer_sample_pick(
     Ok(db(q.fetch_optional(conn).await)?.is_some())
 }
 
-/// BIZ-042: queues the sample pick (or its resend) to `by`'s main address, "Confirm by" 4
-/// business hours on.
+/// BIZ-042: queue a sample to the member's main address with a four-business-hour deadline.
+/// Return the queue timestamp for the alert answer form.
 ///
 /// # Errors
 /// [`EmailCheckError::UnknownMember`] or `Database`.
@@ -286,13 +293,41 @@ pub async fn send_sample_pick(
     conn: &mut PgConnection,
     by: Acting,
     now: Timestamp,
-) -> Result<(), EmailCheckError> {
+) -> Result<i64, EmailCheckError> {
     let by_time = add_business_minutes(now, SAMPLE_CONFIRM_MINUTES).as_second();
-    queue(conn, by, (SAMPLE_PICK_KIND, Some(by_time)), now).await
+    queue(conn, by, (SAMPLE_PICK_KIND, Some(by_time)), now).await?;
+    Ok(now.as_second())
 }
 
-/// BIZ-042: stores the answer to "Did your phone alert you?"; a No clears an earlier Yes so the
-/// steps show again. Only for a current member of `by.business` (D-4052 B31).
+/// BIZ-042: record a submitted answer only for a recent sample queued for this member.
+/// Return false for a missing or expired receipt without changing an earlier answer.
+///
+/// # Errors
+/// [`EmailCheckError::Database`] if the check or write fails.
+pub async fn answer_sample_pick(
+    conn: &mut PgConnection,
+    by: Acting,
+    (second, yes): (i64, bool),
+    now: Timestamp,
+) -> Result<bool, EmailCheckError> {
+    let age = now.as_second().saturating_sub(second);
+    if !(0..PICK_ALERT_YES_LIFE.as_secs()).contains(&age) {
+        return Ok(false);
+    }
+    let key = sample_key(SAMPLE_PICK_KIND, by, second);
+    let missing = laftly_core::api::keys_not_queued(conn, &[key])
+        .await
+        .map_err(|_| EmailCheckError::Database)?;
+    if !missing.is_empty() {
+        return Ok(false);
+    }
+    record_pick_alert(conn, by, yes, now).await?;
+    Ok(true)
+}
+
+/// Stores the answer to "Did your phone
+/// alert you?" (BIZ-042); a No clears an earlier Yes so the steps show again. Only for a current
+/// member of `by.business`.
 ///
 /// # Errors
 /// [`EmailCheckError::Database`].
@@ -315,10 +350,11 @@ pub async fn record_pick_alert(
     db(q.execute(conn).await).map(|_| ())
 }
 
-/// BIZ-042, D-380: for every current person who still gets picks (the owner or a "Confirm and
+/// BIZ-042: for every current person who still gets picks (the owner or a "Confirm and
 /// billing" member) whose Yes is older than `life` (a setting, default [`PICK_ALERT_YES_LIFE`]),
 /// clears the Yes and queues the sample pick again as the re-test email.
-/// Returns how many were queued; safe to run twice.
+/// Returns the total queued. Each batch commits its tasks and clears its answers
+/// together, so a retry after an error skips already committed batches.
 ///
 /// # Errors
 /// [`EmailCheckError::Database`] or `UnknownMember`.
@@ -330,10 +366,32 @@ pub async fn queue_pick_retests(
     let before = now
         .checked_sub(life)
         .map_err(|_| EmailCheckError::Database)?;
+    let mut total = 0;
+    loop {
+        let queued = queue_retest_batch(conn, before, now).await?;
+        if queued == 0 {
+            return Ok(total);
+        }
+        total += queued;
+    }
+}
+
+/// Release the member locks after at most 64 retests.
+async fn queue_retest_batch(
+    conn: &mut PgConnection,
+    before: Timestamp,
+    now: Timestamp,
+) -> Result<usize, EmailCheckError> {
+    // Keep each eligible recipient active through the mailbox read and enqueue.
+    // Recheck the timestamp on the target row in case another run cleared it first.
     let q = sqlx::query!(
-        "UPDATE businesses.email_check c SET pick_alert_yes_at = NULL \
-         FROM businesses.team_member m WHERE m.id = c.member_id AND m.removed_at IS NULL \
-         AND m.confirm_and_billing AND c.pick_alert_yes_at <= $1 RETURNING c.member_id, c.business_id",
+        "WITH eligible AS (SELECT m.id, m.business_id FROM businesses.team_member m \
+         JOIN businesses.email_check e ON e.member_id = m.id AND e.business_id = m.business_id \
+         WHERE m.removed_at IS NULL AND m.confirm_and_billing AND e.pick_alert_yes_at <= $1 \
+         ORDER BY m.business_id, m.is_owner DESC, m.id LIMIT 64 FOR SHARE OF m) \
+         UPDATE businesses.email_check c SET pick_alert_yes_at = NULL FROM eligible m \
+         WHERE m.id = c.member_id AND m.business_id = c.business_id AND c.pick_alert_yes_at <= $1 \
+         RETURNING c.member_id, c.business_id",
         before.to_sqlx() as _
     );
     let mut tx = db(conn.begin().await)?;

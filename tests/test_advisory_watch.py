@@ -325,7 +325,7 @@ def test_the_tools_and_setup_node_match_ci() -> None:
     mine = next(s for s in steps if s.get("name") == name)
     assert mine["env"] == ci_step(name)["env"] and mine["run"] == ci_step(name)["run"]
     node = next(s for s in steps if str(s.get("uses", "")).startswith("actions/setup-node@"))
-    assert node["uses"] == ci_step("actions/setup-node@")["uses"] and node["with"]["node-version"] == "22"
+    assert node["uses"] == ci_step("actions/setup-node@")["uses"] and node["with"]["node-version"] == "26"
 
 
 def test_notify_gains_workflow_dispatch_beside_its_push_trigger() -> None:

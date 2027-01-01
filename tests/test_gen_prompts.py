@@ -96,9 +96,21 @@ def test_render_empty_lists_use_note() -> None:
     assert "areas: none" in text
 
 
+def test_a_file_with_a_folder_says_where_new_code_goes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D-7627: the folder beside an owned file is shown as room to grow, not as a file to change."""
+    order = "app/example/src/order"
+    monkeypatch.setitem(gp.CEILINGS, order + ".rs", 950)
+    text = gp.owned_block([f"{order}.rs", f"{order}/", "tests/x.rs"])
+    assert text.startswith(f"- `{order}.rs`\n- `tests/x.rs`\n- You also own `{order}/`: change the files already there")
+    assert f"`{order}.rs` may not pass {gp.CEILINGS[order + '.rs']} lines" in text
+    assert "do not count toward the file budget" in text
+    assert "`app/x/src/y.rs` may not pass 800 lines" in gp.owned_block(["app/x/src/y.rs", "app/x/src/y/"])
+    assert gp.owned_block(["app/x/"]) == "- `app/x/`"
+
+
 def test_template_wording_rules() -> None:
     lowered = TEMPLATE_TEXT.lower()
-    assert "introduction fee by job size" in lowered
+    assert "introduction fee" in lowered and "by job size" not in lowered
     for banned in ("commission", "vetted", "best"):
         assert re.search(rf"\b{banned}\b", lowered) is None
 
@@ -197,7 +209,7 @@ def test_template_keeps_safety_rules() -> None:
 
 def test_fees_render_and_no_placeholder_left() -> None:
     text = gp.render(Template(TEMPLATE_TEXT), fake_task())
-    assert "$25 / $75 / $199" in text
+    assert "7% of the quote, $25 minimum, $299 maximum" in text
     assert "$$" not in text
     assert "${" not in text
 
@@ -298,8 +310,8 @@ def test_run_tests_block_maps_each_test_layer() -> None:
         "tests/docs/test_terms.py",
     ]
     block = gp.run_tests_block(fake_task(owns=owns))
-    assert "cargo test -p askhava-fake tests::fee_tiers" in block
-    assert "cargo test -p askhava-integration --test outbox" in block
+    assert "cargo test -p laftly-fake tests::fee_tiers" in block
+    assert "cargo test -p laftly-integration --test outbox" in block
     assert "npx playwright test --config tests/e2e/playwright.config.ts tests/e2e/pick_flow.spec.ts" in block
     assert "npx playwright test --config tests/a11y/playwright.config.ts tests/a11y/pick_forms.spec.ts" in block
     assert "python3 -m pytest tests/docs/test_terms.py" in block

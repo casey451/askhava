@@ -12,17 +12,22 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use askhava_integration::{is_permission_denied, set_app_role};
-use askhava_messaging::api::{
-    Audience, BUSINESS_OPTOUT_ALERT, CONSENT_KEEP_YEARS, HOMEOWNER_OPTOUT_ALERT,
-    OPTOUT_RATE_CHECK_KIND, OptOutRates, WEEK_SUBJECT, Week, WeekRate, check_optout_rates,
-    cut_bodies, schedule_optout_rate_check, weekly_optout_rates,
+use laftly_core::api::{
+    Claimed, Clock, Lease, ManualClock, Outcome, Registry, WorkerId, claim, fail,
 };
-use askhava_privacy::api::{IndexPurpose, Vault, normalize_phone};
+
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_integration::{is_permission_denied, set_app_role};
+use laftly_messaging::api::{
+    Audience, BUSINESS_OPTOUT_ALERT, CONSENT_KEEP_YEARS, HOMEOWNER_OPTOUT_ALERT,
+    OPTOUT_RATE_CHECK_KIND, OptOutRates, WEEK_SUBJECT, Week, WeekRate, check_optout_rates,
+    cut_bodies, register_optout_rate_check, schedule_optout_rate_check, weekly_optout_rates,
+};
+use laftly_privacy::api::{IndexPurpose, Vault, normalize_phone};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -43,7 +48,7 @@ fn midweek(weeks: i32) -> Timestamp {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x71), &key(0x17), &url).expect("vault")
 }
 
@@ -105,7 +110,7 @@ async fn event(
 async fn business_stop(pool: &PgPool, number: &(i16, Vec<u8>), at: Timestamp) {
     let inbox = Uuid::new_v4();
     let mut db = pool.acquire().await.expect("connection");
-    askhava_businesses::api::phone_stopped(&mut db, Uuid::new_v4(), inbox, at)
+    laftly_businesses::api::phone_stopped(&mut db, Uuid::new_v4(), inbox, at)
         .await
         .expect("phone stopped");
     event(pool, "opt_out", number, Some(inbox), at).await;
@@ -165,7 +170,7 @@ fn td_con_09_the_rate_rule_at_its_edges() {
 
 /// TD-CON-09 (CON-024): 299 of 10,000 texted homeowners (2.99%) raises nothing; the 300th
 /// (3.00%) raises one Normal alert about that week, and a second check raises no other.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_09_homeowners_alert_at_3_00_not_2_99(pool: PgPool) {
     let vault = vault();
     sent(&pool, "homeowner", 10_000, midweek(0)).await;
@@ -201,7 +206,7 @@ async fn td_con_09_homeowners_alert_at_3_00_not_2_99(pool: PgPool) {
 /// TD-CON-09 (CON-024, D-4082): a business opt-out is told apart by its `phone_stopped` row:
 /// 4 of 100 texted businesses raise nothing, the 5th (5.00%) raises the business alert, and the
 /// homeowners' count holds only the opt-out with no such row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_09_businesses_alert_at_5_00_told_apart_by_phone_stopped(pool: PgPool) {
     let vault = vault();
     sent(&pool, "business", 100, midweek(0)).await;
@@ -241,7 +246,7 @@ async fn td_con_09_businesses_alert_at_5_00_told_apart_by_phone_stopped(pool: Pg
 /// TD-CON-09 (CON-024, D-4082): a repeat STOP from a listed number in the next week is not that
 /// week's opt-out; STOP, START, STOP counts again; one number twice in a week counts once; a
 /// START before the first STOP or after the repeat STOP does not make the repeat count.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_09_a_repeat_stop_is_not_counted_and_stop_start_stop_is(pool: PgPool) {
     let vault = vault();
     let (repeat, again, twice) = (
@@ -279,7 +284,7 @@ async fn td_con_09_a_repeat_stop_is_not_counted_and_stop_start_stop_is(pool: PgP
 
 /// TD-CON-09 (CON-024, D-4082): a send and an opt-out at exactly Monday 00:00 Arizona time are
 /// the new week's; one second earlier they are the week before's.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_09_an_event_at_monday_00_00_is_the_new_weeks(pool: PgPool) {
     let vault = vault();
     let before = ts(MONDAY) - SignedDuration::from_secs(1);
@@ -301,7 +306,7 @@ async fn td_con_09_an_event_at_monday_00_00_is_the_new_weeks(pool: PgPool) {
 /// TD-CON-09 (CON-022, CON-023): the opt-out log, the message log and the suppression list
 /// outlast the body cut to the last day of the 5 years, the app cannot delete or change an
 /// opt-out event, and no module but `messaging` reads the opt-out tables.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_09_records_are_kept_5_years_and_never_exported(pool: PgPool) {
     assert_eq!(CONSENT_KEEP_YEARS, 5);
     let vault = vault();
@@ -365,7 +370,7 @@ fn rust_files(dir: &Path, found: &mut Vec<PathBuf>) {
 
 /// TD-CON-09 (CON-024, D-3881): the weekly check is queued for the next Arizona Monday 00:00,
 /// once however often it is scheduled.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_09_the_weekly_check_is_queued_once_per_week(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     for now in [midweek(0), midweek(0) + DAY] {
@@ -382,4 +387,120 @@ async fn td_con_09_the_weekly_check_is_queued_once_per_week(pool: PgPool) {
     .await
     .expect("tasks");
     assert_eq!(runs, vec![("2026-11-16T07:00".to_owned(),)]);
+}
+
+/// Claim through the task queue to exercise the original dedupe key and retry times.
+async fn one_check(pool: &PgPool, owner: WorkerId, at: Timestamp) -> Claimed {
+    let mut tasks = claim(pool, owner, at, Lease::WORKER.length, 2)
+        .await
+        .expect("claim");
+    assert_eq!(tasks.len(), 1);
+    let task = tasks.pop().expect("one due week");
+    assert_eq!(task.kind, OPTOUT_RATE_CHECK_KIND);
+    task
+}
+
+/// A simulated retry moves run_at to a later reporting week. Startup also
+/// seeds the next Monday, which catch-up must leave as a single pending run.
+async fn seed_check(pool: &PgPool, owner: WorkerId, clock: &ManualClock, retry: bool) {
+    let mut db = pool.acquire().await.expect("db");
+    schedule_optout_rate_check(&mut db, midweek(0))
+        .await
+        .expect("first");
+    if retry {
+        let task = one_check(pool, owner, clock.now()).await;
+        let Outcome::Retry(at) = fail(pool, owner, &task, clock.now(), "interrupted")
+            .await
+            .expect("retry")
+        else {
+            panic!("expected retry");
+        };
+        clock.set(at);
+        schedule_optout_rate_check(&mut db, at)
+            .await
+            .expect("restart");
+    }
+}
+
+/// L-0936: each week crosses the threshold, including the still-open one.
+async fn catch_up(pool: &PgPool, weeks: i32, retry: bool) {
+    let clock = Arc::new(ManualClock::new(midweek(weeks)));
+    let mut registry = Registry::new();
+    register_optout_rate_check(&mut registry, clock.clone());
+    let owner = WorkerId::new(pool).await.expect("worker");
+    let vault = vault();
+    for n in 0..=weeks {
+        let at = midweek(n);
+        sent(pool, "homeowner", 1, at).await;
+        let number = digest(&vault, u32::try_from(n).expect("week"));
+        event(pool, "opt_out", &number, None, at).await;
+    }
+    seed_check(pool, owner, &clock, retry).await;
+    for n in 0..=weeks {
+        if n == weeks {
+            let next = Week::containing(clock.now()).end();
+            assert!(
+                claim(
+                    pool,
+                    owner,
+                    next - SignedDuration::from_secs(1),
+                    Lease::WORKER.length,
+                    1
+                )
+                .await
+                .expect("not due")
+                .is_empty()
+            );
+            clock.set(next);
+        }
+        let task = one_check(pool, owner, clock.now()).await;
+        let outcome = registry
+            .run(pool, clock.as_ref(), owner, task, Lease::WORKER)
+            .await;
+        assert_eq!(outcome, Ok(Outcome::Done));
+        let raised = alerts(pool, HOMEOWNER_OPTOUT_ALERT).await;
+        assert_eq!(raised.len(), usize::try_from(n + 1).expect("weeks"));
+        assert!(
+            raised
+                .iter()
+                .any(|(_, id, _)| *id == Week::containing(midweek(n)).id())
+        );
+    }
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn delayed_optout_check_crosses_one_more_arizona_monday(pool: PgPool) {
+    catch_up(&pool, 2, false).await;
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn retried_optout_check_catches_up_across_several_mondays_and_restart(pool: PgPool) {
+    catch_up(&pool, 4, true).await;
+}
+
+/// TD-CON-09 (CON-024). Marked, unmarked and absent inboxes in one week. A number
+/// that starts and stops again still counts once in its audience.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn weekly_marks_are_matched_by_inbox_before_counting(pool: PgPool) {
+    let vault = vault();
+    let at = midweek(0);
+    for n in 100..112 {
+        business_stop(&pool, &digest(&vault, n), at).await;
+    }
+    let repeat = digest(&vault, 101);
+    event(&pool, "start", &repeat, None, at + DAY).await;
+    business_stop(&pool, &repeat, at + DAY + DAY).await;
+    event(
+        &pool,
+        "opt_out",
+        &digest(&vault, 112),
+        Some(Uuid::new_v4()),
+        at,
+    )
+    .await;
+    event(&pool, "opt_out", &digest(&vault, 113), None, at).await;
+    let mut db = pool.acquire().await.expect("connection");
+    let week = rates(&mut db, 0).await;
+    assert_eq!(week.businesses.opted_out, 12);
+    assert_eq!(week.homeowners.opted_out, 2);
 }

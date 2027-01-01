@@ -4,6 +4,7 @@
 // picks the remaining quote at once, the lapse text's PICK-016 Terms line recorded (TD-PICK-27).
 import { createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
+import { settleQuoteUpdate } from "./quote_update";
 import { test, expect } from "./fixtures";
 import type { Page } from "@playwright/test";
 import { journey, faucet, mail, fillQuote, notice, messages, pathFrom, pickQuote, digestSlot, daytime, text, type Journey, type Candidate } from "./j2_full";
@@ -78,7 +79,7 @@ function seed(at: string, joined: string, both: boolean, phone: string, handyman
     const [city, name] = ["CL-100002", "Example Window Wash"]; // tests/fixtures/license_source/city
     psql(`UPDATE businesses.signup SET trades=ARRAY['handyman'] WHERE business_id='${id}'`);
     psql(`UPDATE businesses.business_name SET business_name='${name}',city_license_number='${city}' WHERE business_id='${id}'`);
-    psql(`INSERT INTO licensing.list_import (source,list_date,rows_recorded,rows_skipped) SELECT 'city',('${at}'::timestamptz AT TIME ZONE 'America/Phoenix')::date,0,0 WHERE NOT EXISTS (SELECT 1 FROM licensing.list_import WHERE source='city')`);
+    psql(`INSERT INTO licensing.list_import (source,list_date,rows_recorded,rows_skipped) SELECT 'city',('${at}'::timestamptz AT TIME ZONE 'America/Phoenix')::date,0,0 WHERE NOT EXISTS (SELECT 1 FROM licensing.list_import WHERE source='city') ON CONFLICT (source,list_date) DO NOTHING`);
     psql(`WITH l AS (SELECT id,list_date FROM licensing.list_import WHERE source='city' ORDER BY list_date DESC LIMIT 1)
       INSERT INTO licensing.city_license_entry (import_id,source,list_date,license_number,business_name) SELECT id,'city',list_date,'${city}','${name}' FROM l
       WHERE NOT EXISTS (SELECT 1 FROM licensing.city_license_entry e WHERE e.import_id=l.id AND e.license_number='${city}')`);
@@ -162,15 +163,16 @@ async function verifyStarts(j: Journey): Promise<string[]> {
 /** Use delivered digest links and the shared form and pick helpers, never insert a lifecycle row. */
 async function quotePick(j: Journey, n = 1): Promise<void> {
   await cardDelivery(j);
+  let latest: string | null = null;
   for (const [i, b] of j.businesses.entries()) {
     await quotePage(j, b);
     await fillQuote(j, false, `Install fixture option ${String(i + 1)}`);
     expect(psql(`SELECT format || '|' || amount_cents FROM quotes.quote WHERE job_id='${j.job}' AND business_id='${b.id}'`)).toBe("firm|65000");
-    await notice(j, i === 0 ? "first_quote" : "quote_update");
+    if (i > 0) await settleQuoteUpdate(j);
+    latest = (await notice(j, i === 0 ? "first_quote" : "quote_update")).body;
   }
-  const latest = (await messages(j)).filter((m) => /\/q\/[0-9a-f]+/.test(m.body ?? "")).at(-1);
   if (!latest) throw new Error("Missing actual quote page link");
-  j.path = pathFrom(latest.body ?? "", /\/q\/[0-9a-f]+/);
+  j.path = pathFrom(latest, /\/q\/[0-9a-f]+/);
   // D-6895: T851's pickQuote now presses "Call me with the code instead" itself (D-6816).
   const before = (await verifyStarts(j)).length;
   await pickQuote(j, n);

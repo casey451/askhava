@@ -1,32 +1,21 @@
-//! Quote updates by email for a homeowner who chose it (TXT-018, SEC-028, CON-035, TXT-027,
-//! TXT-030, TXT-034; T730, D-4727, D-5340, D-5442, D-5533, D-5585, D-5639, D-5640).
+//! Emails quote updates to a homeowner who chose email.
 //!
-//! [`route`] runs inside the shared `service::insert` that `enqueue` and `enqueue_exempt` both
-//! call, so an emergency job's update is routed too (D-5585). Only a homeowner row whose template
-//! is in [`UPDATE_TEMPLATES`] and whose words name her quote page (its "Get updates by text only"
-//! is the email's stop control) is ever emailed; [`TEXT_ONLY_UPDATES`] (direct replies to her own
-//! texts, the who's-calling texts, the texts that ask for a text answer, the request-out texts,
-//! the closed-job texts) and every other template (the 911 text, codes, the missed-call text) stay text only. With
-//! `Email` or `Both` and a stored, unbounced update address, the update's rendered words are
-//! queued as an `update.<template>` email in the caller's transaction, its subject IDs the text's
-//! plus the address row (a new address is a new email, and a bounce finds its row); with `Email`
-//! no text row is stored. While the address is unconfirmed the email carries "Confirm this
-//! email", her quote page with T729's confirm token (`LinkKind::Action` over the address row and
-//! its salt, D-5340). The footer's postal line is set once at start ([`set_update_footer`]);
-//! without it every update stays text. The address itself is read only at send time through
-//! `privacy::api::read_update_address` ([`UPDATE_EMAIL_PREFIX`]). A hard bounce ([`bounced`])
-//! sets the channel back to text and marks the address bounced (D-5442).
-//! [`queue_update_email`] stores the same email alone, never a text, for T840 to call when a
-//! text gate (TXT-034's web-and-email mode among them) stops an update (D-5639, D-5640).
-//! [`queue_data_request_link`] stores PRIV-031's single-use delete-or-copy confirm link for
-//! `portals` (T804) as a [`DATA_REQUEST_TEMPLATE`] email, only while her update address is
-//! confirmed; `email.rs` checks it again at send (T816, D-5339, D-5340, D-5670).
+//! [`route`] runs inside the one insert that every text shares. It emails only the templates in
+//! [`UPDATE_TEMPLATES`], and only to a stored address that hasn't bounced; every other text, such
+//! as the 911 reply or a code, stays a text. With email alone, no text row is stored. Until the
+//! address is confirmed, each email carries a confirm link.
+//! [`queue_update_email`] sends the same email when a text is not allowed. A bounce is meant to set
+//! updates back to text ([`bounced`]), but no route receives bounces yet (see `docs/status.md`).
+//! Without the footer's postal address every update stays a text.
+//! The address is read only when the email is sent.
+//! Requirements: CON-035, PRIV-031, SEC-028, TXT-018, TXT-027, TXT-030, TXT-034.
 
 use std::sync::OnceLock;
 
-use askhava_core::api::{IdSecret, LinkKind, brand, link_token};
-use askhava_privacy::api::{UpdateStatus, mark_update_bounced, update_status};
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
+use laftly_core::api::{IdSecret, LinkKind, brand, link_token};
+use laftly_privacy::api::{UpdateStatus, mark_update_bounced, update_status};
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -39,15 +28,21 @@ use crate::models::{EmailError, OutboxError};
 use crate::service::{NewText, Relation};
 use crate::templates::{Audience, Language};
 
-/// TXT-018, D-5533: the proactive quote updates that go by email when she chose it.
-pub const UPDATE_TEMPLATES: [&str; 3] = ["first_quote", "quote_update", "all_quotes_in"];
+/// TXT-018: the proactive quote updates that go by email when she chose it.
+/// `quote_update_one` is `quote_update`'s wording for one quote, stored under that name.
+pub const UPDATE_TEMPLATES: [&str; 4] = [
+    "first_quote",
+    "quote_update",
+    "quote_update_one",
+    "all_quotes_in",
+];
 
-/// TXT-018, TXT-027, D-5533: the update texts that stay text whatever she chose: direct replies
-/// to her own texts, the who's-calling texts, texts that ask for a text answer and the
-/// request-out texts, whose words promise a text (TXT-032), and the closed-job texts, which name
-/// no quote page and so no way to stop update emails (SEC-028, CON-035, D-5562), and the
-/// web-only cards-out replies shown on the chat page (TXT-034, D-6637; T876 sends its own email).
-pub const TEXT_ONLY_UPDATES: [&str; 25] = [
+/// Templates outside update email routing (TXT-018, TXT-027). Direct replies, including the
+/// no-quotes menu and details, stay by text, as do caller notices, questions needing a text
+/// answer, request-out notices promising texts (TXT-032) and closure notices without a link
+/// to stop updates (SEC-028, CON-035). Web approval and cards-out replies stay on the chat
+/// page. The cards-out email has its own delivery path (TXT-034).
+pub const TEXT_ONLY_UPDATES: [&str; 29] = [
     "quote_list",
     "quote_list_end",
     "text_pick_package",
@@ -62,6 +57,9 @@ pub const TEXT_ONLY_UPDATES: [&str; 25] = [
     "check_in_day3",
     "check_in_day14",
     "no_quotes_yet",
+    "details_ask",
+    "details_wait",
+    "details_added",
     "emailed_question",
     "request_out",
     "request_out_held",
@@ -71,6 +69,7 @@ pub const TEXT_ONLY_UPDATES: [&str; 25] = [
     "closed_no_pick",
     "closed_no_quote_left",
     "unreachable_closed",
+    "card_approved_web",
     "cards_out_web",
     "cards_out_web_page_email",
 ];
@@ -78,7 +77,7 @@ pub const TEXT_ONLY_UPDATES: [&str; 25] = [
 /// The template prefix of an update email: `update.<text template>` (TXT-018).
 pub const UPDATE_EMAIL_PREFIX: &str = "update.";
 
-/// PRIV-031, D-5339: the data-request link email's template ID; not an update template.
+/// PRIV-031: the data-request link email's template ID; not an update template.
 pub const DATA_REQUEST_TEMPLATE: &str = "data_request_link";
 
 /// PRIV-031: which of her requests a data-request link confirms (`messaging` may not name `portals`').
@@ -122,14 +121,10 @@ pub(crate) enum Routed {
     Both,
 }
 
-/// TXT-018, TXT-027, TXT-030, D-5585: queues `text`'s update email in the caller's transaction
-/// when `homeowner` is true, its template is in [`UPDATE_TEMPLATES`], her channel is `Email` or
-/// `Both`, its words name her quote page (the stop control, SEC-028) and her update address is
-/// stored and not bounced; says whether the text still goes.
+/// TXT-018, TXT-027, TXT-030: queues email via [`emailed`] and says whether to store a text too.
 ///
 /// # Errors
-///
-/// [`OutboxError::Database`].
+/// [`OutboxError::Database`] on a failed read or insert.
 pub(crate) async fn route(
     db: &mut PgConnection,
     secret: &SecretString,
@@ -146,12 +141,12 @@ pub(crate) async fn route(
     })
 }
 
-/// TXT-018, TXT-034, D-5639, D-5640: in the caller's transaction, stores only `text`'s update
-/// email (as the shared insert's routing does) when its template is in [`UPDATE_TEMPLATES`], its
-/// words name her quote page and her channel is `Email` or `Both` at this moment with an
-/// unbounced update address; returns its ID and whether this call stored it, else `None` and
-/// stores nothing. It never writes a `messaging.outbox` row, so no text can result: T840 calls it
-/// when a text gate stops an update. `text.recipient` is the homeowner's contact ID.
+/// In the caller's transaction, stores only `text`'s update email (as the shared insert's routing
+/// does) when its template is in [`UPDATE_TEMPLATES`], its words name the quote page and the
+/// homeowner's channel is `Email` or `Both` at this moment with an unbounced update address;
+/// returns its ID and whether this call stored it, else `None` and stores nothing. It never writes
+/// a `messaging.outbox` row, so no text can result: `intake` calls it when a text may not go
+/// (TXT-018, TXT-034). `text.recipient` is the homeowner's contact ID.
 ///
 /// # Errors
 ///
@@ -262,7 +257,7 @@ pub async fn queue_page_pick_done_email(
     )
     .fetch_optional(&mut *db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     if let Some(id) = prior {
         return Ok(Some((id, false)));
     }
@@ -306,7 +301,7 @@ async fn emailed(
     Ok(Some((channel, id, created)))
 }
 
-/// TXT-018, SEC-028, D-5340: queues `text`'s `update.<template>` email to her at the
+/// TXT-018, SEC-028: queues `text`'s `update.<template>` email to her at the
 /// transaction's time, its subject IDs the text's plus her address row, with the confirm link
 /// while `status` is unconfirmed.
 async fn queue_update(
@@ -355,13 +350,13 @@ fn language(text: &NewText<'_>) -> Language {
     }
 }
 
-/// The transaction's time, the text row's `created_at`, so a `Both` pair is queued at one instant
-/// (D-5562).
+/// The transaction's time, the text row's `created_at`,
+/// so a `Both` pair is queued at one instant.
 async fn db_now(db: &mut PgConnection) -> Result<Timestamp, OutboxError> {
     let now = sqlx::query_scalar!(r#"SELECT now() AS "now!""#)
         .fetch_one(db)
         .await
-        .map_err(|_| OutboxError::Database)?;
+        .map_err(database_failure(OutboxError::Database))?;
     Ok(now.to_jiff())
 }
 
@@ -372,7 +367,7 @@ fn quote_link(body: &str) -> Option<&str> {
         .find(|w| w.strip_prefix(page.as_str()).is_some_and(|t| !t.is_empty()))
 }
 
-/// D-5340: her quote page with T729's confirm token over the address row and its salt.
+/// Her quote page with the confirm token over the address row and its salt.
 fn confirm_link(
     secret: &SecretString,
     link: &str,
@@ -388,7 +383,7 @@ fn db_err(_: EmailError) -> OutboxError {
     OutboxError::Database
 }
 
-/// TXT-018, D-5442: after a hard bounce of email row `email`, in the webhook's transaction: when
+/// TXT-018: after a hard bounce of email row `email`, in the webhook's transaction: when
 /// it was an update email to her current address row, her channel goes back to text and the row
 /// is marked bounced; a bounce for a replaced address changes nothing. Returns whether it reset.
 ///
@@ -408,7 +403,7 @@ pub(crate) async fn bounced(
     )
     .fetch_optional(&mut *db)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(EmailError::Database))?;
     let Some(row) = row else {
         return Ok(false);
     };
@@ -431,11 +426,11 @@ pub(crate) fn is_update_email(template: &str) -> bool {
     template.starts_with(UPDATE_EMAIL_PREFIX)
 }
 
-/// PRIV-031, TXT-018, SEC-028, CON-035, D-5339: in the caller's transaction, stores one
+/// PRIV-031, TXT-018, SEC-028, CON-035: in the caller's transaction, stores one
 /// [`DATA_REQUEST_TEMPLATE`] email to homeowner `contact` in `language` holding `link`, keyed on
 /// the template, `contact` and `request` (a repeat stores nothing), only when her update address
 /// is stored and confirmed; else [`LinkEmail::NoConfirmedAddress`] and nothing is stored. Only the
-/// address state is read here, with no plaintext; the address opens at send (`email.rs`).
+/// address state is read here, with no plaintext; the address opens at send (`email/delivery.rs`).
 ///
 /// # Errors
 ///

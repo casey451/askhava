@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://askhava.com/schemas/rules_bridge.schema.json",
+  "$id": "https://laftly.com/schemas/rules_bridge.schema.json",
   "title": "rules_bridge JSON lines (D-481, D-491, T074)",
   "description": "Hand-written. One request per stdin line, one answer per stdout line. Both contract tests validate with the same subset: $ref, type, enum, required, properties, additionalProperties false, items, minimum, minItems, maxItems. $defs.calls names each call's args and result.",
   "$defs": {

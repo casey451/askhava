@@ -1,17 +1,14 @@
-//! [`ReconcileStripe`] over the one HTTP Stripe client, `StripePayments` (FEE-029, FEE-051,
-//! D-2304, D-2305).
+//! Reads Stripe's list of charges over the one HTTP Stripe client.
 //!
-//! `list_charges_page` is one `GET /v1/charges` page through the adapter's
-//! `list_charge_page`, in Stripe's own order (newest first) and with Stripe's cursor (the last
-//! charge listed, of any status); `list_charges` follows those pages to the end. Each listed
-//! charge becomes a [`StripeCharge`]: a pick ID that is not a UUID is no pick, and a missing
-//! PaymentIntent or balance transaction becomes an empty ID, which
-//! [`StripeCharge::is_well_formed`] refuses, so the reconcile raises its mismatch alert rather
-//! than guessing. `fetch_charge` overrides the trait's provided body (which would page the whole
-//! history per open charge) with the adapter's `GET /v1/charges/{id}` (D-3538).
+//! It implements [`ReconcileStripe`] for `StripePayments`, in Stripe's own order and with Stripe's
+//! own cursor. A missing PaymentIntent or balance transaction becomes an empty ID, which
+//! [`StripeCharge::is_well_formed`] refuses, so the reconcile raises an alert and never guesses.
+//! `fetch_charge` replaces the trait's default, which would read the whole history for each open
+//! charge.
+//! Requirements: FEE-029, FEE-051.
 
-use askhava_adapters::api::{AdapterError, ListedCharge, StripePayments};
 use jiff::Timestamp;
+use laftly_adapters::api::{AdapterError, ListedCharge, StripePayments};
 use sqlx::types::Uuid;
 
 use crate::models::StripeCharge;
@@ -32,20 +29,39 @@ fn charge_of(listed: ListedCharge) -> StripeCharge {
     }
 }
 
+/// FEE-029: Stripe uses the last charge of any status as its
+/// cursor. A filtered page can be empty, but a cursor must never recur.
+async fn collect_pages<F>(
+    mut fetch: impl FnMut(Option<String>) -> F,
+) -> Result<Vec<StripeCharge>, AdapterError>
+where
+    F: Future<Output = Result<ChargePage, AdapterError>>,
+{
+    let mut all = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    let mut after = None;
+    loop {
+        let page = fetch(after).await?;
+        if let Some(next) = &page.next
+            && !seen.insert(next.clone())
+        {
+            return Err(AdapterError::Decode);
+        }
+        all.extend(page.charges);
+        after = page.next;
+        if after.is_none() {
+            return Ok(all);
+        }
+    }
+}
+
 impl ReconcileStripe for StripePayments {
     async fn list_charges(&self, since: Timestamp) -> Result<Vec<StripeCharge>, AdapterError> {
-        let mut all = Vec::new();
-        let mut after: Option<String> = None;
-        loop {
-            let page = self
-                .list_charges_page(since, after.as_deref(), PAGE_SIZE)
-                .await?;
-            all.extend(page.charges);
-            match page.next {
-                Some(next) => after = Some(next),
-                None => return Ok(all),
-            }
-        }
+        collect_pages(|after| async move {
+            self.list_charges_page(since, after.as_deref(), PAGE_SIZE)
+                .await
+        })
+        .await
     }
 
     async fn list_charges_page(
@@ -63,7 +79,7 @@ impl ReconcileStripe for StripePayments {
         })
     }
 
-    /// FEE-029, FEE-051, D-1872, D-3538: one retrieve call, never the whole list.
+    /// FEE-029, FEE-051: one retrieve call, never the whole list.
     async fn fetch_charge(&self, id: &str) -> Result<Option<StripeCharge>, AdapterError> {
         Ok(StripePayments::fetch_charge(self, id).await?.map(charge_of))
     }
@@ -72,15 +88,17 @@ impl ReconcileStripe for StripePayments {
 #[cfg(test)]
 pub(crate) mod tests {
     //! TD-FEE-61 from Rust: `impl ReconcileStripe for StripePayments` against
-    //! `python3 -m stand_ins.server --port 0` (fake data only, D-2305). [`StandIn`] is shared
+    //! `python3 -m stand_ins.server --port 0` (fake data only). [`StandIn`] is shared
     //! with `dispute_http`'s tests.
 
     use std::io::{BufRead, BufReader, Read, Write};
     use std::net::TcpStream;
+    use std::path::{Path, PathBuf};
     use std::process::{Child, Command, Stdio};
+    use std::time::Duration;
 
-    use askhava_adapters::api::{IdempotencyKey, ListedCharge, PaymentsAdapter, StripePayments};
     use jiff::Timestamp;
+    use laftly_adapters::api::{IdempotencyKey, ListedCharge, PaymentsAdapter, StripePayments};
     use secrecy::SecretString;
     use serde_json::Value;
 
@@ -99,23 +117,36 @@ pub(crate) mod tests {
 
     /// Starts the stand-in with `--port 0` and reads its base URL from the "listening" line.
     pub(crate) fn stand_in() -> StandIn {
-        let mut child = Command::new("python3")
+        let mut command = Command::new("python3");
+        command
             .args(["-m", "stand_ins.server", "--port", "0"])
-            .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
+            .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+        start_stand_in(command)
+    }
+
+    /// Spawns `command`, wraps the child at once, then reads the listening URL.
+    /// A failed read or parse still drops [`StandIn`], which kills and reaps the child.
+    ///
+    /// # Panics
+    ///
+    /// Panics when spawn, the stdout pipe, the read, or the listening-line parse fails.
+    fn start_stand_in(mut command: Command) -> StandIn {
+        let child = command
             .stdout(Stdio::piped())
             .spawn()
             .expect("python3 starts the stand-in");
+        let mut server = StandIn(child, String::new());
+        let stdout = server.0.stdout.take().expect("piped stdout");
         let mut line = String::new();
-        let stdout = child.stdout.take().expect("piped stdout");
         BufReader::new(stdout)
             .read_line(&mut line)
             .expect("listening line");
-        let base = line
+        server.1 = line
             .trim_end()
             .strip_prefix("stand-ins listening on ")
             .expect("the stand-in's listening line")
             .to_owned();
-        StandIn(child, base)
+        server
     }
 
     impl StandIn {
@@ -153,7 +184,7 @@ pub(crate) mod tests {
             .create_customer(&key(&format!("{pick}-customer")), "biz-fake-1")
             .await
             .expect("customer");
-        let charge = askhava_adapters::api::Charge {
+        let charge = laftly_adapters::api::Charge {
             customer: &customer,
             payment_method: "pm_card_visa",
             amount_cents: cents,
@@ -226,5 +257,127 @@ pub(crate) mod tests {
             dispute: None,
         };
         assert!(!charge_of(listed).is_well_formed());
+    }
+
+    /// Every scripted response must be consumed exactly once. A repeated cursor
+    /// must fail without asking the provider for one more page.
+    async fn scripted(next: &[Option<&str>]) -> Result<Vec<String>, super::AdapterError> {
+        let mut steps = next.iter().copied();
+        let mut expected = None;
+        let result = super::collect_pages(|after| {
+            assert_eq!(after, expected);
+            let cursor = steps
+                .next()
+                .expect("no call beyond final or repeated cursor");
+            expected = cursor.map(str::to_owned);
+            let listed = ListedCharge {
+                id: cursor.unwrap_or("ch_final").to_owned(),
+                payment_intent: Some("pi_test".into()),
+                pick_id: None,
+                amount: 2500,
+                amount_refunded: 0,
+                balance_transaction: Some(("txn_test".into(), 25)),
+                dispute: None,
+            };
+            let page = super::ChargePage {
+                charges: if cursor == Some("ch_filtered") {
+                    Vec::new()
+                } else {
+                    vec![charge_of(listed)]
+                },
+                next: expected.clone(),
+            };
+            std::future::ready(Ok(page))
+        })
+        .await;
+        assert!(steps.next().is_none());
+        result.map(|charges| charges.into_iter().map(|c| c.id).collect())
+    }
+
+    /// TD-FEE-61: repeated and alternating cursors return no partial list.
+    #[tokio::test]
+    async fn all_charges_rejects_repeated_cursors() {
+        let (a, b) = (Some("ch_a"), Some("ch_b"));
+        assert_eq!(scripted(&[a, a]).await, Err(super::AdapterError::Decode));
+        assert_eq!(scripted(&[a, b, a]).await, Err(super::AdapterError::Decode));
+        let complete = scripted(&[b, Some("ch_filtered"), a, None]).await;
+        assert_eq!(complete.expect("all charges"), ["ch_b", "ch_a", "ch_final"]);
+    }
+
+    /// A dummy child that records its pid, then runs `rest`. Fake data only.
+    fn dummy_child(pid_file: &Path, rest: &str) -> Command {
+        let mut command = Command::new("python3");
+        command.env("L0724_PID_FILE", pid_file).args([
+            "-c",
+            &format!(
+                "import os,time; open(os.environ['L0724_PID_FILE'],'w').write(str(os.getpid())); {rest}"
+            ),
+        ]);
+        command
+    }
+
+    /// A pid-file path of its own for each test that starts the stand-in.
+    fn temp_pid_file(label: &str) -> PathBuf {
+        std::env::temp_dir().join(format!(
+            "l0724-{label}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("clock")
+                .as_nanos()
+        ))
+    }
+
+    /// Waits until the dummy child has written its pid.
+    fn wait_pid(path: &Path) -> u32 {
+        (0..50)
+            .find_map(|_| {
+                std::thread::sleep(Duration::from_millis(20));
+                let text = std::fs::read_to_string(path).unwrap_or_default();
+                text.trim().parse().ok()
+            })
+            .expect("stand-in startup test: the child writes its pid")
+    }
+
+    /// True while `/proc/<pid>` still names a live or unreaped process.
+    fn pid_alive(pid: u32) -> bool {
+        Path::new(&format!("/proc/{pid}")).exists()
+    }
+
+    /// Best-effort kill so a failed assertion cannot leave a dummy child behind.
+    fn reap_if_alive(pid: u32) {
+        let _ = pid_alive(pid).then(|| {
+            Command::new("kill")
+                .args(["-KILL", &pid.to_string()])
+                .status()
+        });
+    }
+
+    /// A malformed listening line must kill and reap the child, not leak it.
+    #[test]
+    fn malformed_stand_in_startup_kills_and_reaps_the_child() {
+        let pid_file = temp_pid_file("malformed");
+        let command = dummy_child(
+            &pid_file,
+            "print('not-a-listening-line', flush=True); time.sleep(60)",
+        );
+        let panicked =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| start_stand_in(command)));
+        let pid = wait_pid(&pid_file);
+        let _ = std::fs::remove_file(&pid_file);
+        let alive = pid_alive(pid);
+        reap_if_alive(pid);
+        assert!(panicked.is_err(), "malformed readiness must fail startup");
+        assert!(!alive, "malformed child {pid} still running or unreaped");
+    }
+
+    /// Dropping a started stand-in still kills and reaps the child.
+    #[test]
+    fn stand_in_drop_kills_and_reaps_the_child() {
+        let server = stand_in();
+        let pid = server.0.id();
+        assert!(pid_alive(pid), "stand-in {pid} should be running");
+        drop(server);
+        assert!(!pid_alive(pid), "stand-in {pid} still running or unreaped");
     }
 }

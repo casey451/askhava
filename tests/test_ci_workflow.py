@@ -75,11 +75,11 @@ def test_each_split_filter_names_a_test_that_exists() -> None:
         assert re.search(rf"\bfn \w*{re.escape(name)}\w*", sources), name
 
 
-def test_coverage_has_sixty_minutes_and_the_rust_jobs_print_their_phase_timings() -> None:
-    """D-4969, D-6327: Coverage hit 40 minutes under contention with every test passing, so its limit is 60; each
+def test_coverage_has_ninety_minutes_and_the_rust_jobs_print_their_phase_timings() -> None:
+    """D-4969, D-6327: Coverage hit 40 minutes, then 60 (D-7604), with every test passing, so its limit is 90; each
     Rust job prints its cache hit and runner shape, and Checks times its build, test compile and test run."""
     jobs = _ci()["jobs"]
-    assert jobs["coverage"]["timeout-minutes"] == 60
+    assert jobs["coverage"]["timeout-minutes"] == 90
     for name in ("checks", "lint", "coverage"):
         assert any('rust_cache_hit=%s' in run and "nproc" in run for run in _runs(jobs[name])), name
     for marker in ("CI_BUILD_SERVER_START", "CI_TEST_COMPILE_START", "CI_TEST_EXEC_START"):
@@ -102,7 +102,7 @@ def test_fmt_clippy_and_the_query_check_still_run_once() -> None:
         assert _jobs_running(command) == ["lint"], command
     assert _jobs_running("sqlx migrate run") == ["checks", "lint"]
     assert _jobs_running("python3 scripts/run_named_mutants.py --base origin/main") == ["checks"]
-    assert _jobs_running("cargo build -p askhava-server --locked") == ["checks"]
+    assert _jobs_running("cargo build -p laftly-server --locked") == ["checks"]
     assert _jobs_running("cargo deny check licenses bans sources advisories") == ["checks"]
 
 
@@ -136,7 +136,7 @@ def test_each_changes_step_passes_its_own_rule_and_trusts_only_a_proven_line() -
         step, name = _changes(job), _ci()["jobs"][job]["name"]
         text = step["run"]
         assert step["env"]["GH_TOKEN"] == "${{ github.token }}", job
-        assert 'line="$(python3 scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"' in text
+        assert 'line="$(python3 -I scripts/ci_proven.py --job "$1" --flag "$2" --step-script "$0" || true)"' in text
         assert '[[ "$line" =~ ^proven=[0-9a-f]{40}$ ]]' in text and text.count("ci_proven.py") == 1, job
         flags = [flag for _rule, flag in rule_of.findall(text)]
         assert sorted(flags) == sorted(flag for _name, flag in calls) and len(set(flags)) == len(flags), job
@@ -173,10 +173,11 @@ def test_no_scan_lock_rule_or_python_step_depends_on_the_flags() -> None:
     assert not any("steps.changes" in str(s.get("if", "")) for s in jobs["python"]["steps"])
 
 
-def test_the_nightly_ci_call_grants_what_ci_asks() -> None:
-    """D-3795, D-4281: a called workflow gets no more than its caller grants, so a missing grant stops the nightly."""
+@pytest.mark.parametrize(("job", "flow"), [("ci", "ci.yml"), ("a11y", "a11y.yml")])
+def test_the_nightly_call_grants_what_ci_and_ally_ask(job: str, flow: str) -> None:
+    """D-3795, D-4281, D-7647: a called workflow gets no more than its caller grants, so a missing grant stops the nightly."""
     nightly = yaml.safe_load((ROOT / ".github/workflows/nightly-main.yml").read_text(encoding="utf-8"))
-    granted, asked = nightly["jobs"]["ci"]["permissions"], _ci()["permissions"]
+    granted, asked = nightly["jobs"][job]["permissions"], _flow(flow)["permissions"]
     assert asked == {"contents": "read", "actions": "read"}
     assert all(granted.get(scope) == level for scope, level in asked.items())
 
@@ -184,6 +185,28 @@ def test_the_nightly_ci_call_grants_what_ci_asks() -> None:
 GUARD = "A check that exists on main cannot be skipped by deleting its inputs (D-479)"
 FETCH_MAIN = "main:refs/remotes/origin/main"
 TRAIN_IF = "${{ !startsWith(github.ref_name, 'claude/train/') }}"
+
+
+def _code(step: dict[str, Any]) -> str:
+    """What the step uses and runs, without its comment lines."""
+    lines = [str(step.get("uses", "")), *str(step.get("run", "")).splitlines()]
+    return "\n".join(line for line in lines if not line.strip().startswith("#"))
+
+
+@pytest.mark.parametrize("job", sorted(PROOF_CALLS))
+def test_no_step_runs_python_or_a_script_before_the_proof(job: str) -> None:
+    """D-7654: an earlier Python step without `-I` would import a module planted in scripts/, which could rewrite
+    ci_proven.py before `changes` runs it."""
+    steps = _ci()["jobs"][job]["steps"]
+    earlier = steps[:[s.get("id") for s in steps].index("changes")]
+    assert earlier and [s.get("name") for s in earlier if re.search(r"python|scripts/|npm |cargo ", _code(s))] == []
+
+
+def test_the_two_checks_that_need_only_the_standard_library_run_isolated() -> None:
+    """D-7654: check_pr_change.py imports runner/ and check_plan_lock.py, so it cannot take `-I`."""
+    code = "\n".join(_code(step) for job in _ci()["jobs"].values() for step in job["steps"])
+    for script in ("check_doc_compaction.py", "check_plan_lock.py"):
+        assert code.count(f"scripts/{script}") == code.count(f"python3 -I scripts/{script}") == 1, script
 
 
 def test_main_is_fetched_by_an_unconditional_step_before_the_delete_guard() -> None:
@@ -217,7 +240,7 @@ def test_only_the_plan_lock_and_change_rules_skip_a_train_ref() -> None:
     marked = [(name, s) for name, job in jobs.items() for s in job["steps"] if "claude/train" in str(s)]
     assert [(name, s["if"]) for name, s in marked] == [("checks", TRAIN_IF)]
     lines = [line.strip() for line in marked[0][1]["run"].splitlines() if line.strip()]
-    assert lines == ["python3 scripts/check_plan_lock.py",
+    assert lines == ["python3 -I scripts/check_plan_lock.py",
                      'python3 scripts/check_pr_change.py --base origin/main --branch "$HEAD_BRANCH"']
     assert str(jobs).count("claude/train") == 1
     assert not any("ref_name" in str(s.get("if", "")) or "head_ref" in str(s.get("if", ""))
@@ -381,7 +404,21 @@ def test_twin_and_ally_run_their_changes_step_first_and_gate_every_later_step(fl
     text = steps[1]["run"]
     assert text.count(FULL_RUN) == 1 and text.index(FULL_RUN) < text.index("grep -Eq")
     assert text[text.index(FULL_RUN):].splitlines()[1].strip().startswith('echo "run=true" >> "$GITHUB_OUTPUT";')
-    assert "proven" not in text and "ci_proven" not in str(steps)
+    assert flow == "a11y.yml" or ("proven" not in text and "ci_proven" not in str(steps))
+
+
+def test_ally_trusts_only_a_proven_line_of_the_identical_tree_mode_after_the_full_run_exit() -> None:
+    """D-7647: the one call names this workflow and no rule, comes after the early exit, and only an exact
+    `proven=<40 hex>` line sets run back to false; the job still has no `if`, so the name Ally always reports."""
+    (step,) = [s for s in _flow("a11y.yml")["jobs"]["a11y"]["steps"] if s.get("id") == "changes"]
+    text = step["run"]
+    assert 'line="$(python3 -I scripts/ci_proven.py --job "$1" --identical-tree .github/workflows/a11y.yml || true)"' in text
+    assert '[[ "$line" =~ ^proven=[0-9a-f]{40}$ ]]' in text and text.count("ci_proven.py") == 1
+    assert text.index("changed-files.txt\"; then run=true; fi") < text.index("doubt=$run ") < text.index("grep -Eq")
+    assert 'if [ "$doubt" = true ]; then\n' in text
+    assert 'elif [ "$run" = true ] && proven "Ally"; then run=false; ' in text and text.count("run=false;") == 1
+    assert text.index(FULL_RUN) < text.index("grep -Eq") < text.index("proven()") < text.index('echo "run=$run"')
+    assert _flow("a11y.yml")["jobs"]["a11y"]["name"] == "Ally"
 
 
 def test_allys_rule_is_e2es_and_e2e_and_npm_name_their_added_paths() -> None:
@@ -389,9 +426,15 @@ def test_allys_rule_is_e2es_and_e2e_and_npm_name_their_added_paths() -> None:
     e2e = _rules("ci.yml", "e2e")["run"]
     assert _rules("a11y.yml", "a11y")["run"] == e2e
     for path in ("tests/security/Cargo.toml", "tests/security/tests/perf_db_route.rs",
-                 "tests/security/tests/control_router_absent.rs"):
+                 "tests/security/tests/control_router_absent.rs", "scripts/e2e_late.sh"):
         assert re.match(e2e, path), path
     assert all(re.match(_rules("ci.yml", "checks")["npm"], p) for p in ("scripts/npm_audit.py", ".github/workflows/ci.yml"))
+
+
+@pytest.mark.parametrize("job", ["checks", "lint", "coverage"])
+def test_task_registry_data_alone_triggers_the_rust_jobs(job: str) -> None:
+    """The task registry reads its deferred list at runtime."""
+    assert re.match(_rules("ci.yml", job)["rust"], "tests/task_kinds_deferred.json")
 
 
 def test_twins_rule_names_every_input_its_steps_build_read_or_run() -> None:

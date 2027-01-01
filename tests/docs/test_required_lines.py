@@ -29,7 +29,7 @@ FOLDERS = (SITE, ROOT / "app" / "portals" / "templates")
 BRAND = json.loads((ROOT / "app" / "core" / "data" / "brand.json").read_text(encoding="utf-8"))
 NAME = BRAND["display_name"]
 BRAND_TOKEN = re.compile(
-    r"\{\{\s*(?:brand|askhava_core::api::brand\(\)(?:\.es\(\))?\.display_name\(\))\s*\}\}"
+    r"\{\{\s*(?:brand|laftly_core::api::brand\(\)(?:\.es\(\))?\.display_name\(\))\s*\}\}"
 )
 
 # WORD-002's long form, in English (the site footer) and in Spanish (each Spanish page's footer).

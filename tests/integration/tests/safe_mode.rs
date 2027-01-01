@@ -13,21 +13,21 @@ use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use askhava_adapters::api::{
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{
     AdapterError, Charge, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
 };
-use askhava_core::api::arizona;
-use askhava_ops::api::{
+use laftly_core::api::arizona;
+use laftly_ops::api::{
     Actor, DELIVERY_ALERT, LEDGER_ALERT, NewAlert, SAFE_MODE_OFF_ACTION, SAFE_MODE_ON_ACTION,
     Severity, Switch, check_safe_mode, raise_alert, set_switch,
 };
-use askhava_payments::api::{
+use laftly_payments::api::{
     BusinessId, ChargeOutcome, FeeJob, FeeMode, FeeQuote, IntentStripe, PeriodJob, PickNow, Press,
     RecurringCap, Service, VisitTier, charges_paused, confirm_and_pay, fee_at_pick,
     fix_fee_at_pick, sync_pause,
 };
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -240,7 +240,7 @@ async fn with_customer(pool: &PgPool) {
 
 /// TD-OPS-01 (OPS-001, D-278, D-4310): a pushed High alert of one of `SAFE_MODE_KINDS`
 /// unacknowledged at 23:59:59 after its push leaves safe mode off; at 24:00:00 the check turns it on once, with one audit row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_01_safe_mode_at_24_00_00_not_at_23_59_59(pool: PgPool) {
     plant(
         &pool,
@@ -263,7 +263,7 @@ async fn td_ops_01_safe_mode_at_24_00_00_not_at_23_59_59(pool: PgPool) {
 
 /// TD-OPS-01 (OPS-001, D-075, D-278): a complaint, a delivery alert and an unpushed High alert
 /// never start safe mode, however long they stay open.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_01_a_complaint_or_delivery_or_unpushed_alert_never_starts_it(pool: PgPool) {
     let pushed = Some("2026-01-01T00:00:00Z");
     plant(&pool, "businesses.complaint", Severity::Normal, pushed).await;
@@ -275,7 +275,7 @@ async fn td_ops_01_a_complaint_or_delivery_or_unpushed_alert_never_starts_it(poo
 
 /// TD-OPS-06 (OPS-023, OPS-024, FEE-016): safe mode ends only once no other pushed High alert of
 /// one of `SAFE_MODE_KINDS`, or critical alert, is open (D-4310), and its end starts no charge.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_06_safe_mode_ends_when_no_other_high_alert_is_open(pool: PgPool) {
     let first = plant(
         &pool,
@@ -315,7 +315,7 @@ async fn td_ops_06_safe_mode_ends_when_no_other_high_alert_is_open(pool: PgPool)
 /// TD-OPS-06, OPS-024, D-3878: a push 24 hours and 1 minute ago with no check run: a "Confirm
 /// and pay" press answers `Paused` ("try again later") with no Stripe call; after the
 /// acknowledgement and the check nothing was charged or queued.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_06_a_press_in_safe_mode_is_refused_before_any_stripe_call(pool: PgPool) {
     with_customer(&pool).await;
     let alert = plant(&pool, LEDGER_ALERT, Severity::High, None).await;
@@ -357,7 +357,7 @@ async fn timer_due(pool: &PgPool, pick: u128, kind: &str) -> Option<Timestamp> {
 
 /// TD-FEE-20 (FEE-038, D-135): with safe mode on, the 1-business-hour card-fix timer and the
 /// 4-hour Stripe release stop, and resume with the time they had left once it ends.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_20_safe_mode_stops_and_resumes_both_payment_timers(pool: PgPool) {
     with_customer(&pool).await;
     let stripe = FakeStripe::new(vec![
@@ -401,7 +401,7 @@ async fn td_fee_20_safe_mode_stops_and_resumes_both_payment_timers(pool: PgPool)
 /// TD-OPS-01 property (OPS-003, OPS-024, D-1427): for every combination of the `all`,
 /// `charging` and `texting` switches and safe mode, charges pause exactly when `all`, `charging`
 /// or safe mode is on; texting alone never pauses them.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_01_charges_pause_for_exactly_their_switches_and_safe_mode(pool: PgPool) {
     let alert = plant(
         &pool,
@@ -449,6 +449,13 @@ fn sources(dir: &Path, found: &mut Vec<PathBuf>) {
     }
 }
 
+/// The messaging crate and both the inbound route and its child modules.
+fn is_texting_source(name: &str) -> bool {
+    name.contains("/messaging/src/")
+        || name.ends_with("server/src/inbound_text.rs")
+        || name.contains("/server/src/inbound_text/")
+}
+
 /// TD-OPS-01 property (OPS-001, OPS-003, D-133, D-4026): every action gate on `main` reads the
 /// `all` switch with its own (texts: `texting`; charges: `charging`; cards: `trade`), and only the
 /// charge and release gates read safe mode (the release gate in `server`'s `release_sink.rs` and
@@ -465,7 +472,7 @@ fn td_ops_01_every_action_checks_its_switches_and_only_charges_and_releases_read
         ("messaging/src/mode.rs", "[Switch::Texting, Switch::All]"),
         ("messaging/src/optout.rs", "[Switch::Texting, Switch::All]"),
         (
-            "server/src/inbound_text.rs",
+            "server/src/inbound_text/processing.rs",
             "[Switch::Texting, Switch::All]",
         ),
         (
@@ -490,7 +497,7 @@ fn td_ops_01_every_action_checks_its_switches_and_only_charges_and_releases_read
                 "only charges and releases read safe mode: {name}"
             );
         }
-        if name.contains("/messaging/src/") || name.ends_with("server/src/inbound_text.rs") {
+        if is_texting_source(&name) {
             assert!(
                 !text.contains("release_sink") && !text.contains("release_hold"),
                 "a texting gate names a release file: {name}"

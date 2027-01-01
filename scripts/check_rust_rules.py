@@ -153,6 +153,9 @@ def impl_lines(lines: list[str], names: set[str]) -> set[int]:
 def check_basics(code: str, bare: str, note: str, rel: str) -> list[str]:
     """allow, banned macros, banned comment words, unsafe and template-attribute escapes."""
     problems = []
+    if rel.startswith("app/") and "/src/" in rel:
+        for m in re.finditer(r"\b_\s*:\s*sqlx\s*::\s*Error\b", bare):
+            problems.append(f"{rel}:{line_of(bare, m.start())}: handle the SQLx error or use database_failure")
     for m in ALLOW.finditer(bare):
         close = bare.find(")]", m.start())
         attribute = bare[m.start() : close if close >= 0 else len(bare)]

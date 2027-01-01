@@ -1,23 +1,10 @@
-//! The served business step-up code page (SEC-004, SEC-014, SEC-020, SEC-038, SEC-042; T364,
-//! D-2636, D-3744, D-4045).
+//! Serves the page that asks a signed-in business person for a fresh code, and the team page.
 //!
-//! [`routes`] serves `GET` [`BUSINESS_STEP_UP_ROUTE`] (the page, changing nothing), `POST`
-//! [`BUSINESS_STEP_UP_SEND_ROUTE`] (send a code) and `POST` [`BUSINESS_STEP_UP_CHECK_ROUTE`]
-//! (check it) over `portals`' `send_step_up_code` and `check_step_up_code`, which keep the step-up
-//! record's rules. Every route reads `business_principal` first (no business person:
-//! `signed_out`), every answer is `no-store`, both `POST`s pass `refuse_cross_site` and the CSRF
-//! form check, and each form's `return` is kept only as a same-site path (`ReturnPath`).
-//! SEC-014: a send first passes `admit_code_send` for the client IP and the member, a check
-//! `admit_code_try` for the client IP and the business; a refusal sends and checks nothing.
-//! `build_router` always merges the routes; the Verify part comes from
-//! `RouterParts::with_step_up`, which `main` sets from [`step_up_codes`]; without it a send
-//! mints and sends nothing and the page says codes can't be sent (below 500).
-//! [`MemberStepUpAddress`] sends the code to the member's own first texting line, else the
-//! member's own sign-in address, opened under `BusinessPurpose::SignInCode`.
-//! It also serves `GET` [`TEAM_ROUTE`] (T544, D-3890, D-5567; BIZ-023, FEE-041, SEC-019): the
-//! team page for the owner or a "Confirm and billing" member (`may_see_team`), anyone else the
-//! one not-found answer; each member's sign-in address is read with the portal's vault under
-//! `BusinessPurpose::AccountEmail`, as the notice settings page reads them; no vault: none shown.
+//! Sensitive changes need a code from the last 5 minutes. It goes to the person's own texting
+//! phone, else to their own sign-in address, never to a teammate. After it, the person returns only
+//! to a path on this site. Limits are counted before a code is sent or checked. The owner, or a
+//! member with "Confirm and billing", sees the team page; anyone else gets the not-found page.
+//! Requirements: BIZ-023, FEE-041, SEC-004, SEC-014, SEC-019, SEC-020, SEC-038, SEC-042.
 
 use std::io;
 use std::net::IpAddr;
@@ -25,11 +12,17 @@ use std::sync::Arc;
 
 use crate::action_links::member_code_to;
 use crate::business_portal::not_found;
-use askhava_adapters::api::{TwilioConfig, twilio_clients};
-use askhava_businesses::api::members;
-use askhava_core::api::{Clock, Environment, Settings, SystemClock};
-use askhava_intake::api::Admission;
-use askhava_portals::api::{
+use axum::Router;
+use axum::extract::{Extension, FromRef, Query, Request, State};
+use axum::http::StatusCode;
+use axum::middleware::{Next, from_fn, from_fn_with_state};
+use axum::response::{Html, IntoResponse, Response};
+use axum::routing::{get, post};
+use laftly_adapters::api::{TwilioConfig, twilio_clients};
+use laftly_businesses::api::members;
+use laftly_core::api::{Clock, Environment, Settings, SystemClock};
+use laftly_intake::api::Admission;
+use laftly_portals::api::{
     BUSINESS_STEP_UP_CHECK_ROUTE, BUSINESS_STEP_UP_ROUTE, BUSINESS_STEP_UP_SEND_ROUTE,
     BusinessPrincipal, BusinessStepUpScreen, CodeAddress, CodeFuture, CodeTo, CookieJar, CsrfField,
     CsrfForm, PortalsError, ReturnPath, ShownMember, StepUpCodes, TEAM_ROUTE,
@@ -37,13 +30,7 @@ use askhava_portals::api::{
     business_step_up_page, check_step_up_code, csrf_token, may_see_team, no_store,
     refuse_cross_site, security_event_client, send_step_up_code, signed_out, team_page,
 };
-use askhava_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_business_mailbox};
-use axum::Router;
-use axum::extract::{Extension, FromRef, Query, Request, State};
-use axum::http::StatusCode;
-use axum::middleware::{Next, from_fn, from_fn_with_state};
-use axum::response::{Html, IntoResponse, Response};
-use axum::routing::{get, post};
+use laftly_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_business_mailbox};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -91,13 +78,13 @@ pub fn routes(pool: PgPool, codes: Option<StepUpCodes>, vault: Option<Arc<Vault>
         .layer(from_fn_with_state(security, refuse_cross_site))
 }
 
-/// The Verify part `main` passes to `RouterParts::with_step_up`: `ASKHAVA_ID_SECRET`, the Twilio
+/// The Verify part `main` passes to `RouterParts::with_step_up`: `LAFTLY_ID_SECRET`, the Twilio
 /// Verify client and the vault from `pairs`; `None` in dev and CI without Twilio settings
-/// (SEC-004, D-3216).
+/// (SEC-004).
 ///
 /// # Errors
 ///
-/// A missing `ASKHAVA_ID_SECRET`, bad Twilio settings in the test or live project, or a bad vault
+/// A missing `LAFTLY_ID_SECRET`, bad Twilio settings in the test or live project, or a bad vault
 /// key pair. Never a value.
 pub fn step_up_codes<I>(settings: &Settings, pairs: I) -> io::Result<Option<StepUpCodes>>
 where
@@ -106,9 +93,9 @@ where
     let pairs: Vec<(String, String)> = pairs.into_iter().collect();
     let secret = pairs
         .iter()
-        .find(|(k, v)| k == "ASKHAVA_ID_SECRET" && !v.trim().is_empty())
+        .find(|(k, v)| k == "LAFTLY_ID_SECRET" && !v.trim().is_empty())
         .map(|(_, v)| SecretString::from(v.trim().to_owned()))
-        .ok_or_else(|| io::Error::other("missing ASKHAVA_ID_SECRET"))?;
+        .ok_or_else(|| io::Error::other("missing LAFTLY_ID_SECRET"))?;
     let vault = crate::vault_from(settings, pairs.clone())?.map(Arc::new);
     let to = MemberStepUpAddress { vault };
     match TwilioConfig::from_settings(settings, pairs) {
@@ -130,7 +117,7 @@ async fn note_client(mut request: Request, next: Next) -> Response {
     next.run(request).await
 }
 
-/// A failed read or render: a bare 500, logged once here without values (R5).
+/// A failed read or render: a bare 500, logged once here without values.
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "business step-up page failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
@@ -185,8 +172,8 @@ async fn page(State(state): State<StepUp>, jar: CookieJar, Query(q): Query<BackQ
 }
 
 /// The step-up forms: the CSRF token, the path to go back to and, on a check, the code. Any other
-/// field name, or any field given twice, fails the parse, a 422 that does nothing (SEC-010,
-/// D-6246).
+/// field name, or any field given twice, fails
+/// the parse, a 422 that does nothing (SEC-010).
 #[derive(Debug, serde::Deserialize)]
 #[serde(try_from = "Vec<(String, String)>")]
 struct StepUpForm {
@@ -199,7 +186,7 @@ impl TryFrom<Vec<(String, String)>> for StepUpForm {
     type Error = String;
 
     /// Splits the posted pairs; refuses an unknown field name or a repeated one, whichever value
-    /// comes first (SEC-010, D-6246).
+    /// comes first (SEC-010).
     fn try_from(pairs: Vec<(String, String)>) -> Result<Self, String> {
         let (mut csrf, mut back, mut code) = (None, None, None);
         for (name, value) in pairs {
@@ -227,7 +214,7 @@ impl CsrfField for StepUpForm {
     }
 }
 
-/// Whether `admitted` let the request through; an error refuses (D-1951).
+/// Whether `admitted` let the request through; an error refuses.
 fn passed<E>(admitted: Result<Admission, E>) -> bool {
     matches!(admitted, Ok(Admission::Admitted))
 }
@@ -304,7 +291,7 @@ async fn team_members(state: &StepUp, business: Uuid) -> Result<Vec<ShownMember>
     Ok(shown)
 }
 
-/// `GET` [`TEAM_ROUTE`] (BIZ-023, FEE-041, SEC-019, D-5567): the team page for the owner or a
+/// `GET` [`TEAM_ROUTE`] (BIZ-023, FEE-041, SEC-019): the team page for the owner or a
 /// "Confirm and billing" member; anyone else gets the one not-found answer. Changes nothing.
 async fn team(State(state): State<StepUp>, jar: CookieJar) -> Response {
     let who = match signed_in(&state, &jar).await {
@@ -327,7 +314,7 @@ async fn team(State(state): State<StepUp>, jar: CookieJar) -> Response {
 }
 
 /// The composition's step-up `CodeAddress`: the member's own first texting line, else own sign-in
-/// address, opened under `SignInCode`; no vault or a removed member: no code (SEC-004, D-3562).
+/// address, opened under `SignInCode`; no vault or a removed member: no code (SEC-004).
 pub struct MemberStepUpAddress {
     vault: Option<Arc<Vault>>,
 }

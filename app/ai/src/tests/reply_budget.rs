@@ -1,4 +1,6 @@
-//! TD-AI-22: the homeowner reply budget includes attempts and backoff (AI-023).
+//! Tests that the time allowed for a reply covers every try and the waits between them.
+//! Test design: TD-AI-22.
+//! Requirements: AI-023.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
@@ -73,7 +75,7 @@ async fn late_answer_and_retry_are_cut_off() {
             calls: AtomicUsize::new(0),
         };
         let started = Instant::now();
-        let (result, attempts) = send(
+        let (result, attempts, _) = send(
             &transport,
             &config,
             "intake_reading",
@@ -89,7 +91,7 @@ async fn late_answer_and_retry_are_cut_off() {
 }
 
 /// TD-AI-22 (AI-023): real time, fallback and exactly one durable timeout record.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn timeout_returns_ai_off_and_records_once(pool: PgPool) {
     let config = AiConfig::from_pairs([(TIMEOUT_KEY.to_owned(), "1".to_owned())]).unwrap();
     let mut db = pool.acquire().await.unwrap();

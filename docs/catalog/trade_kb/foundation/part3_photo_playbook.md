@@ -1,8 +1,8 @@
-# Part 3: Photo Playbook (Ask Hava)
+# Part 3: Photo Playbook (Laftly)
 
 Purpose: what photos to ask for, how to ask, and what to keep off job cards. Trade YAML files hold the detailed `photos_to_request` and `photo_cues`. This file sets the shared rules and a short starter list per trade.
 
-Status: the rules below are Ask Hava practice **[judgment]** unless a source is cited. Safety lines cite official sources only.
+Status: the rules below are Laftly practice **[judgment]** unless a source is cited. Safety lines cite official sources only.
 
 ## 1. General rules
 

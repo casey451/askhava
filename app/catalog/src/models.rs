@@ -1,9 +1,9 @@
-//! The records `catalog` keeps and reads: the file's shape, the stored category and the errors
-//! (LIC-001, LIC-003, AI-017).
+//! The records the catalog keeps: the shape of the file, a stored category and the errors.
 //!
-//! The file types mirror `docs/catalog/categories.yaml`; fields the catalog does not store (the
-//! review note, refused jobs, launch-open flag) are ignored on read. Every value that ends up in a
-//! table comes from that reviewed file or from the owner's switch, never from AI output (AI-017).
+//! The types mirror `docs/catalog/categories.yaml`. Every stored value comes from that reviewed
+//! file or from the owner's switch, never from AI output.
+//!
+//! Requirements: AI-017, LIC-001, LIC-003.
 
 use std::collections::BTreeMap;
 
@@ -53,7 +53,7 @@ pub struct CategoryDef {
     pub id: String,
     /// The display name.
     pub name: String,
-    /// The plural display name, lower case as it reads after "licensed" (WEB-015, D-3879); empty when
+    /// The plural display name, lower case as it reads after "licensed" (WEB-015); empty when
     /// the file leaves it out, which `category_list` refuses.
     #[serde(default)]
     pub plural: String,

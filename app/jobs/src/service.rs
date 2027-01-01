@@ -1,27 +1,22 @@
-//! Job lifecycle orchestration: create a job, move it along an arrow, and run its timers
-//! (JOB-002, JOB-003, JOB-005, JOB-006; rust brain R11, R12).
+//! Creates a job, moves it along an arrow and runs its timers.
 //!
-//! A move, its `jobs.status_history` row, its audit row and the next status's timer commit in one
-//! transaction (R11). A timer is a `core.task` of kind [`TIMER_KIND`] carrying the job ID, status and
-//! version; when it fires it re-checks all three and does nothing if the job moved on (JOB-006).
-//! A later task that must count a wait from a later event (a reply, a decline, a visit date, the end
-//! of a HOLD or a pause) calls [`restart_timer`], which supersedes the pending timer (D-807).
-//! Every job gets its number in the transaction that creates it and keeps it for ever; after a
-//! restore the replay raises the counter with [`raise_number_floor`] (JOB-024, D-851).
+//! A move, its history row, its audit row and the next timer commit together. A timer carries the
+//! job's status and version, and does nothing if the job has moved on. [`restart_timer`] restarts a
+//! wait. When two events hit one job at once, the first statement of a move, `UPDATE ... WHERE
+//! status = from`, makes the second wait for the row. It then finds the status changed, writes
+//! nothing and answers [`Guarded::MovedOn`]. A lost move is never retried from the new status; the
+//! caller decides. `tests/integration/tests/job_races.rs` tries every pair in both orders.
 //!
-//! Same-moment collisions (JOB-004, TD-JOB-02): a move's first statement is the guarded
-//! `UPDATE … WHERE status = from`, which takes the job's row lock. Two events that try to move one
-//! job at once (a pick and a close, two picks, a timer and a reply, a cancel and a Confirm) queue
-//! on that lock; when the first commits, Postgres re-checks the second's `WHERE` against the
-//! committed row, finds the expected status gone and updates nothing, so the second writes no
-//! history, audit row, timer or text and answers [`Guarded::MovedOn`]. A move that lost never
-//! retries from the job's new status; the caller decides what "moved on" means for it.
-//! `tests/integration/tests/job_races.rs` stages every pair in both orders.
+//! Test design: TD-JOB-02.
+//! Requirements: JOB-002, JOB-003, JOB-004, JOB-005, JOB-006, JOB-024.
 
-use askhava_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+use std::collections::HashMap;
+
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
+use laftly_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
@@ -37,7 +32,7 @@ use crate::status::JobStatus;
 pub const TIMER_KIND: &str = "jobs.timeout";
 /// The audit subject kind of a job (PRIV-028).
 const SUBJECT: &str = "jobs.job";
-/// The fixed handler error sentences (D-491).
+/// The fixed handler error sentences.
 const BAD_PAYLOAD: &str = "bad jobs timer payload";
 const DB: &str = "the jobs database statement failed";
 
@@ -53,7 +48,10 @@ pub async fn create(
     emergency: bool,
     actor: Actor,
 ) -> Result<Uuid, JobsError> {
-    let mut tx = db.begin().await.map_err(|_| JobsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(JobsError::Database))?;
     let id = models::insert_job(&mut tx, at, emergency).await?;
     issue_number(&mut tx, id, at).await?;
     let entry = AuditEntry {
@@ -67,7 +65,9 @@ pub async fn create(
         .await
         .map_err(|_| JobsError::Database)?;
     queue_timer(&mut tx, id, JobStatus::Intake, (0, 0, emergency), at).await?;
-    tx.commit().await.map_err(|_| JobsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(JobsError::Database))?;
     Ok(id)
 }
 
@@ -85,7 +85,7 @@ async fn issue_number(db: &mut PgConnection, id: Uuid, at: Timestamp) -> Result<
     )
     .execute(db)
     .await
-    .map_err(|_| JobsError::Database)?;
+    .map_err(database_failure(JobsError::Database))?;
     if done.rows_affected() == 1 {
         Ok(())
     } else {
@@ -102,14 +102,63 @@ pub async fn job_number(db: &mut PgConnection, id: Uuid) -> Result<i64, JobsErro
     sqlx::query_scalar!("SELECT number FROM jobs.job_number WHERE job_id = $1", id)
         .fetch_optional(db)
         .await
-        .map_err(|_| JobsError::Database)?
+        .map_err(database_failure(JobsError::Database))?
         .ok_or(JobsError::NotFound)
 }
 
-/// After a restore, makes every later job number higher than `highest_texted`, the highest job
-/// number the replay found in the vendors' sent-message records (JOB-024, OPS-015, D-851). The
-/// restored counter only moves up, so a number texted after the backup is never issued again.
-/// The replay (T110) calls it before the app takes new jobs.
+/// Each of `ids`' numbers ([`job_number`]), read in one statement (JOB-024).
+///
+/// # Errors
+///
+/// [`JobsError::NotFound`] when any of them has no number, or [`JobsError::Database`].
+pub async fn job_numbers(
+    db: &mut PgConnection,
+    ids: &[Uuid],
+) -> Result<HashMap<Uuid, i64>, JobsError> {
+    let rows = sqlx::query!(
+        "SELECT job_id, number FROM jobs.job_number WHERE job_id = ANY($1)",
+        ids
+    )
+    .fetch_all(db)
+    .await
+    .map_err(database_failure(JobsError::Database))?;
+    all_found(ids, rows.into_iter().map(|r| (r.job_id, r.number)))
+}
+
+/// When each of `ids` entered its status ([`models::JobRow::status_at`]), read in one statement
+/// (JOB-001).
+///
+/// # Errors
+///
+/// [`JobsError::NotFound`] when any of them is no job, or [`JobsError::Database`].
+pub async fn status_times(
+    db: &mut PgConnection,
+    ids: &[Uuid],
+) -> Result<HashMap<Uuid, Timestamp>, JobsError> {
+    let rows = sqlx::query!("SELECT id, status_at FROM jobs.job WHERE id = ANY($1)", ids)
+        .fetch_all(db)
+        .await
+        .map_err(database_failure(JobsError::Database))?;
+    all_found(ids, rows.into_iter().map(|r| (r.id, r.status_at.to_jiff())))
+}
+
+/// `rows` by job, or [`JobsError::NotFound`] when one of `ids` has none.
+fn all_found<T>(
+    ids: &[Uuid],
+    rows: impl Iterator<Item = (Uuid, T)>,
+) -> Result<HashMap<Uuid, T>, JobsError> {
+    let found: HashMap<Uuid, T> = rows.collect();
+    if ids.iter().all(|id| found.contains_key(id)) {
+        Ok(found)
+    } else {
+        Err(JobsError::NotFound)
+    }
+}
+
+/// After a restore, replay calls this to make every later job
+/// number higher than `highest_texted`, the highest one found in the vendors' sent messages. The
+/// counter only moves up, so a number texted after the backup would never be issued again
+/// (JOB-024, OPS-015).
 ///
 /// # Errors
 ///
@@ -124,7 +173,7 @@ pub async fn raise_number_floor(
     )
     .execute(db)
     .await
-    .map_err(|_| JobsError::Database)?;
+    .map_err(database_failure(JobsError::Database))?;
     Ok(())
 }
 
@@ -132,7 +181,7 @@ pub async fn raise_number_floor(
 /// arrow is refused and logged as a bug before anything is read or written. If the job is no
 /// longer in `from`, nothing changes and the result is [`Guarded::MovedOn`]. Otherwise the status,
 /// the history row, the audit row and the new status's timer commit together, with one
-/// `jobs.final_status` task when `to` is final (`final_event`, PICK-026, D-4361).
+/// `jobs.final_status` task when `to` is final (`final_event`, PICK-026).
 ///
 /// # Errors
 ///
@@ -149,23 +198,38 @@ pub async fn move_to(
 
 /// The move itself, optionally fenced on the job's version and timer version (a timer's, JOB-006).
 /// `text` is the homeowner text the move sends, by template ID; its event commits with the move,
-/// so a move that does not apply sends nothing (JOB-010 to JOB-012, JOB-025, R11). The guarded
+/// so a move that does not apply sends nothing (JOB-010 to JOB-012, JOB-025). The guarded
 /// update is the transaction's first statement, so the row lock is the first lock a move takes and
 /// two racing moves never wait on each other in opposite orders; the loser rolls back having
 /// written nothing (JOB-004).
 pub(crate) async fn apply(
     db: &mut PgConnection,
     id: Uuid,
+    step: (JobStatus, Option<(i32, i32)>, JobStatus),
+    by: (Timestamp, Actor),
+    text: Option<&'static str>,
+) -> Result<Guarded<()>, JobsError> {
+    apply_with_lapse(db, id, step, by, text, None).await
+}
+
+/// Keep a failed pick's delivery context on the versioned closing task (JOB-025, PICK-046).
+pub(crate) async fn apply_with_lapse(
+    db: &mut PgConnection,
+    id: Uuid,
     (from, fence, to): (JobStatus, Option<(i32, i32)>, JobStatus),
     (at, actor): (Timestamp, Actor),
     text: Option<&'static str>,
+    lapse: Option<(Uuid, Uuid)>,
 ) -> Result<Guarded<()>, JobsError> {
     if let Err(refused) = check_move(from, to) {
         let (from, to) = (refused.from.code(), refused.to.code());
         tracing::error!(job = %id, from, to, "bug: a job move with no arrow was refused");
         return Err(JobsError::RefusedMove(from, to));
     }
-    let mut tx = db.begin().await.map_err(|_| JobsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(JobsError::Database))?;
     let Some(fenced) = models::guarded_move(&mut tx, id, (from, fence), to, at).await? else {
         return Ok(Guarded::MovedOn);
     };
@@ -178,14 +242,19 @@ pub(crate) async fn apply(
     queue_final_status(&mut tx, id, to, at).await?;
     if let Some(template) = text {
         let number = job_number(&mut tx, id).await?;
-        let values = json!({ "job": number });
+        let values = match lapse {
+            Some((pick, business)) => json!({"job": number, "pick": pick, "business": business}),
+            None => json!({"job": number}),
+        };
         handlers::queue_text(&mut tx, id, (template, fenced.0), values, at).await?;
     }
-    tx.commit().await.map_err(|_| JobsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(JobsError::Database))?;
     Ok(Guarded::Applied(()))
 }
 
-/// Restarts job `id`'s wait in `status` so it counts from `from` (D-807): INT-019's last reply,
+/// Restarts job `id`'s wait in `status` so it counts from `from`: INT-019's last reply,
 /// JOB-014's decline, JOB-015's later of release and visit, the end of a HOLD or away time
 /// (PICK-043, BIZ-034) or a pause (FEE-018, FEE-038, as `timer_from` plus the paused time). The
 /// pending timer is superseded and does nothing; a new one is queued in the same transaction. A
@@ -199,17 +268,22 @@ pub async fn restart_timer(
     id: Uuid,
     (status, from): (JobStatus, Timestamp),
 ) -> Result<Guarded<()>, JobsError> {
-    let mut tx = db.begin().await.map_err(|_| JobsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(JobsError::Database))?;
     let Some(fenced) = models::restart_wait(&mut tx, id, status, from).await? else {
         return Ok(Guarded::MovedOn);
     };
     queue_timer(&mut tx, id, status, fenced, from).await?;
-    tx.commit().await.map_err(|_| JobsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(JobsError::Database))?;
     Ok(Guarded::Applied(()))
 }
 
 /// The dedupe key of job `id`'s timer at `version` and timer version `timer` (JOB-006): the
-/// timer backstop finds a job's current timer by it (T366, D-2640).
+/// timer backstop finds a job's current timer by it.
 pub(crate) fn timer_key(id: Uuid, version: i32, timer: i32) -> String {
     format!("{TIMER_KIND}.{id}.{version}.{timer}")
 }
@@ -235,11 +309,11 @@ pub(crate) async fn queue_timer(
 }
 
 /// Runs one job timer (JOB-003, JOB-004, JOB-006): re-checks the job's status, version and timer
-/// version first and does nothing if it moved on or its wait was restarted (D-807); otherwise
+/// version first and does nothing if it moved on or its wait was restarted; otherwise
 /// moves it to its timeout's target at the timer's due time, as the system, with the status's
-/// timeout text (`JobStatus::timeout_text`: JOB-010 at 6 p.m., JOB-011, JOB-012; D-030, D-461).
+/// timeout text (`JobStatus::timeout_text`: JOB-010 at 6 p.m., JOB-011, JOB-012).
 /// A live Payment pending timer moves nothing: it queues one `picks.payment_returned` task
-/// (`payment_wait`, JOB-014, D-4349), since `payments` may still hold the pick.
+/// (`payment_wait`, JOB-014), since `payments` may still hold the pick.
 /// Safe to run twice: the second run finds the version moved on (or the task's key used).
 ///
 /// # Errors

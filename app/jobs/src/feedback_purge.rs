@@ -1,19 +1,15 @@
-//! Blanking the homeowner's feedback words (T315; PRIV-009, PRIV-011, JOB-017; D-2205).
+//! Blanks the words of a homeowner's feedback, after 3 years or on "Delete my data".
 //!
-//! `jobs.feedback.body` is her own unscrubbed text, so it goes with the job text at the 3-year
-//! purge and with "Delete my data". The row, its share tick, its removal and its author mark stay
-//! as JOB-017's record of owner actions (D-1823); only the words become empty, with
-//! `body_purged_at` set. Migration 0175's trigger lets that happen once and never undoes it, and
-//! `api::feedback::shown` leaves a purged row out.
-//!
-//! On the text stage the composition asks `privacy` whether the job is held (an open dispute or
-//! complaint) and passes the answer to [`feedback_text_stage`]: a held job keeps its words and
-//! queues [`FEEDBACK_PURGE_KIND`] a day later, which asks again, until the hold is released
-//! (D-3264). `jobs` never names `privacy` (D-1799).
+//! The words are stored as written, so they go when the job text goes. The row stays, with its
+//! marks, as a record of what the owner did. A database trigger allows the blanking once and never
+//! undoes it. A job in an open dispute or complaint keeps its words, and the task asks again a day
+//! later. The caller asks `privacy` about that, because `jobs` may not.
+//! Requirements: JOB-017, PRIV-009, PRIV-011.
 
-use askhava_core::api::{NewTask, enqueue};
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::database_failure;
+use laftly_core::api::{NewTask, enqueue};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
@@ -35,7 +31,10 @@ pub async fn purge_feedback(
     job: Uuid,
     actor: Actor,
 ) -> Result<bool, JobsError> {
-    let mut tx = db.begin().await.map_err(|_| JobsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(JobsError::Database))?;
     let blanked = sqlx::query_scalar!(
         "UPDATE jobs.feedback SET body = '', body_purged_at = now() \
          WHERE job_id = $1 AND body_purged_at IS NULL RETURNING id",
@@ -43,7 +42,7 @@ pub async fn purge_feedback(
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| JobsError::Database)?;
+    .map_err(database_failure(JobsError::Database))?;
     let Some(id) = blanked else {
         return Ok(false);
     };
@@ -57,12 +56,14 @@ pub async fn purge_feedback(
     audit(&mut tx, &entry)
         .await
         .map_err(|_| JobsError::Database)?;
-    tx.commit().await.map_err(|_| JobsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(JobsError::Database))?;
     Ok(true)
 }
 
 /// The task that asks again whether a held job's feedback words may go: payload `{"job"}`; the
-/// composition registers it with the same hold check as the text stage (D-3264).
+/// composition registers it with the same hold check as the text stage.
 pub const FEEDBACK_PURGE_KIND: &str = "jobs.feedback_purge";
 
 /// How long a held job's words wait before the hold is asked about again.
@@ -84,7 +85,7 @@ pub enum FeedbackStage {
 /// `privacy::api::is_held` read by the caller: unheld, [`purge_feedback`] as the system; held with
 /// unpurged words, they stay and one [`FEEDBACK_PURGE_KIND`] task is queued for `now` plus a day
 /// (deduped by job and day, so a rerun queues nothing more); held with no unpurged words,
-/// [`FeedbackStage::Nothing`] and nothing queued (D-3266). Safe to run twice (JOB-006).
+/// [`FeedbackStage::Nothing`] and nothing queued. Safe to run twice (JOB-006).
 ///
 /// # Errors
 /// [`JobsError::Database`].
@@ -108,7 +109,7 @@ pub async fn feedback_text_stage(
     )
     .fetch_one(&mut *db)
     .await
-    .map_err(|_| JobsError::Database)?;
+    .map_err(database_failure(JobsError::Database))?;
     if !unpurged {
         return Ok(FeedbackStage::Nothing);
     }

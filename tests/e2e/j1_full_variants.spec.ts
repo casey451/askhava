@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import {
-  ENGLISH, MOUSE, closingChecks, dayThree, daytime, dropHvac, journey, jobOf, maskedCall, messages, notice, pay, postForm,
+  ENGLISH, MOUSE, closingChecks, dayThreeQueued, daytime, dropHvac, journey, jobOf, maskedCall, messages, notice, pay, postForm,
   seedHvac, start, step2Zip, step3Questions, step5Quotes, step6Pick, text, type Journey, type Locale,
 } from "./j1_full";
 import { keyedUrl, psql } from "./keyed";
@@ -45,7 +45,7 @@ function registry(key: string, values: Record<string, string> = {}): RegExp {
   return fixed(words, { brand_short: SHORT, brand: BRAND.display_name, domain: BRAND.domain, ...values });
 }
 
-// Intake-local Spanish words, as the intake crate fixes them (zip_step.rs:43-55, photos.rs:139-180,
+// Intake-local Spanish words, as the intake crate fixes them (zip_step.rs:43-55, photos/wording.rs TEXTS,
 // docs/catalog/question_bank.yaml hvac_repair), each opening with the brand's Spanish short name.
 const LOCAL: Record<string, string> = {
   zip_question: "¿Cuál es el código postal de donde es el trabajo? Lo usamos para encontrar negocios que atienden su zona.",
@@ -84,7 +84,7 @@ function expected(template: string): RegExp {
     ...(template === "coverage_count_many" ? { count: "2" } : {}) });
 }
 
-/** Her Spanish vectors for T222's locale-neutral steps; the quote and pick pages are English apart from the Terms line and the code page's call words (pick_flow.rs:139-147, pick_code.html). */
+/** Her Spanish vectors for T222's locale-neutral steps; the quote and pick pages are English apart from the Terms line and the code page's headings, status lines, code hint and code buttons (D-7646, pick_code.html). */
 const SPANISH: Locale = { ...ENGLISH,
   consent: registry("consent"), noConfirmation: /(?:responda|envíe)\s+(?:S[IÍ]|ACEPTO|CONFIRMO)(?![\p{L}\p{N}_])/iu,
   zipQuestion: fixed(`${SHORT}: ${LOCAL.zip_question ?? ""}`, {}),
@@ -94,7 +94,7 @@ const SPANISH: Locale = { ...ENGLISH,
   details: "Nada más", photoAsk: expected("photo_ask"), photoCheck: expected("photo_check"), photoYes: "SI",
   nameAddress: registry("name_address"), card: expected("card_link"), send: "ENVIAR", cardsOut: expected("request_out"),
   free: /Es gratis para usted\./, list: /Responda LISTA/, done: "LISTO", checkIn: expected("check_in_day3"), feedback: expected("feedback_request"),
-  terms: /^Al elegir, usted acepta los Términos$/, callInstead: "Llámenme con el código", called: "Te llamamos con un código de 6 dígitos",
+  terms: /^Al elegir, usted acepta los Términos$/, finishHeading: /^Termine de elegir para la solicitud \d+$/, callInstead: "Llámenme con el código", called: "Le llamamos con un código de 6 dígitos",
 };
 
 /** Open the served owner switch after a real fresh factor. */
@@ -112,7 +112,7 @@ async function spanishOn(p: Page, at: string): Promise<void> {
   expect(versions.length).toBeGreaterThan(0);
   await p.locator("#spanish-reviewed-on").fill(day);
   await p.locator("#spanish-reviewer").fill("Synthetic test reviewer");
-  await p.locator("#spanish-versions").fill(versions.join("\n"));
+  await expect(p.locator("#spanish-versions")).toHaveValue(versions.join("\n"));
   await p.locator("#spanish-note-on").fill(day);
   await p.locator("#spanish-note-reference").fill("TEST-FIXTURE-ONLY");
   await p.locator("#spanish-sample").fill(`${SHORT}: Recibido. Ahora, unas preguntas.`);
@@ -138,7 +138,9 @@ async function spanishCard(j: Journey): Promise<void> {
   const link = new URL(token);
   expect(link.host, "her card link names the brand domain (replies.rs:831)").toBe(BRAND.domain);
   expect(link.pathname).toMatch(/^\/q\/[0-9A-Za-z_-]+$/);
-  expect((await j.page.request.get(keyedUrl() + link.pathname)).status(), "her card page opens on the served app").toBe(200);
+  const response = await j.page.request.get(keyedUrl() + link.pathname);
+  expect(response.status(), "her card page opens on the served app").toBe(200);
+  expect((await response.text()).includes("Aire central con unidad afuera")).toBe(true);
   for (const detail of [j.name, j.address, j.from]) expect((card.body ?? "").includes(detail)).toBe(false);
   expect(psql(`SELECT count(*) FROM quotes.job_card WHERE job_id='${j.job}'`)).toBe("0");
   await text(j, SPANISH.send);
@@ -170,8 +172,10 @@ async function spanishEvidence(j: Journey): Promise<void> {
 function candidate(category: string, kind: string, cls: string, at: string): string {
   const id = randomUUID();
   const license = `ROC${String(100000 + Math.floor(Math.random() * 899999))}`;
+  // D-6981: the daily list run may insert the same (source, list_date) first; the seed then yields to it.
   psql(`INSERT INTO licensing.list_import (source,list_date,rows_recorded,rows_skipped)
-    SELECT 'roc', ('${at}'::timestamptz AT TIME ZONE 'America/Phoenix')::date,0,0 WHERE NOT EXISTS (SELECT 1 FROM licensing.list_import WHERE source='roc')`);
+    SELECT 'roc', ('${at}'::timestamptz AT TIME ZONE 'America/Phoenix')::date,0,0 WHERE NOT EXISTS (SELECT 1 FROM licensing.list_import WHERE source='roc')
+    ON CONFLICT (source, list_date) DO NOTHING`);
   psql(`WITH b AS (INSERT INTO businesses.business (id,status,after_hours,created_at,status_changed_at) VALUES ('${id}','active',true,'${at}','${at}') RETURNING id),
     m AS (INSERT INTO businesses.team_member (business_id,mailbox_id,is_owner,cards_and_quotes,confirm_and_billing,added_at) SELECT id,gen_random_uuid(),true,true,true,'${at}' FROM b RETURNING id,business_id),
     es AS (INSERT INTO businesses.emergency_switch (member_id,business_id,switch_on,test_sent_at,yes_at) SELECT id,business_id,true,'${at}','${at}' FROM m),
@@ -341,7 +345,7 @@ test("TXT-002 TXT-039 Spanish homeowner: served switch, every text from the Span
     await test.step("PICK-016/017 Spanish Terms line, call code", () => step6Pick(j, MOUSE, SPANISH));
     await test.step("PICK-022/023 SEC-017 payment and release", () => pay(j));
     await test.step("CALL-007 person-placed masked call", () => maskedCall(j));
-    await test.step("JOB-017 PICK-026 day-three LISTO", () => dayThree(j, MOUSE, SPANISH));
+    await test.step("JOB-017 PICK-026 day-three LISTO", () => dayThreeQueued(j, SPANISH));
     await test.step("TD-PRIV-02 TD-BIZ-22/25 closing evidence", () => closingChecks(j));
     await test.step("TXT-002 every text exactly Spanish", () => spanishEvidence(j));
   } finally {

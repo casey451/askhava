@@ -1,12 +1,13 @@
-//! The outbox, sender-directory, inbox, delivery-event, opt-out event and suppression rows and
-//! their queries, all in the `messaging` schema (TXT-011, TXT-012, TXT-013, D-492, CON-014,
-//! CON-035). No query holds a phone number, only opaque IDs, keys, Twilio message SIDs and
-//! blind-index digests (PRIV-002). The outbox row is the message log entry (TXT-019) and the
-//! opt-out event keeps its inbound message (CON-036).
+//! Defines the `messaging` rows for texts, senders and opt-outs, and their queries.
+//!
+//! No query here holds a phone number: only opaque IDs, keys, Twilio message IDs and digests.
+//!
+//! Requirements: CON-014, CON-035, CON-036, PRIV-002, TXT-011, TXT-012, TXT-013, TXT-019.
 
-use askhava_core::api::Dedupe;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::Dedupe;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 use thiserror::Error;
@@ -25,26 +26,26 @@ pub enum OutboxError {
     /// The phone is not a US number the blind index accepts.
     #[error("the phone number is not a valid US number")]
     BadPhone,
-    /// The phone is already linked to another business (D-492).
+    /// The phone is already linked to another business.
     #[error("the phone is linked to another business")]
     SenderTaken,
     /// The carrier refused the send outright; the row is `queued` again for a retry (TXT-014).
     #[error("the carrier did not confirm the send")]
     Carrier,
-    /// The carrier refused the send for its rate limit (HTTP 429, or Twilio code 20429 on any
-    /// status): nothing was sent, the row is `queued` again and the sender holds it without a
-    /// counted TXT-014 failure (TXT-011, D-4052).
+    /// 429 or code 20429: hold the queued row without counting a failure (TXT-011).
     #[error("the carrier's rate limit refused the send")]
     RateLimited,
-    /// The carrier may have taken the send (a timeout or a lost answer); the row stays `sending`
-    /// and is never resent blind: the sender moves it to `unknown` (TXT-011, D-558, D-2628).
+    /// The carrier may have accepted. Settle as unknown without resending (TXT-011).
     #[error("the carrier's answer to the send is unknown")]
     OutcomeUnknown,
-    /// The homeowner's number could not be read from the vault for the row's recipient (D-849).
+    /// A receipt arrived after this attempt lost its claim. Reconcile without resending (TXT-011).
+    #[error("the text receipt no longer matches its sending attempt")]
+    ReceiptConflict,
+    /// The homeowner's number could not be read from the vault for the row's recipient.
     #[error("the recipient's number could not be read")]
     Recipient,
     /// The row was queued for the other kind of recipient (homeowner or business) than the send
-    /// names; the row is left as it was (D-849).
+    /// names; the row is left as it was.
     #[error("the text was queued for another kind of recipient")]
     RecipientKind,
     /// The outbox has no row with this ID.
@@ -78,7 +79,7 @@ pub enum InboxError {
 }
 
 /// Records `event_key` under `source` in `messaging.webhook_event`, received at `now` from the
-/// injected clock; true on its first delivery (SEC-017, TXT-012, D-863).
+/// injected clock; true on its first delivery (SEC-017, TXT-012).
 pub(crate) async fn first_event(
     db: &mut PgConnection,
     (source, event_key): (&str, &str),
@@ -93,12 +94,12 @@ pub(crate) async fn first_event(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| InboxError::Database)?;
+    .map_err(database_failure(InboxError::Database))?;
     Ok(Dedupe::from_returning(row).is_first())
 }
 
-/// Inserts the inbox row of inbound text `sid`, received at `now`, and returns its ID (TXT-012,
-/// D-863).
+/// Inserts the inbox row of inbound text `sid`,
+/// received at `now`, and returns its ID (TXT-012).
 pub(crate) async fn insert_inbox(
     db: &mut PgConnection,
     sid: &str,
@@ -111,10 +112,10 @@ pub(crate) async fn insert_inbox(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| InboxError::Database)
+    .map_err(database_failure(InboxError::Database))
 }
 
-/// Appends one delivery event for provider SID `sid`, received at `now` (TXT-013, D-863).
+/// Appends one delivery event for provider SID `sid`, received at `now` (TXT-013).
 pub(crate) async fn insert_delivery(
     db: &mut PgConnection,
     sid: &str,
@@ -132,7 +133,7 @@ pub(crate) async fn insert_delivery(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| InboxError::Database)
+    .map_err(database_failure(InboxError::Database))
 }
 
 /// Outbox row `id`'s own status and provider SID, if the row exists.
@@ -146,7 +147,7 @@ pub(crate) async fn outbox_state(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     Ok(row.map(|r| (r.status, r.provider_sid)))
 }
 
@@ -161,22 +162,21 @@ pub(crate) async fn delivery_events(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
-/// A queued row, claimed for one send attempt: the IDs its key is derived from, and its body.
+/// The body, key material and stored QH-004 exemption of a claimed text.
 pub(crate) struct Claim {
     pub(crate) template_id: String,
     pub(crate) recipient: Uuid,
     pub(crate) subject: Vec<Uuid>,
     pub(crate) body: String,
+    pub(crate) exemption: QuietExempt,
+    pub(crate) attempt: i32,
 }
 
-/// Inserts a queued text for a recipient of `kind` (`homeowner` or `business`) unless its key is
-/// taken; returns the row's ID either way and whether it is new (TXT-011, D-849). The row is the
-/// message log entry: the vault reference, never the number, and the body's language, read from
-/// the body against the template (`retention::language_of`, TXT-019, D-1851). `exempt` is the
-/// QH-004 exemption stored as `quiet_exempt_until` (D-2628).
+/// Insert under the shared contact lock even in autocommit (CON-022). Return the ID and
+/// creation flag. Store ID, language and QH-004 exemption (TXT-011, TXT-019).
 pub(crate) async fn insert_text(
     db: &mut PgConnection,
     (key, kind): (&str, &str),
@@ -194,7 +194,8 @@ pub(crate) async fn insert_text(
         "INSERT INTO messaging.outbox \
          (idempotency_key, template_id, recipient_id, recipient_kind, subject_ids, body, language, \
          quiet_exempt_until) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN $8 THEN 'infinity'::timestamptz ELSE $9 END) \
+         SELECT $1, $2, $3, $4, $5, $6, $7, CASE WHEN $8 THEN 'infinity'::timestamptz ELSE $9 END \
+         FROM pg_advisory_xact_lock_shared(hashtextextended($3::uuid::text, 942)) \
          ON CONFLICT (idempotency_key) DO NOTHING RETURNING id",
         key,
         template_id,
@@ -208,7 +209,7 @@ pub(crate) async fn insert_text(
     )
     .fetch_optional(&mut *db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     if let Some(id) = new {
         return Ok((id, true));
     }
@@ -218,11 +219,11 @@ pub(crate) async fn insert_text(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     Ok((id, false))
 }
 
-/// The QH-004 exemption a row is queued with (D-2628): none, at any hour, or until an instant.
+/// The QH-004 exemption a row is queued with: none, at any hour, or until an instant.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum QuietExempt {
     /// Held by quiet hours like any text.
@@ -235,14 +236,13 @@ pub(crate) enum QuietExempt {
 
 /// Claims queued row `id` for one attempt unless it was queued for another recipient `kind`:
 /// moves it to `sending` with `sending_since` (`at`, else the database's now) and counts the
-/// attempt in one statement, so two senders can never both hold it, and returns the key's IDs and
-/// the body; `None` when it is not `queued` (sent, being sent, blocked, unknown, expired), so a
-/// row is never handed to the carrier twice (TXT-011, CON-014, D-558, D-2628). A row whose
+/// attempt once. Returns the key IDs, body and QH-004 exemption. A row that is no longer
+/// queued yields `None` (TXT-011, CON-014). A row whose
 /// `not_before` is still ahead of the claim time (`at`, else the database's now) stays `queued`
 /// (`None`) on every path, so neither a quiet-hours hold nor a retry wait is ever skipped (QH-006,
-/// TXT-014, D-6192 TR-11, D-6240). A kind mismatch is [`OutboxError::RecipientKind`] and changes
-/// nothing (D-849).
-/// Consent first (CON-001, CON-005, D-6192 TR-06, TR-07): a homeowner row that is neither a
+/// TXT-014). A kind mismatch is [`OutboxError::RecipientKind`] and changes
+/// nothing.
+/// Consent first (CON-001, CON-005): a homeowner row that is neither a
 /// [`CONSENT_TEMPLATES`] text nor an `ANY_HOUR_TEMPLATES` one (the 911 text and the keyword
 /// replies) is not claimed while a consent text to the same homeowner, queued at or before it, is
 /// still `queued` or `sending`: it stays `queued` (`None`) and goes on a later run, once the
@@ -261,13 +261,14 @@ pub(crate) async fn claim(
     let row = sqlx::query!(
         "UPDATE messaging.outbox o SET status = 'sending', attempts = attempts + 1, \
          sending_since = COALESCE($3, now()) \
-         WHERE o.id = $1 AND o.status = 'queued' AND o.recipient_kind = $2 \
+         WHERE o.id = $1 AND o.status = 'queued' AND NOT o.recovery_hold AND o.recipient_kind = $2 \
          AND (o.not_before IS NULL OR o.not_before <= COALESCE($3, now())) \
          AND NOT (o.recipient_kind = 'homeowner' AND o.template_id <> ALL($4::text[]) \
          AND EXISTS (SELECT 1 FROM messaging.outbox c WHERE c.recipient_id = o.recipient_id \
          AND c.recipient_kind = 'homeowner' AND c.id <> o.id AND c.template_id = ANY($5::text[]) \
          AND c.status IN ('queued', 'sending') AND c.created_at <= o.created_at)) \
-         RETURNING o.template_id, o.recipient_id, o.subject_ids, o.body",
+         RETURNING o.template_id, o.recipient_id, o.subject_ids, o.body, o.attempts, \
+         o.quiet_exempt_until IS NOT NULL AS \"exempt!\", NULLIF(o.quiet_exempt_until, 'infinity') AS deadline",
         id,
         kind,
         at.map(|t| t.to_sqlx()) as _,
@@ -275,14 +276,15 @@ pub(crate) async fn claim(
         &CONSENT_TEMPLATES as &[&str]
     )
     .fetch_optional(&mut *db)
-    .await
-    .map_err(|_| OutboxError::Database)?;
-    if let Some(row) = row {
+    .await;
+    if let Some(row) = row.map_err(database_failure(OutboxError::Database))? {
         return Ok(Some(Claim {
             template_id: row.template_id,
             recipient: row.recipient_id,
             subject: row.subject_ids,
             body: row.body.ok_or(OutboxError::Database)?,
+            exemption: QuietExempt::stored(row.exempt, row.deadline),
+            attempt: row.attempts,
         }));
     }
     let stored = sqlx::query_scalar!(
@@ -291,7 +293,7 @@ pub(crate) async fn claim(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     match stored {
         None => Err(OutboxError::NotFound),
         Some(stored) if stored != kind => Err(OutboxError::RecipientKind),
@@ -300,31 +302,31 @@ pub(crate) async fn claim(
 }
 
 /// The template IDs of `intake`'s consent texts (CON-031, CALL-022): the texts every other
-/// homeowner text queued with or after them waits behind until the carrier accepted them
-/// ([`claim`], D-6192 TR-06, TR-07), and which [`due`] hands out right after the 911 text.
+/// homeowner text waits behind, queued right after the 911 text.
 pub const CONSENT_TEMPLATES: [&str; 2] = ["consent", "consent_safety_call"];
 
-/// Marks row `id` sent with the carrier's message SID and clears its body, only if it is still
-/// being sent (TXT-011, D-850).
+/// Save the SID and clear the body only for the attempt that sent it (TXT-011).
+/// A late reply must not overwrite an unknown outcome or a newer attempt.
 pub(crate) async fn mark_sent(
     db: &mut PgConnection,
-    id: Uuid,
+    (id, attempt): crate::send_cleanup::Key,
     sid: &str,
-) -> Result<(), OutboxError> {
-    sqlx::query!(
+) -> Result<Timestamp, OutboxError> {
+    sqlx::query_scalar!(
         "UPDATE messaging.outbox SET status = 'sent', provider_sid = $2, sent_at = now(), body = NULL \
-         WHERE id = $1 AND status = 'sending'",
+         WHERE id = $1 AND status = 'sending' AND attempts = $3 RETURNING sent_at AS \"at!\"",
         id,
-        sid
+        sid,
+        attempt
     )
-    .execute(db)
+    .fetch_optional(db)
     .await
-    .map(|_| ())
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))?
+    .map(|at| at.to_jiff())
+    .ok_or(OutboxError::ReceiptConflict)
 }
 
-/// Moves row `id` from `sending` back to `queued`: the carrier refused it outright or the number
-/// could not be read, so nothing reached a phone and a retry is safe (TXT-014, D-2628).
+/// Release an unsent row for a safe retry after refusal or failed lookup (TXT-014).
 pub(crate) async fn release(db: &mut PgConnection, id: Uuid) -> Result<(), OutboxError> {
     sqlx::query!(
         "UPDATE messaging.outbox SET status = 'queued', sending_since = NULL \
@@ -334,12 +336,11 @@ pub(crate) async fn release(db: &mut PgConnection, id: Uuid) -> Result<(), Outbo
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
-/// Moves row `id` from `sending` to `unknown` and drops its body in the same statement, returning
-/// what it was and its `language`; with `stale_before`, only a row claimed before then (a crash).
-/// `None` when the row is no longer `sending` (TXT-011, SEC-037, D-558, D-2628).
+/// Move a sending row to unknown and return its cleared body and language, or none if
+/// no longer sending or newer than the cutoff (TXT-011, SEC-037).
 pub(crate) async fn mark_unknown(
     db: &mut PgConnection,
     id: Uuid,
@@ -356,7 +357,7 @@ pub(crate) async fn mark_unknown(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     Ok(row.map(|r| {
         let text = FailedText {
             recipient: r.recipient_id,
@@ -367,98 +368,6 @@ pub(crate) async fn mark_unknown(
         };
         (text, r.language)
     }))
-}
-
-/// The rows still `sending` that were claimed before `before` (or with no claim time), at most
-/// `limit`, oldest first: a sender died or lost its answer (D-2628).
-pub(crate) async fn stale_sending(
-    db: &mut PgConnection,
-    before: Timestamp,
-    limit: i64,
-) -> Result<Vec<Uuid>, OutboxError> {
-    sqlx::query_scalar!(
-        "SELECT id FROM messaging.outbox WHERE status = 'sending' \
-         AND (sending_since IS NULL OR sending_since < $1) ORDER BY sending_since LIMIT $2",
-        before.to_sqlx() as _,
-        limit
-    )
-    .fetch_all(db)
-    .await
-    .map_err(|_| OutboxError::Database)
-}
-
-/// One row the sender may try now: its ID, template, queue time and language, whether its
-/// QH-004 exemption still holds at the instant asked about, and whether it was queued for a
-/// business phone (its `recipient` is then the phone's line ID, D-2042).
-pub(crate) struct Due {
-    pub(crate) id: Uuid,
-    pub(crate) business: bool,
-    pub(crate) template_id: String,
-    pub(crate) recipient: Uuid,
-    pub(crate) queued_at: Timestamp,
-    pub(crate) exempt: bool,
-    pub(crate) language: Option<String>,
-}
-
-/// The queued rows whose `not_before` has passed at `now` (or is unset), at most `limit`, oldest
-/// first (QH-006, D-2628), rows queued at the same instant (one transaction) in a fixed order:
-/// the 911 text, then the consent text, then the rest by ID (CON-001, D-6192 TR-06, TR-08):
-/// homeowner rows, and with `business` (the business line is open, TXT-035) business rows too;
-/// while it is closed they wait untaken, so they never fill the batch ahead of a homeowner row
-/// (D-3149, D-4898).
-pub(crate) async fn due(
-    db: &mut PgConnection,
-    now: Timestamp,
-    (limit, business): (i64, bool),
-) -> Result<Vec<Due>, OutboxError> {
-    let rows = sqlx::query!(
-        "SELECT id, template_id, recipient_id, created_at, language, \
-         recipient_kind = 'business' AS \"business!\", \
-         COALESCE(quiet_exempt_until > $1, false) AS \"exempt!\" FROM messaging.outbox \
-         WHERE status = 'queued' AND (recipient_kind = 'homeowner' OR $3) \
-         AND (not_before IS NULL OR not_before <= $1) \
-         ORDER BY created_at, template_id <> 'emergency_911', template_id <> ALL($4::text[]), id \
-         LIMIT $2",
-        now.to_sqlx() as _,
-        limit,
-        business,
-        &CONSENT_TEMPLATES as &[&str]
-    )
-    .fetch_all(db)
-    .await
-    .map_err(|_| OutboxError::Database)?;
-    Ok(rows
-        .into_iter()
-        .map(|r| Due {
-            id: r.id,
-            business: r.business,
-            template_id: r.template_id,
-            recipient: r.recipient_id,
-            queued_at: r.created_at.to_jiff(),
-            exempt: r.exempt,
-            language: r.language,
-        })
-        .collect())
-}
-
-/// QH-004, QH-008, D-6192 TR-10: whether queued row `id`'s stored exemption still holds at
-/// `now`, read again for each row at its own send instant, so an exemption that ran out after the
-/// batch was read never sends the row in quiet hours.
-pub(crate) async fn still_exempt(
-    db: &mut PgConnection,
-    id: Uuid,
-    now: Timestamp,
-) -> Result<bool, OutboxError> {
-    sqlx::query_scalar!(
-        "SELECT COALESCE(quiet_exempt_until > $2, false) AS \"exempt!\" \
-         FROM messaging.outbox WHERE id = $1",
-        id,
-        now.to_sqlx() as _
-    )
-    .fetch_optional(db)
-    .await
-    .map(|e| e.unwrap_or(false))
-    .map_err(|_| OutboxError::Database)
 }
 
 /// Sets queued row `id`'s `not_before` to `until`: held by quiet hours or waiting for a retry
@@ -476,638 +385,168 @@ pub(crate) async fn hold(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
-/// Marks queued row `id` `expired` and drops its body; true when it moved (D-2188, CON-030).
-pub(crate) async fn expire(db: &mut PgConnection, id: Uuid) -> Result<bool, OutboxError> {
-    sqlx::query!(
-        "UPDATE messaging.outbox SET status = 'expired', body = NULL \
-         WHERE id = $1 AND status = 'queued'",
-        id
-    )
-    .execute(db)
-    .await
-    .map(|r| r.rows_affected() > 0)
-    .map_err(|_| OutboxError::Database)
-}
-
-/// D-4764, QH-007: marks `expired` (body dropped) every queued or held row about `job` created
-/// before `closed_at` whose template matches none of the `exempt` LIKE patterns; the IDs moved.
-pub(crate) async fn expire_job_rows(
-    db: &mut PgConnection,
-    (job, closed_at): (Uuid, Timestamp),
-    exempt: &[String],
-) -> Result<Vec<Uuid>, OutboxError> {
-    sqlx::query_scalar!(
-        "UPDATE messaging.outbox SET status = 'expired', body = NULL \
-         WHERE status = 'queued' AND $1 = ANY(subject_ids) AND created_at < $2 \
-         AND template_id NOT LIKE ALL($3) RETURNING id",
-        job,
-        closed_at.to_sqlx() as _,
-        exempt
-    )
-    .fetch_all(db)
-    .await
-    .map_err(|_| OutboxError::Database)
-}
-
-/// Whether the homeowner line was paused (switched off, suspended or restored but not yet on) at
-/// `at`, by its latest `messaging.mode_state` row then; none means on (TXT-021, D-2188).
-pub(crate) async fn homeowner_paused_at(
-    db: &mut PgConnection,
-    at: Timestamp,
-) -> Result<bool, OutboxError> {
-    let open = sqlx::query_scalar!(
-        "SELECT texting_on AND line_state = 'working' FROM messaging.mode_state \
-         WHERE audience = 'homeowner' AND changed_at <= $1 ORDER BY changed_at DESC, seq DESC LIMIT 1",
-        at.to_sqlx() as _
-    )
-    .fetch_optional(db)
-    .await
-    .map_err(|_| OutboxError::Database)?;
-    Ok(open.flatten() == Some(false))
-}
-
-/// Replaces phone `phone_ref`'s digests with `digests`, linked to `business` (D-492). A digest
-/// another phone holds is [`OutboxError::SenderTaken`].
-pub(crate) async fn put_sender(
-    db: &mut PgConnection,
-    (business, phone_ref): (Uuid, Uuid),
-    digests: &[(u16, [u8; 32])],
-) -> Result<(), OutboxError> {
-    delete_sender(&mut *db, phone_ref).await?;
-    for (version, digest) in digests {
-        sqlx::query!(
-            "INSERT INTO messaging.sender_directory (line_id, index_version, digest, business_id) \
-             VALUES ($1, $2, $3, $4)",
-            phone_ref,
-            i16::try_from(*version).map_err(|_| OutboxError::Database)?,
-            &digest[..],
-            business
-        )
-        .execute(&mut *db)
-        .await
-        .map_err(|e| match e.as_database_error() {
-            Some(d) if d.is_unique_violation() => OutboxError::SenderTaken,
-            _ => OutboxError::Database,
-        })?;
-    }
-    Ok(())
-}
-
-/// Deletes every digest of phone `phone_ref` (D-492).
-pub(crate) async fn delete_sender(
-    db: &mut PgConnection,
-    phone_ref: Uuid,
-) -> Result<(), OutboxError> {
-    sqlx::query!(
-        "DELETE FROM messaging.sender_directory WHERE line_id = $1",
-        phone_ref
-    )
-    .execute(db)
-    .await
-    .map(|_| ())
-    .map_err(|_| OutboxError::Database)
-}
-
-/// The business holding any of `digests` (D-492).
-pub(crate) async fn find_sender(
-    db: &mut PgConnection,
-    digests: &[(u16, [u8; 32])],
-) -> Result<Option<Uuid>, OutboxError> {
-    let (versions, hashes) = split_digests(digests);
-    sqlx::query_scalar!(
-        "SELECT d.business_id FROM messaging.sender_directory d \
-         JOIN UNNEST($1::smallint[], $2::bytea[]) AS k (v, h) \
-         ON d.index_version = k.v AND d.digest = k.h LIMIT 1",
-        &versions,
-        &hashes
-    )
-    .fetch_optional(db)
-    .await
-    .map_err(|_| OutboxError::Database)
-}
-
-/// The business that sender-directory phone `line` is linked to; `None` for an unlinked phone or
-/// an ID that is no line, such as a business ID stored before D-2042 closed (D-492).
-pub(crate) async fn line_business(
-    db: &mut PgConnection,
-    line: Uuid,
-) -> Result<Option<Uuid>, OutboxError> {
-    sqlx::query_scalar!(
-        "SELECT business_id FROM messaging.sender_directory WHERE line_id = $1 LIMIT 1",
-        line
-    )
-    .fetch_optional(db)
-    .await
-    .map_err(|_| OutboxError::Database)
-}
-
-/// One opt-out or START to log (CON-022, CON-035, CON-036): `action` is `opt_out` or `start`,
-/// `channel` the stored channel name, `detected` how it was detected, `digest` the number's active
-/// blind-index digest, `inbox` the inbound text that carried a texted opt-out (kept with the
-/// event after its body is cut, CON-036, D-1853) and `at` the instant suppression took effect.
-pub(crate) struct OptOutEvent<'a> {
-    pub(crate) action: &'static str,
-    pub(crate) channel: &'static str,
-    pub(crate) detected: &'a str,
-    pub(crate) inbox: Option<Uuid>,
-    pub(crate) digest: (u16, [u8; 32]),
-    pub(crate) at: Timestamp,
-}
-
-/// Appends `event` to `messaging.optout_event` and returns its ID (CON-022, CON-035).
-pub(crate) async fn insert_optout_event(
-    db: &mut PgConnection,
-    event: &OptOutEvent<'_>,
-) -> Result<Uuid, OutboxError> {
-    let (version, digest) = event.digest;
-    sqlx::query_scalar!(
-        "INSERT INTO messaging.optout_event \
-         (action, channel, detected, index_version, digest, effective_at, inbox_id) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id",
-        event.action,
-        event.channel,
-        event.detected,
-        i16::try_from(version).map_err(|_| OutboxError::Database)?,
-        &digest[..],
-        event.at.to_sqlx() as _,
-        event.inbox
-    )
-    .fetch_one(db)
-    .await
-    .map_err(|_| OutboxError::Database)
-}
-
-/// The number with `digests`'s current listing on the suppression list, if it is listed: the
-/// earliest row's time and the event that listed it (CON-035).
-pub(crate) async fn listing(
-    db: &mut PgConnection,
-    digests: &[(u16, [u8; 32])],
-) -> Result<Option<Listing>, OutboxError> {
-    let (versions, hashes) = split_digests(digests);
-    let row = sqlx::query!(
-        "SELECT s.since AS \"since!\", s.event_id AS \"event_id!\" FROM ( \
-         SELECT since, event_id, index_version, digest FROM messaging.suppression \
-         UNION ALL SELECT since, request_id, index_version, digest \
-         FROM messaging.suppression_recovery WHERE NOT lifted) s \
-         JOIN UNNEST($1::smallint[], $2::bytea[]) AS k (v, h) \
-         ON s.index_version = k.v AND s.digest = k.h \
-         ORDER BY s.since, s.event_id LIMIT 1",
-        &versions,
-        &hashes
-    )
-    .fetch_optional(db)
-    .await
-    .map_err(|_| OutboxError::Database)?;
-    Ok(row.map(|r| Listing {
-        since: r.since.to_jiff(),
-        event: r.event_id,
-    }))
-}
-
-/// Puts the number with `digests` on the suppression list since `at`, by opt-out event `event`
-/// (CON-035). A version already listed keeps its earlier row. Returns how many rows it added: a
-/// concurrent opt-out that listed the number first leaves this one adding none, as the insert
-/// waits for that transaction's rows (D-870).
-pub(crate) async fn put_suppression(
-    db: &mut PgConnection,
-    digests: &[(u16, [u8; 32])],
-    event: Uuid,
-    at: Timestamp,
-) -> Result<u64, OutboxError> {
-    let (versions, hashes) = split_digests(digests);
-    sqlx::query!(
-        "INSERT INTO messaging.suppression (index_version, digest, event_id, since) \
-         SELECT v, h, $3, $4 FROM UNNEST($1::smallint[], $2::bytea[]) AS k (v, h) \
-         ON CONFLICT (index_version, digest) DO NOTHING",
-        &versions,
-        &hashes,
-        event,
-        at.to_sqlx() as _
-    )
-    .execute(db)
-    .await
-    .map(|done| done.rows_affected())
-    .map_err(|_| OutboxError::Database)
-}
-
-/// Takes the number with `digests` off the suppression list (CON-015).
-/// If START beats the recovery task, retain one event per lifted hold (CON-022, CON-035).
-pub(crate) async fn lift_suppression(
-    db: &mut PgConnection,
-    digests: &[(u16, [u8; 32])],
-) -> Result<(), OutboxError> {
-    let (versions, hashes) = split_digests(digests);
-    sqlx::query!(
-        "WITH matching AS (SELECT r.request_id FROM messaging.suppression_recovery r \
-         JOIN UNNEST($1::smallint[], $2::bytea[]) AS k (v, h) \
-         ON r.index_version = k.v AND r.digest = k.h), \
-         lifted AS (DELETE FROM messaging.suppression_recovery p USING matching m \
-         WHERE p.request_id = m.request_id RETURNING p.*), \
-         logged AS (INSERT INTO messaging.optout_event \
-         (action, channel, detected, index_version, digest, effective_at) \
-         SELECT 'opt_out', channel, detected, index_version, digest, since \
-         FROM lifted WHERE ordinal = 1) \
-         DELETE FROM messaging.suppression s USING UNNEST($1::smallint[], $2::bytea[]) AS k (v, h) \
-         WHERE s.index_version = k.v AND s.digest = k.h",
-        &versions,
-        &hashes
-    )
-    .execute(db)
-    .await
-    .map(|_| ())
-    .map_err(|_| OutboxError::Database)
-}
-
-/// Outbox row `id`'s recipient ID, template ID and subject IDs, if the row exists (CON-035).
-pub(crate) async fn outbox_target(
-    db: &mut PgConnection,
-    id: Uuid,
-) -> Result<Option<(Uuid, String, Vec<Uuid>)>, OutboxError> {
-    let row = sqlx::query!(
-        "SELECT recipient_id, template_id, subject_ids FROM messaging.outbox WHERE id = $1",
-        id
-    )
-    .fetch_optional(db)
-    .await
-    .map_err(|_| OutboxError::Database)?;
-    Ok(row.map(|r| (r.recipient_id, r.template_id, r.subject_ids)))
-}
-
-/// Marks row `id` blocked and clears its body: the carrier refused it with 21610, so it is never
-/// claimed again (CON-014, SEC-037).
-pub(crate) async fn block(db: &mut PgConnection, id: Uuid) -> Result<(), OutboxError> {
-    sqlx::query!(
-        "UPDATE messaging.outbox SET status = 'blocked', body = NULL \
-         WHERE id = $1 AND status IN ('queued', 'sending')",
-        id
-    )
-    .execute(db)
-    .await
-    .map(|_| ())
-    .map_err(|_| OutboxError::Database)
-}
-
-/// Splits digests into the parallel version and hash arrays the `UNNEST` queries take.
-fn split_digests(digests: &[(u16, [u8; 32])]) -> (Vec<i16>, Vec<Vec<u8>>) {
-    digests
-        .iter()
-        .filter_map(|(v, d)| Some((i16::try_from(*v).ok()?, d.to_vec())))
-        .unzip()
-}
-
-/// Why an email call failed. No variant carries an address or a body (PRIV-016).
-#[derive(Debug, Error, PartialEq, Eq)]
-pub enum EmailError {
-    /// The LLC postal address is empty or not a P.O. box or private mailbox (SEC-028).
-    #[error("the postal address is not a P.O. box or private mailbox")]
-    PostalAddress,
-    /// The daily limit is zero or its share is outside 1 to 100 (OPS-038).
-    #[error("the email limit setting is out of range")]
-    Limit,
-    /// The email layout did not render.
-    #[error("the email could not be rendered")]
-    Template,
-    /// No address is on file for the recipient (the vault read worked and found none, or the
-    /// contact does not exist): the drain drops the row (D-3889).
-    #[error("no email address on file")]
-    NoAddress,
-    /// The vault read of the recipient's address failed (the database, the audit write, a key
-    /// that does not open the value): nothing is known about the address, so the row is kept and
-    /// backed off, never dropped as having none (D-7412).
-    #[error("the email address could not be read")]
-    AddressUnread,
-    /// The row was queued for the other kind of recipient; it is left as it was.
-    #[error("the email was queued for another kind of recipient")]
-    RecipientKind,
-    /// The provider refused the send or its outcome is unknown; a resend carries the same key.
-    #[error("the email provider did not confirm the send")]
-    Provider,
-    /// The provider refused this one email (a 400 or 422): the row is `dropped`, never sent again
-    /// (D-4327).
-    #[error("the email provider refused this email")]
-    Refused,
-    /// The email outbox has no row with this ID.
-    #[error("no such email")]
-    NotFound,
-    /// The webhook is not the email provider's, has no message ID, or its body does not parse;
-    /// nothing was stored.
-    #[error("the webhook is not a well-formed email-provider event")]
-    BadWebhook,
-    /// The database refused or dropped the statement.
-    #[error("the messaging database statement failed")]
-    Database,
-}
-
-/// One email's notice-log state (BIZ-045, OPS-038).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EmailLog {
-    /// Whether OPS-038 may hold it.
-    pub bulk: bool,
-    /// When it was queued.
-    pub queued_at: Timestamp,
-    /// It is not sent before this time.
-    pub not_before: Timestamp,
-    /// What it waited for last, if anything: `daily_limit` or `provider_limit`.
-    pub waiting_for: Option<String>,
-    /// When the provider took it; a window counted from the send starts here (D-381).
-    pub sent_at: Option<Timestamp>,
-}
-
-/// A claimed email: its key's IDs and its rendered parts.
-pub(crate) struct ClaimedEmail {
-    pub(crate) template_id: String,
-    pub(crate) recipient: Uuid,
-    pub(crate) subject: Vec<Uuid>,
-    pub(crate) rendered: crate::email::Rendered,
-}
-
-/// Inserts one email under `key` unless it is already queued; returns its ID and whether it is new.
-pub(crate) async fn insert_email(
-    db: &mut PgConnection,
-    (key, (template, to, subject), kind, bulk): (&str, (&str, Uuid, &[Uuid]), &str, bool),
-    r: &crate::email::Rendered,
-    now: Timestamp,
-) -> Result<(Uuid, bool), EmailError> {
-    let row = sqlx::query!(
-        "WITH new AS (INSERT INTO messaging.email_outbox (idempotency_key, template_id, \
-         recipient_id, recipient_kind, subject_ids, class, subject, html, plain, not_before, \
-         queued_at) VALUES ($1, $2, $3, $4, $5, CASE WHEN $6 THEN 'bulk' ELSE 'notice' END, $7, \
-         $8, $9, $10, $10) ON CONFLICT (idempotency_key) DO NOTHING RETURNING id) \
-         SELECT id AS \"id!\", true AS \"new!\" FROM new UNION ALL SELECT id, false \
-         FROM messaging.email_outbox WHERE idempotency_key = $1 AND NOT EXISTS (SELECT 1 FROM new)",
-        key,
-        template,
-        to,
-        kind,
-        subject,
-        bulk,
-        r.subject,
-        r.html,
-        r.plain,
-        now.to_sqlx() as _
-    )
-    .fetch_one(db)
-    .await
-    .map_err(|_| EmailError::Database)?;
-    Ok((row.id, row.new))
-}
-
-/// How many emails were sent from `since` to `until`, both included (the day's count, OPS-038;
-/// the sends a webhook should have followed, SEC-051).
-pub(crate) async fn emails_sent_between(
-    db: &mut PgConnection,
-    (since, until): (Timestamp, Timestamp),
-) -> Result<i64, EmailError> {
-    sqlx::query_scalar!(
-        "SELECT count(*) AS \"n!\" FROM messaging.email_outbox \
-         WHERE status = 'sent' AND sent_at >= $1 AND sent_at <= $2",
-        since.to_sqlx() as _,
-        until.to_sqlx() as _
-    )
-    .fetch_one(db)
-    .await
-    .map_err(|_| EmailError::Database)
-}
-
-/// Claims unsent, due email `id` for one attempt if it was queued for `kind` and is not a bulk
-/// email held while `hold_bulk` (OPS-038).
-pub(crate) async fn claim_email(
-    db: &mut PgConnection,
-    id: Uuid,
-    (kind, hold_bulk): (&str, bool),
-    now: Timestamp,
-) -> Result<Option<ClaimedEmail>, EmailError> {
-    let row = sqlx::query!(
-        "UPDATE messaging.email_outbox SET status = 'sending', attempts = attempts + 1 \
-         WHERE id = $1 AND status IN ('queued', 'sending') AND recipient_kind = $2 \
-         AND not_before <= $3 AND NOT (class = 'bulk' AND $4) \
-         RETURNING template_id, recipient_id, subject_ids, subject, html, plain",
-        id,
-        kind,
-        now.to_sqlx() as _,
-        hold_bulk
-    )
-    .fetch_optional(db)
-    .await
-    .map_err(|_| EmailError::Database)?;
-    row.map(|r| {
-        let rendered = crate::email::Rendered {
-            subject: r.subject.ok_or(EmailError::Database)?,
-            html: r.html.ok_or(EmailError::Database)?,
-            plain: r.plain.ok_or(EmailError::Database)?,
-        };
-        Ok(ClaimedEmail {
-            template_id: r.template_id,
-            recipient: r.recipient_id,
-            subject: r.subject_ids,
-            rendered,
-        })
-    })
-    .transpose()
-}
-
-/// Marks email `id` sent at `now` with the provider's ID and clears its parts (SEC-037).
-pub(crate) async fn mark_email_sent(
-    db: &mut PgConnection,
-    id: Uuid,
-    provider_id: &str,
-    now: Timestamp,
-) -> Result<(), EmailError> {
-    sqlx::query!(
-        "UPDATE messaging.email_outbox SET status = 'sent', provider_id = $2, sent_at = $3, \
-         subject = NULL, html = NULL, plain = NULL, claimed_at = NULL, lease_count = 0 \
-         WHERE id = $1 AND status = 'sending'",
-        id,
-        provider_id,
-        now.to_sqlx() as _
-    )
-    .execute(db)
-    .await
-    .map(|_| ())
-    .map_err(|_| EmailError::Database)
-}
-
-/// Puts unsent email `id` back in the queue until `until`, recording what it waits for, with no
-/// lease and its back-off count reset; a `dropped` row is never held (OPS-038, D-3750, D-4327).
-pub(crate) async fn hold_email(
-    db: &mut PgConnection,
-    id: Uuid,
-    until: Timestamp,
-    reason: &str,
-) -> Result<(), EmailError> {
-    sqlx::query!(
-        "UPDATE messaging.email_outbox SET status = 'queued', not_before = $2, waiting_for = $3, \
-         claimed_at = NULL, lease_count = 0 WHERE id = $1 AND status NOT IN ('sent', 'dropped')",
-        id,
-        until.to_sqlx() as _,
-        reason
-    )
-    .execute(db)
-    .await
-    .map(|_| ())
-    .map_err(|_| EmailError::Database)
-}
-
-/// Email `id`'s notice-log state, if the row exists.
-pub(crate) async fn email_row(
-    db: &mut PgConnection,
-    id: Uuid,
-) -> Result<Option<EmailLog>, EmailError> {
-    let row = sqlx::query!(
-        "SELECT class, queued_at, not_before, waiting_for, sent_at \
-         FROM messaging.email_outbox WHERE id = $1",
-        id
-    )
-    .fetch_optional(db)
-    .await
-    .map_err(|_| EmailError::Database)?;
-    Ok(row.map(|r| EmailLog {
-        bulk: r.class == "bulk",
-        queued_at: r.queued_at.to_jiff(),
-        not_before: r.not_before.to_jiff(),
-        waiting_for: r.waiting_for,
-        sent_at: r.sent_at.map(|t| t.to_jiff()),
-    }))
-}
-
-/// One email the drain leased (D-3750): its IDs, its age and whether a body holds a mark.
-pub(crate) struct LeasedEmail {
+/// One row the sender may try now: its ID, template, queue time and language, whether its
+/// QH-004 exemption still holds at the instant asked about, and whether it was queued for a
+/// business phone (its `recipient` is then the phone's line ID).
+pub(crate) struct Due {
     pub(crate) id: Uuid,
+    pub(crate) business: bool,
     pub(crate) template_id: String,
     pub(crate) recipient: Uuid,
-    pub(crate) homeowner: bool,
-    pub(crate) subject: Vec<Uuid>,
     pub(crate) queued_at: Timestamp,
-    pub(crate) first_unsure_at: Option<Timestamp>,
-    pub(crate) marked: bool,
+    pub(crate) exempt: bool,
+    pub(crate) language: Option<String>,
 }
 
-/// Leases up to `batch` due emails at `now`, oldest first, in one statement under `FOR UPDATE SKIP
-/// LOCKED`: `queued` rows past `not_before`, and `sending` rows whose lease began before `stale`
-/// (or unset, `not_before` before `stale`), whose old lease start becomes `first_unsure_at`. Never
-/// a template in `never`, and one in `own` only once held (`waiting_for` set) (D-3750, D-4196,
-/// D-4327). `marks` are searched in the subject and both bodies.
-pub(crate) async fn lease_emails(
+/// The queued rows whose `not_before` has passed at `now` (or is unset), at most `limit`, oldest
+/// first (QH-006), rows queued at the same instant (one transaction) in a fixed order:
+/// the 911 text, then the consent text, then the rest by ID (CON-001):
+/// homeowner rows, and with `business` (the business line is open, TXT-035) business rows too;
+/// while it is closed they wait untaken, so they
+/// never fill the batch ahead of a homeowner row.
+pub(crate) async fn due(
     db: &mut PgConnection,
-    (now, stale, batch): (Timestamp, Timestamp, i64),
-    (never, own): (&[String], &[String]),
-    marks: [&str; 2],
-) -> Result<Vec<LeasedEmail>, EmailError> {
+    now: Timestamp,
+    (limit, business): (i64, bool),
+) -> Result<Vec<Due>, OutboxError> {
     let rows = sqlx::query!(
-        "WITH due AS (SELECT id FROM messaging.email_outbox WHERE \
-         ((status = 'queued' AND not_before <= $1 AND (claimed_at IS NULL OR claimed_at <= $2)) \
-         OR (status = 'sending' AND (claimed_at <= $2 OR (claimed_at IS NULL AND not_before <= $2)))) \
-         AND template_id <> ALL($3) AND (template_id <> ALL($4) OR waiting_for IS NOT NULL) \
-         ORDER BY not_before, queued_at, id LIMIT $5 FOR UPDATE SKIP LOCKED) \
-         UPDATE messaging.email_outbox o SET status = 'sending', claimed_at = $1, \
-         first_unsure_at = CASE WHEN o.status = 'sending' \
-         THEN COALESCE(o.first_unsure_at, o.claimed_at, o.not_before) ELSE o.first_unsure_at END \
-         FROM due WHERE o.id = due.id RETURNING o.id, o.template_id, o.recipient_id, \
-         o.recipient_kind, o.subject_ids, o.queued_at, o.first_unsure_at, \
-         (strpos(o.subject || o.html || o.plain, $6) > 0 \
-         OR strpos(o.subject || o.html || o.plain, $7) > 0) AS \"marked!\" ",
+        "SELECT id, template_id, recipient_id, created_at, language, \
+         recipient_kind = 'business' AS \"business!\", \
+         COALESCE(quiet_exempt_until > $1, false) AS \"exempt!\" FROM messaging.outbox \
+         WHERE status = 'queued' AND NOT recovery_hold AND (recipient_kind = 'homeowner' OR $3) \
+         AND (not_before IS NULL OR not_before <= $1) \
+         ORDER BY created_at, template_id NOT IN ('emergency_911', 'emergency_hurt'), template_id <> ALL($4::text[]), id \
+         LIMIT $2",
         now.to_sqlx() as _,
-        stale.to_sqlx() as _,
-        never,
-        own,
-        batch,
-        marks[0],
-        marks[1]
+        limit,
+        business,
+        &CONSENT_TEMPLATES as &[&str]
     )
     .fetch_all(db)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     Ok(rows
         .into_iter()
-        .map(|r| LeasedEmail {
+        .map(|r| Due {
             id: r.id,
+            business: r.business,
             template_id: r.template_id,
             recipient: r.recipient_id,
-            homeowner: r.recipient_kind == "homeowner",
-            subject: r.subject_ids,
-            queued_at: r.queued_at.to_jiff(),
-            first_unsure_at: r.first_unsure_at.map(|t| t.to_jiff()),
-            marked: r.marked,
+            queued_at: r.created_at.to_jiff(),
+            exempt: r.exempt,
+            language: r.language,
         })
         .collect())
 }
 
-/// Marks unsent email `id` `dropped`, never to be sent, its subject and bodies cleared in the same
-/// statement (D-3750, D-4327). Whether this call dropped it.
-pub(crate) async fn drop_email(db: &mut PgConnection, id: Uuid) -> Result<bool, EmailError> {
-    sqlx::query!(
-        "UPDATE messaging.email_outbox SET status = 'dropped', subject = NULL, html = NULL, \
-         plain = NULL, claimed_at = NULL, lease_count = 0 \
-         WHERE id = $1 AND status NOT IN ('sent', 'dropped')",
-        id
-    )
-    .execute(db)
-    .await
-    .map(|r| r.rows_affected() == 1)
-    .map_err(|_| EmailError::Database)
-}
-
-/// Records that the provider call on leased email `id` had an unknown outcome: `first_unsure_at`
-/// is set once, to the lease's start (its `claimed_at`, else `now`), never cleared (D-4327).
-pub(crate) async fn mark_unsure(
+/// Defer a failed step only while still due. A concurrent claim
+/// or a newer hold takes precedence, including on a repeated write.
+pub(crate) async fn hold_failed_if_due(
     db: &mut PgConnection,
     id: Uuid,
     now: Timestamp,
-) -> Result<(), EmailError> {
+    until: Timestamp,
+) -> Result<bool, OutboxError> {
     sqlx::query!(
-        "UPDATE messaging.email_outbox SET first_unsure_at = \
-         COALESCE(first_unsure_at, claimed_at, $2) WHERE id = $1 AND status = 'sending'",
+        "UPDATE messaging.outbox SET not_before = $3 WHERE id = $1 AND status = 'queued' \
+         AND (not_before IS NULL OR not_before <= $2)",
         id,
-        now.to_sqlx() as _
+        now.to_sqlx() as _,
+        until.to_sqlx() as _
     )
     .execute(db)
     .await
-    .map(|_| ())
-    .map_err(|_| EmailError::Database)
+    .map(|result| result.rows_affected() == 1)
+    .map_err(database_failure(OutboxError::Database))
 }
 
-/// Puts leased email `id` back to `queued` with no lease, `not_before` 1 minute after `now`
-/// doubling with each back-off in a row, capped at 60 minutes (D-4327).
-pub(crate) async fn back_off_email(
+/// QH-004, QH-008: whether queued row `id`'s stored exemption still holds at
+/// `now`, read again for each row at its own send instant, so an exemption that ran out after the
+/// batch was read never sends the row in quiet hours.
+pub(crate) async fn still_exempt(
     db: &mut PgConnection,
     id: Uuid,
     now: Timestamp,
-) -> Result<(), EmailError> {
-    sqlx::query!(
-        "UPDATE messaging.email_outbox SET status = 'queued', claimed_at = NULL, \
-         not_before = $2::timestamptz \
-         + make_interval(mins => LEAST(60, power(2, LEAST(lease_count, 6))::int)), \
-         lease_count = LEAST(lease_count, 1000) + 1 WHERE id = $1 AND status = 'sending'",
+) -> Result<bool, OutboxError> {
+    sqlx::query_scalar!(
+        "SELECT COALESCE(quiet_exempt_until > $2, false) AS \"exempt!\" \
+         FROM messaging.outbox WHERE id = $1",
         id,
         now.to_sqlx() as _
     )
-    .execute(db)
+    .fetch_optional(db)
     .await
-    .map(|_| ())
-    .map_err(|_| EmailError::Database)
+    .map(|e| e.unwrap_or(false))
+    .map_err(database_failure(OutboxError::Database))
 }
 
-/// Gives back the leases a run took at `leased` and did not reach: `queued` again, unchanged
-/// otherwise (D-3750).
-pub(crate) async fn release_emails(
+/// At most `limit` stale claims due for settlement. An unstamped claim
+/// comes first. A failed settlement moves behind claims already waiting, even
+/// if the next sweep runs after its hold expires. A send's own `not_before`
+/// has already passed when it is claimed, so it cannot delay the first sweep.
+pub(crate) async fn stale_sending(
     db: &mut PgConnection,
-    ids: &[Uuid],
-    leased: Timestamp,
-) -> Result<(), EmailError> {
+    (before, now): (Timestamp, Timestamp),
+    limit: i64,
+) -> Result<Vec<(Uuid, Option<Timestamp>)>, OutboxError> {
+    let rows = sqlx::query!(
+        "SELECT id, sending_since FROM messaging.outbox WHERE status = 'sending' \
+         AND (sending_since IS NULL OR sending_since < $1) \
+         AND (not_before IS NULL OR not_before <= $2) AND NOT EXISTS (SELECT 1 FROM messaging.send_cleanup p WHERE p.outbox_id = messaging.outbox.id AND p.attempt = messaging.outbox.attempts) \
+         ORDER BY GREATEST(sending_since, not_before) NULLS FIRST, id LIMIT $3",
+        before.to_sqlx() as _,
+        now.to_sqlx() as _,
+        limit
+    )
+    .fetch_all(db)
+    .await
+    .map_err(database_failure(OutboxError::Database))?;
+    Ok(rows
+        .into_iter()
+        .map(|r| (r.id, r.sending_since.map(|t| t.to_jiff())))
+        .collect())
+}
+
+/// TXT-011: after a settlement rolls back, defer only the original claim.
+/// Never release it to the carrier or change the claim time used by replay.
+pub(crate) async fn defer_settlement(
+    db: &mut PgConnection,
+    (id, since): (Uuid, Option<Timestamp>),
+    until: Timestamp,
+) -> Result<(), OutboxError> {
     sqlx::query!(
-        "UPDATE messaging.email_outbox SET status = 'queued', claimed_at = NULL \
-         WHERE id = ANY($1) AND status = 'sending' AND claimed_at = $2",
-        ids,
-        leased.to_sqlx() as _
+        "UPDATE messaging.outbox SET not_before = $3 \
+         WHERE id = $1 AND status = 'sending' AND sending_since IS NOT DISTINCT FROM $2 \
+         AND (not_before IS NULL OR not_before < $3)",
+        id,
+        since.map(|t| t.to_sqlx()) as _,
+        until.to_sqlx() as _
     )
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| EmailError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
+
+mod suppression;
+pub(crate) use suppression::{
+    OptOutEvent, block, delete_sender, expire, expire_answered_rows, expire_job_rows, find_sender,
+    homeowner_paused_at, insert_optout_event, lift_suppression, line_business, listing,
+    outbox_target, put_sender, put_suppression,
+};
+
+mod email;
+
+pub(crate) use email::{
+    ClaimedEmail, LeasedEmail, back_off_email, cancel_admission, claim_email, drop_email,
+    email_capacity, email_events_since, email_row, emails_sent_between, hold_email, insert_email,
+    insert_email_event, latest_email_event, lease_emails, locked_email, mark_email_sent,
+    mark_unsure, release_emails, release_producer,
+};
+pub use email::{EmailError, EmailLog};
 
 /// Homeowner `contact`'s stored update channel, if she chose one (TXT-018).
 pub(crate) async fn update_channel(
@@ -1120,7 +559,7 @@ pub(crate) async fn update_channel(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| EmailError::Database)
+    .map_err(database_failure(EmailError::Database))
 }
 
 /// Stores homeowner `contact`'s update channel at `now` (TXT-018).
@@ -1141,7 +580,7 @@ pub(crate) async fn put_update_channel(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| EmailError::Database)
+    .map_err(database_failure(EmailError::Database))
 }
 
 /// One text given up after its retries: who it was for and what it said (TXT-014).
@@ -1154,7 +593,7 @@ pub(crate) struct FailedText {
 }
 
 /// Counts outbox text `id`'s failed send at `now` unless its retries already ended; returns the
-/// failures and the first failure (TXT-014, D-7417). Only refusals count: the first is failure 1,
+/// failures and the first failure (TXT-014). Only refusals count: the first is failure 1,
 /// and each later one adds 1 only when the row was claimed again since the last counted one
 /// (`counted_attempt`), so a repeat call for the same claim counts nothing twice, and claims that
 /// ended in a rate limit or a held step count nothing.
@@ -1184,7 +623,7 @@ pub(crate) async fn record_failure(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     Ok(row.map(|r| (r.failures, r.first_failed_at.to_jiff())))
 }
 
@@ -1202,7 +641,7 @@ pub(crate) async fn set_next_retry(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 /// Marks unsent text `id` failed and clears its body, returning what it was (TXT-014, SEC-037);
@@ -1221,7 +660,7 @@ pub(crate) async fn fail_text(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     Ok(row.map(|r| FailedText {
         recipient: r.recipient_id,
         kind: r.recipient_kind,
@@ -1250,7 +689,7 @@ pub(crate) async fn insert_portal_notice(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 /// Records how text `id`'s retries ended: `emailed`, `call_back` (due at `due`) or `failed`.
@@ -1269,55 +708,17 @@ pub(crate) async fn end_retry(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
-/// Stores one provider event `kind` of email `provider_id`, at `event_at` by the provider's clock
-/// and received at `now` (SEC-051); returns the outbox row it is about, if one is known.
-pub(crate) async fn insert_email_event(
-    db: &mut PgConnection,
-    (provider_id, kind): (&str, &str),
-    (event_at, now): (Timestamp, Timestamp),
-) -> Result<Option<Uuid>, EmailError> {
-    sqlx::query_scalar!(
-        "WITH e AS (INSERT INTO messaging.email_event (provider_id, kind, event_at, received_at) \
-         VALUES ($1, $2, $3, $4) RETURNING provider_id) \
-         SELECT o.id AS \"id?\" FROM e LEFT JOIN messaging.email_outbox o ON o.provider_id = e.provider_id",
-        provider_id,
-        kind,
-        event_at.to_sqlx() as _,
-        now.to_sqlx() as _
-    )
-    .fetch_one(db)
-    .await
-    .map_err(|_| EmailError::Database)
-}
-
-/// The latest event kind of email `provider_id` by event time (SEC-051).
-pub(crate) async fn latest_email_event(
-    db: &mut PgConnection,
-    provider_id: &str,
-) -> Result<Option<String>, EmailError> {
-    sqlx::query_scalar!(
-        "SELECT kind FROM messaging.email_event WHERE provider_id = $1 \
-         ORDER BY event_at DESC, id DESC LIMIT 1",
-        provider_id
-    )
-    .fetch_optional(db)
-    .await
-    .map_err(|_| EmailError::Database)
-}
-
-/// How many provider webhooks arrived since `since` (SEC-051).
-pub(crate) async fn email_events_since(
-    db: &mut PgConnection,
-    since: Timestamp,
-) -> Result<i64, EmailError> {
-    sqlx::query_scalar!(
-        "SELECT count(*) AS \"n!\" FROM messaging.email_event WHERE received_at >= $1",
-        since.to_sqlx() as _
-    )
-    .fetch_one(db)
-    .await
-    .map_err(|_| EmailError::Database)
+impl QuietExempt {
+    /// SQL removes PostgreSQL infinity before timestamp decoding. A non-null
+    /// exemption with no finite deadline is the permanent QH-004 case.
+    fn stored(exempt: bool, deadline: Option<jiff_sqlx::Timestamp>) -> Self {
+        match deadline {
+            Some(at) => Self::Until(at.to_jiff()),
+            None if exempt => Self::Always,
+            None => Self::None,
+        }
+    }
 }

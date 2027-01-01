@@ -1,50 +1,32 @@
-//! Twilio's inbound voice webhook for the masked pool numbers (CALL-002 to CALL-005, CALL-025,
-//! SEC-016, SEC-017, FEE-022; D-1708, D-1755, D-1836, D-2091 to D-2095).
+//! Answers calls to the masked numbers and connects each to the right person.
 //!
-//! [`routes`] adds one POST route, [`VOICE_PATH`], the voice URL of every pool number. A delivery
-//! is taken only when its `X-Twilio-Signature` passed `adapters::api::verify_webhook` over
-//! `ASKHAVA_PUBLIC_BASE_URL` plus the path and query; any other gets 403 and one log line. The
-//! query says which turn of the call it is: none (the call just came in), `try=N` (the digits of
-//! the call's Nth PIN try) or `confirm=N` (the key pressed after the read-back given at try N);
-//! Twilio signs the query, so a caller cannot change it. Each turn runs `calls::api::voice_turn`
-//! or `voice_confirm`, which find the party, the open lines with their stored PINs, the stored
-//! counts and the attestation, count a wrong try once per (CallSid, try) and store the call's
-//! start once per CallSid when they answer with the dial. The reply is `calls::api` TwiML: the
-//! PIN prompt, the read-back (A attestation only), the dial or a hang-up. It answers only the
-//! calling leg. No line ID, phone or PIN is logged or put in a URL (PRIV-016): the confirm URL
-//! carries only the try number, and `voice_confirm` connects only the line stored with that try
-//! when it was read back, while still open and still the caller's business's (CALL-005, D-2201).
-//! T390 (CALL-011, D-3079, D-3169): after a turn answered with the dial, `calls::api::link_after_dial`
-//! queues the LINK notice and stores one pending link when the caller was an unlinked phone; its
-//! failure is one warn line naming the error variant only and never changes the dial.
-//! T271 (CALL-008, D-3118): each turn runs `voice_turn_reporting` or `voice_confirm_reporting`, so
-//! a dial asks for the dialed leg's status callbacks at `ASKHAVA_PUBLIC_BASE_URL` plus
-//! `calls::api::DIALED_STATUS_PATH`, which `call_status` serves.
-//! T688 (CALL-020, D-227, D-4361, D-5534): a verified call whose `To` is the Laftly main number,
-//! read from an optional [`MainNumber`] extension `build_router` layers on this route, gets
-//! `calls::api::greeting_twiml` (English then Spanish, the 911 line, a hang-up): no `Record`,
-//! `Dial` or voicemail verb, nothing stored, no forward. Without the layer every number outside
-//! the pool hangs up, as before.
-//! T932 (D-6377, D-6343): each turn holds its pooled connection in a `TurnConn` guard; only a
-//! turn that returned its reply hands the connection back to the pool, and a dropped turn future
-//! (request timeout, Twilio hang-up) or an error closes it, so the parent CallSid's session lock
-//! `calls` takes never stays on a pooled connection.
+//! A business hears a PIN prompt when its call needs one, and a homeowner's call rings the business
+//! on their job. A call to the main number gets a short greeting with the 911 line. Every turn is a
+//! new signed request from Twilio, and each wrong PIN counts once. A turn that is dropped closes
+//! its database connection, so a lock on the call never stays in the pool. Nothing is recorded, and
+//! no number or PIN is logged or put in a URL.
+//! Requirements: CALL-002 to CALL-005, CALL-008, CALL-011, CALL-020, CALL-025, FEE-022, PRIV-016,
+//! SEC-016, SEC-017.
 
 use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
 
-use askhava_adapters::api::{MaskedPool, VerifiedWebhook};
-use askhava_calls::api::{
-    Attestation, CallsError, DIALED_STATUS_PATH, IncomingCall, JobPin, PinWait, TRIES_PER_CALL,
-    VoiceCall, VoiceKeys, VoiceReply, greeting_twiml, hangup_twiml, link_after_dial,
-    pin_prompt_twiml, readback_twiml, voice_confirm_reporting, voice_turn_reporting,
-};
 use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Extension, Router};
+use laftly_adapters::api::{MaskedPool, VerifiedWebhook};
+use laftly_businesses::api::call_back_lines;
+use laftly_calls::api::{
+    Attestation, CallBack, CallsError, DIALED_STATUS_PATH, IncomingCall, JobPin, PinWait,
+    TRIES_PER_CALL, VoiceCall, VoiceKeys, VoiceReply, call_back_dial, call_back_unavailable_twiml,
+    greeting_twiml, hangup_twiml, link_after_dial, pin_prompt_twiml, readback_twiml,
+    voice_confirm_reporting, voice_turn_reporting,
+};
+use laftly_core::api::database_failure;
+use laftly_privacy::api::{BusinessContactError, BusinessPurpose, read_staff_phone};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::pool::PoolConnection;
 use sqlx::{PgConnection, PgPool, Postgres};
@@ -66,7 +48,7 @@ pub struct VoiceHooks {
     pub wait: PinWait,
 }
 
-/// The Laftly main number (`ASKHAVA_MAIN_NUMBER`, E.164), whose callers hear the greeting
+/// The Laftly main number (`LAFTLY_MAIN_NUMBER`, E.164), whose callers hear the greeting
 /// (CALL-020); the voice route reads it as an optional extension, so a route served without the
 /// layer, or with `None` in it (the default), has no main number.
 #[derive(Clone, Default)]
@@ -198,7 +180,7 @@ async fn answer(
     Ok(render(v.wait, turn, reply))
 }
 
-/// A turn's pooled connection (D-6377, SEC-017, CALL-002): only [`TurnConn::finish`], on a turn
+/// A turn's pooled connection (SEC-017, CALL-002): only [`TurnConn::finish`], on a turn
 /// that returned its reply, hands it back to the pool. Dropped any other way (the turn future
 /// dropped on the request timeout or Twilio's hang-up, or an error) it is closed, so no
 /// connection re-enters the pool still holding a parent CallSid lock (`calls` `lock_parent`).
@@ -210,7 +192,10 @@ pub(crate) struct TurnConn {
 impl TurnConn {
     /// One connection from `pool`, closed on drop unless finished.
     pub(crate) async fn acquire(pool: &PgPool) -> Result<Self, CallsError> {
-        let conn = pool.acquire().await.map_err(|_| CallsError::Database)?;
+        let conn = pool
+            .acquire()
+            .await
+            .map_err(database_failure(CallsError::Database))?;
         Ok(Self {
             conn,
             finished: false,
@@ -246,7 +231,7 @@ impl Drop for TurnConn {
 }
 
 /// Runs `turn` of `call` (`pressed`: the confirm key was 1); a dial asks for the dialed leg's
-/// status callbacks at the public base plus `DIALED_STATUS_PATH` (CALL-008, D-3118, D-3526).
+/// status callbacks at the public base plus `DIALED_STATUS_PATH` (CALL-008).
 async fn run_turn(
     db: &mut sqlx::PgConnection,
     v: &VoiceHooks,
@@ -261,17 +246,47 @@ async fn run_turn(
     };
     let status_url = format!("{}{DIALED_STATUS_PATH}", v.hooks.public_base);
     let (vault, dialing) = (&v.hooks.vault, (&keys, status_url.as_str()));
-    match turn {
-        Turn::Confirm(_) => voice_confirm_reporting(db, vault, dialing, call, (pressed, now)).await,
-        Turn::First | Turn::Try(_) => voice_turn_reporting(db, vault, dialing, call, now).await,
+    let reply = match turn {
+        Turn::Confirm(_) => {
+            voice_confirm_reporting(db, vault, dialing, call, (pressed, now)).await?
+        }
+        Turn::First | Turn::Try(_) => voice_turn_reporting(db, vault, dialing, call, now).await?,
+    };
+    match reply {
+        VoiceReply::CallBack(back) => call_business(db, (v, dialing), call, back, now).await,
+        reply => Ok(reply),
     }
 }
 
-/// CALL-011, D-3079: the LINK step after a dial; a failure is one log line naming the error variant
-/// only (no number, line or PIN) and the dial still answers.
+/// CALL-002: rings the first of the business's approved phones that has a stored number
+/// for the homeowner's call; [`VoiceReply::CallBack`] comes back when none has.
+async fn call_business(
+    db: &mut sqlx::PgConnection,
+    (v, dialing): (&VoiceHooks, (&VoiceKeys<'_>, &str)),
+    call: &VoiceCall<'_>,
+    back: CallBack,
+    now: jiff::Timestamp,
+) -> Result<VoiceReply, CallsError> {
+    let lines = call_back_lines(db, back.business)
+        .await
+        .map_err(|_| CallsError::Database)?;
+    for line in lines {
+        match read_staff_phone(db, &v.hooks.vault, BusinessPurpose::CallBack, line).await {
+            Ok(phone) => return call_back_dial(db, dialing, call, (back, &phone), now).await,
+            Err(BusinessContactError::NotFound) => {}
+            Err(_) => return Err(CallsError::Database),
+        }
+    }
+    tracing::warn!("a homeowner called back and the business has no phone to ring");
+    Ok(VoiceReply::CallBack(back))
+}
+
+/// CALL-011: the dial still answers if the LINK step fails. The voice route logs the variant
+/// once. A separate SQL diagnostic may identify the failed operation. Neither includes the
+/// phone number, line ID or PIN.
 async fn after_dial(
     db: &mut sqlx::PgConnection,
-    vault: &askhava_privacy::api::Vault,
+    vault: &laftly_privacy::api::Vault,
     (sid, caller): (&str, &SecretString),
     now: jiff::Timestamp,
 ) {
@@ -298,6 +313,7 @@ fn render(wait: PinWait, turn: Turn, reply: VoiceReply) -> String {
             readback_twiml(&words, wait, &action)
                 .map_or_else(prompt, |x| x.expose_secret().to_owned())
         }
+        VoiceReply::CallBack(_) => call_back_unavailable_twiml(),
         VoiceReply::HangUp => hangup_twiml(),
     }
 }

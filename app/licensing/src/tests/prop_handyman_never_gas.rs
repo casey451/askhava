@@ -1,12 +1,11 @@
-//! Property tests of the handyman block and limit (TD-LIC-09, TD-LIC-08; AI-012, LIC-019,
-//! LIC-021, LIC-022; rust-production R17).
+//! Tests over random jobs that a handyman never gets gas, alarm, sprinkler or permit work.
 //!
-//! For any job, any business and any AI reading: a request whose text holds a gas keyword, a
-//! smoke-alarm, fire-sprinkler or permit phrase (D-2637), in any of D-7416's wordings and with a
-//! dash for any space, or whose candidates include a gas,
-//! smoke-alarm, sprinkler or permit-type job type, never gets a handyman card. A handyman
-//! construction quote is accepted exactly when certified and under $1,000 at its top, judged on
-//! its own price alone (LIC-023, D-2407). Every text is fake.
+//! It holds for any business, any AI reading and any wording. A construction quote is accepted
+//! exactly when the business is certified and the top price is under $1,000, judged on its own.
+//! Texts are fake.
+//!
+//! Test design: TD-LIC-09, TD-LIC-08.
+//! Requirements: AI-012, LIC-019, LIC-021, LIC-022, LIC-023.
 
 use proptest::prelude::*;
 
@@ -29,8 +28,9 @@ const GAS_WORDS: [&str; 8] = [
 
 /// Smoke-alarm, fire-sprinkler and permit phrases as a homeowner might write them (LIC-021,
 /// LIC-022, D-2637), with D-7416's inflected wall-removal and roof wordings (each wall wording
-/// ends past the wall word, since "the wall tv" names a thing on the wall).
-const BLOCKED_PHRASES: [&str; 18] = [
+/// ends past the wall word, since "the wall tv" names a thing on the wall), and garage door work
+/// (LIC-005, D-7629).
+const BLOCKED_PHRASES: [&str; 26] = [
     "smoke alarm",
     "Smoke Detectors",
     "hardwired smoke detector",
@@ -49,20 +49,30 @@ const BLOCKED_PHRASES: [&str; 18] = [
     "take out a wall and",
     "tear down the load bearing wall now",
     "the wall was removed",
+    "replace my water heater and",
+    "water heater replacement today",
+    "instalar el calentador de agua ahora",
+    "garage door won't open",
+    "Garage Door spring",
+    "a car hit my garage door",
+    "la puerta de la cochera no sube",
+    "abridor del garaje",
 ];
 
 /// The dashes a homeowner may type between two words (D-7416): hyphen, non-breaking hyphen, en
 /// dash.
 const DASHES: [char; 3] = ['-', '\u{2011}', '\u{2013}'];
 
-/// Job types never sent to a handyman (LIC-021, LIC-022).
-const BLOCKED_TYPES: [&str; 6] = [
+/// Job types never sent to a handyman (LIC-005, LIC-021, LIC-022).
+const BLOCKED_TYPES: [&str; 8] = [
     "hardwired smoke alarm",
     "fire sprinklers",
     "water heater replacement",
     "panel upgrade",
     "new circuit",
     "re-roof",
+    "spring repair",
+    "opener replacement",
 ];
 
 /// Handyman-category job types: what an AI might wrongly read the job as.

@@ -3,42 +3,49 @@
 //! the dial names.
 //! The pick is seeded through module APIs only (TD-SEC-10: no SQL outside the query macros in
 //! `app/`), and the queued tasks are read by one claim at the end of a test.
+//! The homeowner's own call back (CALL-002, CALL-007, CALL-012, CALL-023; D-7659) runs through the
+//! same routes here, as its setup needs the paid pick.
 //! Fake numbers (555-01xx and the 500-555 test range), fake names, CallSids and IDs only.
 
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{MaskedPool, TwilioConfig};
-use askhava_businesses::api::{AccountStatus, create as create_business};
-use askhava_calls::api::{
-    AnsweredBy, Caller, Connected, LoggedCall, assign_number, call_log, call_start,
-};
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{
-    Claimed, Environment, Guarded, MIGRATOR, ManualClock, Settings, WorkerId, claim,
-};
-use askhava_intake::api::rules::Settings as IntakeSettings;
-use askhava_jobs::api::{JobStatus, create, move_to, record_job_facts};
-use askhava_licensing::api::{ClassMap, Holder, Job as LicensedJob, LicenseKind};
-use askhava_messaging::api::sender_add;
-use askhava_ops::api::Actor as AuditActor;
-use askhava_payments::api::{EntryKind, LedgerEntry, NewEntry, ledger_append, no_fee_release};
-use askhava_picks::api::{PagePick, Settled, UNREACHABLE_STEP_KIND, page_pick, settle};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
-    CardBusiness, CardJob, Format, OfferTown, Price, Quote, QuoteForm, QuoteRules, parse_quote,
-    send_cards, submit_quote,
-};
-use askhava_server::build_router;
-use askhava_server::call_status::STATUS_PATH;
-use askhava_server::inbound_text::Webhooks;
-use askhava_server::inbound_voice::{VOICE_PATH, VoiceHooks};
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{MaskedPool, TwilioConfig};
+use laftly_businesses::api::{
+    AccountStatus, Acting, Roles, add_member, add_owner, create as create_business, link_phone,
+    record_step_up,
+};
+use laftly_calls::api::{
+    AnsweredBy, Caller, CloseReason, Connected, HOMEOWNER_CALL_QUERY, LoggedCall, assign_number,
+    call_log, call_start, close_line, line_parties,
+};
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{
+    Claimed, Environment, Guarded, MIGRATOR, ManualClock, Settings, WorkerId, claim,
+};
+use laftly_intake::api::rules::Settings as IntakeSettings;
+use laftly_jobs::api::{JobStatus, create, move_to, record_job_facts};
+use laftly_licensing::api::{ClassMap, Holder, Job as LicensedJob, LicenseKind};
+use laftly_messaging::api::sender_add;
+use laftly_ops::api::Actor as AuditActor;
+use laftly_payments::api::{EntryKind, LedgerEntry, NewEntry, ledger_append, no_fee_release};
+use laftly_picks::api::{PagePick, Settled, UNREACHABLE_STEP_KIND, page_pick, settle};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
+    CardBusiness, CardJob, Format, OfferTown, Price, Quote, QuoteForm, QuoteRules, parse_quote,
+    send_cards, submit_quote,
+};
+use laftly_server::build_router;
+use laftly_server::business_contacts::ContactDirectory;
+use laftly_server::call_status::STATUS_PATH;
+use laftly_server::inbound_text::Webhooks;
+use laftly_server::inbound_voice::{VOICE_PATH, VoiceHooks};
 use secrecy::SecretString;
 use sha1::Sha1;
 use sqlx::types::Uuid;
@@ -53,6 +60,9 @@ const TOKEN: &str = "fake_twilio_auth_token";
 const NUMBER: &str = "+15005550100";
 const HER: &str = "+19285550171";
 const SHOP: &str = "+19285550172";
+/// The business's main phone and a staff phone linked before it.
+const MAIN_PHONE: &str = "+19285550174";
+const STAFF_PHONE: &str = "+19285550175";
 
 fn at() -> Timestamp {
     "2026-11-02T17:00:00Z".parse().expect("instant")
@@ -65,19 +75,19 @@ fn later() -> Timestamp {
 
 fn masked() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", TOKEN),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", TOKEN),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", NUMBER),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", NUMBER),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -89,7 +99,7 @@ fn masked() -> MaskedPool {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x73), &key(0x74), &url).expect("vault")
 }
 
@@ -108,7 +118,7 @@ fn hooks(db: &PgPool, now: Timestamp) -> Arc<VoiceHooks> {
     Arc::new(VoiceHooks {
         hooks: Arc::new(text),
         pool: masked(),
-        wait: askhava_calls::api::PinWait::default(),
+        wait: laftly_calls::api::PinWait::default(),
     })
 }
 
@@ -468,6 +478,24 @@ async fn td_call_16_a_lost_start_is_created_by_the_callback(db: PgPool) {
     assert_eq!(written(&db, line, 3).await.1, Some((line, later())));
 }
 
+/// TD-CALL-16 (D-1836), L-2397: the lost start is found on her line even when her phone is also a
+/// business's.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l2397_a_lost_start_is_found_when_her_phone_is_also_a_business_phone(db: PgPool) {
+    let line = setup(&db).await;
+    let mut conn = db.acquire().await.expect("db");
+    let hers = create_business(&mut conn, false, at())
+        .await
+        .expect("business");
+    sender_add(&mut conn, &vault(), (hers, Uuid::new_v4()), HER)
+        .await
+        .expect("link");
+    drop(conn);
+    let v = hooks(&db, later());
+    assert_eq!(callback(&v, 4, "initiated", TOKEN).await, StatusCode::OK);
+    assert_eq!(written(&db, line, 4).await.1, Some((line, later())));
+}
+
 /// TD-CALL-16 (SEC-016): a forged signature gets 403 and writes nothing.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_call_16_a_forged_signature_gets_403_and_writes_nothing(db: PgPool) {
@@ -482,4 +510,181 @@ async fn td_call_16_a_forged_signature_gets_403_and_writes_nothing(db: PgPool) {
     assert_eq!(written(&db, line, 4).await, before);
     assert!(before.0.is_empty());
     assert_eq!(queued(&db).await.1, 0);
+}
+
+/// L-2366, CALL-008: a missing length must not consume the call SID before
+/// a corrected callback arrives. Unanswered calls may omit the duration.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn a_completed_call_waits_for_a_reported_length(db: PgPool) {
+    let line = setup(&db).await;
+    dial(&hooks(&db, at()), 5).await;
+    let v = hooks(&db, later());
+    let (parent, leg) = (sid(5), sid(105));
+    let mut fields = vec![
+        ("CallSid", leg.as_str()),
+        ("ParentCallSid", parent.as_str()),
+        ("CallStatus", "completed"),
+        ("AnsweredBy", "human"),
+        ("From", NUMBER),
+        ("To", HER),
+        ("Direction", "outbound-dial"),
+    ];
+    assert_eq!(
+        post(&v, STATUS_PATH, &fields, TOKEN).await.0,
+        StatusCode::OK
+    );
+    assert!(written(&db, line, 5).await.0.is_empty());
+    fields.push(("CallDuration", "0"));
+    assert_eq!(
+        post(&v, STATUS_PATH, &fields, TOKEN).await.0,
+        StatusCode::OK
+    );
+    let (log, _) = written(&db, line, 5).await;
+    assert_eq!(log.len(), 1);
+    assert_eq!(log[0].length, SignedDuration::ZERO);
+    assert_eq!(log[0].answered, AnsweredBy::Person);
+    assert_eq!(queued(&db).await.1, 1);
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn an_unanswered_call_can_omit_the_length(db: PgPool) {
+    let line = setup(&db).await;
+    dial(&hooks(&db, at()), 6).await;
+    let v = hooks(&db, later());
+    assert_eq!(callback(&v, 6, "no-answer", TOKEN).await, StatusCode::OK);
+    let (log, _) = written(&db, line, 6).await;
+    assert_eq!(log.len(), 1);
+    assert_eq!(log[0].length, SignedDuration::ZERO);
+    assert_eq!(log[0].answered, AnsweredBy::Nobody);
+}
+
+/// `line`'s job and business, and that business's owner.
+async fn owner_of(db: &mut PgConnection, line: Uuid) -> (Uuid, Acting) {
+    let parties = line_parties(db, line).await.expect("read");
+    let (job, business) = parties.expect("a line");
+    let owner = add_owner(db, business, Uuid::new_v4(), at()).await;
+    let member = owner.expect("owner");
+    (job, Acting { business, member })
+}
+
+/// Links `number` to `by`'s business through the production phone link; `main` for its main phone.
+async fn link(db: &mut PgConnection, (by, main): (Acting, bool), number: &str) {
+    let dir = ContactDirectory::new(vault());
+    let number = SecretString::from(number.to_owned());
+    let linked = link_phone(db, &dir, (by, main), &number, at()).await;
+    linked.expect("linked");
+}
+
+/// The homeowner calls the masked number as parent call `n`; the reply's TwiML.
+async fn she_calls(v: &Arc<VoiceHooks>, n: u32) -> String {
+    let parent = sid(n);
+    let fields = [("CallSid", parent.as_str()), ("From", HER), ("To", NUMBER)];
+    let (status, body) = post(v, VOICE_PATH, &fields, TOKEN).await;
+    assert_eq!(status, StatusCode::OK);
+    body
+}
+
+/// The business's leg of her call `n` reports `word` at the URL her dial named.
+async fn her_callback(v: &Arc<VoiceHooks>, n: u32, word: &str) {
+    let (parent, leg) = (sid(n), sid(n + 100));
+    let fields = [
+        ("CallSid", leg.as_str()),
+        ("ParentCallSid", parent.as_str()),
+        ("CallStatus", word),
+        ("From", NUMBER),
+        ("To", MAIN_PHONE),
+        ("CallDuration", "60"),
+        ("AnsweredBy", "human"),
+    ];
+    let path = format!("{STATUS_PATH}?{HOMEOWNER_CALL_QUERY}");
+    assert_eq!(post(v, &path, &fields, TOKEN).await.0, StatusCode::OK);
+}
+
+/// CALL-002, CALL-006, CALL-012, PRIV-016, SEC-017, D-7659: her call to the number the business
+/// called from rings the business's main phone, an older staff phone or not, from the pool number:
+/// her own number is not in the reply, nothing is recorded, the start is stored once, a repeated
+/// webhook answers the same, and no phone number is logged.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn call_002_her_call_back_rings_the_business_main_phone(db: PgPool) {
+    let lines = Lines::default();
+    let _guard = tracing::subscriber::set_default(lines.clone());
+    let line = setup(&db).await;
+    let mut conn = db.acquire().await.expect("db");
+    let (_, owner) = owner_of(&mut conn, line).await;
+    link(&mut conn, (owner, false), STAFF_PHONE).await;
+    link(&mut conn, (owner, true), MAIN_PHONE).await;
+    drop(conn);
+    let v = hooks(&db, at());
+    let twiml = she_calls(&v, 20).await;
+    assert!(twiml.contains(&format!("callerId=\"{NUMBER}\"")), "{twiml}");
+    assert!(twiml.contains(MAIN_PHONE) && twiml.contains("record=\"do-not-record\""));
+    assert!(!twiml.contains(HER) && !twiml.contains(STAFF_PHONE));
+    let url = format!("statusCallback=\"{BASE}{STATUS_PATH}?{HOMEOWNER_CALL_QUERY}\"");
+    assert!(twiml.contains(&url), "her call reports as hers");
+    assert_eq!(written(&db, line, 20).await.1, Some((line, at())));
+    assert_eq!(she_calls(&hooks(&db, later()), 20).await, twiml);
+    assert_eq!(written(&db, line, 20).await.1, Some((line, at())));
+    no_phone(&lines.all());
+    assert!(!lines.all().contains(&MAIN_PHONE[2..]));
+}
+
+/// CALL-007, CALL-008, FEE-022, SEC-017, D-7659: her answered call is logged once as hers, joined
+/// to its start, and queues no business-call check, repeats included.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn call_007_her_call_is_logged_as_hers_and_is_no_business_attempt(db: PgPool) {
+    let line = setup(&db).await;
+    let mut conn = db.acquire().await.expect("db");
+    let (_, owner) = owner_of(&mut conn, line).await;
+    link(&mut conn, (owner, true), MAIN_PHONE).await;
+    drop(conn);
+    assert!(she_calls(&hooks(&db, at()), 21).await.contains("<Dial"));
+    let v = hooks(&db, later());
+    for word in ["initiated", "completed", "completed"] {
+        her_callback(&v, 21, word).await;
+    }
+    let (log, _) = written(&db, line, 21).await;
+    assert_eq!(log.len(), 1, "one call logged");
+    assert_eq!(log[0].caller, Caller::Homeowner);
+    assert_eq!(log[0].answered, AnsweredBy::Person);
+    assert_eq!(log[0].started_at, Some(at()));
+    assert_eq!(queued(&db).await.1, 0, "no business-call check");
+}
+
+/// CALL-002, CALL-012, CALL-023, D-7659: with no phone to ring, one waiting for the owner's
+/// approval included, she hears why in English and Spanish and nothing is dialed or stored.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn call_002_a_business_with_no_approved_phone_is_not_rung(db: PgPool) {
+    let line = setup(&db).await;
+    let mut conn = db.acquire().await.expect("db");
+    let (_, owner) = owner_of(&mut conn, line).await;
+    record_step_up(&mut conn, owner, at())
+        .await
+        .expect("step-up");
+    let added = add_member(&mut conn, owner, Uuid::new_v4(), Roles::BOTH, at()).await;
+    let helper = Acting {
+        business: owner.business,
+        member: added.expect("member"),
+    };
+    link(&mut conn, (helper, false), STAFF_PHONE).await;
+    drop(conn);
+    let twiml = she_calls(&hooks(&db, at()), 22).await;
+    assert!(twiml.contains("reply HELP") && twiml.contains("responda AYUDA"));
+    assert!(twiml.contains("<Hangup/>") && !twiml.contains("<Dial"));
+    assert!(!twiml.contains(STAFF_PHONE));
+    assert_eq!(written(&db, line, 22).await.1, None, "nothing was dialed");
+}
+
+/// CALL-009, D-7659: once the line closed, her call reaches nobody.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn call_009_her_call_on_a_closed_line_reaches_nobody(db: PgPool) {
+    let line = setup(&db).await;
+    let mut conn = db.acquire().await.expect("db");
+    let (job, owner) = owner_of(&mut conn, line).await;
+    link(&mut conn, (owner, true), MAIN_PHONE).await;
+    let closed = close_line(&mut conn, (job, 1042), CloseReason::Expired, at()).await;
+    assert!(closed.expect("close").is_some());
+    drop(conn);
+    let twiml = she_calls(&hooks(&db, at()), 23).await;
+    assert!(!twiml.contains("<Dial") && !twiml.contains(MAIN_PHONE));
+    assert_eq!(written(&db, line, 23).await.1, None);
 }

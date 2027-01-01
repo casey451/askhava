@@ -5,7 +5,7 @@
 -- `phrase:<pattern ID>`, `provider`, or the channel's own label, CON-036) and the time it took
 -- effect (CON-022, CON-035). The number is held only as its blind-index digest under the
 -- homeowner-phone index key, never in plain text (PRIV-002, PRIV-024). Rows are never changed or
--- deleted by the app: UPDATE, DELETE and TRUNCATE are revoked from askhava_app.
+-- deleted by the app: UPDATE, DELETE and TRUNCATE are revoked from laftly_app.
 -- messaging.suppression is the one list every channel feeds and every send checks: one row per
 -- index key version and digest, with the event that put the number there and since when; START
 -- deletes the number's rows (CON-015, CON-035).
@@ -25,7 +25,7 @@ CREATE TABLE messaging.optout_event (
   effective_at timestamptz NOT NULL
 );
 CREATE INDEX optout_event_digest_idx ON messaging.optout_event (index_version, digest);
-REVOKE UPDATE, DELETE, TRUNCATE ON messaging.optout_event FROM askhava_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON messaging.optout_event FROM laftly_app;
 
 CREATE TABLE messaging.suppression (
   index_version smallint NOT NULL CHECK (index_version > 0),

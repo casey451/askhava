@@ -1,19 +1,14 @@
-//! The owner digest page (OPS-030, OPS-033, PRIV-006, SEC-005, D-5318, D-5319, T815). `GET`
-//! [`OWNER_DIGEST_ROUTE`] shows T524's [`owner_digest_view`]: the last week's digest as counts and
-//! job or business numbers, the monthly-review flags, the help requests due in the next 4 days
-//! and the week's PROBLEM reply words, read under the owner session's proof only. The owner's
-//! view marks the newest pre-render digest row opened only after a successful same-origin GET
-//! render (`ops::api::digest_opened`), so OPS-033's reminder stops; other requests mark nothing.
-//! The page is a rolling view, not the email's snapshot. Signed out, or any other realm, gets the
-//! owner door's 401 with the `/owner/sign-in` link and nothing else. Every answer is `no-store`. No line holds
-//! a homeowner contact detail or vault ID (PRIV-028).
+//! The owner's digest page: the last week in counts, flags and requests due soon.
+//!
+//! It is a rolling view, not a copy of the weekly email. Opening it marks the newest digest as
+//! read, so the reminder stops; only a successful visit from the site itself does that.
+//! Never break: the words of a problem report are read only under the owner's session, and no
+//! contact detail is shown. Anyone else gets the owner door's 401 and nothing more.
+//! Requirements: OPS-030, OPS-033, PRIV-006, PRIV-028, SEC-005.
 
 use std::sync::Arc;
 
 use askama::Template;
-use askhava_core::api::{Clock, arizona_time};
-use askhava_ops::api::{digest_opened, latest_digest};
-use askhava_privacy::api::{OwnerSessionProof, SessionMint};
 use axum::Router;
 use axum::extract::State;
 use axum::http::{HeaderMap, Method, StatusCode};
@@ -22,6 +17,9 @@ use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use axum_extra::extract::CookieJar;
 use jiff::Timestamp;
+use laftly_core::api::{Clock, arizona_time};
+use laftly_ops::api::{digest_opened, latest_digest};
+use laftly_privacy::api::{OwnerSessionProof, SessionMint};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -61,7 +59,7 @@ struct DigestPage {
 
 /// OPS-030, OPS-033, SEC-005: the digest page's route behind the owner session and `no-store`;
 /// `mint` is the process's session mint, without which no PROBLEM words are read or shown;
-/// `inputs` are the flag settings and the test restore's audit actions (D-4932).
+/// `inputs` are the flag settings and the test restore's audit actions.
 pub fn owner_digest_routes(
     pool: PgPool,
     clock: Arc<dyn Clock>,
@@ -110,7 +108,7 @@ async fn owner_proof(
     }
 }
 
-/// OPS-033, D-5319: only positive same-origin GET metadata with no speculative intent.
+/// OPS-033: only positive same-origin GET metadata with no speculative intent.
 fn may_acknowledge(method: &Method, headers: &HeaderMap) -> bool {
     let mut sites = headers.get_all("sec-fetch-site").iter();
     *method == Method::GET
@@ -121,7 +119,7 @@ fn may_acknowledge(method: &Method, headers: &HeaderMap) -> bool {
             .any(|name| headers.contains_key(*name))
 }
 
-/// `GET` [`OWNER_DIGEST_ROUTE`] (OPS-030, OPS-033, D-5319): the rolling owner view.
+/// `GET` [`OWNER_DIGEST_ROUTE`] (OPS-030, OPS-033): the rolling owner view.
 async fn show(
     State(route): State<DigestRoute>,
     jar: CookieJar,
@@ -219,6 +217,12 @@ fn flag_lines(flags: OwnerFlags) -> Vec<String> {
     for (business, picks) in flags.lapsed {
         out.push(format!("Business {business} let {picks} picks lapse."));
     }
+    for review in flags.edges {
+        out.push(format!(
+            "Business {} priced {} quotes just below a fee step. We could check {} of its last {} quotes.",
+            review.business, review.near, review.known, review.total
+        ));
+    }
     for n in flags.repeat_requests {
         out.push(format!("A homeowner made {n} requests with no pick."));
     }
@@ -229,12 +233,12 @@ fn flag_lines(flags: OwnerFlags) -> Vec<String> {
 mod tests {
     use super::{finish_render, flag_lines, tenths};
     use crate::digest_flags::{CrowdedTrade, OwnerFlags};
-    use askhava_ops::api::{digest_sent, latest_digest};
     use axum::http::StatusCode;
     use jiff::{SignedDuration, Timestamp};
+    use laftly_ops::api::{digest_sent, latest_digest};
     use sqlx::PgPool;
 
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn render_failure_and_new_digest_during_render(pool: PgPool) {
         let mut db = pool.acquire().await.expect("db");
         let now = Timestamp::now();
@@ -271,10 +275,52 @@ mod tests {
         let row = latest_digest(&mut db).await.expect("read").expect("row");
         assert_eq!((row.id, row.opened_at), (newer, None));
         assert!(
-            !askhava_ops::api::digest_opened(&mut db, first, now)
+            !laftly_ops::api::digest_opened(&mut db, first, now)
                 .await
                 .expect("first already opened")
         );
+    }
+
+    /// OPS-033: overdue and upcoming help share the same section.
+    /// The existing four-day cutoff is exclusive, down to the minute shown.
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+    async fn overdue_help_is_named_in_the_rendered_digest(pool: PgPool) {
+        use super::{DigestInputs, owner_digest_view, page};
+        use askama::Template;
+        use laftly_core::api::OwnerFlagLimits;
+        use laftly_ops::api::{Asker, HelpLimits, open_help_request};
+        use sqlx::types::Uuid;
+
+        let mut db = pool.acquire().await.expect("db");
+        let now: Timestamp = "2026-11-02T19:00:00Z".parse().expect("Arizona noon");
+        let day = SignedDuration::from_hours(24);
+        let limit = now + SignedDuration::from_hours(96);
+        let minute = SignedDuration::from_mins(1);
+        for due in [now - day, now, limit - minute, limit, limit + minute] {
+            let help = (Uuid::new_v4(), now - day - day, due);
+            open_help_request(&mut db, Asker::Email, help, HelpLimits::default())
+                .await
+                .expect("open help request");
+        }
+        let inputs = DigestInputs {
+            limits: OwnerFlagLimits::default(),
+            restore_actions: ["fake.passed", "fake.failed"],
+        };
+        let view = owner_digest_view(&mut db, None, now, &inputs)
+            .await
+            .expect("digest");
+        let html = page(view).render().expect("page");
+        let (_, section) = html.split_once(r#"<ul id="due-soon">"#).expect("help");
+        let (items, _) = section.split_once("</ul>").expect("end of help");
+        assert_eq!(items.matches("<li>").count(), 3);
+        for due in [
+            "Sun Nov 1, 12:00 PM",
+            "Mon Nov 2, 12:00 PM",
+            "Fri Nov 6, 11:59 AM",
+        ] {
+            assert!(items.contains(due), "{items}");
+        }
+        assert!(html.contains("<h2>Overdue or due in the next 4 days</h2>"));
     }
 
     #[test]
@@ -287,11 +333,20 @@ mod tests {
                 quotes_per_win_tenths: None,
             }],
             no_or_other: vec!["other-trade".to_owned()],
+            edges: vec![laftly_picks::api::EdgeReview {
+                business: sqlx::types::Uuid::nil(),
+                near: 3,
+                known: 8,
+                total: 10,
+            }],
             lapsed: Vec::new(),
             repeat_requests: vec![3],
         };
         let lines = flag_lines(flags);
-        assert_eq!(lines.len(), 3);
+        assert_eq!(lines.len(), 4);
+        assert!(
+            lines[2].contains("3 quotes just below a fee step. We could check 8 of its last 10")
+        );
         assert!(lines[0].contains("4.5 quotes per job and no jobs won yet"));
         assert_eq!(lines[1], "Many other-trade jobs end with NO or OTHER.");
         assert_eq!(tenths(12), "1.2");

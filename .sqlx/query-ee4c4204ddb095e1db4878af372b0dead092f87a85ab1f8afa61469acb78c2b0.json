@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "GRANT SELECT (id, idempotency_key) ON payments.ledger_entry TO laftly_app",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "ee4c4204ddb095e1db4878af372b0dead092f87a85ab1f8afa61469acb78c2b0"
+}

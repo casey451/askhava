@@ -1,16 +1,17 @@
-//! The per-job notice log and its timing record (BIZ-045, OPS-037; T198, D-332, D-347, D-1992).
+//! Keeps a log of each notice sent to a business: when it went, was opened and was acted on.
 //!
-//! The module that sends a business notice calls [`record_notice`] once per address with its send
-//! time or its quiet-hours hold, and [`mark_sent`] when a held one goes. The page behind the
-//! notice's own link calls [`record_first_open`] on its first request (T199's quote form, T214's
-//! Confirm page); there is no pixel, click redirect or open tracking. [`record_acted`] stores the
-//! quote or Confirm time. [`notice_log`] reads one business's rows for one job, each with its
-//! address's latest provider status from `messaging.email_event`. Nothing here holds a homeowner
-//! detail or an address: the mailbox is an opaque ID (PRIV-001). Table:
-//! `migrations/0146_messaging_notice_log.sql`.
+//! Not connected yet: nothing calls [`record_notice`] or [`record_acted`], so the log stays empty,
+//! and so do the owner's response times (see `docs/status.md`). The pages do call
+//! [`record_first_open`], which finds no row to mark. There is no tracking pixel.
+//!
+//! [`notice_log`] reads one business's rows for one job. The mailbox is an opaque ID, never an
+//! address.
+//!
+//! Requirements: BIZ-045, OPS-037, PRIV-001.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -77,6 +78,8 @@ pub enum ProviderStatus {
     Bounced,
     /// The person marked it as spam.
     Complaint,
+    /// The provider could not send it.
+    Failed,
 }
 
 impl ProviderStatus {
@@ -88,6 +91,7 @@ impl ProviderStatus {
             "email.delivery_delayed" => Some(Self::Deferred),
             "email.bounced" => Some(Self::Bounced),
             "email.complained" => Some(Self::Complaint),
+            "email.failed" => Some(Self::Failed),
             _ => None,
         }
     }
@@ -102,6 +106,7 @@ impl ProviderStatus {
                 "Bounced: your mail server refused it. Check this address in your notice settings."
             }
             Self::Complaint => "Marked as spam in your inbox",
+            Self::Failed => "The email provider could not send this message",
         }
     }
 }
@@ -149,7 +154,7 @@ pub struct NoticeEntry {
     pub acted: Option<Timestamp>,
 }
 
-/// BIZ-045, OPS-037: logs `notice` with its send time or hold; returns the row ID.
+/// Not connected yet: logs `notice` with its send time or hold (BIZ-045, OPS-037).
 ///
 /// # Errors
 /// [`EmailError::Database`].
@@ -175,7 +180,7 @@ pub async fn record_notice(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| EmailError::Database)
+    .map_err(database_failure(EmailError::Database))
 }
 
 /// OPS-037: a held notice went at `at`; false when it had a send time already.
@@ -190,7 +195,7 @@ pub async fn mark_sent(db: &mut PgConnection, id: Uuid, at: Timestamp) -> Result
     )
     .execute(db)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(EmailError::Database))?;
     Ok(done.rows_affected() == 1)
 }
 
@@ -212,12 +217,12 @@ pub async fn record_first_open(
     )
     .execute(db)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(EmailError::Database))?;
     Ok(done.rows_affected() == 1)
 }
 
-/// OPS-037: `business` quoted (cards) or confirmed (picks) `job` at `at`; stamps each `kinds` row
-/// not stamped yet and returns how many.
+/// Not connected yet (see `docs/status.md`). `business` quoted (cards) or confirmed (picks) `job`
+/// at `at`; stamps each `kinds` row not stamped yet and returns how many (OPS-037).
 ///
 /// # Errors
 /// [`EmailError::Database`].
@@ -238,7 +243,7 @@ pub async fn record_acted(
     )
     .execute(db)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(EmailError::Database))?;
     Ok(done.rows_affected())
 }
 
@@ -256,7 +261,8 @@ pub async fn notice_log(
          n.acted_at, (SELECT e.kind FROM messaging.email_outbox o JOIN messaging.email_event e \
          ON e.provider_id = o.provider_id WHERE o.id = n.outbox_id \
          AND e.kind IN ('email.delivered', 'email.delivery_delayed', 'email.bounced', \
-         'email.complained') ORDER BY e.event_at DESC, e.id DESC LIMIT 1) AS \"event?\" \
+         'email.complained', 'email.failed') ORDER BY e.event_at DESC, e.id DESC LIMIT 1) \
+         AS \"event?\" \
          FROM messaging.notice_log n WHERE n.business_id = $1 AND n.job_id = $2 \
          ORDER BY COALESCE(n.sent_at, n.held_until), n.id",
         business,
@@ -264,7 +270,7 @@ pub async fn notice_log(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(EmailError::Database))?;
     rows.into_iter()
         .map(|r| {
             let sending = match (r.sent_at, r.held_until) {

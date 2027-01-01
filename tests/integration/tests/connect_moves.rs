@@ -9,40 +9,6 @@ use std::collections::BTreeSet;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 
-use askhava_adapters::api::{
-    AdapterError, AdapterMode, Charge, IdempotencyKey, IntentMetadata, MaskedPool, PaymentIntent,
-    PaymentsAdapter, TwilioConfig,
-};
-use askhava_businesses::api::{AccountStatus, add_owner};
-use askhava_core::api::{
-    Claimed, ClientIpPolicy, Guarded, MIGRATOR, ManualClock, Settings, WorkerId, claim,
-};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{Answer, TextIn, receive_text, record_answer};
-use askhava_jobs::api::{
-    CHECK_IN_KIND, JobStatus, PAYMENT_RETURNED_KIND, TEXT_KIND, TIMER_KIND, create, current,
-    move_to, record_job_facts, run_timer,
-};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_ops::api::{
-    Actor, NewAlert, Severity, Switch, acknowledge_alert, check_safe_mode, raise_alert,
-    record_push, set_switch,
-};
-use askhava_payments::api::{
-    BusinessId, EntryKind, IntentStripe, LATE_KIND, LedgerEntry, NewEntry, PickNow, Press,
-    STRIPE_WEBHOOK_PATH, StripeAccount, StripeWebhook, confirm_and_pay, ensure_customer,
-    ledger_append, no_fee_release, run_charge_check, stripe_webhook_routes,
-};
-use askhava_picks::api::{
-    BUSINESS_NOTICE_KIND, Backup, ConfirmMove, HELD_LONG_ALERT, HELD_SUCCESS_KIND, PagePick,
-    PendingEnd, Released, Settled, confirm_move, end_pending, is_released, page_pick,
-    payment_returned, run_payment_returned, settle,
-};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
-    CardBusiness, CardJob, Format, OfferTown, Price, Quote, QuoteForm, QuoteRules, Submitted,
-    parse_quote, send_cards, submit_quote,
-};
 use axum::body::Body;
 use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode};
@@ -51,6 +17,40 @@ use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{
+    AdapterError, AdapterMode, Charge, IdempotencyKey, IntentMetadata, MaskedPool, PaymentIntent,
+    PaymentsAdapter, TwilioConfig,
+};
+use laftly_businesses::api::{AccountStatus, add_owner};
+use laftly_core::api::{
+    Claimed, ClientIpPolicy, Guarded, MIGRATOR, ManualClock, Settings, WorkerId, claim,
+};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{Answer, TextIn, receive_text, record_answer};
+use laftly_jobs::api::{
+    CHECK_IN_KIND, JobStatus, PAYMENT_RETURNED_KIND, TEXT_KIND, TIMER_KIND, create, current,
+    move_to, record_job_facts, run_timer,
+};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_ops::api::{
+    Actor, NewAlert, Severity, Switch, acknowledge_alert, check_safe_mode, raise_alert,
+    record_push, set_switch,
+};
+use laftly_payments::api::{
+    BusinessId, EntryKind, IntentStripe, LATE_KIND, LedgerEntry, NewEntry, PickNow, Press,
+    STRIPE_WEBHOOK_PATH, StripeAccount, StripeWebhook, confirm_and_pay, ensure_customer,
+    ledger_append, no_fee_release, run_charge_check, stripe_webhook_routes,
+};
+use laftly_picks::api::{
+    BUSINESS_NOTICE_KIND, Backup, ConfirmMove, HELD_LONG_ALERT, HELD_SUCCESS_KIND, PagePick,
+    PendingEnd, Released, Settled, confirm_move, end_pending, is_released, page_pick,
+    payment_returned, run_payment_returned, settle,
+};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
+    CardBusiness, CardJob, Format, OfferTown, Price, Quote, QuoteForm, QuoteRules, Submitted,
+    parse_quote, send_cards, submit_quote,
+};
 use secrecy::SecretString;
 use serde_json::json;
 use sha2::Sha256;
@@ -89,7 +89,7 @@ fn hours(n: i64) -> Timestamp {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x63), &key(0x66), &url).expect("vault")
 }
 
@@ -101,7 +101,7 @@ fn masked() -> MaskedPool {
         MASKED_NUMBERS=+15005550100"
         .split_whitespace()
         .filter_map(|kv| kv.split_once('='))
-        .map(|(k, v)| (format!("ASKHAVA_{k}"), v.to_owned()))
+        .map(|(k, v)| (format!("LAFTLY_{k}"), v.to_owned()))
         .collect();
     let settings = Settings::from_pairs(pairs.clone()).expect("settings");
     TwilioConfig::from_settings(&settings, pairs)
@@ -244,14 +244,14 @@ fn quote() -> Quote {
 /// in Awaiting confirm: `(business, job, pick)`.
 async fn picked(pool: &PgPool) -> (Uuid, Uuid, Uuid) {
     let mut db = pool.acquire().await.expect("db");
-    let business = askhava_businesses::api::create(&mut db, false, now()).await;
+    let business = laftly_businesses::api::create(&mut db, false, now()).await;
     let business = business.expect("business");
     add_owner(&mut db, business, Uuid::new_v4(), now())
         .await
         .expect("owner");
     let job = create(&mut db, now(), false, Actor::System).await;
     let job = job.expect("job");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let types = ["AC not cooling".to_owned()];
@@ -601,6 +601,18 @@ async fn td_job_18_a_paid_clearing_connects_and_queues_the_check_ins(pool: PgPoo
         2,
         "day 3 and day 14"
     );
+    // TD-JOB-14: two deliveries for the same pick still queue just one set of follow-ups.
+    let steps = of(
+        &queued,
+        laftly_picks::api::UNREACHABLE_STEP_KIND,
+        ("pick", pick),
+    );
+    let mut names: Vec<_> = steps
+        .iter()
+        .map(|t| t.payload["step"].as_str().expect("step"))
+        .collect();
+    names.sort_unstable();
+    assert_eq!(names, ["at_72", "at_96", "reminders", "reminders"]);
     let last = history(&pool, job).await.pop();
     assert_eq!(last.as_deref(), Some("payment_pending>connected"));
     returned(&pool, job, hours(2)).await;
@@ -1076,4 +1088,117 @@ async fn td_job_18_a_clearing_for_an_unknown_or_other_status_pick_moves_nothing(
     assert!(matches!(left, Released::MovedOn));
     assert_eq!(status(&pool, job).await, "payment_pending");
     assert!(!released(&pool, unknown).await);
+}
+
+/// Run the job's Payment pending timer and take the handoff it actually queued.
+async fn payment_handoff(pool: &PgPool, job: Uuid) -> Claimed {
+    let timers = of(&tasks(pool).await, TIMER_KIND, ("job", job));
+    let timer = timers
+        .into_iter()
+        .find(|t| t.payload["status"] == "payment_pending")
+        .expect("payment timer");
+    run_timer(pool.clone(), timer.clone()).await.expect("timer");
+    let mut asked = of(&tasks(pool).await, PAYMENT_RETURNED_KIND, ("job", job));
+    assert_eq!(asked.len(), 1);
+    let task = asked.remove(0);
+    assert_eq!(task.payload["version"], timer.payload["version"]);
+    assert_eq!(task.payload["timer"], timer.payload["timer"]);
+    task
+}
+
+/// JOB-006, JOB-014, L-1431: a worker can lose its lease after committing the restart.
+/// Neither a second restart nor a premature end is allowed, even for a pre-upgrade task.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn payment_handoff_replay_cannot_change_a_restarted_wait(pool: PgPool) {
+    let ids @ (_, job, pick) = picked(&pool).await;
+    assert_eq!(confirmed(&pool, (pick, job)).await, ConfirmMove::Moved);
+    plant(&pool, ids, Hold::CardFix).await;
+    let task = payment_handoff(&pool, job).await;
+    run_payment_returned(pool.clone(), task.clone(), hours(2))
+        .await
+        .expect("restart");
+    let mut db = pool.acquire().await.expect("db");
+    let restarted = current(&mut db, job).await.expect("job");
+    assert_eq!(restarted.timer_from, hours(2));
+    let mut old_version = task.clone();
+    old_version.payload["timer"] = json!(restarted.timer_version);
+    old_version.payload["version"] = json!(restarted.version - 1);
+    let mut legacy = task.clone();
+    legacy.payload = json!({"job": job});
+    for clear in [false, true] {
+        if clear {
+            sqlx::query("UPDATE payments.pay_timer SET ended_at = now() WHERE pick_id = $1")
+                .bind(pick)
+                .execute(&mut *db)
+                .await
+                .expect("hold cleared");
+        }
+        for replay in [&task, &legacy, &old_version] {
+            run_payment_returned(
+                pool.clone(),
+                replay.clone(),
+                hours(2) + SignedDuration::from_mins(1),
+            )
+            .await
+            .expect("redelivery");
+            assert_eq!(current(&mut db, job).await.expect("job"), restarted);
+            assert_eq!(ends(&pool, pick).await.0, "awaiting_confirm");
+        }
+    }
+    let next = payment_handoff(&pool, job).await;
+    run_payment_returned(pool.clone(), next, hours(3))
+        .await
+        .expect("new expiry");
+    assert_eq!(ends(&pool, pick).await, ("payment_failed".to_owned(), true));
+    assert_eq!(status(&pool, job).await, "quotes_ready");
+}
+
+/// L-0679, PICK-022: a ledger read failure must not look like a missing $0 decision,
+/// even on a bare connection where later statements can still succeed.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn unreadable_free_decision_keeps_the_pick_pending(pool: PgPool) {
+    use laftly_payments::api::{ChargeError, PaymentHold, payment_held};
+    use laftly_picks::api::PicksError;
+    use sqlx::Connection as _;
+
+    let (business, job, pick) = picked(&pool).await;
+    assert_eq!(confirmed(&pool, (pick, job)).await, ConfirmMove::Moved);
+    let mut db = pool.acquire().await.expect("reader");
+    assert_eq!(payment_held(&mut db, pick).await, Ok(PaymentHold::Free));
+    free_win(&pool, (business, job)).await;
+    assert_eq!(payment_held(&mut db, pick).await, Ok(PaymentHold::Success));
+
+    let mut gate = pool.begin().await.expect("gate");
+    sqlx::query("LOCK TABLE payments.ledger_entry IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *gate)
+        .await
+        .expect("hold ledger");
+    sqlx::query("SET lock_timeout = '100ms'")
+        .execute(&mut *db)
+        .await
+        .expect("short lock wait");
+    assert_eq!(
+        payment_held(&mut db, pick).await,
+        Err(ChargeError::Database)
+    );
+    assert_eq!(
+        payment_returned(&mut db, job, hours(2)).await,
+        Err(PicksError::Database)
+    );
+    let mut tx = db.begin().await.expect("worker transaction");
+    assert_eq!(
+        payment_returned(&mut tx, job, hours(2)).await,
+        Err(PicksError::Database)
+    );
+    tx.rollback().await.expect("worker rollback");
+    gate.rollback().await.expect("release ledger");
+    sqlx::query("RESET lock_timeout")
+        .execute(&mut *db)
+        .await
+        .expect("restore timeout");
+    assert_eq!(payment_held(&mut db, pick).await, Ok(PaymentHold::Success));
+    drop(db);
+    assert_eq!(status(&pool, job).await, "payment_pending");
+    assert_eq!(ends(&pool, pick).await.0, "awaiting_confirm");
+    assert_eq!(her_texts(&pool, job).await, 0);
 }

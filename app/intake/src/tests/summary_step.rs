@@ -1,8 +1,8 @@
 //! The card approval step's pure rules (TD-INT-23: INT-041, CARD-007; TD-AI-17). Fake card text
 //! only.
 
-use askhava_messaging::api::{Language, count_segments};
 use jiff::SignedDuration;
+use laftly_messaging::api::{Language, count_segments};
 
 use crate::api::{
     AUTO_SEND_AFTER, CARD_LINK_TEMPLATE, CARD_SHOWN_TEMPLATE, CardReply, card_digest, card_reply,
@@ -11,12 +11,12 @@ use crate::api::{
 
 const SHORT: &str = "Kitchen sink drips under the cabinet.\nHow soon: No rush";
 const TAIL: &str = "It goes out in 30 minutes. Reply EDIT to change it, or SEND to send it now.";
-const LINK: &str = "askhava.com/r/fake-token";
+const LINK: &str = "laftly.com/r/fake-token";
 
 /// `text` with the brand file's names in place of its brand tokens, the Spanish names when
 /// `spanish` (WORD-001, WORD-008, D-1932).
 fn branded(text: &str, spanish: bool) -> String {
-    askhava_core::api::brand()
+    laftly_core::api::brand()
         .fill(text, spanish)
         .expect("the brand fills")
 }
@@ -104,4 +104,22 @@ fn td_ai_17_one_changed_character_is_another_card() {
     assert_eq!(shown, card_digest(SHORT));
     assert_ne!(shown, card_digest(&SHORT.replace("drips", "drops")));
     assert_ne!(shown, card_digest(&format!("{SHORT} ")));
+}
+
+/// L-1919, INT-041. Both phases must reject bad waits before running the task.
+#[test]
+fn timer_payload_needs_a_positive_representable_wait() {
+    let id = "00000000-0000-0000-0000-000000000001";
+    let mut payload = serde_json::json!({
+        "job": id, "conversation": id, "card": "sample", "outbox": id,
+        "show": 0, "due": 0, "watch": true, "wait": 1800,
+    });
+    assert!(crate::summary_step::parse(&payload).is_some());
+    for watch in [true, false] {
+        payload["watch"] = watch.into();
+        for seconds in [i64::MIN, -1, 0, i64::MAX] {
+            payload["wait"] = seconds.into();
+            assert!(crate::summary_step::parse(&payload).is_none());
+        }
+    }
 }

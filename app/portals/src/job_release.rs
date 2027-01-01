@@ -1,20 +1,16 @@
-//! The released job's page in the business portal (T085; PICK-024, BIZ-013, BIZ-035, PRIV-020;
-//! TD-PICK-39, D-286, D-491, D-1739).
+//! The business's page for a job it won: the homeowner's details and the call log.
 //!
-//! [`job_release_page`] asks `picks::api::released_view` on every load, with the
-//! `BusinessSessionProof` the signed-in principal makes, and keeps nothing: a refusal is `None`
-//! (the route answers a bare 404), the purge's answer shows the removed line, and a shown release
-//! prints the homeowner's first name once in the details line, which ends with the PICK-024 tip.
-//! It shows how she chose to be contacted (BIZ-013): an email release says "Homeowner chose
-//! email. Email first; calls may not be heard." and gives the email. Her phone is never on the
-//! page (PICK-023). The call log (BIZ-035) is the composition's [`CallAttempt`] list: time,
-//! inside the 8 a.m. to 8 p.m. window or not, answered or not, and the missed-call text's state,
-//! with no number. The route [`JOB_RELEASE_ROUTE`] is served with the business portal (D-1728).
+//! Every load asks `picks::api::released_view` again, with the signed-in person's proof, and keeps
+//! nothing. A refusal is a bare 404, and removed details say so. The email address shows only when
+//! the homeowner chose email.
+//! Never break: the homeowner's phone number is never on the page. Calls go through a masked
+//! number, and the log shows times and results only. `server::business_portal` serves it.
+//! Requirements: PICK-023, PICK-024, BIZ-013, BIZ-035, PRIV-020.
 
 use askama::Template;
-use askhava_picks::api::{PicksError, ViewAnswer, released_view};
-use askhava_privacy::api::{SessionMint, Vault};
 use jiff::Timestamp;
+use laftly_picks::api::{PicksError, ViewAnswer, released_view};
+use laftly_privacy::api::{SessionMint, Vault};
 use secrecy::ExposeSecret;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -25,17 +21,21 @@ use crate::business_auth::BusinessPrincipal;
 pub const JOB_RELEASE_ROUTE: &str = "/b/picks/{pick}";
 /// PICK-024's tip, which ends the details line.
 pub const TIP_LINE: &str = "Tip: on your first call, ask which number to text.";
-/// TD-PICK-39, D-295: the contact line of an email-contact release.
+/// TD-PICK-39: the contact line of an email-contact release.
 pub const EMAIL_CHOSEN_LINE: &str = "Homeowner chose email. Email first; calls may not be heard.";
 
-/// What happened to the missed-call text after an unanswered call (FEE-022, D-286).
+/// What happened to the missed-call text after an unanswered call (FEE-022).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MissedText {
-    /// The call was answered, so none was due.
+    /// This was not the first unanswered attempt that triggers a notice.
     NotDue,
-    /// Ask Hava sent it (or its email copy).
+    /// No notice attempt is recorded for the missed call.
+    Absent,
+    /// The provider outcome is still pending.
+    Pending,
+    /// Laftly sent it (or its email copy).
     Sent,
-    /// Ask Hava tried and delivery failed; this never counts against the business.
+    /// Laftly tried and delivery failed; this never counts against the business.
     Attempted,
 }
 
@@ -82,7 +82,7 @@ pub(crate) struct Shown<'a> {
 }
 
 /// The released view's answer as plain text, so the page's mapping is tested without a session
-/// proof (D-1739): the view's fields are exposed here and dropped once the page is rendered.
+/// proof: the view's fields are exposed here and dropped once the page is rendered.
 pub(crate) enum Answer {
     /// Every refusal: a bare 404.
     NotFound,
@@ -110,7 +110,7 @@ fn present(text: &Option<String>) -> Option<&str> {
     text.as_deref().filter(|t| !t.trim().is_empty())
 }
 
-/// PICK-024, BIZ-013, D-1739: the page for `answer`; `None` for a refusal. A missing first name
+/// PICK-024, BIZ-013: the page for `answer`; `None` for a refusal. A missing first name
 /// reads [`NO_NAME`]; a missing or blank address or email is left out.
 pub(crate) fn page_for(
     facts: JobFacts<'_>,
@@ -126,6 +126,21 @@ pub(crate) fn page_for(
         }),
     };
     render(facts, shown).map(Some)
+}
+
+/// BIZ-013: the `mailto:` link to `address`, with every byte but a letter, a digit and
+/// `@ . - _ ~ +` percent-encoded (RFC 6068), so nothing typed in an address can add a recipient, a
+/// subject or a body, or cut the address short.
+pub(crate) fn mailto(address: &str) -> String {
+    let mut link = "mailto:".to_owned();
+    for byte in address.bytes() {
+        if byte.is_ascii_alphanumeric() || b"@.-_~+".contains(&byte) {
+            link.push(char::from(byte));
+        } else {
+            link.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    link
 }
 
 #[derive(Template)]
@@ -150,6 +165,8 @@ fn row(c: &CallAttempt) -> Row {
         answered: yes_no(c.answered),
         text: match c.missed_text {
             MissedText::NotDue => "Not needed",
+            MissedText::Absent => "No attempt recorded",
+            MissedText::Pending => "Pending",
             MissedText::Sent => "Sent",
             MissedText::Attempted => "Tried, but it didn't go through",
         },
@@ -182,7 +199,7 @@ pub enum JobReleaseError {
     Render,
 }
 
-/// PICK-022 to PICK-024, BIZ-013, BIZ-035, D-1739: the page for `facts.pick`, read now through
+/// PICK-022 to PICK-024, BIZ-013, BIZ-035: the page for `pick`, read now through
 /// `released_view` with `principal`'s session proof; `None` when the view refuses (a bare 404).
 ///
 /// # Errors
@@ -190,11 +207,47 @@ pub enum JobReleaseError {
 pub async fn job_release_page(
     (pool, vault, mint): (&PgPool, &Vault, &SessionMint),
     principal: &BusinessPrincipal,
-    facts: JobFacts<'_>,
+    (job_number, pick): (i64, Uuid),
 ) -> Result<Option<String>, JobReleaseError> {
     let proof = principal.session_proof(mint);
-    let answer = released_view(pool, vault, &proof, facts.pick).await;
+    let answer = released_view(pool, vault, &proof, pick).await;
     let answer = Answer::from(answer.map_err(|_: PicksError| JobReleaseError::Database)?);
+    let calls = if matches!(answer, Answer::Shown(_)) {
+        let mut db = pool
+            .acquire()
+            .await
+            .map_err(laftly_core::api::database_failure(
+                JobReleaseError::Database,
+            ))?;
+        let attempts = laftly_picks::api::released_calls(&mut db, &proof, pick)
+            .await
+            .map_err(|_| JobReleaseError::Database)?;
+        attempts
+            .into_iter()
+            .map(|(call, notice)| {
+                use laftly_messaging::api::NoticeDelivery;
+                CallAttempt {
+                    at: call.at,
+                    in_window: laftly_core::api::is_business_hours(call.at),
+                    answered: call.answer == laftly_payments::api::Answer::Person,
+                    missed_text: match notice {
+                        None => MissedText::NotDue,
+                        Some(NoticeDelivery::Absent) => MissedText::Absent,
+                        Some(NoticeDelivery::Pending) => MissedText::Pending,
+                        Some(NoticeDelivery::Sent) => MissedText::Sent,
+                        Some(NoticeDelivery::Failed) => MissedText::Attempted,
+                    },
+                }
+            })
+            .collect::<Vec<_>>()
+    } else {
+        Vec::new()
+    };
+    let facts = JobFacts {
+        job_number,
+        pick,
+        calls: &calls,
+    };
     page_for(facts, &answer).map_err(|_| JobReleaseError::Render)
 }
 
@@ -233,6 +286,29 @@ mod tests {
         assert!(page.contains(EMAIL_CHOSEN_LINE) && page.contains("testa@example.test"));
         let gone = render(facts(&[]), None).expect("page");
         assert!(gone.contains("We removed") && !gone.contains(TIP_LINE));
+    }
+
+    /// BIZ-013: an address with URI marks in its name links to itself alone; the words
+    /// she typed are shown as they are, and a plain address keeps its plain link.
+    #[test]
+    fn l0599_the_email_link_holds_one_address_and_nothing_else() {
+        let page = |mail| {
+            let shown = Shown {
+                first_name: "Testa",
+                address: None,
+                email: Some(mail),
+            };
+            render(facts(&[]), Some(shown)).expect("page")
+        };
+        let odd = page("x?bcc=other@evil.test&body=1%23#a@example.test");
+        let href = odd.split("href=\"mailto:").nth(1).expect("link");
+        let href = href.split('"').next().expect("href");
+        assert_eq!(
+            href,
+            "x%3Fbcc%3Dother@evil.test%26body%3D1%2523%23a@example.test"
+        );
+        assert!(odd.contains(">x?bcc=other@evil.test&#38;body=1%23#a@example.test</a>"));
+        assert!(page("te.st+a_b-c@example.test").contains("\"mailto:te.st+a_b-c@example.test\""));
     }
 
     /// TD-BIZ-12 call-log case (BIZ-035): each attempt's time, window, answer and text state, no
@@ -276,7 +352,7 @@ mod tests {
         Answer::Shown([name.map(str::to_owned), address.map(str::to_owned), None])
     }
 
-    /// D-1739: a refusal is no page (the route's bare 404); the purge's answer is the removed
+    /// A refusal is no page (the route's bare 404); the purge's answer is the removed
     /// line with no tip; a shown release prints its details.
     #[test]
     fn d_1739_the_view_answer_maps_to_the_page() {

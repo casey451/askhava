@@ -7,15 +7,15 @@
 //! to another photo's place fail to open. The fixture is a made-up 2 by 2 PNG with a fake GPS
 //! text chunk, and the keys are fake.
 
-use askhava_adapters::api::{IdempotencyKey, LocalStorage, StorageAdapter};
-use askhava_core::api::{IdSecret, LinkToken};
-use askhava_integration::set_app_role;
-use askhava_privacy::api::{
-    LINK_TTL_SECS, PhotoError, PhotoSeal, clean, issue_link, open_link, photo_path, store_photo,
-};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{IdempotencyKey, LocalStorage, StorageAdapter};
+use laftly_core::api::{IdSecret, LinkToken};
+use laftly_integration::set_app_role;
+use laftly_privacy::api::{
+    LINK_TTL_SECS, PhotoError, PhotoSeal, clean, issue_link, open_link, photo_path, store_photo,
+};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -44,7 +44,7 @@ struct Kit {
 }
 
 fn kit(test: &str) -> Kit {
-    let root = std::env::temp_dir().join(format!("askhava-photos-{test}-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("laftly-photos-{test}-{}", std::process::id()));
     let _fresh = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).expect("temporary directory");
     let storage = LocalStorage::new(&format!("file://{}", root.display())).expect("storage");
@@ -73,7 +73,7 @@ fn contains(haystack: &[u8], needle: &[u8]) -> bool {
 
 async fn app(pool: &PgPool) -> PgConnection {
     let mut conn = pool.acquire().await.expect("connection").detach();
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
@@ -88,7 +88,7 @@ async fn stored(conn: &mut PgConnection, kit: &Kit, at: Timestamp) -> (Uuid, Vec
 
 /// TD-PRIV-04, TD-PRIV-08, TD-PRIV-13, PRIV-014, PRIV-023, PRIV-028: the bucket holds ciphertext
 /// only; the photo opens through a live link with its token in the path, and not after it expires.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_photo_is_ciphertext_in_storage_and_opens_only_through_a_live_link(pool: PgPool) {
     let kit = kit("live");
     let mut conn = app(&pool).await;
@@ -135,7 +135,7 @@ async fn a_photo_is_ciphertext_in_storage_and_opens_only_through_a_live_link(poo
 }
 
 /// TD-PRIV-04, PRIV-023: one photo's sealed bytes put in another photo's place fail to open.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_sealed_photo_moved_to_another_photo_fails_to_open(pool: PgPool) {
     let kit = kit("moved");
     let mut conn = app(&pool).await;

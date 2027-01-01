@@ -4,12 +4,6 @@
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_core::api::{MIGRATOR, brand};
-use askhava_portals::api::{
-    CookieJar, OwnerAuth, SecondFactor, bootstrap_owner, csrf_token, finish_passkey_registration,
-    owner_principal, owner_sign_in, passkey_registration_options,
-};
-use askhava_server::{RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -18,6 +12,12 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD as B64;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{MIGRATOR, brand};
+use laftly_portals::api::{
+    CookieJar, OwnerAuth, SecondFactor, bootstrap_owner, csrf_token, finish_passkey_registration,
+    owner_principal, owner_sign_in, passkey_registration_options,
+};
+use laftly_server::{RouterParts, build_router};
 use rustls::SignatureScheme;
 use rustls::crypto::aws_lc_rs::sign::any_ecdsa_type;
 use rustls::pki_types::{PrivateKeyDer, PrivateSec1KeyDer};
@@ -27,6 +27,10 @@ use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 use totp_rs::Secret;
 use tower::ServiceExt;
+
+#[path = "support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
 
 const TOKEN: &str = "fake-t651-bootstrap-token-0123456789";
 const PASSWORD: &str = "fake t651 owner pass phrase";
@@ -127,10 +131,11 @@ fn auth_failures(w: &World) -> usize {
 /// Test harness helper.
 async fn world(pool: &PgPool) -> World {
     let mut db = pool.acquire().await.expect("db");
-    let enrolment = bootstrap_owner(&mut db, Some(TOKEN), PASSWORD, Timestamp::now()).await;
+    let enrolment =
+        bootstrap_owner(&mut db, (Some(TOKEN), &vault()), PASSWORD, Timestamp::now()).await;
     let base32 = enrolment.expect("bootstrap").totp_secret;
     let secret = Secret::try_from_base32(base32.expose_secret()).expect("base32");
-    let parts = RouterParts::from((None, None, None, None));
+    let parts = RouterParts::from((None, None, None, None)).with_vault(Some(vault()));
     let logs = Logs::default();
     World {
         app: build_router(pool.clone(), Router::new(), parts),
@@ -178,8 +183,8 @@ async fn send(
     let mut request = Request::builder()
         .method(method)
         .uri(path)
-        .header(header::HOST, "askhava.test")
-        .header(header::ORIGIN, "https://askhava.test")
+        .header(header::HOST, "laftly.test")
+        .header(header::ORIGIN, "https://laftly.test")
         .header("sec-fetch-site", "same-origin")
         .header(header::COOKIE, cookies.join("; "))
         .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
@@ -207,7 +212,9 @@ async fn visitor(w: &World) -> Jar {
 /// Test harness helper.
 fn relying_party() -> OwnerAuth {
     let domain = brand().domain();
-    OwnerAuth::new(domain, &format!("https://{domain}")).expect("relying party")
+    OwnerAuth::new(domain, &format!("https://{domain}"))
+        .expect("relying party")
+        .with_vault(Some(std::sync::Arc::new(vault())))
 }
 
 /// An owner session started through `portals` at `at` (a TOTP step before any the routes use).
@@ -381,7 +388,7 @@ async fn bad_assertion(pool: PgPool, max: u32) {
     let checked = password_checks(&w);
     let reply = passkey_sign_in(&w, &jar, v4(50), true).await;
     assert_eq!(reply.status, 401);
-    assert!(!reply.set.contains_key("__Host-askhava-session"));
+    assert!(!reply.set.contains_key("__Host-laftly-session"));
     assert_eq!(auth_failures(&w), before + 1);
     assert_eq!(password_checks(&w), checked);
 }
@@ -398,7 +405,7 @@ async fn good_step(pool: PgPool, max: u32) {
     assert!(
         !reply
             .set
-            .get("__Host-askhava-session")
+            .get("__Host-laftly-session")
             .is_some_and(String::is_empty)
     );
     assert_eq!(auth_failures(&w), before);
@@ -427,3 +434,86 @@ async fn p04_four_totp_step_up(pool: PgPool) {
 }
 // BLOCKED: a deterministic two-request saturation barrier at the first internal acquisition
 // is not exposed by owner_passkey_sign_in or owner step_up. Do not use a sleep race.
+
+/// L-0163: an IP or account limiter refusal answers from the cached passkey flag and
+/// matches the wrong-password page byte for byte. `owner_o01_csv_export.rs` holds the lock case.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l0163_limiter_refusal_matches_the_wrong_password_page(pool: PgPool) {
+    clear_of_the_hour().await;
+    let bounded = small(&pool, 2).await;
+    let w = world(&bounded).await;
+    register_passkey(&w).await;
+    let jar = visitor(&w).await;
+    let wrong = "&password=wrong-password&code=000000";
+    let control = send(&w, ("POST", SIGN_IN), &jar, wrong, v4(1)).await;
+    assert_eq!(control.status, 401);
+    assert!(
+        control.text.contains("Use a passkey"),
+        "the control shows the registered passkey"
+    );
+    let limited = v4(2);
+    for _ in 0..5 {
+        let reply = send(&w, ("POST", SIGN_IN), &jar, wrong, limited).await;
+        assert_eq!(reply.status, 401);
+    }
+    for n in 0..14u8 {
+        let reply = send(&w, ("POST", SIGN_IN), &jar, wrong, v4(3 + n / 4)).await;
+        assert_eq!(reply.status, 401);
+    }
+    let ip_refusal = send(&w, ("POST", SIGN_IN), &jar, wrong, limited).await;
+    assert_eq!(ip_refusal.status, 401);
+    assert_eq!(ip_refusal.text, control.text);
+    let account_refusal = send(&w, ("POST", SIGN_IN), &jar, wrong, v4(9)).await;
+    assert_eq!(account_refusal.status, 401);
+    assert_eq!(account_refusal.text, control.text);
+}
+
+/// L-0155 (OPS-003): an owner press gives its connection back before the page shown after it takes
+/// one, so on a pool of one a refused change is still its 400 and a saved one its 200.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l0155_a_press_and_its_page_share_one_connection(pool: PgPool) {
+    let bounded = small(&pool, 1).await;
+    let w = world(&bounded).await;
+    let owner = owner_at(&w, Timestamp::now()).await;
+    let press = uuid_like(7);
+    let presses = [
+        (
+            "/owner/call-homeowner",
+            format!("&alert={}&press={press}", uuid_like(1)),
+            400,
+        ),
+        (
+            "/owner/stripe-answer",
+            "&answered_on=never&reference=fake-ref-1&allows=no".to_owned(),
+            400,
+        ),
+        (
+            "/owner/stripe-answer",
+            "&answered_on=2026-11-02&reference=fake-ref-1&allows=no".to_owned(),
+            200,
+        ),
+        ("/owner/safety-call", "&to=on".to_owned(), 400),
+        ("/owner/spanish-conversations", "&to=on".to_owned(), 400),
+        ("/owner/business-texting", "&to=on".to_owned(), 400),
+    ];
+    for (path, fields, status) in presses {
+        let reply = send(&w, ("POST", path), &owner, &fields, v4(60)).await;
+        assert_eq!(reply.status, status, "{path}{fields}");
+    }
+}
+
+/// A made-up record ID ending in `n`.
+fn uuid_like(n: u8) -> String {
+    format!("00000000-0000-4000-8000-0000000000{n:02x}")
+}
+
+/// Fake vault keys; they seal the owner's authenticator secret (L-0393).
+fn vault() -> laftly_privacy::api::Vault {
+    use base64::Engine as _;
+    let key = |b: u8| {
+        let text = base64::engine::general_purpose::STANDARD.encode([b; 32]);
+        secrecy::SecretString::from(format!("1:{text}"))
+    };
+    let url = secrecy::SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    laftly_privacy::api::Vault::new(&key(0x39), &key(0x93), &url).expect("vault")
+}

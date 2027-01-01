@@ -4,9 +4,9 @@
 //! Pure cases call the rules; database cases run `receive_text` and the conversation functions on
 //! a fresh database with fake IDs and fake text only. The two-trade cases are TD-INT-35's (T042).
 
-use askhava_messaging::api::{Language, render};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use jiff::{SignedDuration, Timestamp};
+use laftly_messaging::api::{Language, render};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 
@@ -15,6 +15,7 @@ use crate::api::{
     consent_records, conversation, hear, joining_job, receive_text, record_answer,
     stop_if_under_18, take_name_address,
 };
+use crate::conversation::shows_business_intent;
 use crate::conversation::text_unless_refused;
 use crate::models::IntakeError;
 use crate::rules::{
@@ -150,7 +151,7 @@ fn td_int_02_answers_match_exactly_and_word_answers_count() {
 
 /// TD-INT-02 (INT-007, INT-009, INT-032): the job-opening path refuses a short message, opens one
 /// job per homeowner, property and trade, and opens the ALSO reply's second job for another trade.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_02_one_active_job_per_trade(mut db: Db) {
     let (id, _) = open_request(&mut db, 0xA1, "my sink is leaking").await;
     let me = begin_job(&mut db, &start(id, "ME", "plumbing", 1)).await;
@@ -170,7 +171,7 @@ async fn td_int_02_one_active_job_per_trade(mut db: Db) {
 }
 
 /// TD-INT-02 (INT-007, D-138): a one-word emergency message opens a job.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_02_an_emergency_keyword_opens_a_job_at_any_length(mut db: Db) {
     let (id, _) = open_request(&mut db, 0xA2, "gas").await;
     let mut gas = start(id, "gas", "plumbing", 1);
@@ -184,7 +185,7 @@ async fn td_int_02_an_emergency_keyword_opens_a_job_at_any_length(mut db: Db) {
 
 /// TD-INT-02 (INT-010): a message 1:59:59 after the last homeowner message joins the open job, even
 /// as another trade; a message at 2:00:00 does not (T042's rule); a newer message restarts it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_02_a_follow_up_inside_the_window_joins(mut db: Db) {
     let (id, _) = open_request(&mut db, 0xA3, "my sink is leaking").await;
     let Ok(Opened::Created(job)) =
@@ -219,7 +220,7 @@ async fn td_int_02_a_follow_up_inside_the_window_joins(mut db: Db) {
 
 /// TD-INT-02 (INT-011, INT-012): an answer counts only for an open request, matched exactly; a
 /// free-answer question takes any words and stores no text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_02_answers_count_only_for_an_open_request(mut db: Db) {
     let (id, _) = open_request(&mut db, 0xA4, "my sink is leaking").await;
     let options = [("yes", "ok"), ("ac", "ac")];
@@ -252,10 +253,10 @@ async fn td_int_02_answers_count_only_for_an_open_request(mut db: Db) {
 /// TD-INT-11, TD-INT-14 (INT-027, D-238, D-437): the question is not asked before the area check,
 /// carries the who-sees-it line in both languages and asks nothing about owning or renting; the
 /// answer is stored in the vault, nothing of it in `intake`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_11_the_name_and_address_question_and_its_vault_answer(mut db: Db) {
     let key = SecretString::from("1:MTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTE=".to_owned());
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     let index = SecretString::from("1:MjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjI=".to_owned());
     let vault = Vault::new(&key, &index, &url).expect("keys");
     let phone = Some(SecretString::from("928-555-0165".to_owned()));
@@ -350,7 +351,7 @@ fn td_int_20_age_rules() {
 /// TD-INT-20 (INT-038, INT-004, D-385): "I'm 15 and our sink leaks" gets one under-18 reply and
 /// the request closes with no job; "I'm 15 and I smell gas" gets the 911 text first; "I'm 11" is
 /// deleted except the consent record; "my 15-year-old broke the door" is a normal request.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_20_an_under_18_sender_gets_one_reply_and_the_request_closes(mut db: Db) {
     let settings = Settings::default();
     let words = "I'm 15 and our sink leaks";
@@ -483,7 +484,7 @@ fn d_5982_a_queued_age_stop_text_passes_through() {
 /// `text` with the brand file's names in place of its brand tokens, the Spanish names when
 /// `spanish` (WORD-001, WORD-008, D-1932).
 fn branded(text: &str, spanish: bool) -> String {
-    askhava_core::api::brand()
+    laftly_core::api::brand()
         .fill(text, spanish)
         .expect("the brand fills")
 }
@@ -515,7 +516,7 @@ fn td_int_20_the_spanish_reply_stays_on() {
 
 /// TD-INT-20 (INT-038): the stop cancels the job the request opened, and a closed request no
 /// longer blocks a new job or the INT-010 join (INT-009).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_20_the_stop_cancels_the_job_and_frees_the_trade(mut db: Db) {
     let (id, _) = open_request(&mut db, 0xC1, "I'm 15 and our sink leaks").await;
     let opened = begin_job(&mut db, &start(id, "our sink leaks badly", "plumbing", 1)).await;
@@ -531,7 +532,7 @@ async fn td_int_20_the_stop_cancels_the_job_and_frees_the_trade(mut db: Db) {
         .await
         .expect("stop");
     assert!(stop.is_some());
-    let status = askhava_jobs::api::current(&mut db, job).await.expect("job");
+    let status = laftly_jobs::api::current(&mut db, job).await.expect("job");
     assert!(status.status.code() == "cancelled");
     assert_eq!(
         joining_job(&mut db, id, at(3), SignedDuration::from_hours(2)).await,
@@ -546,7 +547,7 @@ async fn td_int_20_the_stop_cancels_the_job_and_frees_the_trade(mut db: Db) {
 }
 
 /// TD-INT-02 (INT-009): a job opened before the area check and one after are one active job.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_02_a_job_before_and_after_the_area_check_is_one_job(mut db: Db) {
     let (id, homeowner) = open_request(&mut db, 0xC3, "my sink is leaking").await;
     let first = begin_job(&mut db, &start(id, "my sink is leaking", "plumbing", 1)).await;
@@ -567,7 +568,7 @@ async fn td_int_02_a_job_before_and_after_the_area_check_is_one_job(mut db: Db) 
 }
 
 /// TD-INT-11 (INT-027): asking again after an answer with no street number sends a second text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_11_a_re_ask_sends_again(mut db: Db) {
     let (id, homeowner) = open_request(&mut db, 0xC4, "my sink is leaking").await;
     sqlx::query!(
@@ -593,4 +594,147 @@ async fn td_int_11_a_re_ask_sends_again(mut db: Db) {
         panic!("no ask");
     };
     assert_ne!(a.outbox_id, b.outbox_id);
+}
+
+/// L-1875, INT-007, INT-008: "stop" may describe the repair. An explicit
+/// cancellation or a separate STOP command still prevents opening a job.
+#[test]
+fn short_repair_descriptions_are_not_stop_commands() {
+    for words in [
+        "Please stop the leak!",
+        "stop the leak",
+        "The leak won't stop",
+        "Faucet doesn’t stop.",
+        "Water won’t stop",
+        "leak will not stop",
+        "Faucet won’t stop dripping",
+        "stop the water leak",
+        "Stop the dripping",
+        "Parar la fuga",
+        "stop sign is down",
+    ] {
+        assert!(!cancel_like(words), "{words}");
+        assert!(opens_job(words, false), "{words}");
+    }
+    for words in [
+        "STOP",
+        "please stop",
+        "stop my request",
+        "please cancel my request",
+        "cancel the leak",
+        "stop the leak repair",
+        "stop texting me",
+        "STOP. The leak",
+        "stop the leak, cancel",
+        "nevermind leak won't stop",
+        "cancel leak won't stop",
+    ] {
+        assert!(cancel_like(words), "{words}");
+        assert!(!opens_job(words, true), "{words}");
+    }
+    assert!(!opens_job("stop leaking", false));
+    let mut opted_out = inbound("please stop the leak");
+    opted_out.opt_out = true;
+    let plan = crate::rules::plan(false, &opted_out, Settings::default());
+    assert!(plan.texts.is_empty());
+    assert_eq!(plan.then, crate::rules::Then::Nothing);
+}
+
+/// The initial repair opens once and a follow-up for that trade finds it again.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn short_leak_request_opens_one_job(mut db: Db) {
+    let words = "please stop the leak";
+    let (id, _) = open_request(&mut db, 0x1875, words).await;
+    let first = begin_job(&mut db, &start(id, words, "plumbing", 1)).await;
+    let Ok(Opened::Created(job)) = first else {
+        panic!("{first:?}");
+    };
+    let again = start(id, "The leak won't stop", "plumbing", 2);
+    assert_eq!(begin_job(&mut db, &again).await, Ok(Opened::Existing(job)));
+    let stop = start(id, "stop my request", "plumbing", 3);
+    assert_eq!(begin_job(&mut db, &stop).await, Ok(Opened::Refused));
+}
+
+/// L-1648, INT-020, D-7632: a business phrase she refuses is no business intent, so her request opens;
+/// a business that says "why don't you" or negates something else still is.
+#[test]
+fn a_refused_business_phrase_is_no_business_intent() {
+    for words in [
+        "dont put me on your list, just fix my AC",
+        "Please don't add me to your list. My sink leaks",
+        "I'm not looking for leads, I need a plumber",
+        "I don't want to get on your list, I need my AC fixed",
+        "don't want you to send me jobs, I need a roofer",
+        "no soy contratista, necesito un plomero",
+        "no quiero registrar mi negocio, tengo una fuga",
+    ] {
+        assert!(!shows_business_intent(words), "{words}");
+    }
+    for words in [
+        "put me on your list",
+        "why don't you send me jobs",
+        "can't you add me to your list?",
+        "I can't get on your list",
+        "we cannot get on your list, help",
+        "No, I'm a contractor",
+        "no im a contractor",
+        "I'm not a homeowner, I'm a contractor",
+        "not enough work, send me leads",
+        "dont put me on hold, put me on your list",
+        "No, soy contratista",
+        "soy contratista",
+    ] {
+        assert!(shows_business_intent(words), "{words}");
+    }
+}
+
+/// L-1874, INT-007, INT-008, D-7632: "don't forget it" asks for the repair; "forget it" still cancels.
+#[test]
+fn dont_forget_it_is_no_cancellation() {
+    for words in [
+        "need a plumber, dont forget it is leaking",
+        "I need a plumber, don't forget it is leaking",
+        "Do not forget it, the sink still leaks",
+    ] {
+        assert!(!cancel_like(words), "{words}");
+        assert!(opens_job(words, false), "{words}");
+    }
+    for words in [
+        "forget it, I fixed the sink",
+        "it still doesn't. Forget it please",
+        "if you don't, forget it all",
+        "don't forget it is leaking, no, forget it",
+        "don't come, never mind the sink",
+        "olvidalo, ya no gotea",
+    ] {
+        assert!(cancel_like(words), "{words}");
+        assert!(!opens_job(words, true), "{words}");
+    }
+}
+
+/// INT-023, INT-037. With no timing answer, an emergency keyword shortens
+/// the call-back deadline even when a beep question is the latest event.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn callback_urgency_uses_any_non_beep_event(mut db: Db) {
+    use crate::handlers::request_urgent;
+    use crate::models::insert_event;
+
+    let (id, _) = open_request(&mut db, 0x402, "The kitchen tap needs a new washer").await;
+    assert_eq!(request_urgent(&mut db, id).await, Ok(false));
+    for (minute, matched, urgent) in [
+        (1, "beep_question", false),
+        (2, "gas", true),
+        (3, "beep_question", true),
+    ] {
+        insert_event(
+            &mut db,
+            (id, Uuid::from_u128(0x800 + minute as u128)),
+            matched,
+            None,
+            at(minute),
+        )
+        .await
+        .expect("event");
+        assert_eq!(request_urgent(&mut db, id).await, Ok(urgent));
+    }
 }

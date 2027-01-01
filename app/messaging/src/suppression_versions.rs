@@ -1,37 +1,38 @@
-//! The start check that no `VAULT_INDEX_KEY` version is retired while an opt-out is held under it
-//! (PRIV-024, CON-013, CON-035, D-4418).
+//! Refuses to start the app if an opt-out is held only under a missing index key.
 //!
-//! `record` lists a number on `messaging.suppression` under every index key version configured at
-//! that moment, and nothing re-keys a listing to a newer version. A number that opted out while
-//! only v1 existed has v1 rows only, so dropping v1 from `VAULT_INDEX_KEY` would make
-//! `send_checked` miss it and text it again. [`check_suppression_versions`] reads the versions the
-//! list holds and fails, naming the missing version numbers only (never a digest), when the
-//! vault's key set lacks one; the server and the worker run it once at start and refuse to start
-//! on a failure, so nothing is texted (fail closed). A process with no vault skips it.
+//! Without that key the number would look as if it never opted out, and would be texted
+//! again. [`check_suppression_versions`] runs once when the server or worker starts, and
+//! names the missing key versions, never a digest. `suppression_rekey` moves opt-outs to a
+//! new key first.
+//!
+//! A process with no vault skips the check.
+//!
+//! Requirements: CON-013, CON-035, PRIV-024.
 
-use askhava_privacy::api::Vault;
+use laftly_core::api::database_failure;
+use laftly_privacy::api::Vault;
 use sqlx::PgConnection;
 use thiserror::Error;
 
 /// Why [`check_suppression_versions`] refused the start; it names version numbers only, never a
-/// digest or a number (PRIV-016, D-4418).
+/// digest or a number (PRIV-016).
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum SuppressionVersionsError {
     /// Opt-outs are held under these index key versions, ascending, and `VAULT_INDEX_KEY` lacks
     /// them.
     #[error(
         "opt-outs are held under VAULT_INDEX_KEY versions {0:?} that are not configured; \
-         configure them again (D-4418)"
+         configure them again"
     )]
     Missing(Vec<u16>),
     /// The suppression list could not be read (the database unreachable): the start is refused too.
-    #[error("the suppression list's key versions could not be read (D-4418)")]
+    #[error("the suppression list's key versions could not be read")]
     Database,
 }
 
 /// Fails with every index key version a `messaging.suppression` row is held under that `vault`
-/// does not configure; passes on an empty list with any key set (PRIV-024, CON-013, CON-035,
-/// D-4418). Static SQL over `messaging`'s own table; reads no digest out.
+/// does not configure; passes on an empty list with any key set (PRIV-024, CON-013, CON-035).
+/// Static SQL over `messaging`'s own table; reads no digest out.
 ///
 /// # Errors
 ///
@@ -46,7 +47,7 @@ pub async fn check_suppression_versions(
     )
     .fetch_all(conn)
     .await
-    .map_err(|_| SuppressionVersionsError::Database)?;
+    .map_err(database_failure(SuppressionVersionsError::Database))?;
     let configured = vault.index_versions();
     let missing: Vec<u16> = held
         .into_iter()

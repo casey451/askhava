@@ -1,37 +1,42 @@
-//! The public face of `askhava-ops`: everything other crates may call (D-481).
+//! The public face of `laftly-ops`: everything other crates may call.
 //!
-//! The audit log, written in the caller's transaction and exported by cursor (JOB-005, OPS-010,
-//! OPS-011, PRIV-028); the off-database stream events, each a `core.task` row enqueued in the
-//! writing transaction for `server`'s writer (OPS-011, PRIV-029, D-734); alerts holding record
-//! IDs only (PRIV-006); the owner pause switches with their append-only history (OPS-003); safe
-//! mode (`safe_mode`, OPS-001, T487); the WEB-007 site status banner (`status_banner`, TXT-024,
-//! T279); and two pilot scorecard inputs, the not-a-fit answers and the weekly minutes entry
-//! (`scorecard_inputs`, OPS-039, PICK-057, T479).
+//! The audit log, the events that copy it off the database, alerts, the owner's pause switches,
+//! safe mode, the site's status banner, help requests and two scorecard inputs. An alert or an
+//! audit row holds record IDs and code names only, never a contact detail.
+//!
+//! Requirements: JOB-005, OPS-001, OPS-003, OPS-010, OPS-011, OPS-039, PICK-057, PRIV-006,
+//! PRIV-028, PRIV-029, TXT-024, WEB-007.
 
-use askhava_core::api::{NewTask, enqueue};
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
+use laftly_core::api::{NewTask, enqueue};
 use serde_json::{Map, Value, json};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
 // `service::audit` writes the row without its off-database copy: inside `ops` call it only
-// through [`audit`] below, never directly, or the row never reaches the stream (OPS-011, D-734).
+// through [`audit`] below, never directly, or the row never reaches the stream (OPS-011).
 use crate::service;
 
 pub use crate::alerts::{
     AWAY_SET_ACTION, Audience, COVERAGE_ALERT, CoverageCount, CoverageScope, DAYTIME_KINDS,
     DELIVERY_ALERT, DaytimePush, DeliveryCounts, DeliveryOutcome, EMAIL_LIMIT_ALERT,
     FAILED_TEXT_CALL_BACK_ALERT, HEALTH_ALERT, HEALTH_PUSH_AFTER, LEDGER_ALERT,
-    NUMBER_RESTORED_ALERT, NUMBER_SUSPENDED_ALERT, PUSH_AT_ONCE, PushAlert, PushItem, VENDOR_ALERT,
-    VENDOR_QUIET, VOLUME_HIGH_ALERT, acknowledge_cleared, add_push_item, alerts_to_push,
-    away_until, daytime_push_due, lock_coverage, mark_push_item_done, push_slot,
-    record_business_counts, record_daytime_push, record_delivery_counts, record_push,
-    record_request_counts, set_away_until, vendor_quiet,
+    NUMBER_RESTORED_ALERT, NUMBER_SUSPENDED_ALERT, OWNER_RECOVERY_ALERT, OWNER_RESET_ALERT,
+    PUSH_AT_ONCE, PushAlert, PushItem, REFUND_SHORTFALL_ALERT, VENDOR_ALERT, VENDOR_QUIET,
+    VOLUME_HIGH_ALERT, acknowledge_cleared, add_push_item, alerts_to_push, away_until,
+    daytime_push_due, lock_coverage, mark_push_item_done, push_slot, record_business_counts,
+    record_daytime_push, record_delivery_counts, record_push, record_request_counts,
+    set_away_until, vendor_quiet,
 };
-pub use crate::audit_subjects::{AuditSubject, audit_subjects};
+pub use crate::audit_attempts::audit_attempt;
+pub use crate::audit_subjects::{AuditSubject, audit_count, audit_subjects, audited_ids};
+pub use crate::contact_records::contact_has_help_or_alert;
+pub use crate::delete_alert::DeleteAlert;
 pub use crate::digest_rows::{
     DigestAlert, DigestRow, StatusChangeRow, TradeActive, digest_alerts, digest_opened,
-    digest_reminded, digest_sent, latest_digest, system_status_changes, trade_active_counts,
+    digest_reminded, digest_sent, latest_digest, system_moved_to, system_status_changes,
+    trade_active_counts,
 };
 pub use crate::help_keyword_of::{contact_created_at, help_keyword_of};
 pub use crate::help_request_keys::help_requests_of_homeowner;
@@ -46,7 +51,7 @@ pub use crate::models::{
 };
 pub use crate::owner_alerts::{
     AlertSubject, OWNER_ACK_ACTION, PushedAlert, acknowledge_pushed_alert, alert_raised_at,
-    alert_subject, pushed_alerts,
+    alert_subject, promote_call_back, pushed_alerts,
 };
 pub use crate::owner_alerts::{WAITING_ALERTS_MAX, WaitingAlert, waiting_alerts};
 pub use crate::safe_mode::{
@@ -57,12 +62,15 @@ pub use crate::scorecard_inputs::{
     NotAFit, NotAFitCount, NotAFitReason, WEEK_MINUTES_MAX, WeekMinutes, minutes_for_week,
     not_a_fit_counts, record_minutes, record_not_a_fit,
 };
-pub use crate::service::{EXPORT_PAGE_MAX, export_audit, is_paused, raise_alert, raise_kind_once};
+pub use crate::service::{
+    EXPORT_PAGE_MAX, export_audit, is_paused, paused_trades, raise_alert, raise_alert_as,
+    raise_kind_once,
+};
 pub use crate::status_banner::{BannerBy, banner_shown, clear_banner, show_banner};
 pub use crate::volume_check::{VOLUME_LOW_ALERT, VolumeLevel, check_volume, volume_level};
 
 /// The `core.task` kind of one off-database stream event; `server` registers its writer
-/// (`app/server/src/offdb_stream.rs`), since `ops` calls no adapter (OPS-011, D-491).
+/// (`app/server/src/offdb_stream.rs`), since `ops` calls no adapter (OPS-011).
 pub const STREAM_KIND: &str = "ops.offdb_stream";
 
 /// One event for the off-database stream (OPS-011). Every field is an ID, a code name, a route
@@ -137,7 +145,7 @@ fn code_fields(fields: &[(&'static str, &'static str)]) -> Result<Map<String, Va
 }
 
 /// Enqueues `event` for the off-database stream on the caller's connection, so it commits with
-/// the row it copies (OPS-011, rust brain R11, D-734). An event already queued is not queued
+/// the row it copies (OPS-011). An event already queued is not queued
 /// twice (its dedupe key). It is due at once (the wall clock: a copy is not a business timer);
 /// `server`'s handler writes it to storage.
 ///
@@ -154,7 +162,7 @@ pub async fn stream_event(db: &mut PgConnection, event: &StreamEvent<'_>) -> Res
 }
 
 /// Writes one audit row on the caller's connection and enqueues its off-database copy in the same
-/// transaction, returning the row's ID (JOB-005, OPS-010, OPS-011, D-734). Call it inside the
+/// transaction, returning the row's ID (JOB-005, OPS-010, OPS-011). Call it inside the
 /// transaction that makes the change. The row holds record IDs and code names only (PRIV-028).
 ///
 /// # Errors
@@ -167,11 +175,11 @@ pub async fn audit(db: &mut PgConnection, entry: &AuditEntry) -> Result<i64, Ops
 }
 
 /// The audit action of a critical alert acknowledged automatically; the weekly digest lists these
-/// rows (OPS-028, D-1706).
+/// rows (OPS-028).
 pub const ALERT_ACKNOWLEDGED_ACTION: &str = "ops.alert_acknowledged";
 
 /// Acknowledges the open critical alert `alert` at `at` when the safety voice call for it was
-/// answered by a person (OPS-028, CALL-019, D-1706): sets its `resolved_at` and writes one
+/// answered by a person (OPS-028, CALL-019): sets its `resolved_at` and writes one
 /// [`ALERT_ACKNOWLEDGED_ACTION`] audit row by the system, in one transaction. Returns false,
 /// writing nothing, for an alert already resolved, not critical, or unknown, so a repeat is safe.
 ///
@@ -184,7 +192,10 @@ pub async fn acknowledge_alert(
     at: Timestamp,
 ) -> Result<bool, OpsError> {
     use jiff_sqlx::ToSqlx;
-    let mut tx = db.begin().await.map_err(|_| OpsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     let done = sqlx::query_scalar!(
         "UPDATE ops.alert SET resolved_at = $2 \
          WHERE id = $1 AND severity = 'critical' AND resolved_at IS NULL RETURNING id",
@@ -193,7 +204,7 @@ pub async fn acknowledge_alert(
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     if done.is_none() {
         return Ok(false);
     }
@@ -205,21 +216,26 @@ pub async fn acknowledge_alert(
         change: Change::Action,
     };
     audit(&mut tx, &entry).await?;
-    tx.commit().await.map_err(|_| OpsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     Ok(true)
 }
 
 /// Writes `entry` (through [`audit`]) only when no audit row with its action and subject exists,
 /// in one transaction under an advisory lock on the action and subject, so two runs at once write
 /// one row; returns whether it was written now. A claim a handler commits before an outside effect
-/// it must cause at most once (JOB-006, CALL-019: one safety call per emergency, D-1705).
+/// it must cause at most once (JOB-006, CALL-019: one safety call per emergency).
 ///
 /// # Errors
 ///
 /// [`OpsError::NotACodeName`] before anything is written, or [`OpsError::Database`].
 pub async fn audit_once(db: &mut PgConnection, entry: &AuditEntry) -> Result<bool, OpsError> {
     entry.check()?;
-    let mut tx = db.begin().await.map_err(|_| OpsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     let key = format!(
         "{}:{}:{}",
         entry.action, entry.subject_kind, entry.subject_id
@@ -230,7 +246,7 @@ pub async fn audit_once(db: &mut PgConnection, entry: &AuditEntry) -> Result<boo
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     let seen = sqlx::query_scalar!(
         r#"SELECT EXISTS (SELECT 1 FROM ops.audit_log WHERE subject_kind = $1 AND subject_id = $2 AND action = $3) AS "seen!""#,
         entry.subject_kind,
@@ -239,16 +255,18 @@ pub async fn audit_once(db: &mut PgConnection, entry: &AuditEntry) -> Result<boo
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     if seen {
         return Ok(false);
     }
     audit(&mut tx, entry).await?;
-    tx.commit().await.map_err(|_| OpsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     Ok(true)
 }
 
-/// JOB-006, D-2307, D-3172 (T336): true when an audit row with `action` about `subject` exists,
+/// JOB-006: true when an audit row with `action` about `subject` exists,
 /// the read side of a mark [`audit_once`] writes (the inbound retry's "handled" mark per inbox row).
 ///
 /// # Errors
@@ -267,10 +285,10 @@ pub async fn audited(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }
 
-/// BIZ-009, D-969, D-970 (T372, D-3354): true when the newest audit row about `subject` that is
+/// BIZ-009: true when the newest audit row about `subject` that is
 /// either a status change or a change of `field` is the field change; false when it is a status
 /// change or there is none. `businesses` reads with it whether a rule's pause replaced the owner's
 /// own pause (`pause_reason` changed with no status row after it).
@@ -292,12 +310,12 @@ pub async fn field_changed_last(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(latest.flatten().as_deref() == Some(field))
 }
 
 /// The ID of the newest audit row below `id`, the row the off-database chain links `id` to
-/// (PRIV-029, D-735); none when `id` is the first. One indexed lookup, however far below it is.
+/// (PRIV-029); none when `id` is the first. One indexed lookup, however far below it is.
 ///
 /// # Errors
 ///
@@ -306,12 +324,12 @@ pub async fn previous_audit_id(db: &mut PgConnection, id: i64) -> Result<Option<
     sqlx::query_scalar!("SELECT max(id) FROM ops.audit_log WHERE id < $1", id)
         .fetch_one(db)
         .await
-        .map_err(|_| OpsError::Database)
+        .map_err(database_failure(OpsError::Database))
 }
 
 /// Turns `switch` on or off, logging the change with its actor in `ops.switch_history` and
 /// `ops.audit_log` (OPS-003, SEC-006), and enqueues the audit row's off-database copy in the same
-/// transaction (OPS-011, D-734). Returns false, writing nothing, when it was already in that state.
+/// transaction (OPS-011). Returns false, writing nothing, when it was already in that state.
 /// The row is the switch's newest audit row: the flip holds the switch row's lock until commit,
 /// so no other change of this switch can have a later one.
 ///
@@ -324,7 +342,10 @@ pub async fn set_switch(
     paused: bool,
     actor: Actor,
 ) -> Result<bool, OpsError> {
-    let mut tx = db.begin().await.map_err(|_| OpsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     if !service::set_switch(&mut tx, switch, paused, actor).await? {
         return Ok(false);
     }
@@ -338,14 +359,16 @@ pub async fn set_switch(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     stream_event(&mut tx, &StreamEvent::Audit(id)).await?;
-    tx.commit().await.map_err(|_| OpsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     Ok(true)
 }
 
-/// OPS-004, D-2285: true while an alert of `kind` about `subject` is open (not resolved), so a
-/// check that runs again raises nothing new for the same thing (T327's no-handler check).
+/// OPS-004: true while an alert of `kind` about `subject` is open (not resolved), so a
+/// check that runs again raises nothing new for the same thing (the no-handler check).
 ///
 /// # Errors
 ///
@@ -364,14 +387,14 @@ pub async fn alert_open(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }
 
-/// OPS-004, D-2285, D-2852: raises a `kind` alert about `subject` unless one is open,
+/// OPS-004: raises a `kind` alert about `subject` unless one is open,
 /// checking and raising in one transaction under an advisory lock on the kind and subject (as
 /// [`audit_once`] does), so two checks at once raise one alert; returns the new alert's ID, or
 /// `None` when one was open. `ops.alert` has no unique index on an open alert, so the lock is what
-/// keeps it to one (T327's no-handler check, which the worker may run several of at once).
+/// keeps it to one (the no-handler check, which the worker may run several of at once).
 ///
 /// # Errors
 ///
@@ -387,7 +410,10 @@ pub async fn raise_alert_once(
         severity,
         subject: Some(subject),
     };
-    let mut tx = db.begin().await.map_err(|_| OpsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     let key = format!("ops.alert:{kind}:{}:{}", subject.0, subject.1);
     sqlx::query_scalar!(
         r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(hashtextextended($1::text, 21))) AS lock"#,
@@ -395,16 +421,18 @@ pub async fn raise_alert_once(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     if alert_open(&mut tx, kind, subject).await? {
         return Ok(None);
     }
     let id = raise_alert(&mut tx, &alert).await?;
-    tx.commit().await.map_err(|_| OpsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     Ok(Some(id))
 }
 
-/// LIC-008, D-2954: raises a subject-less `kind` alert unless one of that kind was already raised
+/// LIC-008: raises a subject-less `kind` alert unless one of that kind was already raised
 /// this Arizona day (UTC-7, by the database clock), checking and raising in one transaction under
 /// an advisory lock on the kind, so two raises at once give one alert; returns the new alert's ID,
 /// or `None` when today's was already raised.
@@ -422,7 +450,10 @@ pub async fn raise_alert_once_a_day(
         severity,
         subject: None,
     };
-    let mut tx = db.begin().await.map_err(|_| OpsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     let key = format!("ops.alert_day:{kind}");
     sqlx::query_scalar!(
         r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(hashtextextended($1::text, 21))) AS lock"#,
@@ -430,7 +461,7 @@ pub async fn raise_alert_once_a_day(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     let raised = sqlx::query_scalar!(
         r#"SELECT EXISTS (SELECT 1 FROM ops.alert WHERE kind = $1 AND subject_kind IS NULL
            AND ((raised_at AT TIME ZONE 'UTC') - interval '7 hours')::date
@@ -439,11 +470,43 @@ pub async fn raise_alert_once_a_day(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     if raised {
         return Ok(None);
     }
     let id = raise_alert(&mut tx, &alert).await?;
-    tx.commit().await.map_err(|_| OpsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     Ok(Some(id))
+}
+
+/// Subjects with an open alert of `kind` and no `action` audit mark.
+/// Read both facts in one snapshot so a retry can check its whole inbox batch
+/// without sending message text or sender details to ops.
+///
+/// # Errors
+///
+/// [`OpsError::Database`] if the read fails.
+pub async fn unmarked_open_alerts(
+    db: &mut PgConnection,
+    kind: &str,
+    action: &str,
+    subjects: (&str, &[Uuid]),
+) -> Result<Vec<Uuid>, OpsError> {
+    sqlx::query_scalar!(
+        r#"SELECT DISTINCT a.subject_id AS "subject_id!" FROM ops.alert a
+           WHERE a.kind = $1 AND a.resolved_at IS NULL
+             AND a.subject_kind = $2 AND a.subject_id = ANY($3)
+             AND NOT EXISTS (SELECT 1 FROM ops.audit_log m
+                             WHERE m.subject_kind = a.subject_kind
+                               AND m.subject_id = a.subject_id AND m.action = $4)"#,
+        kind,
+        subjects.0,
+        subjects.1,
+        action,
+    )
+    .fetch_all(db)
+    .await
+    .map_err(database_failure(OpsError::Database))
 }

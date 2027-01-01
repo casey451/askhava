@@ -1,10 +1,10 @@
-//! Shared pieces of every adapter: the derived idempotency key, the adapter
-//! error, the Twilio-shaped HTTP client that the texting, voice and Verify
-//! adapters share, the JSON or form client of the other vendors, and the guard
-//! for fetching a URL a person or vendor supplied (SEC-018, SEC-032, SEC-041).
+//! What every adapter shares: the idempotency key, the error type and the HTTP clients.
 //!
-//! There is one client per vendor and no fake code path: stand-in, sandbox and
-//! live differ only by the base URLs and credentials (D-453).
+//! It also holds the guard for fetching a link that a person or vendor supplied. There is one
+//! client per vendor and no fake code path: the stand-in, the sandbox and the live service differ
+//! only by base URL and credentials. Keep it that way, or the tests stop proving the code that goes
+//! live.
+//! Requirements: SEC-018, SEC-032, SEC-041.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::Arc;
@@ -16,7 +16,7 @@ use serde::de::DeserializeOwned;
 use sha2::Sha256;
 use thiserror::Error;
 
-use askhava_core::api::{Environment, TEST_CONTROL_COMPILED};
+use laftly_core::api::{Environment, TEST_CONTROL_COMPILED};
 
 use crate::config::{AdapterMode, TwilioConfig};
 use crate::sms::TwilioSms;
@@ -26,7 +26,7 @@ use crate::voice::TwilioVoice;
 /// The key every outside action carries (SEC-018): HMAC-SHA256 under the
 /// caller's `ID_SECRET` over the action name and the IDs the action is about,
 /// so a retry, or a replay after a restore, reproduces it, and it holds no
-/// personal data (`docs/brains/rust-production.md` R13). Built only by
+/// personal data. Built only by
 /// [`IdempotencyKey::derive`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IdempotencyKey(String);
@@ -58,7 +58,7 @@ impl IdempotencyKey {
 }
 
 /// Why an adapter call failed. No variant carries a URL, a phone number or a
-/// vendor message, only codes (R5, PRIV-016).
+/// vendor message, only codes (PRIV-016).
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum AdapterError {
     /// The request was never sent: the HTTP client could not be built or the
@@ -88,14 +88,14 @@ pub enum AdapterError {
     #[error("adapter setting refused")]
     BadConfig,
     /// A write-once object of that name already holds different bytes, so
-    /// the write was refused rather than ignored (SEC-018, D-728).
+    /// the write was refused rather than ignored (SEC-018).
     #[error("stored object already holds other bytes")]
     ObjectExists,
 }
 
 /// Builds the texting, voice and Verify clients from one checked config; the
 /// mode in it decided the base URLs, so this is the only place a client is
-/// chosen and there is no separate fake (D-453, SEC-032).
+/// chosen and there is no separate fake (SEC-032).
 ///
 /// # Errors
 ///
@@ -181,7 +181,7 @@ impl TwilioHttp {
     }
 
     /// POSTs a form with Basic auth; `key` goes in `Idempotency-Key` and, for
-    /// texts, in `X-Askhava-Message-Key` too, the derived key the sent log is
+    /// texts, in `X-Laftly-Message-Key` too, the derived key the sent log is
     /// queried by after a restore (OPS-017; SEC-018).
     pub(crate) async fn post_form<T: DeserializeOwned>(
         &self,
@@ -197,14 +197,14 @@ impl TwilioHttp {
         if let Some(key) = key {
             request = request
                 .header("Idempotency-Key", key.as_str())
-                .header("X-Askhava-Message-Key", key.as_str());
+                .header("X-Laftly-Message-Key", key.as_str());
         }
         twilio_answer(exchange(request).await?)
     }
 
     /// DELETEs `url` with Basic auth and `idempotency` in `Idempotency-Key` (SEC-018, SEC-032):
     /// `Ok` on 204 and on 404, the resource already gone, so a retried delete is safe; any other
-    /// answer is `Vendor` with Twilio's error code (INT-044, D-5251).
+    /// answer is `Vendor` with Twilio's error code (INT-044).
     pub(crate) async fn delete(
         &self,
         url: &str,
@@ -222,7 +222,7 @@ impl TwilioHttp {
         Err(vendor_error(status, &bytes))
     }
 
-    /// GETs `url` with `query` added, under Basic auth: a read, so no key (D-596, D-3155). The
+    /// GETs `url` with `query` added, under Basic auth: a read, so no key. The
     /// answer is parsed into `T` and never logged (SEC-032).
     pub(crate) async fn get_json<T: DeserializeOwned>(
         &self,
@@ -240,13 +240,13 @@ impl TwilioHttp {
         twilio_answer(exchange(request).await?)
     }
 
-    /// INT-044, SEC-041 (T915): whether the stand-in media read may run: a build with
+    /// INT-044, SEC-041: whether the stand-in media read may run: a build with
     /// `core::test_control`, a Dev or Ci environment and the stand-in at a literal loopback base.
     pub(crate) fn stand_in_fetch_allowed(&self) -> bool {
         stand_in_fetch_gate(TEST_CONTROL_COMPILED, self.environment, &self.api_base)
     }
 
-    /// SEC-041 (T915): GETs one picture's bytes from this account's root with Basic auth through
+    /// SEC-041: GETs one picture's bytes from this account's root with Basic auth through
     /// the no-redirect, no-proxy client, read up to `policy`'s cap within its timeout. The caller
     /// checked both SIDs; the host of the media URL Twilio sent is never contacted.
     pub(crate) async fn get_media(
@@ -270,18 +270,32 @@ impl TwilioHttp {
     }
 
     /// A list's `next_page_uri` as a URL on the same host: it must be a path under this
-    /// account's root with no `..`, `\`, `#`, `@` or whitespace, else `Decode` (SEC-032).
+    /// account's root with no `..`, `\`, `#`, `@` or whitespace, no percent escape in the path,
+    /// and the client's own parser must read exactly that path on that host, so no spelling of a
+    /// dot segment leaves the root with the credentials; else `Decode` (SEC-032).
     pub(crate) fn page_url(&self, uri: &str) -> Result<String, AdapterError> {
         let root = format!("/2010-04-01/Accounts/{}/", self.account_sid);
         let unsafe_char = |c: char| c.is_whitespace() || matches!(c, '\\' | '#' | '@');
-        if !uri.starts_with(&root) || uri.contains("..") || uri.contains(unsafe_char) {
+        let path = uri.split('?').next().unwrap_or_default();
+        if !path.starts_with(&root)
+            || path.contains('%')
+            || uri.contains("..")
+            || uri.contains(unsafe_char)
+        {
             return Err(AdapterError::Decode);
         }
-        Ok(format!("{}{uri}", self.api_base))
+        let joined = format!("{}{uri}", self.api_base);
+        let read = |url: &str| reqwest::Url::parse(url).map_err(|_| AdapterError::Decode);
+        let (base, url) = (read(&self.api_base)?, read(&joined)?);
+        let expected = format!("{}{path}", base.path().trim_end_matches('/'));
+        if url.origin() != base.origin() || url.path() != expected {
+            return Err(AdapterError::Decode);
+        }
+        Ok(joined)
     }
 }
 
-/// SEC-041 (T915): the stand-in media gate, all of: `compiled` (`core::test_control` built in),
+/// SEC-041: the stand-in media gate, all of: `compiled` (`core::test_control` built in),
 /// Dev or Ci, and `base` exactly `http://127.0.0.1[:port]/twilio` in canonical form, with no
 /// credentials, query or fragment, so no other host, encoding or path can pass.
 fn stand_in_fetch_gate(compiled: bool, environment: Environment, base: &str) -> bool {
@@ -307,7 +321,7 @@ fn twilio_answer<T: DeserializeOwned>(
     if !status.is_success() {
         return Err(vendor_error(status, &bytes));
     }
-    serde_json::from_slice(&bytes).map_err(|_| AdapterError::Decode)
+    json(&bytes)
 }
 
 /// A Twilio refusal as `Vendor`: the status and, when the body has one, Twilio's error code only.
@@ -333,7 +347,7 @@ fn vendor_client() -> Result<reqwest::Client, AdapterError> {
 }
 
 /// Sends `request` and reads the whole answer (SEC-018 error sorting).
-async fn exchange(
+pub(crate) async fn exchange(
     request: reqwest::RequestBuilder,
 ) -> Result<(reqwest::StatusCode, Vec<u8>), AdapterError> {
     let response = request.send().await.map_err(|error| send_error(&error))?;
@@ -346,7 +360,7 @@ async fn exchange(
 }
 
 /// How a non-Twilio vendor client proves who it is; the secret never reaches
-/// `Debug` (R6).
+/// `Debug`.
 #[derive(Debug, Clone)]
 pub(crate) enum Auth {
     /// No credentials (public license lists).
@@ -424,7 +438,7 @@ impl VendorHttp {
         request: reqwest::RequestBuilder,
     ) -> Result<T, AdapterError> {
         let bytes = self.send(request).await?;
-        serde_json::from_slice(&bytes).map_err(|_| AdapterError::Decode)
+        json(&bytes)
     }
 }
 
@@ -653,8 +667,10 @@ fn fetch_error(error: &reqwest::Error) -> FetchError {
 /// address, and not an IPv6 tunnel or translation prefix that can carry an
 /// IPv4 address (6to4 2002::/16, Teredo 2001::/32, local NAT64 64:ff9b:1::/48).
 /// Any other IPv6 address passes only inside global unicast 2000::/3, minus
-/// documentation 2001:db8::/32, so site-local, discard, unique-local and every
-/// range assigned later are refused by default (SEC-041, D-727).
+/// the whole IETF protocol block 2001::/23 (benchmark, ORCHID and Teredo sit
+/// in it) and documentation 2001:db8::/32 and 3fff::/20, so site-local,
+/// discard, unique-local and every range assigned later in those blocks are
+/// refused by default (SEC-041).
 #[must_use]
 pub fn is_public_address(ip: IpAddr) -> bool {
     match ip {
@@ -681,7 +697,7 @@ fn is_public_v4(ip: Ipv4Addr) -> bool {
         || a == 0
         || a >= 240
         || (a == 100 && (64..128).contains(&b))
-        || (a == 192 && b == 0 && c == 0)
+        || (a == 192 && ((b == 0 && c == 0) || (b == 88 && c == 99)))
         || (a == 198 && (b == 18 || b == 19)))
 }
 
@@ -689,10 +705,50 @@ fn is_public_v6(ip: Ipv6Addr) -> bool {
     let [first, second, ..] = ip.segments();
     first & 0xe000 == 0x2000
         && first != 0x2002
-        && !(first == 0x2001 && (second == 0 || second == 0x0db8))
+        && !(first == 0x2001 && (second < 0x0200 || second == 0x0db8))
+        && !(first == 0x3fff && second < 0x1000)
 }
 
-/// SEC-041 (T915): the stand-in media gate needs every part; Test and Live, a missing build
+/// Decode a successful outbound vendor response after the adapter handles its status.
+fn json<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, AdapterError> {
+    serde_json::from_slice(bytes).map_err(|_| AdapterError::Decode)
+}
+
+impl VendorHttp {
+    /// AI-024: keep only a single bounded request ID, even if the call then fails.
+    pub(crate) async fn json_with_request_id(
+        &self,
+        request: reqwest::RequestBuilder,
+        request_id: &mut Option<String>,
+    ) -> Result<serde_json::Value, AdapterError> {
+        *request_id = None;
+        let response = request.send().await.map_err(|error| send_error(&error))?;
+        let mut ids = response.headers().get_all("request-id").into_iter();
+        if let (Some(value), None) = (ids.next(), ids.next())
+            && let Ok(id) = value.to_str()
+            && (1..=128).contains(&id.len())
+            && id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
+        {
+            *request_id = Some(id.to_owned());
+        }
+        let status = response.status();
+        let bytes = response
+            .bytes()
+            .await
+            .map_err(|_| AdapterError::OutcomeUnknown)?;
+        if !status.is_success() {
+            return Err(AdapterError::Vendor {
+                status: status.as_u16(),
+                code: None,
+            });
+        }
+        json(&bytes)
+    }
+}
+
+/// SEC-041: the stand-in media gate needs every part; Test and Live, a missing build
 /// feature and any base but the literal loopback `/twilio` root shut it.
 #[cfg(test)]
 mod tests {

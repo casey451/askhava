@@ -15,9 +15,10 @@ The whole codebase is maintained by AI. There is no human programmer to ask. Eve
 | **Reviewer** | the runner, after a worker | the diff and the task's spec files only | nothing; you report findings |
 | **Audit** | a task of type `audit` | its prompt | its report file |
 | **Plan-change** | Casey, in chat, naming the change | this manual, `docs/governance.md` section 1 | the blueprint, with `kit/plan.lock` rewritten and a `D-###` entry |
-| **Cold start** (after "Finished") | Casey, with a change request | `docs/README.md`, then this manual | whatever the change needs, through a pull request that passes every check |
+| **Direct change** | anyone who asks for a change in chat, with no `T###` task and no plan change named | `CONTRIBUTING.md` | whatever the change needs, through a pull request; if it needs a locked file, a protected path or a rule in `docs/spec/`, it is a plan change (section 7), which only Casey can ask for: otherwise stop and report |
+| **Cold start** (after "Finished") | Casey, with a change request | `docs/README.md` (not written yet; use `AGENTS.md`), then this manual | whatever the change needs, through a pull request that passes every check |
 
-If you are not sure which you are, you are a plan-change session with no plan change authorised: read, report, change nothing.
+If nobody asked you for a change and you are not sure which you are, you are a plan-change session with no plan change authorised: read, report, change nothing.
 
 ## 2. Start routine (every session, in this order)
 
@@ -35,11 +36,12 @@ A **worker** follows its prompt's start routine (it skips the start smoke when i
 
 | Question | File |
 |---|---|
-| What is Ask Hava, and what must it never do | `docs/constitution.md`; `BUILD_BRIEF.md` section 1 |
+| What is Laftly, and what must it never do | `docs/constitution.md`; `BUILD_BRIEF.md` section 1 |
 | What exactly to build (numbered, one line each) | `docs/spec/<area>.md`; index in `docs/spec/index.md` |
 | Why a rule is what it is | `docs/decisions.md` (search the `D-###` the requirement names) |
 | Which source line a rule rests on | the `Source:` part of the requirement; `docs/sources.md` for the order of authority |
-| Module boundaries, tables, layers, invariants, state machine | `docs/architecture.md` sections 3 to 6 (locked) |
+| Module boundaries, layers, invariants, state machine | `docs/architecture.md` sections 3 to 6 (locked) |
+| Every database table | `docs/architecture/03-tables.md` (not locked: a task that adds a table adds its line) |
 | Pinned versions and approved crates | `docs/architecture.md` section 11 |
 | How a thing is tested, at which layer | `docs/test-design.md` (search the `TD-` ID your task names) |
 | What attacks the design must survive | `docs/threat-model.md` |

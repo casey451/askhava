@@ -13,7 +13,7 @@ The plan does **not** save a card at sign-up. Sign-up creates a Stripe Customer 
 Flow for one pick with a fee due:
 
 1. Business opens the Confirm review step (PICK-021). Server re-checks the pick and job state (FEE-017) and computes the fee (FEE-001 to FEE-005).
-2. Server creates the PaymentIntent: `amount` (server-computed cents), `currency=usd`, `customer`, card only, `description` "Ask Hava introduction service, job <n>" (FEE-031), `statement_descriptor_suffix` (section 4), `metadata` {pick ID, job number, tier, terms and authorization versions, environment}, and `setup_future_usage` only if the save box is ticked (section 2), with an idempotency key (section 5).
+2. Server creates the PaymentIntent: `amount` (server-computed cents), `currency=usd`, `customer`, card only, `description` "Laftly introduction service, job <n>" (FEE-031), `statement_descriptor_suffix` (section 4), `metadata` {pick ID, job number, tier, terms and authorization versions, environment}, and `setup_future_usage` only if the save box is ticked (section 2), with an idempotency key (section 5).
 3. The page mounts the Payment Element with the client secret and calls `stripe.confirmPayment` (or `confirmCardPayment` for a saved card) on the press. If the bank asks for 3D Secure, Stripe.js shows it in the page; the PaymentIntent moves to `requires_action` and then `succeeded` or `requires_payment_method` [P1][P3].
 4. The server never trusts the browser's result: it releases details only from a signed `payment_intent.succeeded` event or a PaymentIntent fetched with `status=succeeded` (PICK-022, SEC-030, SEC-039); Stripe agrees: "Don't attempt to handle order fulfillment on the client side ... use webhooks to monitor the `payment_intent.succeeded` event" [P3].
 5. A decline returns the PaymentIntent to `requires_payment_method`; the page shows it and the business can retry or use another card in the FEE-020 window. Stripe: "Reuse the same PaymentIntent to continue tracking the customer's purchase." [P3]
@@ -40,7 +40,7 @@ Stripe Connect is **not** needed: Laftly charges its own fee to its own customer
 
 - A full descriptor is 5 to 22 Latin characters with at least one letter, none of `< > \ ' " *`, and must reflect the business name. A card prefix is 2 to 10 characters; Stripe joins prefix, `*`, a space and the per-charge suffix [P6].
 - **For card payments you can't set `statement_descriptor`; only `statement_descriptor_suffix`.** [P6]
-- Suggested: prefix `ASKHAVA`, suffix `JOB 1042` ("ASKHAVA* JOB 1042", 17 characters) [inferred]. "Clear and accurate statement descriptors can reduce chargebacks and disputes." [P6]
+- Suggested: prefix `LAFTLY`, suffix `JOB 1042` ("LAFTLY* JOB 1042", 17 characters) [inferred]. "Clear and accurate statement descriptors can reduce chargebacks and disputes." [P6]
 - `description` is a separate field shown on receipts and in reports, not on the bank statement [inferred from P6, P11]; FEE-031 fixes its wording.
 
 ## 5. Idempotency
@@ -152,7 +152,7 @@ For Laftly: FEE-016's per-attempt keys (`pick-1042-try1`, `try2`) fit these rule
 
 1. **One PaymentIntent per pick** (FEE-016): "Each pick owns at most one PaymentIntent, created with an idempotency key derived from the pick ID and reused for every press and card change on that pick; a press after a decline confirms the same PaymentIntent." [P3, P7]
 2. **Save for off-session when saving** (FEE-014, PICK-048): "A card saved on the Confirm page is saved with `setup_future_usage=off_session` (a SetupIntent with `usage=off_session` on the $0 page), since the FEE-015 authorization covers auto-confirm." [P2, P4] (BUILD_BRIEF.md:110 says "SetupIntent with off-session use"; D-365 logged that it isn't used in V1; PICK-048 later added one off-session charge.)
-3. **Statement descriptor** (FEE-031): "Card charges use the account prefix ASKHAVA and the suffix 'JOB <n>'; a test checks the full descriptor is 22 characters or fewer." [P6]
+3. **Statement descriptor** (FEE-031): "Card charges use the account prefix LAFTLY and the suffix 'JOB <n>'; a test checks the full descriptor is 22 characters or fewer." [P6]
 4. **Dispute economics** (FEE-027): "The ledger records the $15 countering fee when evidence is submitted and its return on a win; evidence is auto-submitted only when the charge has a release and at least one recorded call attempt or a 3DS-authenticated payment, and otherwise the dispute waits for Casey's decision to counter or accept." [P16, P17]
 5. **Stripe fees in the money view** (FEE-028, FEE-030, FEE-046): "The nightly reconcile reads each balance transaction's fee and the owner money view shows Stripe processing and dispute fees as their own line; FEE-030's match compares gross charges, refunds and disputes." [P11, P13]
 6. **Early fraud warnings** (FEE-026): "`radar.early_fraud_warning.created` alerts Casey; a warned charge whose details were not yet released is refunded at once, and one already released is listed for Casey's decision." [P15; refund policy inferred]

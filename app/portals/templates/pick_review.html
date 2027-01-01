@@ -1,25 +1,26 @@
 {% extends "base.html" %}
-{#- The pick review step and the pick result (T055; PICK-016, PICK-017, PICK-045, PICK-054,
-    A11Y-014, D-1248 to D-1251). The review says what happens next, shows "or reply <n> YES" and
-    "Go back", and puts only the Terms line directly after the final Pick button: body-size text,
-    the link underlined in the site's link colour (D-492). The review shows no Confirm end time, no
+{#- The pick review step and the pick result (PICK-016, PICK-017, PICK-045, PICK-054,
+    A11Y-014). The review shows the quote's type and amount, a package's own when one is chosen
+    (PICK-002, PICK-053), in the Terms line's language, says what happens next, and says "text"
+    only when she gets texts (PICK-029). It shows "or reply <n> YES" and "Go back", and puts only the Terms line directly after the final Pick button: body-size text,
+    the link underlined in the site's link colour. The review shows no Confirm end time, no
     $100 cap and no key-terms summary (TD-PICK-28, TD-PICK-30); `not_open` adds "Nothing was
-    picked" until the code step exists (D-1251). The result's heading takes focus on load
+    picked" until the code step exists. The result's heading takes focus on load
     (A11Y-014); the acceptance end time when given (PICK-045), the contact card and the after-Done
     line follow (PICK-054). "Go back" carries an empty query ("?") because the review is the POST
-    answer at the quote page's own address, where a bare "#quote-<n>" only scrolls (D-1251). No
-    name, phone or address. T157 (PICK-047, D-400): before the final Pick, the backup choice:
-    "No backup" selected, the other available quotes in arrival order, none preselected. T214
-    (PICK-049, A11Y-011, A11Y-012, D-3032): the share box `#share` before the final Pick, never
+    answer at the quote page's own address, where a bare "#quote-<n>" only scrolls. No
+    name, phone or address. PICK-047: before the final Pick, the backup choice:
+    "No backup" selected, the other available quotes in arrival order, none preselected.
+    PICK-049, A11Y-011, A11Y-012: the share box `#share` before the final Pick, never
     rendered checked; a Pick with it unticked shows the review again with a focused error summary
     linking to it, the error `#share-error` above it and her backup kept. -#}
 {% block title %}{% if share_error %}Error: {% endif %}{% if done %}Done: your pick for request {{ request }}{% else %}Check your pick for request {{ request }}{% endif %}{% endblock %}
 {% block main %}
 {% if done %}
 <h1 id="pick-result" tabindex="-1" autofocus>Done. The business has your pick.</h1>
-<p>We'll text you when they accept. You can still pick another quote on <a href="/q/{{ token }}">your quote page</a>.</p>
+<p>{% if texted %}We'll text you when they accept.{% else %}You'll see on your page when they accept.{% endif %} You can still pick another quote on <a href="/q/{{ token }}">your quote page</a>.</p>
 {% if let Some(time) = accept_by %}<p id="accept-by">The business has until {{ time }} to accept.</p>
-{% endif %}{% let brand = askhava_core::api::brand() %}<p><a href="data:text/vcard;charset=utf-8,BEGIN%3AVCARD%0D%0AVERSION%3A3.0%0D%0AFN%3A{{ brand.display_name()|urlencode_strict }}%0D%0AORG%3A{{ brand.legal_name()|urlencode_strict }}%0D%0AURL%3Ahttps%3A%2F%2F{{ brand.domain()|urlencode_strict }}%0D%0AEND%3AVCARD%0D%0A" download="{{ brand.display_name().to_lowercase().replace(' ', "-") }}.vcf">Add {{ brand.display_name() }} to your contacts</a></p>
+{% endif %}{% let brand = laftly_core::api::brand() %}<p><a href="data:text/vcard;charset=utf-8,BEGIN%3AVCARD%0D%0AVERSION%3A3.0%0D%0AFN%3A{{ brand.display_name()|urlencode_strict }}%0D%0AORG%3A{{ brand.legal_name()|urlencode_strict }}%0D%0AURL%3Ahttps%3A%2F%2F{{ brand.domain()|urlencode_strict }}%0D%0AEND%3AVCARD%0D%0A" download="{{ brand.display_name().to_lowercase().replace(' ', "-") }}.vcf">Add {{ brand.display_name() }} to your contacts</a></p>
 <p>Know someone who needs quotes? Send them {{ brand.domain() }}.</p>
 {% else %}
 {% if share_error %}<div id="share-summary" role="alert" tabindex="-1" autofocus>
@@ -28,19 +29,22 @@
 </div>
 {% endif %}{% if not_open %}<p id="pick-not-open" tabindex="-1" autofocus>Nothing was picked. Picking on this page isn't open yet, so no code was sent.</p>
 {% endif %}<h1>Check your pick: quote #{{ quote }}</h1>
-<h2>What happens next</h2>
+{% if let Some(lines) = price %}<div id="pick-price" lang="{{ terms.0 }}">{% for line in lines %}<p>{{ line }}</p>
+{% endfor %}</div>
+{% endif %}<h2>What happens next</h2>
 <ul>
-<li>After you press Pick, we text a 6-digit code to your phone. Type it on the next page to finish.</li>
+<li>After you press Pick, {% if texted %}we text a 6-digit code to your phone{% else %}we send you a 6-digit code{% endif %}. Type it on the next page to finish.</li>
 <li>You're picking one business for this request. If it falls through, you can pick another quote.</li>
-<li>We'll pass your pick to the business and text you when it's accepted. Your phone number stays private.</li>
-<li>You hire the business directly. {{ askhava_core::api::brand().display_name() }} isn't part of your agreement with it.</li>
+<li>We'll pass your pick to the business and {% if texted %}text{% else %}tell{% endif %} you when it's accepted. Your phone number stays private.</li>
+<li>You hire the business directly. {{ laftly_core::api::brand().display_name() }} isn't part of your agreement with it.</li>
 </ul>
 <form method="post" action="/q/{{ token }}/pick" novalidate>
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <input type="hidden" name="quote" value="{{ quote }}">
 <input type="hidden" name="business" value="{{ bound }}">
+{% if let Some(tier) = package %}<input type="hidden" name="tier" value="{{ tier.value }}">{% endif %}
 {% if !others.is_empty() %}<p><label for="backup">If the business for quote #{{ quote }} can't take it, move my pick to:</label></p>
-<p id="backup-hint">If they can't, your pick moves to that quote right away and we'll text you. To change your backup later, press Pick on quote #{{ quote }} again and type the new code we text you.</p>
+<p id="backup-hint">If they can't, your pick moves to that quote right away and we'll {% if texted %}text{% else %}tell{% endif %} you. To change your backup later, press Pick on quote #{{ quote }} again and type the new code we {% if texted %}text{% else %}send{% endif %} you.</p>
 <p><select id="backup" name="backup" aria-describedby="backup-hint">
 <option value=""{% if backup.is_none() %} selected{% endif %}>No backup</option>
 {% for n in others %}<option value="{{ n }}"{% if chosen(n) %} selected{% endif %}>Quote #{{ n }}</option>
@@ -50,7 +54,7 @@
 <button type="submit" id="final-pick">Pick #{{ quote }}</button>
 <p id="terms-line" lang="{{ terms.0 }}">{{ terms.1 }} <a href="/terms">{{ terms.2 }}</a></p>
 </form>
-<p>or reply {{ quote }} YES</p>
+<p>or reply {{ quote }} YES{% if package.is_some() %} to get a link. Use the link to choose a package.{% endif %}</p>
 <p><a href="/q/{{ token }}?#quote-{{ quote }}">Go back</a></p>
 {% endif %}
 {% endblock %}

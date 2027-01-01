@@ -1,27 +1,19 @@
-//! The messaging figures of the owner health page (OPS-008, OPS-004, OPS-037; T475, D-3753).
+//! Reads the texting and email figures for the owner's health page.
 //!
-//! Each reader takes a window `[from, to)` and runs one query; shares are per thousand, rounded
-//! down, and medians are whole seconds, all computed in SQL; an empty window gives `None`, never a
-//! division by zero. Counts and durations only, never a phone, an address, a name or a body
-//! (PRIV-005).
+//! Each reader takes a window and runs one query. [`text_figures`] and
+//! [`email_figures`] give the sent, delivered and failed counts per audience,
+//! [`emails_sent`] counts sends against the provider's limit, and
+//! [`notice_timing`] gives the median time for a business to open, quote and
+//! confirm.
 //!
-//! - [`text_figures`]: per audience, texts sent in the window (`messaging.outbox` `sent`, by
-//!   `sent_at`), those Twilio reported `delivered` (`messaging.delivery_event`) and its rate, and
-//!   failed texts: a sent text reported `undelivered` or `failed`, or a row whose retries ran out
-//!   (`failed`, by `created_at`).
-//! - [`email_figures`]: per audience, emails sent in the window (`messaging.email_outbox` `sent`)
-//!   and how many drew an `email.delivered`, `email.bounced` or `email.complained` event
-//!   (`messaging.email_event`), each with its rate.
-//! - [`emails_sent`]: emails sent in the window, for the OPS-004 sending-limit use; the page calls
-//!   it with today's and this month's windows and takes the limits from settings. Only `sent`
-//!   counts; any other status, a later one too, counts as not sent.
-//! - [`notice_timing`]: OPS-037's medians from `messaging.notice_log` (`email_timing`, T198): from
-//!   send to first opening (card and pick notices), to quote (cards) and to Confirm (picks), and
-//!   the share of cards quoted within a limit (a setting, 6 hours). One business's notices about
-//!   one job of one kind are one card or pick: its first send, first opening and first act.
+//! Shares are per thousand, rounded down; an empty window is `None`. Counts and
+//! times only, never a phone, address, name or body.
+//!
+//! Requirements: OPS-004, OPS-008, OPS-037, PRIV-005.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 
 use crate::models::EmailError;
@@ -75,6 +67,9 @@ pub struct EmailFigures {
 }
 
 /// OPS-037's weekly timing figures (OPS-008).
+///
+/// One business's notices about one job, of one kind, count as one: its first send, first opening
+/// and first answer.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct NoticeTiming {
     /// Median from send to the first opening of a card's Quote page or a pick's Confirm page.
@@ -88,6 +83,9 @@ pub struct NoticeTiming {
 }
 
 /// OPS-008: [`TextFigures`] per audience for texts of `[from, to)`.
+///
+/// A text counts as failed when Twilio reported it undelivered or failed, or when our own retries
+/// ran out. A text that was sent and has no report yet is neither.
 ///
 /// # Errors
 ///
@@ -119,7 +117,7 @@ pub async fn text_figures(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(EmailError::Database))?;
     let mut out = PerAudience::<TextFigures>::default();
     for r in rows {
         if let Some(slot) = out.slot(&r.kind) {
@@ -135,6 +133,9 @@ pub async fn text_figures(
 }
 
 /// OPS-008: [`EmailFigures`] per audience for emails sent in `[from, to)`.
+///
+/// The delivered, bounced and complained counts need the provider's events, which no route receives
+/// yet (see `docs/status.md`), so they stay at zero while the sent count is real.
 ///
 /// # Errors
 ///
@@ -167,7 +168,7 @@ pub async fn email_figures(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(EmailError::Database))?;
     let mut out = PerAudience::<EmailFigures>::default();
     for r in rows {
         if let Some(slot) = out.slot(&r.kind) {
@@ -205,11 +206,13 @@ pub async fn emails_sent(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| EmailError::Database)
+    .map_err(database_failure(EmailError::Database))
 }
 
 /// OPS-037, OPS-008: the [`NoticeTiming`] of cards and picks first sent in `[from, to)`, with
 /// `quoted_within` as the quote limit (6 hours by default, a setting the caller passes).
+/// Candidate keys are those with a send in the window; every sent row of those keys is then
+/// grouped, and `HAVING min(sent_at)` keeps the first-send check.
 ///
 /// # Errors
 ///
@@ -220,32 +223,160 @@ pub async fn notice_timing(
     to: Timestamp,
     quoted_within: SignedDuration,
 ) -> Result<NoticeTiming, EmailError> {
-    let r = sqlx::query!(
-        r#"WITH n AS (
-             SELECT kind, extract(epoch FROM min(first_opened_at) - min(sent_at))::float8 AS open,
-                    extract(epoch FROM min(acted_at) - min(sent_at))::float8 AS acted
-               FROM messaging.notice_log WHERE kind IN ('card', 'pick') AND sent_at IS NOT NULL
-              GROUP BY business_id, job_id, kind
-             HAVING min(sent_at) >= $1 AND min(sent_at) < $2)
-           SELECT round(percentile_cont(0.5) WITHIN GROUP (ORDER BY open))::int8 AS "open?",
-                  round(percentile_cont(0.5) WITHIN GROUP (ORDER BY acted)
-                    FILTER (WHERE kind = 'card'))::int8 AS "quote?",
-                  round(percentile_cont(0.5) WITHIN GROUP (ORDER BY acted)
-                    FILTER (WHERE kind = 'pick'))::int8 AS "confirm?",
-                  1000 * count(*) FILTER (WHERE kind = 'card' AND acted <= $3)
-                    / NULLIF(count(*) FILTER (WHERE kind = 'card'), 0) AS "within?"
-             FROM n"#,
+    let r = sqlx::query_file!(
+        "src/notice_timing.sql",
         from.to_sqlx() as _,
         to.to_sqlx() as _,
         quoted_within.as_secs_f64(),
     )
     .fetch_one(db)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(EmailError::Database))?;
     Ok(NoticeTiming {
         to_first_open: r.open.map(SignedDuration::from_secs),
         to_quote: r.quote.map(SignedDuration::from_secs),
         to_confirm: r.confirm.map(SignedDuration::from_secs),
         quoted_within_per_mille: r.within,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    //! OPS-037: first-send window and later-recipient minima.
+
+    use jiff::SignedDuration;
+    use sqlx::PgPool;
+
+    use super::*;
+
+    /// A week: Monday Nov 9, 2026 to Monday Nov 16, Arizona midnight.
+    fn week() -> (Timestamp, Timestamp) {
+        (
+            "2026-11-09T07:00:00Z".parse().expect("from"),
+            "2026-11-16T07:00:00Z".parse().expect("to"),
+        )
+    }
+
+    /// Inserts one sent card or pick notice for the fake business.
+    async fn notice(
+        db: &mut PgConnection,
+        job: &str,
+        kind: &str,
+        sent: &str,
+        opened: &str,
+        acted: &str,
+    ) {
+        sqlx::query!(
+            "INSERT INTO messaging.notice_log (business_id, job_id, kind, mailbox_id, sent_at,
+               first_opened_at, acted_at)
+             VALUES ('00000000-0000-4000-8000-000000000001', md5($1)::uuid, $2, gen_random_uuid(),
+               $3::text::timestamptz, NULLIF($4, '')::timestamptz, NULLIF($5, '')::timestamptz)",
+            job,
+            kind,
+            sent,
+            opened,
+            acted,
+        )
+        .execute(db)
+        .await
+        .expect("notice");
+    }
+
+    /// `notice_timing` selects in-window candidate keys before grouping.
+    #[test]
+    fn l_2143_notice_timing_sql_selects_candidates_first() {
+        let sql = include_str!("notice_timing.sql");
+        assert!(sql.contains("WITH candidates AS"), "{sql}");
+        assert!(sql.contains("JOIN candidates"), "{sql}");
+        assert!(sql.contains("HAVING min("), "{sql}");
+    }
+
+    /// OPS-037: a send before the window keeps a later in-window resend out of the medians.
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+    async fn l_2143_pre_window_send_excludes_in_window_resend(pool: PgPool) {
+        let mut db = pool.acquire().await.expect("db");
+        notice(
+            &mut db,
+            "kept",
+            "card",
+            "2026-11-10T17:00:00Z",
+            "2026-11-10T17:20:00Z",
+            "2026-11-10T18:00:00Z",
+        )
+        .await;
+        notice(
+            &mut db,
+            "resent",
+            "card",
+            "2026-11-02T17:00:00Z",
+            "2026-11-02T17:05:00Z",
+            "2026-11-02T17:10:00Z",
+        )
+        .await;
+        notice(
+            &mut db,
+            "resent",
+            "card",
+            "2026-11-12T17:00:00Z",
+            "2026-11-12T17:01:00Z",
+            "2026-11-12T17:02:00Z",
+        )
+        .await;
+        let (from, to) = week();
+        let got = notice_timing(&mut db, from, to, SignedDuration::from_hours(6))
+            .await
+            .expect("timing");
+        assert_eq!(got.to_first_open, Some(SignedDuration::from_mins(20)));
+        assert_eq!(got.to_quote, Some(SignedDuration::from_mins(60)));
+        assert_eq!(got.quoted_within_per_mille, Some(1000));
+    }
+
+    /// OPS-037: later recipients of one card keep the earliest opening and act.
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+    async fn l_2143_later_recipients_keep_first_open_and_act_minima(pool: PgPool) {
+        let mut db = pool.acquire().await.expect("db");
+        notice(
+            &mut db,
+            "multi",
+            "card",
+            "2026-11-10T17:00:00Z",
+            "2026-11-10T17:50:00Z",
+            "2026-11-10T18:30:00Z",
+        )
+        .await;
+        notice(
+            &mut db,
+            "multi",
+            "card",
+            "2026-11-10T17:00:00Z",
+            "2026-11-10T17:20:00Z",
+            "2026-11-10T18:00:00Z",
+        )
+        .await;
+        notice(
+            &mut db,
+            "other",
+            "pick",
+            "2026-11-11T17:00:00Z",
+            "2026-11-11T17:40:00Z",
+            "2026-11-11T17:45:00Z",
+        )
+        .await;
+        notice(
+            &mut db,
+            "other",
+            "pick",
+            "2026-11-11T17:00:00Z",
+            "2026-11-11T17:10:00Z",
+            "2026-11-11T17:30:00Z",
+        )
+        .await;
+        let (from, to) = week();
+        let got = notice_timing(&mut db, from, to, SignedDuration::from_hours(6))
+            .await
+            .expect("timing");
+        assert_eq!(got.to_first_open, Some(SignedDuration::from_mins(15)));
+        assert_eq!(got.to_quote, Some(SignedDuration::from_mins(60)));
+        assert_eq!(got.to_confirm, Some(SignedDuration::from_mins(30)));
+    }
 }

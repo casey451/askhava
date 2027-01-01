@@ -19,4 +19,4 @@ CREATE TABLE jobs.job_facts (
 );
 
 -- The schema default gives SELECT and INSERT only (0110); a row is never changed or deleted.
-REVOKE UPDATE, DELETE, TRUNCATE ON jobs.job_facts FROM askhava_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON jobs.job_facts FROM laftly_app;

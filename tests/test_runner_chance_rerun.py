@@ -30,7 +30,7 @@ def rust_log(panic: str = TEST, extra: tuple[str, ...] = ()) -> str:
     return "\n".join([
         "2026-11-29T07:01:00.0000000Z ##[group]Run actions/checkout@v4",
         "2026-11-29T07:01:01.0000000Z ##[endgroup]",
-        "2026-11-29T07:02:00.0000000Z ##[group]Run cargo test -p askhava-integration",
+        "2026-11-29T07:02:00.0000000Z ##[group]Run cargo test -p laftly-integration",
         "2026-11-29T07:02:00.1000000Z env:",
         f"2026-11-29T07:02:00.2000000Z   FAKE: {FAKE_TOKEN} panicked at app/fake/src/lib.rs:1:1",
         "2026-11-29T07:02:01.0000000Z ##[endgroup]",

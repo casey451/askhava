@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE messaging.send_cleanup SET retry_at=$3 WHERE outbox_id=$1 AND attempt=$2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "00228a955ba18f626af55b34e12b3ab81ac09ab2559cbcf6178bbb47f641d187"
+}

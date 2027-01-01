@@ -109,7 +109,7 @@ def test_tier_edges(basis: str, fee: int) -> None:
         (
             "worked_examples.yaml",
             "category: hvac_repair",
-            "category: garage_doors",
+            "category: junk_removal",
             "off at launch",
         ),
         (
@@ -121,33 +121,33 @@ def test_tier_edges(basis: str, fee: int) -> None:
         ("worked_examples.yaml", "id: W02", "id: W01", "duplicate example id"),
         (
             "worked_examples.yaml",
-            "# Ask Hava worked",
-            "# Recurring counts as 2 months. Ask Hava",
+            "# Laftly worked",
+            "# Recurring counts as 2 months. Laftly",
             "old recurring rule",
         ),
         (
             "worked_examples.yaml",
-            "# Ask Hava worked",
-            "# A $149 fee. Ask Hava",
+            "# Laftly worked",
+            "# A $149 fee. Laftly",
             "old fee",
         ),
         (
             "categories.yaml",
-            "# Ask Hava category",
+            "# Laftly category",
             "# Havasu Home Quotes category",
             "old brand",
         ),
         (
             "categories.yaml",
-            "# Ask Hava category",
-            "# Our commission. Ask Hava category",
+            "# Laftly category",
+            "# Our commission. Laftly category",
             "banned wording",
         ),
         (
             "categories.yaml",
-            'enabled: false\n    launch_open: false\n    off_reason: "Off at launch (changes',
-            'enabled: true\n    launch_open: false\n    off_reason: "Off at launch (changes',
-            "garage_doors: must be listed and off",
+            'enabled: false\n    launch_open: false\n    off_reason: "Off at launch until',
+            'enabled: true\n    launch_open: false\n    off_reason: "Off at launch until',
+            "junk_removal: must be listed and off",
         ),
         ("categories.yaml", "  - towing\n", "", "not_offered_at_launch"),
         (
@@ -236,7 +236,7 @@ def test_unknown_recurring_period_fails() -> None:
             "recurring must be true or false",
         ),
         (
-            '    off_reason: "Off at launch (changes file 7.1 item 4)."\n',
+            '    off_reason: "Off at launch until Lake Havasu City Code ch. 8.04 is read (changes file 7.1 item 13)."\n',
             "",
             "off without",
         ),
@@ -420,8 +420,8 @@ def test_pest_may_be_off_with_no_decision(tmp_path: Path) -> None:
     [
         (
             "categories.yaml",
-            "    enabled: false\n    launch_open: false\n    off_reason: \"Off at launch (changes",
-            "    enabled: false\n    launch_open: true\n    off_reason: \"Off at launch (changes",
+            "    enabled: false\n    launch_open: false\n    off_reason: \"Off at launch until",
+            "    enabled: false\n    launch_open: true\n    off_reason: \"Off at launch until",
             "launch_open but not enabled (LIC-046)",
         ),
         (

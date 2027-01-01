@@ -1,5 +1,5 @@
 -- messaging (T178): the webhook dedupe table, the inbox and the delivery events (TXT-012, TXT-013).
--- messaging.webhook_event is the module's dedupe table in the shape `askhava_core::api::Dedupe`
+-- messaging.webhook_event is the module's dedupe table in the shape `laftly_core::api::Dedupe`
 -- documents (SEC-017, SEC-039): an inbound text is keyed on its MessageSid under the source
 -- `twilio_inbound`, a status callback on (MessageSid, MessageStatus) under `twilio_status`, so a
 -- repeated delivery changes nothing after the first (TXT-012).

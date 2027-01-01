@@ -14,20 +14,20 @@
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use askhava_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings, consent_template};
-use askhava_intake::api::{
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use laftly_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings, consent_template};
+use laftly_intake::api::{
     BUSINESS_SIGNUP_TEMPLATE, ChatAnswer, ChatError, ChatIn, ChatSettings, ChatStep, Checked,
     CodeStep, JobStart, Opened, Path, Step, TextIn, admit_new_request, begin_job, chat_message,
     check_code, consent_records, receive_text, send_code, shows_business_intent, start_chat,
     web_chat_consent_text, web_chat_order,
 };
-use askhava_messaging::api::{
+use laftly_messaging::api::{
     Audience, Language, RevokeChannel, record_suspension, render, suppress,
 };
-use askhava_privacy::api::Vault;
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use sha2::{Digest, Sha256};
 use sqlx::PgConnection;
@@ -43,6 +43,16 @@ struct FakeVerify {
 }
 
 impl CodeStep for FakeVerify {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     async fn send(&self, _number: &SecretString, _key: &str) -> Result<(), ChatError> {
         self.sends.fetch_add(1, Ordering::SeqCst);
         Ok(())
@@ -59,7 +69,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x31), &key(0x32), &url).expect("vault")
 }
 
@@ -137,7 +147,7 @@ async fn register_flyer_7(db: &mut PgConnection) {
 
 /// TD-INT-09 (INT-001, INT-047): web chat starts a request with its registered `g` code as the
 /// source, one with no code records `web`, and a text request records `text`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_09_web_chat_starts_a_request_with_its_source(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     register_flyer_7(&mut db).await;
@@ -201,7 +211,7 @@ fn text_in(contact: Uuid, words: &str) -> TextIn<'_> {
 /// TD-INT-09 (INT-020, CON-001, D-132): "I'm a contractor, send me jobs" as a new number's first
 /// text gets one text with the sign-up link, the brand and the STOP/HELP line, and nothing opens;
 /// "get on your list" in web chat is answered in the chat; "I need a contractor" is no intent.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_09_business_intent_gets_the_signup_link_and_no_job(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let text = text_in(Uuid::from_u128(0x88), "I'm a contractor, send me jobs");
@@ -215,7 +225,7 @@ async fn td_int_09_business_intent_gets_the_signup_link_and_no_job(pool: sqlx::P
         .fetch_one(&mut *db)
         .await
         .expect("body");
-    let brand = askhava_core::api::brand();
+    let brand = laftly_core::api::brand();
     assert!(
         body.starts_with(brand.short_name())
             && body.contains(&format!("{}/b/signup", brand.domain()))
@@ -253,7 +263,7 @@ async fn td_int_09_business_intent_gets_the_signup_link_and_no_job(pool: sqlx::P
 
 /// TD-AI-10 (AI-021): an unverified web-chat session makes zero adapter calls: its messages, an
 /// injection attempt included, call no AI and no code step and queue nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_10_an_unverified_session_makes_zero_adapter_calls(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     start_chat(&mut db, &key(4), None, at(0))
@@ -287,7 +297,7 @@ async fn td_ai_10_an_unverified_session_makes_zero_adapter_calls(pool: sqlx::PgP
 /// TD-CON-10 (CON-025, D-470): starting the chat records no consent; a typed number gets only the
 /// Verify code; a missing code, another number and a wrong code send nothing more and record no
 /// consent, and the first two call nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_10_only_the_code_until_the_code_is_checked(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (secret, vault, fake) = (secret(), vault(), FakeVerify::default());
@@ -341,7 +351,7 @@ async fn td_con_10_only_the_code_until_the_code_is_checked(pool: sqlx::PgPool) {
 /// `web_chat`, the session), queues the consent text as the first text, and for each
 /// Spanish-conversations value, safety-call value and language the page's consent text equals it
 /// and the record names its version (a Spanish page with the switch off shows the English text).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_10_the_right_code_records_consent_and_texts_the_page_text(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let mut cases = Vec::new();
@@ -401,7 +411,7 @@ async fn td_con_10_the_right_code_records_consent_and_texts_the_page_text(pool: 
 
 /// TD-CON-10 (INT-004, D-470, D-492): with the texting number suspended, a 911-list message typed
 /// in web chat gets the INT-004 text in the chat, and nothing is texted.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_10_a_911_message_gets_the_int_004_text_with_texting_suspended(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     record_suspension(
@@ -430,7 +440,7 @@ async fn td_con_10_a_911_message_gets_the_int_004_text_with_texting_suspended(po
 }
 
 /// SEC-014, D-1951: with her new-request limit full the right code opens nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn sec_014_a_refused_web_chat_opens_nothing(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (vault, fake) = (vault(), FakeVerify::default());
@@ -472,7 +482,7 @@ async fn sec_014_a_refused_web_chat_opens_nothing(pool: sqlx::PgPool) {
 /// TD-INT-30 (INT-043, D-446): the web-chat column runs in the table's order with its cited
 /// texts; a swap of any two steps fails this golden list. The run below shows steps 1 to 3 and
 /// the code step happen in that order.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_30_the_web_chat_path_runs_in_the_tables_order(pool: sqlx::PgPool) {
     let cites: Vec<&str> = web_chat_order(Path::Regular, false)
         .into_iter()
@@ -519,7 +529,7 @@ async fn td_int_30_the_web_chat_path_runs_in_the_tables_order(pool: sqlx::PgPool
 
 /// PRIV-008, D-3189: after the code a describing chat message is kept once under its message
 /// ID, also when the POST is retried.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn priv_008_a_retried_chat_message_is_kept_once(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let fake = FakeVerify::default();
@@ -559,7 +569,7 @@ async fn priv_008_a_retried_chat_message_is_kept_once(pool: sqlx::PgPool) {
 }
 
 /// PRIV-001, D-4044: after a full chat no table outside the vault holds the typed number.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn priv_001_no_full_number_outside_the_vault(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let fake = FakeVerify::default();
@@ -595,7 +605,7 @@ async fn close(db: &mut PgConnection, id: Uuid) {
 /// the same session opens nothing through the text path (no `text` source, no `sms` record); the
 /// page asks for the number again and the right code opens the new request under the limit, with
 /// the session's source and a `web_chat` consent record.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn sec_014_a_message_after_the_request_closes_asks_for_the_code_again(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     register_flyer_7(&mut db).await;
@@ -645,7 +655,7 @@ async fn sec_014_a_message_after_the_request_closes_asks_for_the_code_again(pool
 
 /// SEC-014, D-1951, D-4056: after the chat's request closes, the right code for a new one runs
 /// the new-request limit first, and a full limit opens nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn sec_014_a_new_request_after_a_closed_one_is_limited(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (secret, vault, fake) = (secret(), vault(), FakeVerify::default());
@@ -692,7 +702,7 @@ async fn sec_014_a_new_request_after_a_closed_one_is_limited(pool: sqlx::PgPool)
 
 /// CON-013, CON-015, D-4056: a number on the suppression list gets no Verify code, and a number
 /// listed after its code went has the right code refused: no request, consent or text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn con_013_an_opted_out_number_gets_no_code_and_opens_nothing(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (secret, vault, fake) = (secret(), vault(), FakeVerify::default());
@@ -750,7 +760,7 @@ async fn con_013_an_opted_out_number_gets_no_code_and_opens_nothing(pool: sqlx::
 }
 
 /// T801, TD-CON-10: the verified web request presents consent without queueing a text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn t801_web_code_records_consent_without_text(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let fake = FakeVerify::default();
@@ -779,7 +789,7 @@ async fn t801_web_code_records_consent_without_text(pool: sqlx::PgPool) {
 }
 
 /// T801, D-5989 ruling 5: a retry is idempotent, a second verified session records its own consent.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn t801_web_sessions_each_record_consent_once(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (fake, secret, vault) = (FakeVerify::default(), secret(), vault());
@@ -833,7 +843,7 @@ async fn t801_web_sessions_each_record_consent_once(pool: sqlx::PgPool) {
 }
 
 /// T801, D-5989: an existing SMS request cannot be attached to a web session or gain web consent.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn t801_existing_sms_request_rejects_web_attachment(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (fake, secret, vault) = (FakeVerify::default(), secret(), vault());
@@ -904,4 +914,192 @@ async fn t801_existing_sms_request_rejects_web_attachment(pool: sqlx::PgPool) {
         result.expect("page outcome"),
         Checked::Stopped("web_existing_text_request", _)
     ));
+}
+
+/// SEC-014, L-1936: a second verified browser can join both below and at the
+/// five-request ceiling. An actual new request still consumes the final slot.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn sec_014_only_new_web_requests_spend_quota(pool: sqlx::PgPool) {
+    use laftly_intake::api::Admission;
+
+    let mut db = pool.acquire().await.expect("connection");
+    let fake = FakeVerify::default();
+    let s = chat(Settings::default(), Language::En);
+    let Checked::Verified(first, _) = verify(&mut db, &fake, 71, RIGHT, s).await else {
+        panic!("first request");
+    };
+    let contact: Uuid = sqlx::query_scalar("SELECT contact_id FROM intake.web_chat_session")
+        .fetch_one(&mut *db)
+        .await
+        .expect("one contact");
+    for _ in 0..3 {
+        let result = admit_new_request(&mut *db, (contact, None), at(4)).await;
+        assert_eq!(result.expect("admission"), Admission::Admitted);
+    }
+    let attached = verify_same_contact(&mut db, &fake, 72, 5).await;
+    assert_eq!(attached, Checked::Verified(first, vec![]));
+    let records = consent_records(&mut db, first).await.expect("consent");
+    assert_eq!(records.len(), 2);
+    close(&mut db, first).await;
+    let Checked::Verified(last, _) = verify_same_contact(&mut db, &fake, 73, 10).await else {
+        panic!("the fifth request should still fit");
+    };
+    assert_ne!(first, last);
+    let attached = verify_same_contact(&mut db, &fake, 74, 15).await;
+    assert_eq!(attached, Checked::Verified(last, vec![]));
+    close(&mut db, last).await;
+    let refused = verify_same_contact(&mut db, &fake, 75, 20).await;
+    assert_eq!(refused, Checked::Refused);
+    assert_eq!(
+        count(&mut db, "SELECT count(*) FROM intake.conversation").await,
+        2
+    );
+}
+
+/// Another browser verifies the same test contact, using its own chat session.
+async fn verify_same_contact(
+    db: &mut PgConnection,
+    fake: &FakeVerify,
+    k: u8,
+    minute: i64,
+) -> Checked {
+    let (vault, key, number) = (vault(), key(k), number(&phone(71)));
+    let s = chat(Settings::default(), Language::En);
+    start_chat(db, &key, None, at(minute)).await.expect("start");
+    let first = said(u128::from(k), "my sink leaks", minute);
+    chat_message(db, &secret(), &key, &first, s.settings)
+        .await
+        .expect("message");
+    send_code(db, (&vault, fake), &key, &number, at(minute + 1))
+        .await
+        .expect("send");
+    check_code(
+        db,
+        (&secret(), &vault, fake),
+        &key,
+        (&number, RIGHT),
+        (s, at(minute + 2)),
+    )
+    .await
+    .expect("verify")
+}
+
+/// L-1645, INT-020: offers to work and direct listing requests get the
+/// signup text. Asking about a service appointment opens homeowner intake.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn scheduling_question_by_sms_is_not_a_work_offer(pool: sqlx::PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    for (id, words) in [
+        (0x110, "I want to work for you"),
+        (0x120, "Can I get on your list?"),
+        (0x130, "Sign up my business"),
+    ] {
+        let text = text_in(Uuid::from_u128(id), words);
+        let result = receive_text(&mut db, &secret(), &text, Settings::default())
+            .await
+            .expect("text");
+        assert_eq!(result.conversation, None, "{words}");
+        let templates: Vec<_> = result.texts.iter().map(|q| q.template).collect();
+        assert_eq!(templates, [BUSINESS_SIGNUP_TEMPLATE], "{words}");
+    }
+    let words = "Need a plumber, does Tuesday work for you?";
+    let text = text_in(Uuid::from_u128(0x140), words);
+    let result = receive_text(&mut db, &secret(), &text, Settings::default())
+        .await
+        .expect("text");
+    assert!(result.conversation.is_some(), "{words}");
+    assert!(
+        result
+            .texts
+            .iter()
+            .all(|q| q.template != BUSINESS_SIGNUP_TEMPLATE)
+    );
+}
+
+/// L-1645, INT-020: a scheduling question starts web verification, while a
+/// prospective provider sees the signup link in chat.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn scheduling_question_in_chat_is_not_a_work_offer(pool: sqlx::PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let body = render(BUSINESS_SIGNUP_TEMPLATE, Language::En, false, &[])
+        .expect("render")
+        .body;
+    let signup = ChatAnswer::Shown(BUSINESS_SIGNUP_TEMPLATE, body);
+    for (id, words, expected) in [
+        (11, "I want to work for you", &signup),
+        (12, "Can I get on your list?", &signup),
+        (13, "Sign up my business", &signup),
+        (
+            14,
+            "Need a plumber, does Tuesday work for you?",
+            &ChatAnswer::AskNumber,
+        ),
+    ] {
+        let session = key(id);
+        start_chat(&mut db, &session, None, at(0))
+            .await
+            .expect("start");
+        let msg = said(u128::from(id), words, 1);
+        let answer = chat_message(&mut db, &secret(), &session, &msg, Settings::default())
+            .await
+            .expect("chat");
+        assert_eq!(&answer, expected, "{words}");
+    }
+}
+
+#[test]
+fn work_offer_phrases_distinguish_appointments_from_providers() {
+    for words in [
+        "Work for you?",
+        "Could we work for you?",
+        "I'd like to work for you",
+    ] {
+        assert!(shows_business_intent(words), "{words}");
+    }
+    for words in ["Would tomorrow work for you?", "Does that work for you?"] {
+        assert!(!shows_business_intent(words), "{words}");
+    }
+}
+
+/// SEC-014, PRIV-001, D-1751, L-1933: two chats sending a code to one new number at once make one
+/// contact and both send. Both wait at the blind-index write after finding no contact.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l1933_two_chats_racing_for_one_new_number_both_get_a_code(pool: sqlx::PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    for k in [61, 62] {
+        start_chat(&mut db, &key(k), None, at(0))
+            .await
+            .expect("start");
+    }
+    let mut lock = pool.begin().await.expect("lock connection");
+    sqlx::query("LOCK TABLE privacy.contact_index IN SHARE MODE")
+        .execute(&mut *lock)
+        .await
+        .expect("lock");
+    let send = |k: u8| {
+        let pool = pool.clone();
+        tokio::spawn(async move {
+            let mut db = pool.acquire().await.expect("conn");
+            let (vault, fake) = (vault(), FakeVerify::default());
+            let to = number("928-555-0161");
+            send_code(&mut db, (&vault, &fake), &key(k), &to, at(1)).await
+        })
+    };
+    let both = [send(61), send(62)];
+    let waiting = "SELECT count(*) FROM pg_locks \
+                   WHERE relation = 'privacy.contact_index'::regclass AND NOT granted";
+    let barrier = async {
+        while count(&mut db, waiting).await < 2 {
+            tokio::task::yield_now().await;
+        }
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(30), barrier)
+        .await
+        .expect("both sends wait at the blind-index write");
+    lock.commit().await.expect("release");
+    for sent in both {
+        assert!(matches!(sent.await.expect("task"), Ok(true)));
+    }
+    let contacts = "SELECT count(*) FROM privacy.contact";
+    assert_eq!(count(&mut db, contacts).await, 1);
 }

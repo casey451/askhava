@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH receipt AS (\n               SELECT COALESCE((SELECT received_at FROM messaging.inbox WHERE id = $1),\n                               $3::timestamptz) AS at\n           ), recorded AS (\n               INSERT INTO messaging.inbox_contact (inbox_id, contact_id, received_at)\n               SELECT $1, $2, COALESCE($3, at) FROM receipt WHERE at IS NOT NULL\n               ON CONFLICT (inbox_id) DO NOTHING\n           )\n           SELECT at AS \"received?\" FROM receipt",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "received?",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "845da0a369d7653fd5b97988912d210446af025410c2241cedfef93fabfcdbf3"
+}

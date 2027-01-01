@@ -12,18 +12,19 @@
 
 use std::sync::Mutex;
 
-use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
-use askhava_payments::api::{
+use hmac::{Hmac, KeyInit, Mac};
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use laftly_integration::log_capture;
+use laftly_payments::api::{
     DisputeOpened, OwnerSubmission, RefundOutcome, StripeRefund, record_dispute,
 };
-use askhava_portals::api::{
+use laftly_portals::api::{
     CookieJar, EvidenceForm, OWNER_EVIDENCE_ACTION, OWNER_REFUND_ACTION, OWNER_REFUND_AUDIT_ALERT,
     OwnerAuth, OwnerPrincipal, OwnerToolError, ReviewNotice, SecondFactor, bootstrap_owner,
     owner_audit_log_page, owner_dispute_evidence, owner_principal, owner_refund, owner_refund_page,
     owner_sign_in,
 };
-use hmac::{Hmac, KeyInit, Mac};
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sha1::Sha1;
 use sqlx::types::Uuid;
@@ -96,15 +97,22 @@ fn totp_code(secret: &[u8], now: Timestamp) -> String {
 
 /// The bootstrapped owner signed in at 0 with a TOTP code; the session's jar.
 async fn signed_in(db: &mut PgConnection) -> CookieJar {
-    bootstrap_owner(db, Some(TOKEN), PASSWORD, at(0))
+    bootstrap_owner(db, (Some(TOKEN), &vault()), PASSWORD, at(0))
         .await
         .expect("bootstrap");
-    let secret: Vec<u8> = sqlx::query_scalar("SELECT totp_secret FROM portals.owner_factor")
-        .fetch_one(&mut *db)
-        .await
-        .expect("secret");
+    let (factor, owner, sealed): (sqlx::types::Uuid, sqlx::types::Uuid, Vec<u8>) =
+        sqlx::query_as("SELECT id, owner_id, totp_secret FROM portals.owner_factor")
+            .fetch_one(&mut *db)
+            .await
+            .expect("secret");
+    let secret = vault()
+        .open_owner_totp((factor, owner), &sealed)
+        .expect("opened")
+        .to_vec();
     let code = totp_code(&secret, at(0));
-    let auth = OwnerAuth::new("askhava.test", "https://askhava.test").expect("relying party");
+    let auth = OwnerAuth::new("laftly.test", "https://laftly.test")
+        .expect("relying party")
+        .with_vault(Some(std::sync::Arc::new(vault())));
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     owner_sign_in(db, CookieJar::new(), factor, &auth, at(0))
         .await
@@ -194,7 +202,7 @@ async fn state(pool: &PgPool, id: &str) -> (Option<i64>, Option<String>, bool) {
 
 /// TD-FEE-14 (FEE-026, SEC-006, SEC-043): a stale factor refunds nothing; a replayed owner press
 /// gives one Stripe refund, one ledger row and one owner audit row about the pick.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_14_a_replayed_owner_refund_gives_one_refund(pool: PgPool) {
     let (pick, _) = charged(&pool, "R").await;
     let stripe = FakeStripe::default();
@@ -226,6 +234,38 @@ async fn td_fee_14_a_replayed_owner_refund_gives_one_refund(pool: PgPool) {
         .await
         .expect("page");
     assert!(page.contains("Refunded in full.") && !page.contains(REFUND_BUTTON));
+}
+
+/// One available checkout for the gate, payments and audit, including any alert.
+async fn one_connection(pool: &PgPool) -> PgPool {
+    sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(5))
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("single connection")
+}
+
+/// L-0473, FEE-026: concurrent presses must complete with just one pool slot.
+/// Either press can win the claim, but only one can send or book the refund.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn concurrent_refund_presses_share_one_connection(pool: PgPool) {
+    let (pick, intent) = charged(&pool, "S").await;
+    let stripe = FakeStripe::default();
+    let mut db = pool.acquire().await.expect("db");
+    let jar = signed_in(&mut db).await;
+    let fresh = owner(&mut db, &jar, 10).await;
+    drop(db);
+    let one = one_connection(&pool).await;
+    let key = secret();
+    let press = || owner_refund(&one, (&stripe, &key), &fresh, pick, at(10));
+    let (a, b) = tokio::join!(press(), press());
+    let outcomes = [a.expect("first press"), b.expect("second press")];
+    assert!(outcomes.contains(&RefundOutcome::Refunded("re_FakeT205".to_owned())));
+    assert!(outcomes.contains(&RefundOutcome::Unchanged));
+    assert_eq!(stripe.sent.lock().expect("lock").as_slice(), [intent]);
+    assert_eq!(written(&one, pick).await, (1, 1, 0));
+    one.close().await;
 }
 
 /// Makes every owner refund audit insert fail, as a dropped connection or a full disk would.
@@ -270,7 +310,7 @@ async fn written(pool: &PgPool, pick: Uuid) -> (i64, i64, i64) {
 /// L-0472 (SEC-006, FEE-026): a failed audit write after the refund went through answers the
 /// refund, with one alert; once the audit write works again a second press writes the row and
 /// refunds nothing more.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_lost_audit_row_never_hides_a_refund_that_went_through(pool: PgPool) {
     let (pick, _) = charged(&pool, "A").await;
     break_refund_audit(&pool).await;
@@ -278,7 +318,9 @@ async fn a_lost_audit_row_never_hides_a_refund_that_went_through(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let jar = signed_in(&mut db).await;
     let fresh = owner(&mut db, &jar, 10).await;
-    let pressed = owner_refund(&pool, (&stripe, &secret()), &fresh, pick, at(10)).await;
+    drop(db);
+    let one = one_connection(&pool).await;
+    let pressed = owner_refund(&one, (&stripe, &secret()), &fresh, pick, at(10)).await;
     assert_eq!(
         pressed,
         Ok(RefundOutcome::Refunded("re_FakeT205".to_owned()))
@@ -288,7 +330,8 @@ async fn a_lost_audit_row_never_hides_a_refund_that_went_through(pool: PgPool) {
         .execute(&pool)
         .await
         .expect("drop");
-    let again = owner_refund(&pool, (&stripe, &secret()), &fresh, pick, at(20)).await;
+    let again = owner_refund(&one, (&stripe, &secret()), &fresh, pick, at(20)).await;
+    one.close().await;
     assert_eq!(again, Ok(RefundOutcome::Unchanged));
     assert_eq!(written(&pool, pick).await, (1, 1, 1));
     assert_eq!(
@@ -296,6 +339,29 @@ async fn a_lost_audit_row_never_hides_a_refund_that_went_through(pool: PgPool) {
         1,
         "one Stripe refund"
     );
+}
+
+/// L-3227 (SEC-006, FEE-026): when a blocked refund's audit row is lost, the log says a press was
+/// answered and never that a refund was done; nothing went to Stripe and the alert still stands.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3227_a_blocked_refund_is_never_logged_as_done(pool: PgPool) {
+    let (pick, intent) = charged(&pool, "A").await;
+    open(&pool, "du_FakeL3227", &intent).await;
+    break_refund_audit(&pool).await;
+    let stripe = FakeStripe::default();
+    let mut db = pool.acquire().await.expect("db");
+    let jar = signed_in(&mut db).await;
+    let fresh = owner(&mut db, &jar, 10).await;
+    drop(db);
+    let logs = log_capture::start_skipping("sqlx");
+    let pressed = owner_refund(&pool, (&stripe, &secret()), &fresh, pick, at(10)).await;
+    assert_eq!(pressed, Ok(RefundOutcome::Blocked));
+    let all = logs.all();
+    let said = "owner refund press answered; its audit row was not written";
+    assert_eq!(all.matches(said).count(), 1, "{all}");
+    assert!(!all.contains("refund done"), "{all}");
+    assert_eq!(audit_alerts(&pool, pick).await, 1);
+    assert!(stripe.sent.lock().expect("lock").is_empty());
 }
 
 /// The session's second factor moved to `t` seconds, as a fresh step-up would.
@@ -309,7 +375,7 @@ async fn step_up(db: &mut PgConnection, t: i64) {
 
 /// TD-FEE-14 (FEE-026): a disputed charge's review step offers no refund, and an owner press is
 /// `Blocked`: nothing goes to Stripe and no refund row is booked.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_14_a_disputed_charge_refund_is_blocked(pool: PgPool) {
     let (pick, intent) = charged(&pool, "D").await;
     open(&pool, "dp_FakeT205D", &intent).await;
@@ -354,7 +420,7 @@ async fn press(pool: &PgPool, jar: &CookieJar, pick: Uuid, dispute: &str) -> Own
 /// nothing; P's own records once with one owner
 /// audit row about P and one countering fee, and a replay writes neither again. The audit log
 /// viewer shows the row with its owner actor.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_74_the_evidence_press_is_scoped_to_its_pick(pool: PgPool) {
     let ((p, p_intent), (q, q_intent)) = (charged(&pool, "P").await, charged(&pool, "Q").await);
     open(&pool, "dp_FakeT205P", &p_intent).await;
@@ -398,4 +464,33 @@ async fn td_fee_74_the_evidence_press_is_scoped_to_its_pick(pool: PgPool) {
     let log = owner_audit_log_page(&mut db, 0).await.expect("log");
     assert!(log.contains(OWNER_EVIDENCE_ACTION) && log.contains(&format!("picks.pick {p}")));
     assert!(log.contains("<td>Owner</td>"));
+}
+
+/// FEE-050: the owner's review step writes a dispute's amount with its thousands comma, like every
+/// other page.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_dispute_amount_over_a_thousand_has_its_comma(pool: PgPool) {
+    let (pick, intent) = charged(&pool, "P").await;
+    open(&pool, "dp_FakeF035", &intent).await;
+    sqlx::query("UPDATE payments.dispute SET amount_cents = 125000 WHERE pick_id = $1")
+        .bind(pick)
+        .execute(&pool)
+        .await
+        .expect("a large dispute");
+    let mut db = pool.acquire().await.expect("db");
+    let page = owner_refund_page(&mut db, "fake-csrf", pick, None)
+        .await
+        .expect("page");
+    assert!(page.contains("$1,250.00"), "{page}");
+}
+
+/// Fake vault keys; they seal the owner's authenticator secret (L-0393).
+fn vault() -> laftly_privacy::api::Vault {
+    use base64::Engine as _;
+    let key = |b: u8| {
+        let text = base64::engine::general_purpose::STANDARD.encode([b; 32]);
+        secrecy::SecretString::from(format!("1:{text}"))
+    };
+    let url = secrecy::SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    laftly_privacy::api::Vault::new(&key(0x39), &key(0x93), &url).expect("vault")
 }

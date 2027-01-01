@@ -17,7 +17,7 @@ CREATE TABLE businesses.emergency_switch (
 );
 CREATE INDEX emergency_switch_business ON businesses.emergency_switch (business_id)
   WHERE switch_on;
-GRANT SELECT, INSERT, UPDATE ON businesses.emergency_switch TO askhava_app;
-REVOKE DELETE, TRUNCATE ON businesses.emergency_switch FROM askhava_app;
+GRANT SELECT, INSERT, UPDATE ON businesses.emergency_switch TO laftly_app;
+REVOKE DELETE, TRUNCATE ON businesses.emergency_switch FROM laftly_app;
 
 ALTER TABLE businesses.business ADD COLUMN after_hours_suspended_at timestamptz;

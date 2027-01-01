@@ -6,7 +6,7 @@
 -- picks.address_wait: the first acceptance of an emergency job that came before the street
 -- address, when nothing was released and the homeowner was asked again; one row per pick, so she
 -- is asked once per pick (TD-INT-34, D-1564). No contact value is
--- stored in either (PRIV-002). Both are append-only for askhava_app; both are new and empty.
+-- stored in either (PRIV-002). Both are append-only for laftly_app; both are new and empty.
 
 CREATE TABLE picks.release (
   pick_id uuid PRIMARY KEY REFERENCES picks.pick (id),
@@ -15,13 +15,13 @@ CREATE TABLE picks.release (
   basis text NOT NULL CHECK (basis IN ('paid', 'no_fee')),
   released_at timestamptz NOT NULL
 );
-GRANT SELECT, INSERT ON picks.release TO askhava_app;
-REVOKE UPDATE, DELETE, TRUNCATE ON picks.release FROM askhava_app;
+GRANT SELECT, INSERT ON picks.release TO laftly_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON picks.release FROM laftly_app;
 
 CREATE TABLE picks.address_wait (
   pick_id uuid PRIMARY KEY REFERENCES picks.pick (id),
   job_id uuid NOT NULL,
   asked_at timestamptz NOT NULL
 );
-GRANT SELECT, INSERT ON picks.address_wait TO askhava_app;
-REVOKE UPDATE, DELETE, TRUNCATE ON picks.address_wait FROM askhava_app;
+GRANT SELECT, INSERT ON picks.address_wait TO laftly_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON picks.address_wait FROM laftly_app;

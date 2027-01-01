@@ -5,21 +5,21 @@
 //! hours with the INT-019 text, also when `jobs`' own Intake timer closed it first; a reply
 //! restarts the wait. LIST and LISTA get `quotes`' LIST lines; two quoted jobs get the which text.
 
-use askhava_core::api::Claimed;
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
-    CALL_BACK_ALERT, CALL_BACK_DAYS, CALL_BACK_URGENT_ALERT, CLOSED_TEMPLATE, JobStart,
-    NO_REPLY_KIND, NoReply, Opened, REMINDER_TEMPLATE, TextIn, Wait, answer_list, begin_job,
-    conversation, hear, no_reply_step, queue_call_back, receive_text,
-};
-use askhava_jobs::api::{JobStatus, TIMER_KIND, current, move_to, run_timer};
-use askhava_licensing::api::LicenseKind;
-use askhava_ops::api::Actor;
-use askhava_quotes::api::{
-    DayPart, Format, Price, QuoteForm, QuoteRules, parse_quote, submit_quote,
-};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::Claimed;
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
+    CALL_BACK_ALERT, CALL_BACK_DAYS, CALL_BACK_URGENT_ALERT, CLOSED_TEMPLATE, JobStart,
+    NO_REPLY_KIND, NoReply, Opened, REMINDER_TEMPLATE, SAFE_REMINDER_TEMPLATE, TextIn, Wait,
+    answer_list, begin_job, conversation, hear, no_reply_step, queue_call_back, receive_text,
+};
+use laftly_jobs::api::{JobStatus, TIMER_KIND, current, move_to, run_timer};
+use laftly_licensing::api::LicenseKind;
+use laftly_ops::api::Actor;
+use laftly_quotes::api::{
+    DayPart, Format, Price, QuoteForm, QuoteRules, parse_quote, submit_quote,
+};
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;
@@ -103,7 +103,7 @@ fn wait(request: Uuid, job: Uuid, step: NoReply, from: Timestamp) -> Wait {
 
 /// TD-INT-08 (INT-019, D-095, D-419): nothing before 24:00:00, one reminder at it, closed at 72
 /// hours with "Text us any time and we'll start again.", and the request closes with its job.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_08_reminder_at_24_hours_and_close_at_72(mut db: Db) {
     let from = az("02T10:00:00");
     let (id, job) = request(&mut db, 0x8001, from).await;
@@ -181,9 +181,40 @@ async fn no_hold_and_no_retry(db: &mut Db, contact: u128) {
     }
 }
 
+/// TD-INT-69 (INT-019, INT-025, D-7635): while a 911 text's hold waits, the job's one reminder says to
+/// reply SAFE, not to answer the last question.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_69_the_reminder_in_a_hold_names_safe(mut db: Db) {
+    let from = az("02T10:00:00");
+    let (id, job) = request(&mut db, 0x8069, from).await;
+    let gas = text(0x8069, "now I smell gas", az("02T10:05:00"));
+    receive_text(&mut db, &secret(), &gas, Settings::default())
+        .await
+        .expect("hazard");
+    let remind = wait(id, job, NoReply::Remind, from);
+    for _ in 0..2 {
+        let sent = no_reply_step(&mut db, &secret(), &remind, az("03T10:00:00")).await;
+        let sent = sent.expect("remind").expect("the reminder");
+        assert_eq!(sent.template, SAFE_REMINDER_TEMPLATE);
+        assert_eq!(
+            body(&mut db, sent.outbox_id).await,
+            "Laftly: Your request is waiting. Reply SAFE when everyone is safe."
+        );
+    }
+    let sent: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM messaging.outbox WHERE recipient_id = $1 AND template_id = ANY($2)",
+    )
+    .bind(Uuid::from_u128(0x8069))
+    .bind(vec![SAFE_REMINDER_TEMPLATE, REMINDER_TEMPLATE])
+    .fetch_one(&mut *db)
+    .await
+    .expect("count");
+    assert_eq!(sent, 1, "one reminder");
+}
+
 /// TD-INT-08 (INT-019, QH-001, QH-008): quiet hours are checked again when a step runs, so a
 /// reminder that runs late, at night, sends nothing and waits for 8 a.m. Arizona.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_08_a_reminder_run_at_night_waits_for_8_am(mut db: Db) {
     let from = az("02T10:00:00");
     let (id, job) = request(&mut db, 0x8007, from).await;
@@ -201,7 +232,7 @@ async fn td_int_08_a_reminder_run_at_night_waits_for_8_am(mut db: Db) {
 
 /// TD-INT-08 (INT-019, QH-001, moved from TD-CON-11): a reminder or close at night waits for 8 a.m.
 /// Arizona, and the close's text follows at 8 a.m.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_08_night_reminder_and_closing_text_held_to_8_am(mut db: Db) {
     let from = az("02T21:30:00");
     let (id, job) = request(&mut db, 0x8002, from).await;
@@ -226,7 +257,7 @@ async fn td_int_08_night_reminder_and_closing_text_held_to_8_am(mut db: Db) {
 
 /// TD-INT-08 (INT-019, D-807): a reply restarts the wait, so the old reminder and close do nothing
 /// and a new pair counts from the reply.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_08_a_reply_restarts_the_wait(mut db: Db) {
     let from = az("02T10:00:00");
     let (id, job) = request(&mut db, 0x8003, from).await;
@@ -253,7 +284,7 @@ async fn td_int_08_a_reply_restarts_the_wait(mut db: Db) {
 
 /// TD-INT-08 (INT-019, JOB-006): when `jobs`' own Intake timer closes the job first, the close
 /// step still sends the INT-019 text once, and a job closed another way gets none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_08_the_jobs_timer_closing_first_still_texts(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let from = az("02T10:00:00");
@@ -314,7 +345,7 @@ async fn quote(db: &mut Db, job: Uuid, n: u128) {
 
 /// TD-INT-08 (TXT-031, D-491): LIST gets `quotes`' LIST text for the request's quoted job, LISTA
 /// the Spanish one; a normal message gets nothing; two quoted jobs get the which-request text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_08_list_and_lista_route_to_the_list_lines(mut db: Db) {
     let from = az("02T10:00:00");
     let (id, job) = request(&mut db, 0x8006, from).await;
@@ -384,7 +415,7 @@ async fn alerts(db: &mut Db, id: Uuid) -> Vec<String> {
 /// TD-INT-08, TD-INT-14 (INT-023, D-226, D-277): a request no text or email can reach gets one
 /// call-back alert to Casey, due in the setting's 4 days; a 911-list match before "How soon?"
 /// makes it urgent, due within 24 hours and an OPS-032 push item; a second call raises nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_08_call_back_alert_to_casey_by_urgency(mut db: Db) {
     let at = az("02T10:00:00");
     let (plain, _) = request(&mut db, 0x8008, at).await;
@@ -407,4 +438,139 @@ async fn td_int_08_call_back_alert_to_casey_by_urgency(mut db: Db) {
     assert_eq!(back.due, az("03T10:00:00"));
     let kinds = alerts(&mut db, urgent).await;
     assert_eq!(kinds, vec![CALL_BACK_URGENT_ALERT.to_owned()]);
+}
+
+/// INT-019, L-1699: a bare checkout must keep the heard marker, job timer and task pair together.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_failed_replacement_step_keeps_the_original_wait(mut db: Db) {
+    let from = az("02T10:00:00");
+    let (id, job) = request(&mut db, 0x8019, from).await;
+    let reply = text(0x8019, "under the sink", az("02T15:00:00"));
+    let original = current(&mut db, job).await.expect("job");
+    let pair = steps(&mut db, job).await;
+    for reject in [
+        "ALTER TABLE core.task ADD CONSTRAINT fail_step CHECK
+         (kind <> 'intake.no_reply' OR payload->>'step' <> 'remind') NOT VALID",
+        "ALTER TABLE core.task ADD CONSTRAINT fail_step CHECK
+         (kind <> 'intake.no_reply' OR payload->>'step' <> 'close') NOT VALID",
+    ] {
+        sqlx::query(reject)
+            .execute(&mut *db)
+            .await
+            .expect("block one step");
+        assert_eq!(
+            hear(&mut db, id, &reply).await,
+            Err(laftly_intake::api::IntakeError::Database)
+        );
+        assert_eq!(current(&mut db, job).await.expect("same wait"), original);
+        assert_eq!(steps(&mut db, job).await, pair);
+        assert_eq!(heard_and_timers(&mut db, reply.inbox_id, job).await, (0, 1));
+        sqlx::query("ALTER TABLE core.task DROP CONSTRAINT fail_step")
+            .execute(&mut *db)
+            .await
+            .expect("restore");
+    }
+    hear(&mut db, id, &reply).await.expect("retry");
+    assert_eq!(
+        current(&mut db, job).await.expect("job").timer_from,
+        reply.received_at
+    );
+    assert_eq!(heard_and_timers(&mut db, reply.inbox_id, job).await, (1, 2));
+    assert_eq!(
+        steps(&mut db, job).await,
+        vec![
+            ("remind".to_owned(), az("03T10:00:00")),
+            ("remind".to_owned(), az("03T15:00:00")),
+            ("close".to_owned(), az("05T10:00:00")),
+            ("close".to_owned(), az("05T15:00:00")),
+        ]
+    );
+}
+
+async fn heard_and_timers(db: &mut Db, inbox: Uuid, job: Uuid) -> (i64, i64) {
+    sqlx::query_as(
+        "SELECT (SELECT count(*) FROM intake.intake_answer WHERE inbox_id = $1 AND question_id = 'heard'),
+                (SELECT count(*) FROM core.task WHERE kind = $2 AND payload->>'job' = $3)",
+    )
+    .bind(inbox)
+    .bind(TIMER_KIND)
+    .bind(job.to_string())
+    .fetch_one(&mut **db).await.expect("heard markers and job timers")
+}
+
+/// INT-023: a change in urgency keeps the alert ID and the original start for the deadline.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn today_promotes_one_existing_callback(mut db: Db) {
+    use laftly_intake::api::{Trade, answer_how_soon};
+    let at = az("02T10:00:00");
+    let (id, _) = request(&mut db, 0x8909, at).await;
+    let first = queue_call_back(&mut db, id, at, CALL_BACK_DAYS)
+        .await
+        .unwrap();
+    assert!(first.raised && !first.urgent);
+    let sql = "SELECT id FROM ops.alert WHERE subject_id=$1 AND resolved_at IS NULL";
+    let before: Uuid = sqlx::query_scalar(sql)
+        .bind(id)
+        .fetch_one(&mut *db)
+        .await
+        .unwrap();
+    let msg = text(0x8909, "1", az("02T11:00:00"));
+    let trade = Trade {
+        category: "plumbing_repair",
+        town: "lake_havasu_city",
+        label: "Plumbing",
+    };
+    answer_how_soon(&mut db, &secret(), (&msg, id), &trade, Settings::default())
+        .await
+        .unwrap();
+    let again = queue_call_back(&mut db, id, at, CALL_BACK_DAYS)
+        .await
+        .unwrap();
+    assert!(!again.raised && again.urgent);
+    assert_eq!(again.due, az("03T10:00:00"));
+    let after: Vec<Uuid> = sqlx::query_scalar(sql)
+        .bind(id)
+        .fetch_all(&mut *db)
+        .await
+        .unwrap();
+    assert_eq!(after, [before]);
+    assert_eq!(alerts(&mut db, id).await, [CALL_BACK_URGENT_ALERT]);
+}
+
+/// INT-023: a later emergency keyword promotes only a still-open alert, once.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn later_hazard_preserves_the_callback_id_and_resolution(mut db: Db) {
+    for (contact, resolved) in [(0x8940, false), (0x8941, true)] {
+        let at = az("02T10:00:00");
+        let (id, _) = request(&mut db, contact, at).await;
+        queue_call_back(&mut db, id, at, CALL_BACK_DAYS)
+            .await
+            .unwrap();
+        let original: Uuid = sqlx::query_scalar("SELECT id FROM ops.alert WHERE subject_id=$1")
+            .bind(id)
+            .fetch_one(&mut *db)
+            .await
+            .unwrap();
+        if resolved {
+            sqlx::query("UPDATE ops.alert SET resolved_at=now() WHERE id=$1")
+                .bind(original)
+                .execute(&mut *db)
+                .await
+                .unwrap();
+        }
+        for t in ["02T10:05:00", "02T10:06:00"] {
+            let gas = text(contact, "now I smell gas", az(t));
+            receive_text(&mut db, &secret(), &gas, Settings::default())
+                .await
+                .unwrap();
+        }
+        let rows:Vec<(Uuid,String,bool)> = sqlx::query_as("SELECT id,kind,resolved_at IS NOT NULL FROM ops.alert WHERE subject_id=$1 AND kind LIKE 'intake.call_back%'")
+            .bind(id).fetch_all(&mut *db).await.unwrap();
+        let kind = if resolved {
+            CALL_BACK_ALERT
+        } else {
+            CALL_BACK_URGENT_ALERT
+        };
+        assert_eq!(rows, [(original, kind.to_owned(), resolved)]);
+    }
 }

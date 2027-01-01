@@ -1,23 +1,19 @@
-//! The notice and backup address changes behind SEC-038's step-up (BIZ-040, BIZ-043, SEC-024;
-//! T542, D-3890, D-3892, D-5081).
+//! Changing the notice address or the backup address, behind a fresh code.
 //!
-//! [`request_address_change`] passes `require_step_up` first (under
-//! `SensitiveChange::NoticeAddress` or `BackupAddress`), then mints the typed address's mailbox
-//! on the server with `privacy::api::mailbox_for` (never a posted ID, D-3262) and asks
-//! `businesses` for the change, which returns the code the composition emails to the new address
-//! only. The old notice address keeps every notice until [`confirm_address_change`] takes that
-//! code; `businesses` then queues the email telling the old address (for a backup, the person's
-//! main address). The code form carries the typed address again and its mailbox is minted again
-//! (the same one, D-3892); a backup's code needs only the member. [`remove_backup_address`] needs
-//! the same step-up. `server::address_changes` serves the page and its forms.
+//! Notices carry job offers, so a stolen session must not be able to redirect them. The step-up
+//! comes first, then a code goes to the new address only.
+//! Never break: the old notice address keeps every notice until that code comes back, and it is
+//! told of the change. The mailbox is made on the server from the typed address, never taken from a
+//! posted ID. `server::address_changes` serves the page and its forms.
+//! Requirements: SEC-024, SEC-038, BIZ-040, BIZ-043.
 
 use askama::Template;
-use askhava_businesses::api::{
-    Acting, EmailCheckError, confirm_backup, confirm_mailbox, members, remove_backup,
+use jiff::Timestamp;
+use laftly_businesses::api::{
+    Acting, EmailCheckError, confirm_backup, confirm_notice_change, members, remove_backup,
     request_backup, request_notice_change,
 };
-use askhava_privacy::api::{BusinessContactError, Vault, mailbox_for};
-use jiff::Timestamp;
+use laftly_privacy::api::{BusinessContactError, Vault, mailbox_for};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -83,7 +79,7 @@ pub enum AddressChangeError {
     /// The typed text is not an email address.
     #[error("not an email address")]
     BadAddress,
-    /// Another current team member signs in with the address (BIZ-040, D-5081).
+    /// Another current team member signs in with the address (BIZ-040).
     #[error("address taken")]
     Taken,
     /// The address already is the person's verified notice address; nothing was sent.
@@ -122,7 +118,7 @@ pub struct AddressCode {
     pub code: SecretString,
 }
 
-/// D-3262: the typed address's mailbox, minted here, never taken from the request.
+/// The typed address's mailbox, minted here, never taken from the request.
 async fn minted(
     db: &mut PgConnection,
     vault: &Vault,
@@ -167,8 +163,8 @@ pub async fn request_address_change(
 }
 
 /// BIZ-040, BIZ-043: takes the code emailed for `member`'s change to `address` (a notice change's
-/// mailbox minted again, D-3892; a backup's newest request); returns whether it was taken. A
-/// wrong or old code confirms nothing.
+/// mailbox minted again; a backup's newest request); returns whether it was taken. A
+/// wrong or old code, or one for another member's change (SEC-024), confirms nothing.
 ///
 /// # Errors
 /// [`AddressChangeError::Taken`], `BadAddress` or `Database`.
@@ -184,7 +180,7 @@ pub async fn confirm_address_change(
     let taken = match kind {
         AddressKind::Notice => {
             let mailbox = minted(db, vault, address).await?;
-            confirm_mailbox(db, secret, (business, mailbox), code, now).await
+            confirm_notice_change(db, secret, (business, member, mailbox), code, now).await
         }
         AddressKind::Backup => confirm_backup(db, secret, (business, member), code, now).await,
     };

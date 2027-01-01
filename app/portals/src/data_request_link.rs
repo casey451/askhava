@@ -1,46 +1,36 @@
-//! The emailed single-use link that confirms a delete or copy request made in the signed-in
-//! portal for a number on the suppression list (PRIV-031, TXT-018, SEC-014, SEC-026, SEC-034,
-//! SEC-037; T804, D-5281, D-5332, D-5339, D-5340).
+//! The emailed link that confirms a delete or copy request when the number can't be texted.
 //!
-//! A listed number gets no Verify code, so [`send_request_link`] stores the request as received
-//! (`data_download`'s link-path sibling of `open_request`), stores the link's 128-bit salt in
-//! `portals.data_request_link` (migration 0217) and queues the link email to her confirmed update
-//! address through `messaging::api::queue_data_request_link`; when she has none (or it is not
-//! confirmed) everything rolls back and the answer is [`LinkSent::NoConfirmedAddress`]. While an
-//! earlier link of the same kind of hers is live (unused, within [`DATA_LINK_LIFE`]) a repeat
-//! answers as sent and stores nothing. The caller runs the send limits first (SEC-014).
-//!
-//! The link is [`DATA_LINK_ROUTE`]: `{object}` is the request's subject UUID and `{token}` is
-//! SEC-037's `link_token` (`LinkKind::Action`) over it and the stored salt, recomputed and
-//! compared as `LinkToken`'s hash equality (never stored, never logged). [`open_data_link`] (the
-//! `GET`) reads only and uses nothing up (SEC-026). [`confirm_data_link`] (the `POST`) sets
-//! `used_at` with one guarded `UPDATE` and acts through `data_download::act_once` in one
-//! transaction, so the link, a double submit or a code act once; a repeat within the link's life
-//! answers the same result and acts nothing. [`data_link_page`] renders every answer; a copy's
-//! answer holds no data (D-5340): her file is served only to her session.
+//! A homeowner who opted out gets no code, so a one-time link goes to their confirmed update
+//! address instead. With no such address the request is not stored either
+//! ([`LinkSent::NoConfirmedAddress`]). While an earlier link is live, asking again sends nothing
+//! new.
+//! Never break: opening the link only reads; the button's `POST` marks it used and acts in one
+//! transaction, so it acts once. A copy's file is only ever shown to the signed-in homeowner. The
+//! caller applies the send limits first.
+//! Requirements: PRIV-031, TXT-018, SEC-014, SEC-026, SEC-034, SEC-037.
 
 use askama::Template;
-use askhava_core::api::{IdSecret, LinkKind, LinkSalt, LinkToken, brand, link_token};
-use askhava_messaging::api::{
-    DataLinkKind, Language, LinkEmail, PostalAddress, queue_data_request_link, texts_on,
-};
-use askhava_privacy::api::{DELETE_CONFIRMATION, Vault};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::{IdSecret, LinkKind, LinkSalt, LinkToken, brand, link_token};
+use laftly_messaging::api::{
+    DataLinkKind, Language, LinkEmail, PostalAddress, queue_data_request_link, texts_on,
+};
+use laftly_privacy::api::{DELETE_CONFIRMATION, Vault};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
 use crate::data_download::{
-    Acted, DataRequest, DataRequestKind, RequestError, act_once, open_link_request, received,
-    request_subject, stored,
+    Acted, CONTACT_SUBJECT, DataRequest, DataRequestKind, RequestError, act_once,
+    open_link_request, received, request_subject,
 };
 use crate::homeowner_portal::{HOMEOWNER_SIGNIN_ROUTE, OnFile};
 
-/// The link's path, under the help prefix so it opens with no session (D-5332).
+/// The link's path, under the help prefix so it opens with no session.
 pub const DATA_LINK_ROUTE: &str = "/help/my-data/{object}/{token}";
 
-/// How long a link works after it was sent (PRIV-031, D-5281).
+/// How long a link works after it was sent (PRIV-031).
 pub const DATA_LINK_LIFE: SignedDuration = SignedDuration::from_mins(15);
 
 /// The link's path up to `{object}`.
@@ -101,7 +91,7 @@ pub async fn number_listed(
     on.map(|on| !on).map_err(database)
 }
 
-/// PRIV-031, TXT-018, D-5339, D-5340: in one transaction (under a lock on her contact, so two
+/// PRIV-031, TXT-018: in one transaction (under a lock on her contact, so two
 /// presses store one link), answers [`LinkSent::Sent`] when a link of hers of `kind` is still
 /// live; else stores the request as received, its link's salt and the link email to her confirmed
 /// update address in `language`. With no confirmed address everything rolls back. Sends no
@@ -162,23 +152,22 @@ async fn live_link(
     kind: DataRequestKind,
     now: Timestamp,
 ) -> Result<bool, RequestError> {
-    let live = sqlx::query_scalar!(
-        r#"SELECT request_id FROM portals.data_request_link
-           WHERE used_at IS NULL AND sent_at > $1 ORDER BY request_id"#,
-        started(now).to_sqlx(),
+    let ids = laftly_ops::api::AuditRow::homeowner_action_ids(
+        db,
+        kind.actions().0,
+        (CONTACT_SUBJECT, contact),
     )
-    .fetch_all(&mut *db)
     .await
     .map_err(database)?;
-    for id in live {
-        if stored(db, contact, id)
-            .await?
-            .is_some_and(|r| r.kind == kind)
-        {
-            return Ok(true);
-        }
-    }
-    Ok(false)
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM portals.data_request_link
+           WHERE request_id = ANY($1) AND used_at IS NULL AND sent_at > $2) AS "live!""#,
+        &ids,
+        started(now).to_sqlx(),
+    )
+    .fetch_one(db)
+    .await
+    .map_err(database)
 }
 
 /// SEC-037: stores a fresh salt for request `request_id` sent at `now` and returns the link.
@@ -439,5 +428,90 @@ mod tests {
         assert_eq!(same_result(DataRequestKind::Copy), Acted::Copy);
         let deleted = Acted::Deleted(DELETE_CONFIRMATION);
         assert_eq!(same_result(DataRequestKind::Delete), deleted);
+    }
+
+    async fn seed_link(db: &mut PgConnection, contact: Uuid, sent: Timestamp, used: bool) {
+        use laftly_ops::api::{Actor, AuditEntry, Change, audit};
+
+        let row = AuditEntry {
+            actor: Actor::Homeowner(contact),
+            action: "portals.data_copy_requested",
+            subject_kind: "privacy.contact",
+            subject_id: contact,
+            change: Change::Action,
+        };
+        let id = audit(db, &row).await.expect("copy request");
+        sqlx::query!(
+            r#"INSERT INTO portals.data_request_link (request_id, salt, sent_at) VALUES ($1, $2, $3)"#,
+            id,
+            [7_u8; 16].as_slice(),
+            sent.to_sqlx(),
+        )
+        .execute(&mut *db)
+        .await
+        .expect("link");
+        if used {
+            sqlx::query!(
+                r#"UPDATE portals.data_request_link SET used_at = $2
+           WHERE request_id = $1 AND used_at IS NULL AND sent_at > $3"#,
+                id,
+                sent.to_sqlx(),
+                (sent - SignedDuration::from_secs(1)).to_sqlx(),
+            )
+            .execute(&mut *db)
+            .await
+            .expect("used link");
+        }
+    }
+
+    async fn missing_copy_reads(
+        db: &mut PgConnection,
+        metrics: &laftly_core::api::DbMetrics,
+        contact: Uuid,
+        now: Timestamp,
+    ) -> u64 {
+        let before = metrics.snapshot().statements;
+        assert!(
+            !live_link(db, contact, DataRequestKind::Copy, now)
+                .await
+                .expect("no reusable copy")
+        );
+        metrics.snapshot().statements - before
+    }
+
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+    async fn live_link_is_scoped_and_unrelated_links_do_not_add_reads(pool: PgPool) {
+        use laftly_core::api::{DbMetrics, log_subscriber};
+
+        let mut db = pool.acquire().await.expect("connection");
+        let now = Timestamp::from_second(1_800_000_000).expect("time");
+        let contact = Uuid::new_v4();
+        seed_link(&mut db, contact, now, true).await;
+        seed_link(&mut db, contact, now - DATA_LINK_LIFE, false).await;
+        seed_link(&mut db, Uuid::new_v4(), now, false).await;
+
+        let metrics = std::sync::Arc::new(DbMetrics::new());
+        let subscriber = log_subscriber(tracing::Level::INFO, std::io::sink, &metrics);
+        let _guard = tracing::subscriber::set_default(subscriber);
+        missing_copy_reads(&mut db, &metrics, contact, now).await;
+        tracing::callsite::rebuild_interest_cache();
+        let before = missing_copy_reads(&mut db, &metrics, contact, now).await;
+        assert!(before > 0, "statement counting must be active");
+        for _ in 0..32 {
+            seed_link(&mut db, Uuid::new_v4(), now, false).await;
+        }
+        let after = missing_copy_reads(&mut db, &metrics, contact, now).await;
+        seed_link(&mut db, contact, now, false).await;
+        assert!(
+            live_link(&mut db, contact, DataRequestKind::Copy, now)
+                .await
+                .expect("same kind")
+        );
+        assert!(
+            !live_link(&mut db, contact, DataRequestKind::Delete, now)
+                .await
+                .expect("wrong kind")
+        );
+        assert_eq!(after, before, "unrelated links added statements");
     }
 }

@@ -1,20 +1,19 @@
-//! TD-FEE-72 (OPS-024, FEE-021, PICK-022, SEC-030, FEE-026; T706, D-4419): on PostgreSQL,
-//! `held_release` re-clears a pick held while safe mode was on only from an intent re-fetched
-//! from Stripe that passes `check_intent`, or, for a pick with no PaymentIntent, its recorded $0
-//! decision. Every refused branch clears nothing; a pick ended in `payments` stores its success
-//! and queues one late-success refund (FEE-021, D-2290), however often it is called; a pick
-//! refunded or disputed while held clears nothing and queues no refund (FEE-026).
+//! Checks the release of a pick that was held while safe mode was on.
 //!
-//! Stripe is a fake: every fetch gives the same scripted answer and is counted. All IDs are fake.
+//! `held_release` clears a pick only after it reads the payment from Stripe again, or from a
+//! recorded $0 decision. A pick that ended gets one refund, however often it is asked. One that was
+//! refunded or disputed is not cleared and gets no second refund.
+//! Stripe is a fake whose reads are counted. All IDs are fake.
+//! Requirements: FEE-021, FEE-026, OPS-024, PICK-022, SEC-030, TD-FEE-72.
 
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use askhava_adapters::api::{
+use jiff::Timestamp;
+use laftly_adapters::api::{
     AdapterError, Charge, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
 };
-use askhava_core::api::{NewTask, enqueue};
-use askhava_privacy::api::ReleaseBasis;
-use jiff::Timestamp;
+use laftly_core::api::{NewTask, enqueue};
+use laftly_privacy::api::ReleaseBasis;
 use serde_json::json;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -198,19 +197,19 @@ async fn refused_paid(pool: &PgPool, stripe: &FakeStripe, want: ReleaseError) {
 }
 
 /// TD-FEE-72 (OPS-024, SEC-049): Stripe unreachable clears nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_72_a_failed_fetch_clears_nothing(pool: PgPool) {
     refused_paid(&pool, &fake("down"), ReleaseError::Stripe).await;
 }
 
 /// TD-FEE-72 (OPS-024, PICK-022): an intent not succeeded clears nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_72_an_intent_not_succeeded_clears_nothing(pool: PgPool) {
     refused_paid(&pool, &fake("processing"), ReleaseError::NotPaid).await;
 }
 
 /// TD-FEE-72 (SEC-039): an intent whose metadata names another pick clears nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_72_an_intent_for_another_pick_clears_nothing(pool: PgPool) {
     let mut stripe = fake("succeeded");
     stripe.pick_id = Uuid::from_u128(0x706_0043);
@@ -218,7 +217,7 @@ async fn td_fee_72_an_intent_for_another_pick_clears_nothing(pool: PgPool) {
 }
 
 /// TD-FEE-72 (FEE-036): no intent and no fee row: `NoFeeDecision`, Stripe not asked.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_72_a_pick_with_no_rows_clears_nothing(pool: PgPool) {
     let stripe = fake("succeeded");
     assert_eq!(held(&pool, &stripe).await, Err(ReleaseError::NoFeeDecision));
@@ -226,7 +225,7 @@ async fn td_fee_72_a_pick_with_no_rows_clears_nothing(pool: PgPool) {
 }
 
 /// TD-FEE-72 (FEE-036): a $0 fee row without its $0 ledger decision clears nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_72_a_free_pick_without_its_decision_clears_nothing(pool: PgPool) {
     seed_free(&pool, false).await;
     let stripe = fake("succeeded");
@@ -235,7 +234,7 @@ async fn td_fee_72_a_free_pick_without_its_decision_clears_nothing(pool: PgPool)
 }
 
 /// TD-FEE-72 (OPS-024, FEE-010): a $0 pick with its recorded decision clears, Stripe not asked.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_72_a_free_pick_with_its_decision_clears(pool: PgPool) {
     seed_free(&pool, true).await;
     let stripe = fake("succeeded");
@@ -245,7 +244,7 @@ async fn td_fee_72_a_free_pick_with_its_decision_clears(pool: PgPool) {
 
 /// TD-FEE-72 (OPS-024, PICK-022): a verified, re-fetched success clears and is stored, with no
 /// late-success refund.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_72_a_paid_pick_clears_on_a_verified_success(pool: PgPool) {
     seed_paid(&pool).await;
     let stripe = fake("succeeded");
@@ -255,7 +254,7 @@ async fn td_fee_72_a_paid_pick_clears_on_a_verified_success(pool: PgPool) {
 
 /// TD-FEE-72 (FEE-021, D-2290): a pick ended in `payments` while held clears nothing, stores the
 /// success and queues one late-success refund; a second call queues no second.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_72_an_ended_pick_queues_one_late_refund(pool: PgPool) {
     seed_paid(&pool).await;
     sqlx::query!(
@@ -289,7 +288,7 @@ async fn money_back_clears_nothing(pool: &PgPool) {
 }
 
 /// TD-FEE-72 (FEE-026, D-4419): a pick refunded while held (an early fraud warning) clears nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_72_a_pick_refunded_while_held_clears_nothing(pool: PgPool) {
     stored_success(&pool).await;
     sqlx::query!(
@@ -304,7 +303,7 @@ async fn td_fee_72_a_pick_refunded_while_held_clears_nothing(pool: PgPool) {
 }
 
 /// TD-FEE-72 (FEE-026, D-4419): a pick disputed while held clears nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_72_a_pick_disputed_while_held_clears_nothing(pool: PgPool) {
     stored_success(&pool).await;
     sqlx::query!(

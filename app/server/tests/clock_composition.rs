@@ -14,33 +14,6 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::Path;
 use std::sync::Arc;
 
-use askhava_adapters::api::{
-    AdapterError, AdapterMode, Charge, IdempotencyKey, IntentMetadata, MaskedPool, PaymentIntent,
-    PaymentsAdapter, TwilioConfig,
-};
-use askhava_businesses::api::{AccountStatus, add_owner};
-use askhava_core::api::{
-    Clock, Lease, MIGRATOR, NewTask, Settings, TestControl, WorkerId, claim, enqueue,
-};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
-use askhava_jobs::api::{JobStatus, current, move_to, record_job_facts};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
-    BusinessId, ChargeOutcome, EntryKind, IntentStripe, LedgerEntry, NewEntry, PickNow, Press,
-    STRIPE_WEBHOOK_PATH, StripeWebhook, business_statement, confirm_and_pay, ensure_customer,
-    ledger_append, no_fee_release, stripe_webhook_routes,
-};
-use askhava_picks::api::{ConfirmSettings, PagePick, Released, page_pick};
-use askhava_portals::api::statement_csv;
-use askhava_portals::api::{CookieJar, Realm, SESSION_SWEEP_KIND, start_session};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
-    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, parse_quote,
-    send_cards, submit_quote,
-};
-use askhava_server::release_sink::{PickReleaser, stripe_webhook_with_clock};
 use axum::Router;
 use axum::body::Body;
 use axum::extract::ConnectInfo;
@@ -49,6 +22,33 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{
+    AdapterError, AdapterMode, Charge, IdempotencyKey, IntentMetadata, MaskedPool, PaymentIntent,
+    PaymentsAdapter, TwilioConfig,
+};
+use laftly_businesses::api::{AccountStatus, add_owner};
+use laftly_core::api::{
+    Clock, Lease, MIGRATOR, NewTask, Settings, TestControl, WorkerId, claim, enqueue,
+};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
+use laftly_jobs::api::{JobStatus, current, move_to, record_job_facts};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
+    BusinessId, ChargeOutcome, EntryKind, IntentStripe, LedgerEntry, NewEntry, PickNow, Press,
+    STRIPE_WEBHOOK_PATH, StripeWebhook, business_statement, confirm_and_pay, ensure_customer,
+    ledger_append, no_fee_release, stripe_webhook_routes,
+};
+use laftly_picks::api::{ConfirmSettings, PagePick, Released, page_pick};
+use laftly_portals::api::statement_csv;
+use laftly_portals::api::{CookieJar, Realm, SESSION_SWEEP_KIND, start_session};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
+    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, parse_quote,
+    send_cards, submit_quote,
+};
+use laftly_server::release_sink::{PickReleaser, stripe_webhook_with_clock};
 use secrecy::SecretString;
 use sha1::Sha1;
 use sha2::Sha256;
@@ -94,22 +94,22 @@ fn pairs(with_hooks: bool) -> Vec<(String, String)> {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("t849");
     std::fs::create_dir_all(&dir).expect("storage dir");
     let mut all = vec![
-        ("ASKHAVA_APP_ENV", "dev".to_owned()),
-        ("ASKHAVA_DATABASE_URL", FAKE_DB.into()),
-        ("ASKHAVA_ID_SECRET", ID_SECRET.into()),
+        ("LAFTLY_APP_ENV", "dev".to_owned()),
+        ("LAFTLY_DATABASE_URL", FAKE_DB.into()),
+        ("LAFTLY_ID_SECRET", ID_SECRET.into()),
         (
-            "ASKHAVA_STORAGE_BASE_URL",
+            "LAFTLY_STORAGE_BASE_URL",
             format!("file://{}", dir.display()),
         ),
     ];
     if with_hooks {
         all.extend([
-            ("ASKHAVA_PUBLIC_BASE_URL", BASE.to_owned()),
-            ("ASKHAVA_TWILIO_ACCOUNT_SID", format!("AC{:032}", 0)),
-            ("ASKHAVA_TWILIO_AUTH_TOKEN", TOKEN.into()),
-            ("ASKHAVA_TWILIO_VERIFY_SERVICE_SID", format!("VA{:032}", 1)),
-            ("ASKHAVA_MASKED_POOL_SIZE", "1".into()),
-            ("ASKHAVA_MASKED_NUMBERS", "+15005550100".into()),
+            ("LAFTLY_PUBLIC_BASE_URL", BASE.to_owned()),
+            ("LAFTLY_TWILIO_ACCOUNT_SID", format!("AC{:032}", 0)),
+            ("LAFTLY_TWILIO_AUTH_TOKEN", TOKEN.into()),
+            ("LAFTLY_TWILIO_VERIFY_SERVICE_SID", format!("VA{:032}", 1)),
+            ("LAFTLY_MASKED_POOL_SIZE", "1".into()),
+            ("LAFTLY_MASKED_NUMBERS", "+15005550100".into()),
             ("VAULT_KEY", key(0x41)),
             ("VAULT_INDEX_KEY", key(0x42)),
         ]);
@@ -122,9 +122,9 @@ fn stripe_pairs() -> Vec<(String, String)> {
     let mut pairs = pairs(true);
     pairs.extend(
         [
-            ("ASKHAVA_STRIPE_WEBHOOK_SECRET", WHSEC),
-            ("ASKHAVA_STRIPE_SECRET_KEY", "sk_test_fake_value_0849"),
-            ("ASKHAVA_STRIPE_ACCOUNT_ID", "acct_testfake"),
+            ("LAFTLY_STRIPE_WEBHOOK_SECRET", WHSEC),
+            ("LAFTLY_STRIPE_SECRET_KEY", "sk_test_fake_value_0849"),
+            ("LAFTLY_STRIPE_ACCOUNT_ID", "acct_testfake"),
         ]
         .map(|(k, v)| (k.to_owned(), v.to_owned())),
     );
@@ -136,11 +136,11 @@ fn router(pool: &PgPool, clock: &Arc<dyn Clock>, with_hooks: bool) -> Router {
     let pairs = pairs(with_hooks);
     let settings = Settings::from_pairs(pairs.clone()).expect("settings");
     let control = TestControl::from_settings(&settings, pairs.clone()).expect("control");
-    let hooks = askhava_server::webhooks_with_clock(&settings, pool.clone(), pairs, clock.clone());
+    let hooks = laftly_server::webhooks_with_clock(&settings, pool.clone(), pairs, clock.clone());
     let hooks = hooks.expect("webhooks");
     assert_eq!(hooks.is_some(), with_hooks);
-    let parts = askhava_server::RouterParts::from((hooks, None, None, None));
-    askhava_server::build_router_with_clock(pool.clone(), control.router(), parts, clock.clone())
+    let parts = laftly_server::RouterParts::from((hooks, None, None, None));
+    laftly_server::build_router_with_clock(pool.clone(), control.router(), parts, clock.clone())
 }
 
 /// One value of `sql` (a single `v` column) as text, through `query_to_xml` as
@@ -223,16 +223,16 @@ async fn the_hooks_carry_the_clock_they_are_given() {
     let settings = Settings::from_pairs(pairs.clone()).expect("settings");
     let pool = PgPoolOptions::new().connect_lazy(FAKE_DB).expect("pool");
     let hooks =
-        askhava_server::webhooks_with_clock(&settings, pool.clone(), pairs.clone(), clock.clone());
+        laftly_server::webhooks_with_clock(&settings, pool.clone(), pairs.clone(), clock.clone());
     assert_eq!(hooks.expect("ok").expect("set").clock.now(), ahead.0);
-    let stripe = askhava_server::release_sink::stripe_webhook_with_clock(
+    let stripe = laftly_server::release_sink::stripe_webhook_with_clock(
         &settings,
         pool.clone(),
         pairs.clone(),
         clock,
     );
     assert_eq!(stripe.expect("ok").expect("set").clock.now(), ahead.0);
-    let system = askhava_server::release_sink::stripe_webhook(&settings, pool, pairs);
+    let system = laftly_server::release_sink::stripe_webhook(&settings, pool, pairs);
     assert_ne!(system.expect("ok").expect("set").clock.now(), ahead.0);
 }
 
@@ -256,12 +256,12 @@ async fn a_live_session_survives_the_sweep_after_an_advance(pool: PgPool) {
     drop(db);
     let pairs = pairs(false);
     let settings = Settings::from_pairs(pairs.clone()).expect("settings");
-    let stream = askhava_server::offdb_stream::OffDbStream::from_settings(
+    let stream = laftly_server::offdb_stream::OffDbStream::from_settings(
         &settings,
         pairs.clone(),
         clock.clone(),
     );
-    let registry = askhava_server::worker_registry(
+    let registry = laftly_server::worker_registry(
         &settings,
         stream.expect("stream"),
         (None, ConfirmSettings::default()),
@@ -331,7 +331,7 @@ async fn her_request(pool: &PgPool, vault: &Vault, at: Timestamp) -> Uuid {
 /// Her `job`, opened and quoted by `business` at `at`.
 async fn quoted_job(pool: &PgPool, (business, job): (Uuid, Uuid), at: Timestamp) {
     let mut db = pool.acquire().await.expect("db");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let types = ["AC not cooling".to_owned()];
@@ -384,7 +384,7 @@ fn shop(business: Uuid) -> CardBusiness {
 }
 
 /// A $325 firm quote.
-fn quote() -> askhava_quotes::api::Quote {
+fn quote() -> laftly_quotes::api::Quote {
     let form = QuoteForm {
         price: Price::Firm(32_500),
         notes: "Parts and labor included.".to_owned(),
@@ -452,7 +452,7 @@ async fn picked(pool: &PgPool) -> (Uuid, Uuid, Uuid) {
     let at = Timestamp::now();
     let vault = Vault::new(&key(0x41).into(), &key(0x42).into(), &FAKE_DB.into());
     let mut db = pool.acquire().await.expect("db");
-    let business = askhava_businesses::api::create(&mut db, false, at)
+    let business = laftly_businesses::api::create(&mut db, false, at)
         .await
         .expect("business");
     add_owner(&mut db, business, Uuid::new_v4(), at)

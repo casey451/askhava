@@ -1,21 +1,16 @@
-//! Business members' sign-in addresses and texting phones, sealed apart from the homeowner vault (SEC-004, BIZ-037, BIZ-040, PRIV-002, PRIV-003, PRIV-004, PRIV-016, PRIV-024, PRIV-026, SEC-047; D-3262).
+//! Keeps business members' sign-in addresses and texting phones, sealed apart from homeowners'.
 //!
-//! A business member's contacts are not homeowner contact fields (PRIV-001), so they stay out of
-//! the homeowner record, `Field`, `Reader` and `GRANTS`: `privacy.business_mailbox` seals one
-//! sign-in address per mailbox ID (the opaque ID every `businesses` table stores) and finds it only
-//! by the business email blind index [`email_index`] derives, so `read_inbound_email` matches the
-//! same mailbox (PRIV-026); `privacy.staff_phone` seals the texting number of one
-//! `businesses.staff_phone` line. Values are sealed only through the vault's closed
-//! `BusinessTable` wrappers (PRIV-002). Plaintext leaves only through [`read_business_mailbox`] and
-//! [`read_staff_phone`], read by the `server` composition alone on a bare connection, each read
-//! audited and counted under `vault_read.server.<purpose>` for the SEC-047 rate check (PRIV-003,
-//! D-752). No value is logged, put in an error or shown by `Debug` (PRIV-016). [`forget_unused`]
-//! is the sweep's step and [`rotate_business_batch`] runs in the rotation drill beside
-//! `rotate_batch` (PRIV-024).
+//! An address is found by a keyed digest, never by its text, and other tables hold only its ID.
+//! Plaintext leaves through [`read_business_mailbox`] and [`read_staff_phone`] alone. Only `server`
+//! calls them, outside a transaction, and each read is audited and counted. No value is ever
+//! logged, put in an error or shown by `Debug`.
+//!
+//! Requirements: BIZ-037, BIZ-040, PRIV-001, PRIV-002, PRIV-003, PRIV-004, PRIV-016, PRIV-024,
+//! PRIV-026, SEC-004, SEC-047.
 
-use askhava_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
@@ -27,14 +22,15 @@ use crate::vault::{
     BusinessTable, UNREGISTERED_ALERT, Vault, count_read, db_err, ensure_bare, own_grant,
 };
 
-/// The longest sign-in address stored, in characters (RFC 5321's path limit).
+/// The longest sign-in address stored, in octets, as RFC 5321's path limit counts them.
 pub const MAX_ADDRESS_LEN: usize = 254;
 
 /// Why a business-contact call failed. No variant carries a value or the database's message
 /// (PRIV-016).
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum BusinessContactError {
-    /// The address has no `@` or is over [`MAX_ADDRESS_LEN`] characters; nothing was stored.
+    /// The address is not a name, one `@` and a domain, or is over [`MAX_ADDRESS_LEN`] octets;
+    /// nothing was stored.
     #[error("not an email address")]
     BadAddress,
     /// The number is not a 10-digit US number; nothing was stored.
@@ -47,7 +43,7 @@ pub enum BusinessContactError {
     /// raised (SEC-004, SEC-047).
     #[error("this purpose may not read a phone")]
     PhoneRefused,
-    /// The caller's connection is inside a transaction; nothing was read or audited (D-752).
+    /// The caller's connection is inside a transaction; nothing was read or audited.
     #[error("a business contact read must not run inside the caller's transaction")]
     InTransaction,
     /// A value failed to seal or open, or the vault holds no key (PRIV-002).
@@ -81,33 +77,41 @@ fn db_fail(error: sqlx::Error) -> BusinessContactError {
     db_err(error).into()
 }
 
-/// Why the composition opens a business member's contact (SEC-004, BIZ-037, SEC-047). A later
-/// task that sends business notices adds its own purpose here.
+/// Why `server` opens a business member's address or phone (SEC-004, BIZ-037, SEC-047).
+///
+/// Every new reason needs a variant here, so nobody can read a contact without naming why. The
+/// variant's name goes into the audit row and into the hourly count that warns the owner when too
+/// much is read.
+///
+/// A phone opens for a few of them only; any other try is refused and raises a High alert.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BusinessPurpose {
-    /// The sign-in link email (T280): the address.
+    /// The sign-in link email: the address.
     SignInLink,
     /// The person's own new-device code (SEC-004): the address and the phone.
     SignInCode,
-    /// The account mailer (D-3186): the address only.
+    /// The account mailer: the address only.
     AccountEmail,
-    /// The owner's phone approval page (T397): the address.
+    /// The owner's phone approval page and email: the member's address.
     PhoneApproval,
-    /// The business notice and card emails (T470, D-3750): the address only.
+    /// The business notice and card emails: the address only.
     Notice,
-    /// A queued business text's send (T573, D-4913; BIZ-037): the linked phone only.
+    /// A queued business text's send (BIZ-037): the linked phone only.
     BusinessText,
+    /// A homeowner's call back over her masked line (CALL-002): the linked phone only.
+    CallBack,
 }
 
 impl BusinessPurpose {
     /// Every purpose.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::SignInLink,
         Self::SignInCode,
         Self::AccountEmail,
         Self::PhoneApproval,
         Self::Notice,
         Self::BusinessText,
+        Self::CallBack,
     ];
 
     /// The audit action and read-count label, `vault_read.server.<purpose>` (SEC-047).
@@ -120,38 +124,44 @@ impl BusinessPurpose {
             Self::PhoneApproval => "vault_read.server.phone_approval",
             Self::Notice => "vault_read.server.notice",
             Self::BusinessText => "vault_read.server.business_text",
+            Self::CallBack => "vault_read.server.call_back",
         }
     }
 
-    /// Whether this purpose may open a texting phone: only the person's own code (SEC-004) and a
-    /// queued business text's send (BIZ-037, D-4913).
+    /// Whether this purpose may open a texting phone: only the person's own code (SEC-004), a
+    /// queued business text's send (BIZ-037) and
+    /// a homeowner's masked call back (CALL-002).
     #[must_use]
     pub const fn opens_phone(self) -> bool {
-        matches!(self, Self::SignInCode | Self::BusinessText)
+        matches!(self, Self::SignInCode | Self::BusinessText | Self::CallBack)
     }
 }
 
 /// `address` as [`email_index`] reads a sender: the part inside a well-formed `Name <addr>` (one
 /// `<`, one `>` closing the value, a non-empty address between), else the value as typed, trimmed
-/// and lower-cased; refused with no `@`, over [`MAX_ADDRESS_LEN`] characters, or holding a control
-/// character, whitespace, `,`, `;`, `<` or `>`, which could make a provider's `to` read as two
-/// recipients (SEC-025, D-4327, D-4822).
+/// and lower-cased; refused without exactly one `@` and text on both its sides, over
+/// [`MAX_ADDRESS_LEN`] octets, or holding a control character, whitespace, `,`, `;`, `<` or `>`,
+/// which could make a provider's `to` read as two recipients (SEC-025).
 pub(crate) fn bare_address(address: &str) -> Result<String, BusinessContactError> {
     let bare = strip_name(address.trim()).trim().to_lowercase();
     let refused =
         |c: char| c.is_control() || c.is_whitespace() || matches!(c, ',' | ';' | '<' | '>');
-    if !bare.contains('@') || bare.chars().count() > MAX_ADDRESS_LEN || bare.contains(refused) {
+    let two_sides = bare
+        .split_once('@')
+        .is_some_and(|(name, host)| !name.is_empty() && !host.is_empty() && !host.contains('@'));
+    if !two_sides || bare.len() > MAX_ADDRESS_LEN || bare.contains(refused) {
         return Err(BusinessContactError::BadAddress);
     }
     Ok(bare)
 }
 
-/// The address inside a well-formed `Name <addr>` form, or `typed` unchanged (D-4822).
+/// The address inside a well-formed `Name <addr>` form, or `typed` unchanged; a `>` in the
+/// name makes it no such form.
 fn strip_name(typed: &str) -> &str {
-    let Some((_, rest)) = typed.split_once('<') else {
+    let Some((name, rest)) = typed.split_once('<') else {
         return typed;
     };
-    match rest.strip_suffix('>') {
+    match rest.strip_suffix('>').filter(|_| !name.contains('>')) {
         Some(inner) if !inner.contains(['<', '>']) && !inner.trim().is_empty() => inner,
         _ => typed,
     }
@@ -364,7 +374,7 @@ async fn audit_open(
 }
 
 /// Opens row `id` of `table` for `purpose` on a bare connection, its audit row and count
-/// committed before the plaintext is returned (PRIV-003, D-752).
+/// committed before the plaintext is returned (PRIV-003).
 async fn open_one(
     db: &mut PgConnection,
     vault: &Vault,
@@ -381,7 +391,7 @@ async fn open_one(
 
 /// Opens the sign-in address of `mailbox` for `purpose`, for the `server` composition alone: one
 /// `vault_read.server.<purpose>` audit row and one read count, committed first; refused inside a
-/// transaction with nothing read or audited (SEC-004, BIZ-037, PRIV-003, PRIV-004, SEC-047, D-752).
+/// transaction with nothing read or audited (SEC-004, BIZ-037, PRIV-003, PRIV-004, SEC-047).
 ///
 /// # Errors
 ///
@@ -399,8 +409,8 @@ pub async fn read_business_mailbox(
 }
 
 /// Opens the texting phone of `line` for `purpose`, as [`read_business_mailbox`]; only
-/// [`BusinessPurpose::SignInCode`] and [`BusinessPurpose::BusinessText`] may: any other purpose
-/// reads nothing and raises one High `privacy.vault_read_unregistered` alert naming the purpose and the line (SEC-004, SEC-047).
+/// [`BusinessPurpose::SignInCode`], [`BusinessPurpose::BusinessText`] and
+/// [`BusinessPurpose::CallBack`] may: any other purpose reads nothing and raises one High `privacy.vault_read_unregistered` alert naming the purpose and the line (SEC-004, SEC-047).
 ///
 /// # Errors
 ///
@@ -428,7 +438,7 @@ pub async fn read_staff_phone(
 
 /// Deletes every mailbox not in `mailboxes` last touched before `before` (its digests with it) and
 /// every staff phone not in `lines` last set before `before`; returns how many rows went. What is
-/// already gone is a no-op, so the step is safe to repeat (PRIV-002, D-3262).
+/// already gone is a no-op, so the step is safe to repeat (PRIV-002).
 ///
 /// # Errors
 ///
@@ -464,7 +474,7 @@ pub async fn forget_unused(
 /// one; each move is its own transaction and audits its read as `privacy`'s rotation. A mailbox
 /// whose address another mailbox already holds under the active index key is skipped, unmoved and
 /// still findable by its old digest, and the rest carry on. Returns how many it moved: run it
-/// beside `rotate_batch` until it returns 0 (PRIV-024, D-3517).
+/// beside `rotate_batch` until it returns 0 (PRIV-024).
 ///
 /// # Errors
 ///
@@ -495,35 +505,56 @@ pub async fn rotate_business_batch(
     Ok(moved)
 }
 
+/// Mailboxes still on an older key, after `after`
+/// when this batch already tried some (PRIV-024).
+async fn mailbox_page(
+    db: &mut PgConnection,
+    vault: &Vault,
+    after: Option<Uuid>,
+    limit: i64,
+) -> Result<Vec<Uuid>, BusinessContactError> {
+    sqlx::query_scalar!(
+        "SELECT id FROM privacy.business_mailbox WHERE (key_version < $1 OR id IN \
+         (SELECT mailbox_id FROM privacy.business_mailbox_index WHERE key_version < $2)) \
+         AND ($3::uuid IS NULL OR id > $3) ORDER BY id LIMIT $4",
+        i32::from(vault.seal_version()),
+        i32::from(vault.index_version()),
+        after as Option<Uuid>,
+        limit,
+    )
+    .fetch_all(&mut *db)
+    .await
+    .map_err(db_fail)
+}
+
 /// Moves up to `limit` mailboxes left under an older key, skipping each one whose move finds its
 /// address held by another mailbox; returns how many it moved and how many it skipped (PRIV-024).
+/// Each page starts after the last ID this batch
+/// already tried, so a skip is not read again.
 async fn rotate_mailboxes(
     db: &mut PgConnection,
     vault: &Vault,
     limit: i64,
 ) -> Result<(u64, u64), BusinessContactError> {
-    let mut skipped: Vec<Uuid> = Vec::new();
+    let mut skipped = 0_u64;
     let mut moved = 0_u64;
+    let mut after: Option<Uuid> = None;
     loop {
-        let ids = sqlx::query_scalar!(
-            "SELECT id FROM privacy.business_mailbox WHERE key_version < $1 OR id IN \
-             (SELECT mailbox_id FROM privacy.business_mailbox_index WHERE key_version < $2) \
-             ORDER BY id LIMIT $3",
-            i32::from(vault.seal_version()),
-            i32::from(vault.index_version()),
-            (limit - moved as i64).saturating_add(skipped.len() as i64),
-        )
-        .fetch_all(&mut *db)
-        .await
-        .map_err(db_fail)?;
-        let fresh: Vec<Uuid> = ids.into_iter().filter(|id| !skipped.contains(id)).collect();
-        if fresh.is_empty() || moved as i64 >= limit {
-            return Ok((moved, skipped.len() as u64));
+        let remaining = limit.saturating_sub(i64::try_from(moved).unwrap_or(i64::MAX));
+        if remaining <= 0 {
+            return Ok((moved, skipped));
         }
-        for id in fresh {
+        let ids = mailbox_page(db, vault, after, remaining).await?;
+        #[cfg(test)]
+        tests::note_mailbox_page(&mut *db, ids.len()).await;
+        let Some(&last) = ids.last() else {
+            return Ok((moved, skipped));
+        };
+        after = Some(last);
+        for id in ids {
             match reseal(db, vault, BusinessTable::MailboxAddress, id).await {
                 Ok(()) => moved += 1,
-                Err(BusinessContactError::DuplicateAddress) => skipped.push(id),
+                Err(BusinessContactError::DuplicateAddress) => skipped += 1,
                 Err(other) => return Err(other),
             }
         }
@@ -533,7 +564,7 @@ async fn rotate_mailboxes(
 /// Opens, audits and re-seals row `id` of `table` under the active key in one transaction, a
 /// mailbox's digests rebuilt under the active index key in a savepoint: on `DuplicateAddress`
 /// only the move rolls back, and the read's audit row and count still commit (PRIV-003, PRIV-024,
-/// SEC-047, D-3518).
+/// SEC-047).
 async fn reseal(
     db: &mut PgConnection,
     vault: &Vault,
@@ -613,33 +644,33 @@ async fn reindex(
     .ok_or(BusinessContactError::DuplicateAddress)
 }
 
+/// SEC-024: in the transaction that first queues a change notice, refresh
+/// only its previous mailbox. A concurrent sweep rechecks the freshness predicate
+/// after the update commits. No address is opened or copied.
+///
+/// # Errors
+/// [`BusinessContactError::NotFound`] if deletion won, so the caller rolls back
+/// the enqueue. [`BusinessContactError::Database`] for a failed update.
+pub async fn retain_old_mailbox(
+    db: &mut PgConnection,
+    mailbox: Uuid,
+    now: Timestamp,
+) -> Result<(), BusinessContactError> {
+    let changed = sqlx::query!(
+        "UPDATE privacy.business_mailbox SET touched_at = GREATEST(touched_at, $2::timestamptz)
+         WHERE id = $1",
+        mailbox,
+        now.to_sqlx() as _
+    )
+    .execute(db)
+    .await
+    .map_err(db_fail)?;
+    if changed.rows_affected() == 0 {
+        return Err(BusinessContactError::NotFound);
+    }
+    Ok(())
+}
+
 /// The error mapping keeps no value and folds what cannot happen here into `Database`.
 #[cfg(test)]
-mod tests {
-    use super::{BusinessContactError as E, BusinessPurpose, bare_address};
-    use crate::models::VaultError;
-
-    #[test]
-    fn vault_errors_map_without_a_value() {
-        assert_eq!(E::from(VaultError::InTransaction), E::InTransaction);
-        assert_eq!(E::from(VaultError::BadPhone), E::BadPhone);
-        assert_eq!(E::from(VaultError::Sealed), E::Sealed);
-        assert_eq!(E::from(VaultError::Audit), E::Audit);
-        assert_eq!(E::from(VaultError::NotFound), E::Database);
-        let duplicate = E::DuplicateAddress.to_string();
-        assert!(duplicate.contains("shares its sign-in address"));
-        assert!(!duplicate.contains('@'), "the message names no address");
-    }
-
-    #[test]
-    fn an_address_is_bare_lower_case_and_bounded() {
-        let wrapped = bare_address("Pat Example <Pat@Example.COM>");
-        assert_eq!(wrapped.as_deref(), Ok("pat@example.com"));
-        assert_eq!(bare_address("no-at-sign"), Err(E::BadAddress));
-        let long = format!("{}@example.com", "a".repeat(250));
-        assert_eq!(bare_address(&long), Err(E::BadAddress));
-        let phones = BusinessPurpose::ALL.into_iter().filter(|p| p.opens_phone());
-        let named = [BusinessPurpose::SignInCode, BusinessPurpose::BusinessText];
-        assert_eq!(phones.collect::<Vec<_>>(), named);
-    }
-}
+mod tests;

@@ -1,39 +1,40 @@
-//! The one throttled live lookup and what happens when a lookup or a list fails (LIC-007, LIC-008,
-//! LIC-009, LIC-039).
+//! Looks a license up live, and says what happens when a lookup or a daily list fails.
 //!
-//! [`lookup_at_pick`] makes exactly one live lookup of a business's ROC license, never retried. The
-//! answer is read by the ROC list reader (D-282): a page that does not read (site down, CAPTCHA,
-//! changed layout, a row for another number, no good row) is [`LookupOutcome::Unknown`] and records
-//! nothing, so a misread never changes a verified status (LIC-008); a read answer is recorded as a
-//! daily check dated the Arizona day. [`lookup_while_list_fails`] runs that lookup once for each
-//! active business, one at a time and at least `lookup_spacing` apart (the throttle), while a list
-//! fails to load (LIC-039, D-230). The clocks are pure: [`unknown_standing`] (kept, warned at 24
-//! hours, paused at 72), [`end_date_pauses`] (paused from 00:00 Arizona time on a license-end or
-//! bond-cancellation date) and [`list_failure_alerts`] (a listed alert at 12 hours, an OPS-032 push
-//! item at 24, both `normal` so neither can start OPS-001 safe mode; D-942). The caller
-//! (`businesses` and the worker) holds when the failure started and fills [`FailureLimits`] from its
-//! settings.
+//! [`lookup_at_pick`] asks once and never retries. A page that can't be read is
+//! [`LookupOutcome::Unknown`] and stores nothing, so a misread never changes a business's standing.
+//! [`lookup_while_list_fails`] looks businesses up one at a time, with a pause between.
+//! [`unknown_standing`] keeps a business for a while, then warns, then pauses it;
+//! [`list_failure_alerts`] tells the owner after 12 and 24 hours, and neither alert starts safe
+//! mode. Not connected yet: the lookup at a pick (see `docs/status.md`).
+//!
+//! Requirements: LIC-007, LIC-008, LIC-009, LIC-039, OPS-001, OPS-032.
 
-use askhava_adapters::api::LicenseSource;
-use askhava_ops::api::{NewAlert, Severity, raise_alert};
 use jiff::civil::Date;
 use jiff::tz::{TimeZone, offset};
 use jiff::{SignedDuration, Timestamp};
-use sqlx::PgConnection;
+use laftly_adapters::api::LicenseSource;
+use laftly_core::api::database_failure;
+use laftly_ops::api::{NewAlert, Severity, raise_alert};
 use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool};
 
 use crate::imports::{ImportError, normalise_license_number, parse_roc_list};
 use crate::service::record_lookup;
 
-/// The alert kind for a license list failing to load for 12 hours, listed for Casey's next window
-/// (LIC-039).
+/// The alert kind for a license list failing to load for 12 hours, listed for the owner's next
+/// window (LIC-039).
+///
+/// It is raised as `normal`, like the one below, so a failing public website can never pause the
+/// charges of every business.
 pub const LIST_FAILING_ALERT: &str = "licensing.list_failing";
 
 /// The alert kind for a license list still failing 24 hours after it started: an item of the
-/// OPS-032 daytime push, never a High alert (LIC-039, D-282, D-942).
+/// OPS-032 daytime push, never a High alert (LIC-039).
 pub const LIST_STILL_FAILING_ALERT: &str = "licensing.list_still_failing";
 
-/// The LIC-008 and LIC-039 clocks; each is a setting the caller passes in.
+/// How long to wait before each step when a lookup or a list keeps failing.
+/// Each is a setting, and the caller also holds the time the failure started
+/// (LIC-008, LIC-039).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FailureLimits {
     /// An unknown status is warned after this long (24 hours, LIC-008).
@@ -42,7 +43,7 @@ pub struct FailureLimits {
     pub pause_after: SignedDuration,
     /// A failing list raises a listed alert after this long (12 hours, LIC-039).
     pub alert_after: SignedDuration,
-    /// A failing list goes in the OPS-032 push after this long (24 hours, LIC-039, D-282).
+    /// A failing list goes in the OPS-032 push after this long (24 hours, LIC-039).
     pub push_after: SignedDuration,
     /// The least time between two live lookups while a list fails: the throttle (LIC-039).
     pub lookup_spacing: SignedDuration,
@@ -79,7 +80,7 @@ impl LookupOutcome {
     }
 }
 
-/// Where a business stands while its license status is unknown (LIC-008, D-199).
+/// Where a business stands while its license status is unknown (LIC-008).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UnknownStanding {
     /// It stays as it was.
@@ -127,10 +128,10 @@ pub fn end_date_pauses(
         .any(|day| day <= today)
 }
 
-/// One alert a failing license list raises (LIC-039, D-282).
+/// One alert a failing license list raises (LIC-039).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ListFailureAlert {
-    /// Failing for 12 hours: listed for Casey's next window, never pushed.
+    /// Failing for 12 hours: listed for the owner's next window, never pushed.
     Listed,
     /// Still failing at 24 hours: an item of the OPS-032 daytime push.
     StillFailing,
@@ -147,7 +148,7 @@ impl ListFailureAlert {
     }
 }
 
-/// LIC-039, D-282, D-942: the alerts a list failing since `failing_since` raises on a run at `now`
+/// LIC-039: the alerts a list failing since `failing_since` raises on a run at `now`
 /// whose previous run was at `last_run`: each whose limit falls in `(last_run, now]`, in order, so a
 /// run that jumps past both limits raises both and each is raised once across runs.
 #[must_use]
@@ -174,7 +175,7 @@ pub fn list_failure_alerts(
 }
 
 /// Raises the [`list_failure_alerts`] for this run as `normal` `ops` alerts, which never start
-/// OPS-001 safe mode, and returns them (LIC-039, D-942).
+/// OPS-001 safe mode, and returns them (LIC-039).
 ///
 /// # Errors
 ///
@@ -199,7 +200,7 @@ pub async fn alert_list_failure(
     Ok(alerts)
 }
 
-/// Reads one live lookup answer for `number` with the ROC list reader (D-282); anything that does
+/// Reads one live lookup answer for `number` with the ROC list reader; anything that does
 /// not read as rows for that number alone is `Unknown` (LIC-008).
 fn read_answer(number: &str, answer: &[u8]) -> LookupOutcome {
     let Ok(Ok(list)) = std::str::from_utf8(answer).map(parse_roc_list) else {
@@ -214,8 +215,9 @@ fn read_answer(number: &str, answer: &[u8]) -> LookupOutcome {
     }
 }
 
-/// Makes exactly one live lookup of `license_number` for `business_id` at a pick, never retried,
-/// and records a read answer as a check dated the Arizona day of `now` (LIC-007, LIC-008).
+/// Not connected yet: no pick asks for this (see `docs/status.md`). Makes exactly one live lookup
+/// of `license_number` for `business_id`, never retried, and records an answer that could be read
+/// as a check dated the Arizona day of `now` (LIC-007, LIC-008).
 ///
 /// # Errors
 ///
@@ -228,41 +230,71 @@ pub async fn lookup_at_pick(
     now: Timestamp,
 ) -> Result<LookupOutcome, ImportError> {
     let number = normalise_license_number(license_number);
-    let outcome = match source.lookup_license(&number).await {
-        Ok(answer) => read_answer(&number, &answer),
+    let outcome = ask(source, &number).await;
+    if outcome != LookupOutcome::Unknown {
+        let active = outcome == LookupOutcome::Active;
+        record_lookup(conn, business_id, &number, active, now).await?;
+    }
+    Ok(outcome)
+}
+
+/// The one live lookup of a normalised `number`, never retried; a failed one is `Unknown` (LIC-007,
+/// LIC-008).
+async fn ask(source: &impl LicenseSource, number: &str) -> LookupOutcome {
+    match source.lookup_license(number).await {
+        Ok(answer) => read_answer(number, &answer),
         Err(error) => {
             tracing::warn!(%error, "live license lookup failed; status unknown");
             LookupOutcome::Unknown
         }
-    };
-    let active = match outcome {
-        LookupOutcome::Unknown => return Ok(outcome),
-        other => other == LookupOutcome::Active,
-    };
-    record_lookup(conn, business_id, &number, active, now).await?;
-    Ok(outcome)
+    }
 }
 
-/// While a list fails to load, runs [`lookup_at_pick`] once for each active business on it, one at
-/// a time and at least `limits.lookup_spacing` apart (the throttle), and returns the outcomes in
-/// order (LIC-039, D-230, D-942).
+/// While a list fails to load, makes [`lookup_at_pick`]'s lookup once for each active business on it,
+/// one at a time and at least `limits.lookup_spacing` apart (the throttle), and returns the outcomes
+/// in order (LIC-039). It stops at `budget`: a lookup still waiting then is dropped
+/// unrecorded and the outcomes so far are returned. No connection is held while it waits; each read
+/// answer takes one from `pool` to be recorded. Advance the supplied clock by elapsed lookup and throttle
+/// time before dating each later request, including across Arizona midnight.
 ///
 /// # Errors
 ///
 /// [`ImportError::Database`] when an answer cannot be recorded.
 pub async fn lookup_while_list_fails(
-    conn: &mut PgConnection,
+    pool: &PgPool,
     source: &impl LicenseSource,
     businesses: &[(Uuid, &str)],
-    (now, limits): (Timestamp, FailureLimits),
+    (now, limits, budget): (Timestamp, FailureLimits, SignedDuration),
 ) -> Result<Vec<LookupOutcome>, ImportError> {
     let spacing = std::time::Duration::try_from(limits.lookup_spacing).unwrap_or_default();
     let mut outcomes = Vec::with_capacity(businesses.len());
-    for (i, &business) in businesses.iter().enumerate() {
+    let started = tokio::time::Instant::now();
+    let deadline = started + std::time::Duration::try_from(budget).unwrap_or_default();
+    for (i, &(business, number)) in businesses.iter().enumerate() {
         if i > 0 {
-            tokio::time::sleep(spacing).await;
+            let turn = tokio::time::Instant::now() + spacing;
+            if turn >= deadline {
+                break;
+            }
+            tokio::time::sleep_until(turn).await;
         }
-        outcomes.push(lookup_at_pick(conn, source, business, now).await?);
+        let at = match i {
+            0 => now,
+            _ => now.checked_add(started.elapsed()).unwrap_or(Timestamp::MAX),
+        };
+        let number = normalise_license_number(number);
+        let Ok(outcome) = tokio::time::timeout_at(deadline, ask(source, &number)).await else {
+            break;
+        };
+        if outcome != LookupOutcome::Unknown {
+            let mut conn = pool
+                .acquire()
+                .await
+                .map_err(database_failure(ImportError::Database))?;
+            let active = outcome == LookupOutcome::Active;
+            record_lookup(&mut conn, business, &number, active, at).await?;
+        }
+        outcomes.push(outcome);
     }
     Ok(outcomes)
 }

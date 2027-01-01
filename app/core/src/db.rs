@@ -1,15 +1,11 @@
-//! The database: the pool, the embedded migrations and the guarded-update outcome (JOB-004, D-092, D-491).
+//! Connects to the database, runs the migrations and reads the result of a guarded update.
 //!
-//! `web` and `worker` connect as the app role (`askhava_app`, from `ASKHAVA_DATABASE_URL`);
-//! only `server migrate` connects as the migration role, from `ASKHAVA_MIGRATION_DATABASE_URL`,
-//! so the role that owns the schemas never serves a request (D-092, SEC-052). The roles
-//! themselves come from `scripts/bootstrap_roles.sql`, never from a migration.
-//!
-//! A status change is one literal `UPDATE … WHERE id = $1 AND status = $2 RETURNING …` in the
-//! module that owns the table, read with `fetch_optional` and turned into a [`Guarded`]. The
-//! `UPDATE` takes the row lock; a second writer waits for it, re-checks the status and matches no
-//! row, so it gets [`Guarded::MovedOn`] and changes nothing (JOB-004). Core cannot hold that SQL
-//! for every module, since a query names only its own schema (D-491).
+//! The site and the worker connect as a role that can't change tables; only `server migrate` uses
+//! the role that owns them. `scripts/bootstrap_roles.sql` creates both, never a migration. A status
+//! change is one `UPDATE ... WHERE id = $1 AND status = $2 RETURNING ...` in the module that owns
+//! the table. A second writer waits for the row, finds the status changed and gets
+//! [`Guarded::MovedOn`], so two people can't both win the same moment.
+//! Requirements: JOB-004, SEC-052.
 
 use std::str::FromStr;
 use std::time::Duration;
@@ -23,18 +19,18 @@ use thiserror::Error;
 use crate::settings::{Settings, expose};
 
 /// Every file in the repository's `migrations/`, embedded at build time; `build.rs` rebuilds
-/// the crate when one is added (D-488). `server migrate` and `#[sqlx::test(migrator = ...)]` use it.
+/// the crate when one is added. `server migrate` and `#[sqlx::test(migrator = ...)]` use it.
 pub static MIGRATOR: Migrator = sqlx::migrate!("../../migrations");
 
 /// How long a request waits for a free pooled connection before it fails.
 const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// An acquire waiting longer than this logs sqlx's one slow-acquire WARN line, which holds the
-/// wait and this threshold in seconds and nothing else (D-3298).
+/// wait and this threshold in seconds and nothing else.
 pub const ACQUIRE_SLOW_THRESHOLD: Duration = Duration::from_millis(250);
 
 /// The level of sqlx's per-statement and per-acquire events, which only the metrics layer's
-/// filter lets through (D-3298). sqlx takes `log` levels; parsing the name keeps `log` out of
+/// filter lets through. sqlx takes `log` levels; parsing the name keeps `log` out of
 /// the direct dependencies (`kit/allowed_crates.txt`).
 const METRICS_EVENT_LEVEL: &str = "debug";
 
@@ -52,10 +48,10 @@ pub enum DbError {
     #[error("migration {0} failed")]
     Migration(i64),
     /// Migration `{0}` was applied and its file has changed since; applied migrations are
-    /// frozen (D-491).
+    /// frozen.
     #[error("applied migration {0} was edited")]
     Edited(i64),
-    /// Migration `{0}` is in the history table but no longer in `migrations/` (D-491).
+    /// Migration `{0}` is in the history table but no longer in `migrations/`.
     #[error("applied migration {0} is missing from migrations/")]
     Removed(i64),
     /// Migration `{0}` is recorded as partly applied and needs a hand fix before any other runs.
@@ -95,18 +91,18 @@ impl<T> Guarded<T> {
     }
 }
 
-/// The app role's pool for `web` and `worker`, `ASKHAVA_DB_POOL_MAX` connections at most, so
-/// the replicas and the worker stay under the host's connection limit (postgres brain P8). The
+/// The app role's pool for `web` and `worker`, `LAFTLY_DB_POOL_MAX` connections at most, so
+/// the replicas and the worker stay under the host's connection limit. The
 /// pool connects on first use, so a down database fails requests, not startup. Call it inside
 /// the Tokio runtime.
 ///
 /// It also turns on sqlx's statement and acquire-time events and registers the pool with the
-/// process's database metrics, so a snapshot reads its size and idle count (D-3292, D-3298); the
+/// process's database metrics, so a snapshot reads its size and idle count; the
 /// maximum and the acquire timeout are not touched by that.
 ///
 /// # Errors
 ///
-/// [`DbError::BadUrl`] when `ASKHAVA_DATABASE_URL` does not parse.
+/// [`DbError::BadUrl`] when `LAFTLY_DATABASE_URL` does not parse.
 pub fn app_pool(settings: &Settings) -> Result<PgPool, DbError> {
     let mut options = connect_options(settings.database_url())?;
     let mut pool = PgPoolOptions::new()
@@ -123,7 +119,7 @@ pub fn app_pool(settings: &Settings) -> Result<PgPool, DbError> {
 }
 
 /// Applies every migration not yet applied, in number order, over one connection as the
-/// migration role: the `server migrate` release step (D-092, D-491). Applied migrations are
+/// migration role: the `server migrate` release step. Applied migrations are
 /// skipped, so a second run is a no-op.
 ///
 /// # Errors
@@ -157,4 +153,21 @@ fn migrate_error(err: MigrateError) -> DbError {
 
 fn connect_options(url: &SecretString) -> Result<PgConnectOptions, DbError> {
     PgConnectOptions::from_str(expose(url)).map_err(|_| DbError::BadUrl)
+}
+
+/// PRIV-007. A complaint, dispute or hold takes this shared key before committing.
+/// A purge holds it exclusively from before its source reads through its last write.
+/// Writers lock the business or payment first, then take this key before inserts
+/// and audit work. Purges read source rows without locking them.
+///
+/// # Errors
+/// A database error if the transaction cannot take the lock.
+pub async fn lock_retention_source(db: &mut sqlx::PgConnection) -> sqlx::Result<()> {
+    sqlx::query_scalar!(
+        r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock_shared(
+           hashtextextended('privacy.retention', 274))) AS lock"#
+    )
+    .fetch_one(db)
+    .await
+    .map(|_| ())
 }

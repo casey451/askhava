@@ -1,9 +1,10 @@
-//! The quote card's pure cases (TD-PICK-18, TD-PICK-29, TD-PICK-44; PICK-003, PICK-004,
-//! PICK-005, PICK-040, PICK-041, PICK-044). Made-up businesses and quotes only.
+//! Tests the lines of a quote card. Made-up businesses and quotes only.
+//! Test design: TD-PICK-18, TD-PICK-29, TD-PICK-44.
+//! Requirements: PICK-003, PICK-004, PICK-005, PICK-040, PICK-041, PICK-044.
 
-use askhava_core::api::brand;
-use askhava_licensing::api::{CardLanguage, CardLine};
 use jiff::civil::date;
+use laftly_core::api::brand;
+use laftly_licensing::api::{CardLanguage, CardLine};
 
 use crate::api::{
     DayPart, Format, POLICY_SUMMARY_SENTENCE, Parts, Permit, QuoteCard, QuoteFacts, Spanish,
@@ -38,6 +39,7 @@ fn card(format: Format, trip_fee: TripFee, after_hours: bool) -> QuoteCard {
         }],
         after_hours,
         format,
+        confirm_on_site: false,
         facts: facts(trip_fee),
         original: ORIGINAL.to_owned(),
         summary: None,
@@ -89,8 +91,7 @@ fn td_pick_18_facts_in_fixed_order_in_both_languages() {
     assert_eq!(es[11], format!("Palabras del negocio: {ORIGINAL}"));
 }
 
-/// TD-PICK-18: each format has its own definition; no trip fee adds "Free estimate" (never on a
-/// visit-fee quote); a "tonight" visit names its night; no card
+/// TD-PICK-18: each format has its own definition; only a free on-site estimate gets that label; a "tonight" visit names its night; no card
 /// shows a phone, an address, stars, counts or the "minutes this quote took" field.
 #[test]
 fn td_pick_18_definitions_free_estimate_and_nothing_extra() {
@@ -109,20 +110,7 @@ fn td_pick_18_definitions_free_estimate_and_nothing_extra() {
         assert!(d.contains(": "), "{d}");
         assert!(defs.iter().skip(i + 1).all(|o| o != d));
     }
-    let free = texts(
-        &card(Format::Firm, TripFee::None, false),
-        CardLanguage::English,
-    );
-    assert_eq!(free[4], "Trip fee counts toward the repair: No trip fee");
-    assert_eq!(
-        free[11],
-        "Free estimate: the business comes out and prices the job on site."
-    );
-    let visit = texts(
-        &card(Format::DiagnosticVisit, TripFee::None, false),
-        CardLanguage::English,
-    );
-    assert!(!visit.iter().any(|l| l.starts_with("Free estimate")));
+    check_estimate_labels(&formats);
     let mut tonight = card(Format::Firm, TripFee::Counts, false);
     tonight.facts.earliest_visit.1 = DayPart::Tonight;
     let night = texts(&tonight, CardLanguage::English);
@@ -135,6 +123,36 @@ fn td_pick_18_definitions_free_estimate_and_nothing_extra() {
             assert!(!all.contains(banned), "{banned}");
         }
     }
+}
+
+/// Check the label in both languages, including the absence of a trip fee on firm prices.
+fn check_estimate_labels(formats: &[Format]) {
+    let free = texts(
+        &card(Format::Firm, TripFee::None, false),
+        CardLanguage::English,
+    );
+    assert_eq!(free[4], "Trip fee counts toward the repair: No trip fee");
+    for (language, label) in [
+        (CardLanguage::English, "Free estimate:"),
+        (CardLanguage::Spanish, "Cotización gratis:"),
+    ] {
+        for &format in formats {
+            let mut offer = card(format, TripFee::None, false);
+            assert!(!texts(&offer, language).iter().any(|l| l.starts_with(label)));
+            offer.confirm_on_site = true;
+            assert_eq!(
+                texts(&offer, language).iter().any(|l| l.starts_with(label)),
+                format == Format::Range
+            );
+            offer.facts.trip_fee = TripFee::Counts;
+            assert!(!texts(&offer, language).iter().any(|l| l.starts_with(label)));
+        }
+    }
+    let visit = texts(
+        &card(Format::DiagnosticVisit, TripFee::None, false),
+        CardLanguage::English,
+    );
+    assert!(!visit.iter().any(|l| l.starts_with("Free estimate")));
 }
 
 /// TD-PICK-29: with the setting off no summary is made; once on, a summary that adds a price,
@@ -232,4 +250,78 @@ fn td_pick_44_after_hours_line_only_when_ticked() {
     assert_eq!(without, d);
     let es = texts(&night, CardLanguage::Spanish);
     assert_eq!(es[4], "Recibe solicitudes de emergencia de noche");
+}
+
+/// TD-PICK-29; PICK-003, PICK-004, L-3020, L-3021, L-3023: a summary may not add a word that
+/// changes the offer ("or", "will"), hide marks that reorder what she reads, or drop a word that
+/// limits it ("cannot", "excluding", "only").
+#[test]
+fn l3020_a_summary_never_changes_what_the_quote_says() {
+    for (original, summary) in [
+        (
+            "Fix the faucet, replace the valve",
+            "Fix the faucet or replace the valve",
+        ),
+        (
+            "Cambiar la llave, cambiar el tubo",
+            "Cambiar la llave o cambiar el tubo",
+        ),
+        ("We can start Monday", "We will start Monday"),
+        ("We cannot start Monday", "We start Monday"),
+        (
+            "Parts included excluding the valve",
+            "Parts included the valve",
+        ),
+        ("Nothing for the haul away", "For the haul away"),
+        (
+            "Labor covered only on weekdays",
+            "Labor covered on weekdays",
+        ),
+        (
+            "Repair unless the pipe is cracked",
+            "Repair the pipe is cracked",
+        ),
+        ("Trabajo excluye las piezas", "Trabajo las piezas"),
+        ("Labor 285, parts 90", "Labor \u{202e}285\u{202c}, parts 90"),
+        ("Labor 285, parts 90", "Labor 285, par\u{200b}ts 90"),
+    ] {
+        let got = check_summary(SummarySetting::On, original, summary);
+        assert_eq!(got, None, "{original} / {summary:?}");
+    }
+    let same = "We cannot start Monday";
+    assert!(check_summary(SummarySetting::On, same, same).is_some());
+}
+
+/// TD-PICK-29; PICK-004, L-3022: a summary may not join, split or re-sign a number, add a symbol,
+/// or move a clause break, and one made only of linking words says nothing.
+#[test]
+fn l3022_a_summary_keeps_numbers_symbols_and_clause_breaks() {
+    for (original, summary) in [
+        ("Labor 12 or 50", "Labor 12.50"),
+        ("Labor $1,200", "Labor $1.200"),
+        ("Labor $1,200", "Labor $1 200"),
+        ("Labor 285", "Labor $285"),
+        ("Deposit 10%, parts 90", "Deposit 10, parts 90"),
+        ("Deposit 10%, parts 10", "Parts 10%"),
+        ("Credit 50", "Credit -50"),
+        ("Credit 50", "Credit - 50"),
+        ("Labor 285 - 300", "Labor 285 300"),
+        ("Faucet replaced", "Faucet replaced \u{2705}"),
+        ("No parts included", "No, parts included"),
+        ("No warranty, parts included", "No warranty parts included"),
+        ("Labor 285", "the"),
+    ] {
+        let got = check_summary(SummarySetting::On, original, summary);
+        assert_eq!(got, None, "{original} / {summary}");
+    }
+    for (original, summary) in [
+        ("Labor $1,200, parts 10% extra.", "Labor $1,200"),
+        ("Labor 285 - 300, haul away 40", "The labor: 285 - 300"),
+        ("Faucet (parts included) 285", "Faucet, parts included, 285"),
+        ("We don't haul. Labor 285", "We don't haul"),
+    ] {
+        let got = check_summary(SummarySetting::On, original, summary);
+        let moved = summary.contains(": 285") || summary.contains("Faucet,");
+        assert_eq!(got.is_some(), !moved, "{original} / {summary}");
+    }
 }

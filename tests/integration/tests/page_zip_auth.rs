@@ -5,18 +5,18 @@
 //! gets `UnknownRequest` and no property, answer, audit or outbox row; finding 9's Spanish ZIP
 //! texts. Fixtures copied from `guarded_direct_callers.rs`. Fake data only.
 
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
     ChatError, ChatIn, ChatSettings, Checked, CodeStep, IntakeError, TextIn, ZIP_AGAIN_TEMPLATE,
     ZIP_QUESTION_TEMPLATE, ZipPlace, ZipStep, answer_zip, answer_zip_for_page, ask_zip,
     ask_zip_for_page, chat_message, check_code, place_zip, receive_text, send_code, start_chat,
     zip_body,
 };
-use askhava_messaging::api::Language;
-use askhava_privacy::api::Vault;
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
+use laftly_messaging::api::Language;
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -39,6 +39,16 @@ const EN: (Language, Settings) = (Language::En, OFF);
 struct FakeVerify;
 
 impl CodeStep for FakeVerify {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     /// Send.
     async fn send(&self, _number: &SecretString, _key: &str) -> Result<(), ChatError> {
         Ok(())
@@ -57,7 +67,7 @@ fn secret() -> SecretString {
 /// Vault.
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x31), &key(0x32), &url).expect("vault")
 }
 
@@ -215,7 +225,7 @@ async fn refused(db: &mut PgConnection, (request, session, contact): (Uuid, Uuid
 }
 
 /// D-6038: an unknown session cannot mutate a web request.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn wrong_session_stores_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, _, contact) = web(&mut db, 61, EN).await;
@@ -223,7 +233,7 @@ async fn wrong_session_stores_nothing(pool: PgPool) {
 }
 
 /// D-6038: even a valid session cannot mutate an SMS-only request.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn sms_request_stores_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, session, _) = web(&mut db, 62, EN).await;
@@ -233,7 +243,7 @@ async fn sms_request_stores_nothing(pool: PgPool) {
 }
 
 /// D-6038: another verified session cannot mutate the first web request.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn another_web_session_stores_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, _, contact) = web(&mut db, 63, EN).await;
@@ -244,7 +254,7 @@ async fn another_web_session_stores_nothing(pool: PgPool) {
 
 /// D-6039, D-6089: the right session with another fake contact as the sender is refused, the
 /// ask too, with no `zip` marker; no race test is written or claimed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_right_session_from_another_contact_stores_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, _) = web(&mut db, 65, EN).await;
@@ -256,7 +266,7 @@ async fn the_right_session_from_another_contact_stores_nothing(pool: PgPool) {
 
 /// D-6039, D-6089 (lock_conversation's `false` branch): after its out-of-area page reply closes
 /// the request, every page ZIP and the page ask are refused and store nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_closed_request_refuses_every_later_page_zip(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut db, 67, EN).await;
@@ -269,7 +279,7 @@ async fn a_closed_request_refuses_every_later_page_zip(pool: PgPool) {
 
 /// D-6038: the right session's in-area ZIP stores one property (town and ZIP as `place_zip`
 /// gives) and queues nothing; the right session's ask writes one `zip` marker.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_right_sessions_in_area_zip_stores_one_property(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut db, 68, EN).await;
@@ -346,7 +356,7 @@ async fn zip_texts(
 
 /// Finding 9 (INT-049, TXT-039): a Spanish request gets the Spanish ZIP question and re-ask by
 /// text and the same bodies on the page; with Spanish conversations off both are English.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_spanish_request_gets_the_spanish_zip_ask_and_re_ask(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let body = |l, on| {
@@ -363,7 +373,7 @@ async fn a_spanish_request_gets_the_spanish_zip_ask_and_re_ask(pool: PgPool) {
 }
 
 /// A denied ask writes no marker even before any ZIP reply is attempted.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn denied_ask_has_no_zip_marker(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (request, session, contact) = web(&mut db, 71, EN).await;
@@ -391,7 +401,7 @@ async fn denied_ask_has_no_zip_marker(pool: PgPool) {
 }
 
 /// Missing request and valid session still return UnknownRequest on all page entry points.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn missing_request_stores_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (_, session, contact) = web(&mut db, 73, EN).await;
@@ -417,4 +427,50 @@ async fn missing_request_stores_nothing(pool: PgPool) {
         snapshot(&mut db).await == before,
         "missing request ask mutation"
     );
+}
+
+/// INT-022, L-1865: while a page ZIP waits on the homeowner, a caller following
+/// job-opening order must still be able to lock the conversation.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn out_of_area_page_waits_for_homeowner_before_request(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (request, session, contact) = web(&mut db, 67, EN).await;
+    let far = text_in(contact, "86401", 20);
+    let waiter: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *db)
+        .await
+        .expect("pid");
+    let mut tx = pool.begin().await.expect("transaction");
+    sqlx::query("SELECT id FROM intake.homeowner WHERE contact_id = $1 FOR UPDATE")
+        .bind(contact)
+        .fetch_one(&mut *tx)
+        .await
+        .expect("homeowner lock");
+    let writer = async {
+        loop {
+            let waiting: bool =
+                sqlx::query_scalar("SELECT pg_backend_pid() = ANY(pg_blocking_pids($1))")
+                    .bind(waiter)
+                    .fetch_one(&mut *tx)
+                    .await
+                    .expect("lock wait");
+            if waiting {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        sqlx::query("SELECT id FROM intake.conversation WHERE id = $1 FOR UPDATE NOWAIT")
+            .bind(request)
+            .fetch_one(&mut *tx)
+            .await
+            .expect("page did not lock the request first");
+        tx.commit().await.expect("release");
+    };
+    let (out, released) = tokio::join!(
+        answer_zip_for_page(&mut db, session, (&far, request), OFF),
+        tokio::time::timeout(std::time::Duration::from_secs(10), writer),
+    );
+    released.expect("page waited on homeowner");
+    assert!(matches!(out, Ok(ZipStep::OutOfArea(Some(_)))), "{out:?}");
+    assert!(!open(&mut db, request).await);
 }

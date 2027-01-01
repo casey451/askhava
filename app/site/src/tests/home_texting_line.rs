@@ -1,13 +1,9 @@
-//! The home pages' texting number and consent line render together or not at all (T725; WEB-017,
-//! CON-005, WORD-013, TXT-003, D-4709, D-5402).
+//! Checks that the home pages show the texting number and its consent line together or not at all.
 //!
-//! The English home page is rendered with no database through `pages::home_page` for every
-//! combination of banner, WEB-028 numbers and texting value; the number shows exactly when the
-//! consent line does, and neither shows with no texting value. The line is read from
-//! `docs/copy/site-copy.md` by its heading, never by line number, its citation dropped, and found
-//! sentence by sentence in the page's text content as T161's check reads it (tags stripped,
-//! entities decoded, whitespace collapsed, each sentence without its closing full stop). The
-//! Spanish home page is checked the same way against the Spanish block. Fake numbers only.
+//! The page is rendered with no database for every mix of banner, numbers and texting value. The
+//! expected line is read from `docs/copy/site-copy.md` by its heading, and compared sentence by
+//! sentence with the page's text. English and Spanish. Fake numbers only.
+//! Requirements: WEB-017, WEB-028, CON-005, WORD-013, TXT-003.
 
 use crate::pages::{Shown, SitePages, es_home_page, home_page, shown_number};
 

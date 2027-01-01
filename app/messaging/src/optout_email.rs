@@ -1,28 +1,22 @@
-//! The two emails an opted-out homeowner may get instead of a text (CON-030, CON-009, CON-016,
-//! CON-012, T360, D-2629, D-3094).
+//! Emails an opted-out homeowner when a text may not go.
 //!
-//! [`queue_optout_confirmation_email`]: while texting is off or suspended an opt-out is recorded
-//! at once and confirmed by email when one is on file, never by a later text (CON-030). It queues
-//! T094's `Notice::OptedOut` (the CON-009 text in her language) through `queue_email`, with the
-//! opt-out event as its subject, so one event gives one email and a repeat none.
+//! [`queue_optout_confirmation_email`] confirms an opt-out made while texting is off,
+//! once per opt-out. [`queue_optout_wrote_again`] tells someone who writes again
+//! without START how to turn texts back on, at most once a day; with no email on file,
+//! an audit row lets the weekly digest count them. `optout::run_optout_followup` calls
+//! both.
 //!
-//! [`queue_optout_wrote_again`]: a listed homeowner who writes without START (`Outcome::Suppressed`)
-//! is emailed how to text again and that her open requests go on on the quote page and by email
-//! (CON-016, CON-012), at most once per Arizona day (key over template, contact and day); with no
-//! email on file one `ops` audit row `messaging.optout_wrote_again` on the inbox row, IDs only, is
-//! what Casey's weekly digest counts (T204), once per message. That email is not one of
-//! `queue_email`'s notices, so it renders itself in `templates/email_layout.html` here and is
-//! stored through `models::insert_email`, as `checkin_email` does; nothing is in the text registry.
-//! Her email is read under `messaging`'s send grant only to learn whether one exists, outside any
-//! transaction (the vault's rule); `send_email` reads it again at send time, so no address, phone
-//! or body sits in a row, key, audit row or log line. The route that calls both is T357's.
+//! The vault refuses a read inside a transaction, so call these outside one. The
+//! address is read only to learn that it exists, and is never stored or logged.
+//!
+//! Requirements: CON-009, CON-012, CON-016, CON-030.
 
 use askama::Template;
-use askhava_adapters::api::IdempotencyKey;
-use askhava_core::api::arizona_time;
-use askhava_ops::api::{Actor, AuditEntry, Change, audit_once};
-use askhava_privacy::api::{Field, Purpose, Reader, Vault, VaultError, read_contact};
 use jiff::Timestamp;
+use laftly_adapters::api::IdempotencyKey;
+use laftly_core::api::arizona_time;
+use laftly_ops::api::{Actor, AuditEntry, Change, audit_once};
+use laftly_privacy::api::{Field, Purpose, Reader, Vault, VaultError, read_contact};
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -35,15 +29,21 @@ use crate::models::{self, EmailError};
 use crate::templates::{Audience, Language};
 
 /// The CON-030 confirmation email's template ID; with the contact and opt-out event it keys it.
+///
+/// Its key is the opt-out event, so one opt-out makes one email.
 pub const OPTOUT_CONFIRMATION_EMAIL: &str = "optout_confirmation_email";
 /// The CON-016 email's template ID; with the contact and Arizona day it keys it.
+///
+/// It also says that their open requests go on, on the quote page and by email.
+/// This file renders it itself, because it is not one of `queue_email`'s
+/// notices.
 pub const OPTOUT_WROTE_AGAIN_EMAIL: &str = "optout_wrote_again_email";
-/// The audit action on the inbox row when a listed homeowner with no email wrote (CON-016, T204).
+/// The audit action on the inbox row when a listed homeowner with no email wrote (CON-016).
 pub const WROTE_AGAIN_ACTION: &str = "messaging.optout_wrote_again";
 /// The homeowner's "Manage email notices" link (SEC-028).
 const MANAGE: OnDomain = OnDomain("/h");
 
-/// The email key secret, Ask Hava LLC's checked postal line for the footer (SEC-028) and the vault
+/// The email key secret, Laftly LLC's checked postal line for the footer (SEC-028) and the vault
 /// her email on file is checked in (PRIV-004).
 pub struct OptOutEmailSender {
     secret: SecretString,
@@ -82,11 +82,11 @@ pub enum WroteAgain {
     Listed(bool),
 }
 
-/// D-3165: whether homeowner `contact` has an email on file, read under the send grant outside
+/// Whether homeowner `contact` has an email on file, read under the send grant outside
 /// any transaction (the address is dropped at once). A contact that can never be read (no such
 /// contact, a sealed value that will not open) counts as none, so she is listed rather than lost,
-/// as `outbox_sender::homeowner_phone` does (D-3149); only a failure that may pass (the database,
-/// the audit write) is [`EmailError::AddressUnread`], which the caller retries (D-7412).
+/// as `outbox_sender::homeowner_phone` does; only a failure that may pass (the database,
+/// the audit write) is [`EmailError::AddressUnread`], which the caller retries.
 async fn email_on_file(
     db: &mut PgConnection,
     vault: &Vault,
@@ -212,8 +212,8 @@ pub fn render_wrote_again(
 /// setting is on and she chose Spanish; this function does not check the setting. With an email
 /// on file it stores the wrote-again email at most once per Arizona day (key over template,
 /// contact and day; the first message's inbox ID is its subject); with none, or a contact that can
-/// never be read (D-3165), it writes one `ops` audit row [`WROTE_AGAIN_ACTION`] on the inbox row,
-/// once per message, for the weekly digest. No call-back either way (D-226).
+/// never be read, it writes one `ops` audit row [`WROTE_AGAIN_ACTION`] on the inbox row,
+/// once per message, for the weekly digest. No call-back either way.
 ///
 /// # Errors
 /// [`EmailError::AddressUnread`] when the vault read fails in a way that may pass (the caller

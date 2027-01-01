@@ -1,10 +1,9 @@
-//! Fault modes, call records, the daily cap and the web-chat rule (TD-AI-10, TD-AI-13, TD-AI-14;
-//! AI-001, AI-021, AI-023, AI-024).
+//! Tests failed AI calls, their records, the daily cap and the web chat rule.
 //!
-//! [`Scripted`] plays the stand-in's fault modes (`stand_ins/ai.py` `FAULTS`, the `refusal` and
-//! `max_tokens` stops) one attempt at a time under Tokio's paused clock, since the adapter's
-//! client cannot pick a stand-in fault header (D-810); the last test reaches the real stand-in
-//! over HTTP through `adapters`' client.
+//! [`Scripted`] plays the stand-in's failures one try at a time under a paused clock, because the
+//! real client can't ask the stand-in for a failure. The last test calls the stand-in over HTTP.
+//! Test design: TD-AI-10, TD-AI-13, TD-AI-14.
+//! Requirements: AI-001, AI-021, AI-023, AI-024.
 
 use std::collections::VecDeque;
 use std::net::{TcpListener, TcpStream};
@@ -12,7 +11,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use askhava_adapters::api::StandInAi;
+use laftly_adapters::api::StandInAi;
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -95,7 +94,7 @@ async fn run(
 ) -> (Result<Reply, CallEnd>, u32, Duration, Scripted) {
     let transport = Scripted::new(steps);
     let started = Instant::now();
-    let (result, attempts) = send(
+    let (result, attempts, _) = send(
         &transport,
         config,
         "intake_reading",
@@ -207,7 +206,7 @@ async fn intake(
 
 /// TD-AI-14 (AI-023, AI-005): a `refusal` or `max_tokens` stop, an output that breaks the schema
 /// and an error each return the AI-off result; the 401 raises one owner alert a day.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn every_ending_returns_the_ai_off_result(pool: PgPool) {
     let config = AiConfig::from_pairs([]).unwrap();
     let broken = Step::Answer(
@@ -239,10 +238,10 @@ async fn every_ending_returns_the_ai_off_result(pool: PgPool) {
 
 /// TD-AI-13 (AI-024): every call record holds the model ID from the setting, the instruction
 /// version and the provider's request ID; the record is append-only for the app role.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn call_records_hold_model_instruction_version_and_request_id(pool: PgPool) {
     let config =
-        AiConfig::from_pairs([("ASKHAVA_AI_MODEL".to_owned(), "claude-test-9-9".to_owned())])
+        AiConfig::from_pairs([("LAFTLY_AI_MODEL".to_owned(), "claude-test-9-9".to_owned())])
             .unwrap();
     let outcome = intake(
         &pool,
@@ -258,11 +257,11 @@ async fn call_records_hold_model_instruction_version_and_request_id(pool: PgPool
             .await
             .unwrap();
     assert_eq!(row.model, "claude-test-9-9");
-    assert_eq!(row.instruction_version, "intake_reading.v1");
+    assert_eq!(row.instruction_version, "intake_reading.v3");
     assert_eq!(row.request_id.as_deref(), Some("req_fake01"));
     assert_eq!(row.outcome, "ok");
     let mut tx = pool.begin().await.unwrap();
-    sqlx::query!("SET ROLE askhava_app")
+    sqlx::query!("SET ROLE laftly_app")
         .execute(&mut *tx)
         .await
         .unwrap();
@@ -276,7 +275,7 @@ async fn call_records_hold_model_instruction_version_and_request_id(pool: PgPool
 
 /// TD-AI-10 (AI-021): an unverified web-chat session makes zero adapter calls; the daily cap
 /// stops the next call and raises the alert once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn unverified_web_chat_and_the_daily_cap_make_no_call(pool: PgPool) {
     let config = AiConfig::from_pairs([(DAILY_CAP_KEY.to_owned(), "1".to_owned())]).unwrap();
     let none = Scripted::new([]);
@@ -351,11 +350,115 @@ async fn the_stand_in_answers_the_request_over_http() {
     let transport = AdapterTransport::new(client, SecretString::from("fake-id-secret"));
     let config = AiConfig::from_pairs([]).unwrap();
     let body = crate::service::intake_request(&config, &scrubbed("my faucet has a leak"));
-    let (result, attempts) = send(&transport, &config, "intake_reading", Uuid::nil(), &body).await;
+    let (result, attempts, _) =
+        send(&transport, &config, "intake_reading", Uuid::nil(), &body).await;
     let reply = result.unwrap();
     assert_eq!(attempts, 1);
-    assert!(reply.request_id.is_some_and(|id| id.starts_with("msg_")));
-    let stand_in_trades = OpenTrades::new([("plumbing".to_owned(), vec!["plumbing".to_owned()])]);
+    assert!(
+        reply.body["id"]
+            .as_str()
+            .is_some_and(|id| id.starts_with("msg_"))
+    );
+    assert_eq!(reply.request_id, None);
+    let stand_in_trades = open();
     let reading = crate::service::reading_from_reply(&reply.body, &stand_in_trades).unwrap();
-    assert_eq!(reading.trade, "plumbing");
+    assert_eq!(
+        (reading.trade.as_str(), reading.job_type.as_str()),
+        ("plumbing_repair", "leak repair")
+    );
+}
+
+/// Drain the POST before closing the socket so the client receives the complete reply.
+async fn respond_once(listener: tokio::net::TcpListener, response: String) {
+    use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+
+    let (socket, _) = listener.accept().await.unwrap();
+    let mut reader = BufReader::new(socket);
+    let mut length = None;
+    loop {
+        let mut line = String::new();
+        assert_ne!(reader.read_line(&mut line).await.unwrap(), 0);
+        if line == "\r\n" {
+            break;
+        }
+        if let Some((name, value)) = line.split_once(':')
+            && name.eq_ignore_ascii_case("content-length")
+        {
+            length = Some(value.trim().parse::<u64>().unwrap());
+        }
+    }
+    let size = length.unwrap();
+    let read = tokio::io::copy(&mut (&mut reader).take(size), &mut tokio::io::sink())
+        .await
+        .unwrap();
+    assert_eq!(read, size);
+    reader
+        .get_mut()
+        .write_all(response.as_bytes())
+        .await
+        .unwrap();
+}
+
+async fn recorded_id(status: u16, header: Option<&str>) -> Option<String> {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}/anthropic", listener.local_addr().unwrap());
+    let client = StandInAi::new(&base).unwrap();
+    let transport = AdapterTransport::new(client, SecretString::from("fake-id-secret"));
+    let config = AiConfig::from_pairs([]).unwrap();
+    let call = IntakeCall {
+        subject: Uuid::nil(),
+        origin: Origin::Text,
+        text: &scrubbed("leak under sink"),
+        open: &open(),
+    };
+    let body = if status == 200 {
+        let Step::Answer(answer) = good_reply("end_turn") else {
+            unreachable!()
+        };
+        answer
+    } else {
+        json!({"id": "msg_fake_error", "type": "error"})
+    }
+    .to_string();
+    let field = header.map_or_else(String::new, |id| format!("Request-Id: {id}\r\n"));
+    let response = format!(
+        "HTTP/1.1 {status} Test\r\n{field}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    let ((), (row, result)) = tokio::time::timeout(Duration::from_secs(5), async {
+        tokio::join!(
+            respond_once(listener, response),
+            crate::service::call(&transport, &config, &call)
+        )
+    })
+    .await
+    .unwrap();
+    assert_eq!(row.attempts, 1);
+    if status == 200 {
+        assert!(result.is_ok());
+    } else {
+        assert!(matches!(result, Err(CallEnd::Http { status: actual, .. }) if actual == status));
+        assert_eq!(row.http_status, Some(i32::from(status)));
+    }
+    row.request_id
+}
+
+/// AI-024, L-2574: the message ID and the provider's request correlation ID differ.
+#[tokio::test]
+async fn call_records_the_request_header_on_success_and_http_error() {
+    for status in [401, 200] {
+        let id = "req_fake-42";
+        assert_eq!(recorded_id(status, Some(id)).await.as_deref(), Some(id));
+    }
+}
+
+/// AI-024, PRIV-016: neither a missing nor a rejected ID permits a body fallback.
+#[tokio::test]
+async fn call_omits_missing_invalid_and_overlong_request_ids() {
+    let long = "a".repeat(129);
+    for header in [None, Some("req invalid"), Some(long.as_str())] {
+        for status in [200, 401] {
+            assert_eq!(recorded_id(status, header).await, None);
+        }
+    }
 }

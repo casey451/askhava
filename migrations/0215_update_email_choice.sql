@@ -22,4 +22,4 @@ CREATE TABLE privacy.update_email (
   bounced_at timestamptz
 );
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON privacy.update_email TO askhava_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON privacy.update_email TO laftly_app;

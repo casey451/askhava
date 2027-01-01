@@ -22,38 +22,42 @@ use std::collections::BTreeSet;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{MaskedPool, TwilioConfig};
-use askhava_businesses::api::{
+use laftly_adapters::api::{MaskedPool, TwilioConfig};
+use laftly_businesses::api::{
     AccountStatus, Acting, NoticeChannel, OpenCardsTime, OpenCardsTimes, Roles, add_member,
     add_owner, create, notice_channel, open_cards_times, remove_member,
 };
-use askhava_calls::api::job_had_line;
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{Claimed, Guarded, MIGRATOR, Settings, SystemClock, WorkerId, claim};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{Answer, TextIn, receive_text, record_answer};
-use askhava_jobs::api::{JobStatus, create as create_job, move_to, record_job_facts};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_ops::api::{Actor as AuditActor, EXPORT_PAGE_MAX, STREAM_KIND, export_audit};
-use askhava_payments::api::{
-    EntryKind, LedgerEntry, NewEntry, business_statement, ledger_append, no_fee_release,
+use laftly_calls::api::job_had_line;
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{Claimed, Guarded, MIGRATOR, Settings, SystemClock, WorkerId, claim};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{Answer, TextIn, receive_text, record_answer};
+use laftly_jobs::api::{JobStatus, create as create_job, job_number, move_to, record_job_facts};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_messaging::api::MailboxKind;
+use laftly_ops::api::{
+    Actor as AuditActor, EXPORT_PAGE_MAX, STREAM_KIND, export_audit, open_help_requests,
 };
-use askhava_picks::api::{PagePick, Released, Settled, page_pick, release, settle};
-use askhava_portals::api::{
-    CookieJar, PortalsError, Realm, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress,
-    SignInMail, TIP_LINE, billing_page, csrf_token, ensure_pre_session, signin_post,
-    signin_request, start_session, statement_csv,
+use laftly_payments::api::{
+    BusinessId, EntryKind, LedgerEntry, NewEntry, business_statement, ledger_append,
+    no_fee_release, set_fee_limit,
 };
-use askhava_privacy::api::{NewContact, store_contact};
-use askhava_privacy::api::{Vault, mailbox_for};
-use askhava_quotes::api::{
+use laftly_picks::api::{PagePick, Released, Settled, page_pick, release, settle};
+use laftly_portals::api::{
+    CookieJar, JobNumbers, OwnerAuth, PortalsError, Realm, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE,
+    SecondFactor, SignIn, SignInAddress, SignInMail, TIP_LINE, billing_page, bootstrap_owner,
+    csrf_token, ensure_pre_session, owner_sign_in, signin_post, signin_request, start_session,
+    statement_csv,
+};
+use laftly_privacy::api::{NewContact, store_contact};
+use laftly_privacy::api::{Vault, mailbox_for};
+use laftly_quotes::api::{
     CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, parse_quote,
     send_cards, submit_quote,
 };
 
 /// The homeowner's fake first and last name, which no refusal may show.
 const HER_NAME: &str = "Dana Testperson";
-use askhava_server::{Hooks, RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -61,17 +65,25 @@ use axum::http::{HeaderMap, Method, Request, header};
 use axum::routing::post;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
+use laftly_server::help_forms::HelpMail;
+use laftly_server::{Hooks, RouterParts, build_router};
 use secrecy::{ExposeSecret, SecretString};
+use sha1::Sha1;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+#[path = "support/clear_hour.rs"]
+mod clear_hour;
+use clear_hour::clear_of_the_hour;
+
+const HOST: &str = "laftly.test";
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x51), &key(0x61), &url).expect("vault")
 }
 
@@ -186,7 +198,8 @@ async fn business_jar(pool: &PgPool, to: SignInAddress) -> CookieJar {
         .route(SIGNIN_ROUTE, post(signin_request::<OneMail>))
         .route(SIGNIN_LINK_ROUTE, post(signin_post::<OneMail>));
     let app =
-        SignIn::new(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail)).into_router(routes);
+        SignIn::new_link_only_for_tests(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail))
+            .into_router(routes);
     let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
     let asked = request(
         &Method::POST,
@@ -220,6 +233,30 @@ async fn owner_portal(pool: &PgPool) -> CookieJar {
     start_session(&mut db, CookieJar::new(), login, life, Timestamp::now())
         .await
         .expect("session")
+}
+
+/// The owner signed in with a password and a code from an authenticator app, as the owner's pages
+/// ask (SEC-005).
+async fn owner_with_a_code(pool: &PgPool) -> CookieJar {
+    const PASSWORD: &str = "fake owner password 4417";
+    let token = "fake-bootstrap-token-0123456789abcdef";
+    let (mut db, now) = (pool.acquire().await.expect("db"), Timestamp::now());
+    let made = bootstrap_owner(&mut db, (Some(token), &vault()), PASSWORD, now).await;
+    let base32 = made.expect("bootstrap").totp_secret;
+    let secret = totp_rs::Secret::try_from_base32(base32.expose_secret()).expect("base32");
+    let step = u64::try_from(now.as_second() / 30).expect("step");
+    let mut mac = <Hmac<Sha1> as KeyInit>::new_from_slice(secret.as_bytes()).expect("key");
+    mac.update(&step.to_be_bytes());
+    let hash = mac.finalize().into_bytes();
+    let offset = usize::from(hash[19] & 0x0f);
+    let word = u32::from_be_bytes(hash[offset..offset + 4].try_into().expect("four bytes"));
+    let code = format!("{:06}", (word & 0x7fff_ffff) % 1_000_000);
+    let auth = OwnerAuth::new(HOST, "https://laftly.test")
+        .expect("party")
+        .with_vault(Some(Arc::new(vault())));
+    let factor = (PASSWORD, SecondFactor::Totp(&code));
+    let jar = owner_sign_in(&mut db, CookieJar::new(), factor, &auth, now).await;
+    jar.expect("owner signed in")
 }
 
 /// A person of a business: their acting IDs and signed-in cookies.
@@ -384,21 +421,21 @@ async fn her_request(db: &mut PgConnection, job: Uuid, now: Timestamp) -> Uuid {
 /// The fake masked pool the release shows (CALL-017).
 fn masked() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
-        ("ASKHAVA_TWILIO_BASE_URL", "http://127.0.0.1:1"),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_TWILIO_BASE_URL", "http://127.0.0.1:1"),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
     ]
     .iter()
     .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
@@ -455,7 +492,7 @@ async fn released_job(pool: &PgPool, business: Uuid) -> (Uuid, Uuid) {
         Settled::Moved(job)
     );
     tx.commit().await.expect("commit");
-    let proof = askhava_server::release_minter().mint(cleared, contact);
+    let proof = laftly_server::release_minter().mint(cleared, contact);
     let shown = release(pool, (&vault(), &masked()), (proof, false), now).await;
     assert!(matches!(shown.expect("release"), Released::Shown(_)));
     (pick, job)
@@ -464,7 +501,16 @@ async fn released_job(pool: &PgPool, business: Uuid) -> (Uuid, Uuid) {
 /// The assembled router, with the vault the portal's vault pages read.
 fn app(pool: &PgPool) -> Router {
     let hooks: Hooks = (None, None, None, None);
-    let parts = RouterParts::from(hooks).with_vault(Some(vault()));
+    let mail = HelpMail::new(
+        SecretString::from("fake-help-key-for-tests".to_owned()),
+        (
+            "PO Box 1234, Faketown, AZ 00000".to_owned(),
+            MailboxKind::PoBox,
+        ),
+    );
+    let parts = RouterParts::from(hooks)
+        .with_vault(Some(vault()))
+        .with_help_mail(Some(mail));
     build_router(pool.clone(), Router::new(), parts)
 }
 
@@ -866,6 +912,7 @@ async fn charge_for(pool: &PgPool, business: Uuid, job: Uuid) {
 /// ticked times and shows them ticked on the next load.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_biz_42_home_shows_your_numbers_and_saves_open_cards_times(pool: PgPool) {
+    clear_of_the_hour().await;
     let x = owner(&pool, "owner@x.example").await;
     let (_, job) = released_job(&pool, x.by.business).await;
     charge_for(&pool, x.by.business, job).await;
@@ -942,6 +989,7 @@ async fn td_biz_42_released_pick_page_shows_first_name_and_tip_once(pool: PgPool
 /// that statement's rows.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_biz_42_billing_and_csv_match_the_ledger(pool: PgPool) {
+    clear_of_the_hour().await;
     let x = owner(&pool, "owner@x.example").await;
     let (_, job) = released_job(&pool, x.by.business).await;
     charge_for(&pool, x.by.business, job).await;
@@ -957,7 +1005,11 @@ async fn td_biz_42_billing_and_csv_match_the_ledger(pool: PgPool) {
     let app = app(&pool);
     let page = get(&app, "/b/billing", &x.jar).await;
     assert!(page.status == 200 && page.no_store, "{}", page.status);
-    let drawn = billing_page(&ledger, &[], None).expect("billing page");
+    let mut db = pool.acquire().await.expect("db");
+    let number = job_number(&mut db, job).await.expect("number");
+    drop(db);
+    let numbers = JobNumbers::from([(job, number)]);
+    let drawn = billing_page(&ledger, &[], None, &numbers).expect("billing page");
     assert_eq!(page.text, drawn, "the page is the ledger's statement");
     assert!(
         page.text
@@ -971,6 +1023,77 @@ async fn td_biz_42_billing_and_csv_match_the_ledger(pool: PgPool) {
         "the CSV is the ledger's rows"
     );
     assert_eq!(csv.text.lines().count(), 3, "a header and two rows");
+}
+
+/// BIZ-015, FEE-041: the billing page shows the monthly limit the business set, and says that none
+/// is set only when that is so.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn billing_shows_the_monthly_limit_that_was_set(pool: PgPool) {
+    clear_of_the_hour().await;
+    let x = owner(&pool, "owner@x.example").await;
+    let app = app(&pool);
+    let none = get(&app, "/b/billing", &x.jar).await;
+    assert!(none.text.contains("You haven't set a monthly limit."));
+    let mut db = pool.acquire().await.expect("db");
+    let set = set_fee_limit(&mut db, BusinessId(x.by.business), Some(50_000)).await;
+    set.expect("limit");
+    let page = get(&app, "/b/billing", &x.jar).await;
+    assert_eq!(page.status, 200);
+    assert!(page.text.contains("Your monthly limit is $500.00."));
+    assert!(!page.text.contains("haven't set a monthly limit"));
+}
+
+/// BIZ-032, BIZ-047, OPS-036: "Ask about a charge" on the billing page opens the Get help form with
+/// the topic filled in, and on a charge's row with its job number too. What the business types
+/// there reaches the owner's help page.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn a_question_about_a_charge_reaches_the_owner_in_the_business_own_words(pool: PgPool) {
+    clear_of_the_hour().await;
+    let x = owner(&pool, "owner@x.example").await;
+    let (_, job) = released_job(&pool, x.by.business).await;
+    charge_for(&pool, x.by.business, job).await;
+    let mut db = pool.acquire().await.expect("db");
+    let number = job_number(&mut db, job).await.expect("number");
+    let app = app(&pool);
+    let page = get(&app, "/b/billing", &x.jar).await;
+    let any = "<a href=\"/b/help?topic=charge\">Ask about a charge</a>";
+    assert!(page.text.contains(any), "{}", page.text);
+    let link = format!("/b/help?topic=charge&#38;job={number}");
+    let row = format!("<a href=\"{link}\">Ask about job {number}</a>");
+    assert_eq!(page.text.matches(&row).count(), 1, "{}", page.text);
+    let form = get(&app, &link.replace("&#38;", "&"), &x.jar).await;
+    assert!(form.status == 200 && form.no_store, "{}", form.status);
+    assert!(form.text.contains("value=\"charge\" checked"));
+    let filled = format!("name=\"job\" inputmode=\"numeric\" maxlength=\"12\" value=\"{number}\"");
+    assert!(form.text.contains(&filled), "{}", form.text);
+    let said = format!("&topic=charge&job={number}&message=The+visit+never+happened.");
+    let sent = request(&Method::POST, "/b/help", &x.jar, (Site::Own, &said));
+    assert_eq!(answer(&app, sent).await.status, 200);
+    let open = open_help_requests(&mut db).await.expect("requests");
+    assert_eq!(open.len(), 1, "one help request");
+    let owner = owner_with_a_code(&pool).await;
+    let shown = get(&app, &format!("/owner/help?request={}", open[0].0), &owner).await;
+    let words = format!("A charge. The visit never happened. Job {number}.");
+    assert!(shown.text.contains(&words), "{}", shown.text);
+}
+
+/// BIZ-047, SEC-010: the Get help form takes only a topic it lists and a job number in digits from
+/// its address, shows nothing else back, and refuses any other field.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn the_get_help_address_fills_in_nothing_but_a_topic_and_a_number(pool: PgPool) {
+    let x = owner(&pool, "owner@x.example").await;
+    let app = app(&pool);
+    // A non-hex letter keeps the invalid job distinct from the page's random CSRF token.
+    let odd = get(&app, "/b/help?topic=%3Cb%3E&job=10z", &x.jar).await;
+    assert_eq!(odd.status, 200);
+    assert!(
+        odd.text
+            .contains(r#"name="job" inputmode="numeric" maxlength="12" value="""#)
+    );
+    assert!(!odd.text.contains(" checked") && !odd.text.contains("10z"));
+    assert!(!odd.text.contains("&#60;b"), "{}", odd.text);
+    let extra = get(&app, "/b/help?message=hello", &x.jar).await;
+    assert_eq!(extra.status, 400);
 }
 
 /// TD-BIZ-42 (BIZ-036, TXT-035): the owner changes the notice channel on `/b/notices`: email is
@@ -1006,4 +1129,75 @@ async fn td_biz_42_the_owner_changes_the_notice_channel(pool: PgPool) {
     assert_eq!(stored().await, NoticeChannel::Email, "texting is off");
     let shown = get(&app, "/b/notices", &x.jar).await;
     assert!(shown.status == 200 && shown.no_store, "{}", shown.status);
+}
+
+/// The first checkout reads the session. Later checkouts use a role that
+/// cannot read the dashboard, as in the safe-mode read failure test.
+fn unavailable_home(pool: &PgPool) -> Router {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let first = AtomicBool::new(true);
+    let limited = sqlx::postgres::PgPoolOptions::new()
+        .before_acquire(|_, _| Box::pin(async { Ok(false) }))
+        .after_connect(move |conn, _| {
+            let session = first.swap(false, Ordering::SeqCst);
+            Box::pin(async move {
+                if !session {
+                    sqlx::query!("SET ROLE pg_monitor").execute(conn).await?;
+                }
+                Ok(())
+            })
+        })
+        .connect_lazy_with(pool.connect_options().as_ref().clone());
+    app(&limited)
+}
+
+/// L-0039, BIZ-052, CARD-022. Losing a dashboard read must not hide a known refusal
+/// or make the owner resubmit unrelated settings.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn invalid_home_forms_keep_their_reason_when_metrics_fail(pool: PgPool) {
+    let x = owner(&pool, "owner@x.example").await;
+    assert_eq!(
+        get(&unavailable_home(&pool), "/b", &x.jar).await.status,
+        500
+    );
+    let token = csrf_token(&x.jar).expect("token");
+    for (path, body, reason, button) in [
+        (
+            "/b/open-cards",
+            "&time=8am&time=noon&time=5pm",
+            "Pick two times at most.",
+            "Save times",
+        ),
+        (
+            "/b/review-links",
+            "&google=wrong%22%3Cb%3E&yelp=second",
+            "Paste the link to your Google Business Profile",
+            "Save links",
+        ),
+    ] {
+        let r = answer(
+            &unavailable_home(&pool),
+            request(&Method::POST, path, &x.jar, (Site::Own, body)),
+        )
+        .await;
+        assert_eq!(r.status, 422, "{path}");
+        assert!(r.no_store && r.text.contains(&token));
+        assert!(r.text.contains(reason) && r.text.contains(button));
+        assert!(!r.text.contains("Your numbers this month"));
+        if path == "/b/review-links" {
+            assert!(r.text.contains("wrong") && !r.text.contains("<b>"));
+            assert!(r.text.contains("value=\"second\""));
+            assert!(!r.text.contains("Save times"));
+        } else {
+            assert_eq!(r.text.matches(" checked").count(), 3);
+            assert!(!r.text.contains("Save links"));
+        }
+    }
+    let mut db = pool.acquire().await.expect("db");
+    let times = open_cards_times(&mut db, x.by.member).await.expect("times");
+    assert_eq!(times, OpenCardsTimes::DEFAULT);
+    let links = laftly_businesses::api::review_links(&mut db, x.by.business)
+        .await
+        .expect("links");
+    assert_eq!((links.google(), links.yelp()), (None, None));
 }

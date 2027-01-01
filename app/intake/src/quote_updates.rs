@@ -1,50 +1,24 @@
-//! The sender of the quote-count update text: the `quotes.count_update` handler (TXT-017, QH-007,
-//! TXT-042, TXT-025, QH-001, QH-004, CON-021, CON-028, SEC-037; D-012, D-158, D-1190, D-4052,
-//! D-4280, D-4419).
+//! Sends the "you have more quotes" update when a business's new quote is shown.
 //!
-//! `quotes` queues one `quotes::api::COUNT_UPDATE_KIND` event (the job ID only) for each quote
-//! newly shown on a Quotes ready job. [`quote_update_step`] finds the job's open request, her
-//! vault contact and language (`job_texts::job_homeowner`), asks `job_texts::way` how the update
-//! goes (T840, D-5639, D-5640: her update channel `Email`, or `Both` with a failed text gate, is
-//! her update email alone through `messaging::api::queue_update_email`, now and with no text
-//! row; else it skips a job whose request has no `sms` consent record of its own (CON-021, D-5848) and a number
-//! `messaging::api::send_window` calls opted out (CON-028) or not textable), then, in one transaction, takes the job's row lock (`jobs::api::lock_for_quote_change`), so two
-//! events for one job never run side by side, and skips a job no longer Quotes ready: closed,
-//! cancelled or picked (QH-007; no update follows a pick, TXT-042).
-//!
-//! Under the lock it reads the previous quote update (`messaging::api::last_quote_text`, text or
-//! update email, sent or still queued, never a failed, dropped or bounced one) and the count it
-//! told, read from that row's subject IDs (a `first_quote` told 1); a row with none falls back to
-//! the latest `intake.intake_answer` row of her request with question ID `quote_told.<job simple>`
-//! (codes only, one row per job and count, written only when the update was newly stored). A
-//! `First` whose `update.first_quote` email bounced or was dropped sends the first-quote text now
-//! through `job_texts`' gates (held in quiet hours) instead of [`first_held`]. `quotes::api::notice_for` then
-//! answers: `Held { until }` queues the same event again at `until`, keyed on the job and that
-//! instant (`core.task.dedupe_key` is unique for all time, so `quotes`' own key is never reused);
-//! `Update { quoted }` renders `quotes::api::update_text` with her `/q/` link (a token issued in
-//! the transaction, SEC-037) and queues one outbox row keyed on template, contact, job and count
-//! (the count as the second subject ID, `Uuid::from_u128`); `Nothing` and `First` send nothing (the
-//! first-quote text is `jobs.homeowner_text`'s). The count is read at send time, so several events
-//! released at one instant send one text with the latest count and the rest find nothing new.
-//!
-//! T708 (D-4419, D-4571): an `Update` in quiet hours is queued again for the window's opening, so
-//! events held overnight become one task sending one text with the latest count (TXT-025, D-158);
-//! an emergency job's goes at any hour (QH-004, [`update`]); a `First` with more than one shown
-//! quote, the first-quote text still held, is retried once ([`first_held`]).
+//! The count is read when the text goes, under the request's and the job's locks, so several quotes
+//! held overnight become one text with the latest count. Nothing goes once the job is picked or
+//! closed. The homeowner may have chosen email updates; then one email goes and no text.
+//! Requirements: CON-021, CON-028, QH-001, QH-004, QH-007, SEC-037, TXT-017, TXT-025, TXT-042.
 
 use std::sync::Arc;
 
-use askhava_core::api::{Claimed, HandlerError, NewTask, enqueue};
-use askhava_jobs::api::{current, job_number, lock_for_quote_change};
-use askhava_messaging::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::database_failure;
+use laftly_core::api::{Claimed, HandlerError, NewTask, enqueue};
+use laftly_jobs::api::{current, job_number, lock_for_quote_change};
+use laftly_messaging::api::{
     Exemption, Language, NewText, Relation, enqueue_exempt, last_quote_text, queue_update_email,
     untold_first_quote_email,
 };
-use askhava_quotes::api::{
-    COUNT_UPDATE_KIND, Counts, Notice, Reader, Sent, notice_for, sent_count, shown_quotes,
-    update_text,
+use laftly_quotes::api::{
+    COUNT_UPDATE_KIND, Counts, Notice, QuotesIn, Reader, Sent, notice_for, sent_count,
+    shown_quotes, update_text,
 };
-use jiff::{SignedDuration, Timestamp};
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
@@ -60,7 +34,7 @@ use crate::service::Queued;
 const UPDATE_TEMPLATE: &str = "quote_update";
 const BAD_PAYLOAD: &str = "bad quotes count-update payload";
 const FAILED: &str = "the quotes count-update step failed";
-/// D-4419: a `First` with more than one shown quote is tried again this many minutes after the
+/// A `First` with more than one shown quote is tried again this many minutes after the
 /// window's next opening.
 const RETRY_MINUTES: i64 = 15;
 
@@ -70,7 +44,7 @@ pub enum QuoteUpdateStep {
     /// The update text was queued.
     Queued(Queued),
     /// The event was queued again for this instant: the 3-hour gap has not passed (TXT-017), quiet
-    /// hours hold her texts (QH-001, TXT-025) or the first-quote text is still held (D-4419).
+    /// hours hold her texts (QH-001, TXT-025) or the first-quote text is still held.
     Held(Timestamp),
     /// Nothing new to tell, or the first quote's text is due (TXT-016's own path).
     Nothing,
@@ -79,7 +53,8 @@ pub enum QuoteUpdateStep {
 }
 
 /// The `quotes.count_update` handler `server` registers: [`quote_update_step`] on the task's job
-/// at `now`, the worker clock's time, a payload's `"retry": true` marking D-4419's one retry.
+/// at `now`, the worker clock's time. `"retry": true` in the payload marks the one retry of an
+/// update that waited for the first-quote text.
 ///
 /// # Errors
 ///
@@ -102,10 +77,19 @@ pub async fn run_quote_update_at(
         .map_err(|_| HandlerError(FAILED))
 }
 
-/// TXT-017, TXT-025, QH-001, QH-004, QH-007, TXT-042, CON-021, CON-028: one count-update event for
-/// `job` at `now` (`retry` marks D-4419's one retry of a `First`), the checks and the answer in the
-/// module's order. Call it outside a transaction (the vault read). Only a queued text or a held
-/// event commits; anything else rolls its transaction back.
+/// Handles one count-update event for `job` at `now`, and says what it did. `retry` marks the one
+/// retry of an update that waited for the first-quote text.
+///
+/// 1. `job_texts::way` says how it goes: by text, by email alone, or not at all.
+/// 2. Under the request's lock and then the job's, a job that is no longer Quotes ready is skipped.
+/// 3. The count last told comes from the previous update's row, a queued one included, never a
+///    failed or bounced one. With no such row, the latest `quote_told` answer says it.
+/// 4. `quotes::api::notice_for` compares it with the count now. In quiet hours the same event is
+///    queued again for the opening, so a night's quotes become one text. An emergency job's
+///    update goes at any hour. The first quote has its own text, which `job_texts` sends.
+///
+/// Call it outside a transaction, since it reads the vault. Only a queued text or a held event
+/// commits (TXT-017, TXT-025, TXT-042, QH-001, QH-004, QH-007, CON-021, CON-028).
 ///
 /// # Errors
 ///
@@ -125,7 +109,15 @@ pub async fn quote_update_step(
         Ok(way) => way,
         Err(skip) => return Ok(QuoteUpdateStep::Skipped(skip)),
     };
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
+    // The told count is stored on the request, so its row is locked before the job's. Every writer
+    // takes the homeowner's side first; the other way round two of them could deadlock.
+    if !models::lock_homeowner_request(&mut tx, her.conversation).await? {
+        return Ok(QuoteUpdateStep::Skipped(JobTextSkip::NoRequest));
+    }
     let status = lock_for_quote_change(&mut tx, job)
         .await
         .map_err(|_| IntakeError::Job)?;
@@ -138,10 +130,10 @@ pub async fn quote_update_step(
         .map_err(|_| IntakeError::Job)?;
     let step = match notice {
         Notice::Held { until } => hold(&mut tx, job, until, false).await?,
-        Notice::Update { quoted } => update(&mut tx, keys, (&her, job), quoted, (now, way)).await?,
+        Notice::Update(quotes) => update(&mut tx, keys, (&her, job), quotes, (now, way)).await?,
         Notice::First if untold_first(&mut tx, &her, job).await? => {
             drop(tx);
-            return first_now(db, keys, (job, retry), now).await;
+            return first_now(db, keys, (&her, job), (now, retry)).await;
         }
         Notice::First if !retry => {
             let opens = match way {
@@ -153,12 +145,14 @@ pub async fn quote_update_step(
         Notice::Nothing | Notice::First => QuoteUpdateStep::Nothing,
     };
     if matches!(step, QuoteUpdateStep::Queued(_) | QuoteUpdateStep::Held(_)) {
-        tx.commit().await.map_err(|_| IntakeError::Database)?;
+        tx.commit()
+            .await
+            .map_err(database_failure(IntakeError::Database))?;
     }
     Ok(step)
 }
 
-/// TXT-016, D-5639: whether her `update.first_quote` email about `job` was dropped or bounced.
+/// TXT-016: whether her `update.first_quote` email about `job` was dropped or bounced.
 async fn untold_first(
     tx: &mut PgConnection,
     her: &JobHomeowner,
@@ -169,42 +163,47 @@ async fn untold_first(
         .map_err(|_| IntakeError::Outbox)
 }
 
-/// TXT-016, TXT-017, D-4419, D-5639, D-5640: the first quote was never told (its email bounced or
-/// was dropped), so the first-quote text is queued now through `job_texts`' gates, or held to the
-/// window; the text carries no count, so unless this is the retry, a queued or held text also
-/// queues the event's one retry as [`first_held`] does (two or more shown quotes,
-/// [`RETRY_MINUTES`] after now or the window's opening).
+/// TXT-016, TXT-017: gate the bounced email's text outside
+/// the transaction, then recheck and queue it with the one count retry under lock.
 async fn first_now(
     db: &mut PgConnection,
     keys: &JobTextKeys,
-    (job, retry): (Uuid, bool),
-    now: Timestamp,
+    (her, job): (&JobHomeowner, Uuid),
+    (now, retry): (Timestamp, bool),
 ) -> Result<QuoteUpdateStep, IntakeError> {
-    let (step, opens) = match first_quote_now(db, keys, job, now).await? {
+    let to = (her.conversation, her.contact);
+    let opens = match crate::job_texts::text_gate(db, keys, to, now).await? {
+        Ok(opens) => opens,
+        Err(skip) => return Ok(QuoteUpdateStep::Skipped(skip)),
+    };
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
+    if let Some(stop) = fallback_stop(&mut tx, her, job, now).await? {
+        return Ok(stop);
+    }
+    let (step, opens) = match first_quote_now(&mut tx, keys, job, (her, now, opens)).await? {
         JobTextStep::Queued(queued) => (QuoteUpdateStep::Queued(queued), now),
         JobTextStep::Held(until) => (QuoteUpdateStep::Held(until), until),
         JobTextStep::Skipped(JobTextSkip::AlreadyQueued) => return Ok(QuoteUpdateStep::Nothing),
         JobTextStep::Skipped(skip) => return Ok(QuoteUpdateStep::Skipped(skip)),
     };
     if !retry {
-        let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
-        if matches!(
-            first_held(&mut tx, job, opens).await?,
-            QuoteUpdateStep::Held(_)
-        ) {
-            tx.commit().await.map_err(|_| IntakeError::Database)?;
-        }
+        first_held(&mut tx, job, opens).await?;
     }
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     Ok(step)
 }
 
-/// The question ID of the counts told on `job`: `quote_told.<job simple>` (never `job.`, which
-/// the job-answer readers match).
+/// Told counts use `quote_told.<job simple>` so the job-answer readers skip them.
 fn told_question(job: Uuid) -> String {
     format!("quote_told.{}", job.simple())
 }
 
-/// TXT-017, TXT-018, D-1190, D-5639: the previous quote update to her about `job`, text or email,
+/// TXT-017, TXT-018: the previous quote update to her about `job`, text or email,
 /// and the count it told, read from that row (1 for the first quote); a row with no count in its
 /// subject IDs falls back to the latest told count on her request (at least 1).
 async fn previous(
@@ -219,8 +218,8 @@ async fn previous(
         return Ok(None);
     };
     let conversation = her.conversation;
-    let quoted = match last.quoted {
-        Some(quoted) => quoted.max(1),
+    let confirmed = match last.quoted {
+        Some(counted) => counted.max(1),
         None if last.template_id == UPDATE_TEMPLATE => {
             models::latest_answer(tx, conversation, &told_question(job))
                 .await?
@@ -232,22 +231,22 @@ async fn previous(
     };
     Ok(Some(Sent {
         at: last.at,
-        quoted,
+        confirmed,
     }))
 }
 
-/// QH-001, QH-004, TXT-025, TXT-034, D-4419, D-5639: an `Update` by email only goes now by
+/// QH-001, QH-004, TXT-025, TXT-034: an `Update` by email only goes now by
 /// email; an emergency job's goes now with the exemption; any other goes now inside the window,
 /// else the event is held to the window's opening.
 async fn update(
     tx: &mut PgConnection,
     keys: &JobTextKeys,
     (her, job): (&JobHomeowner, Uuid),
-    quoted: u32,
+    quotes: QuotesIn,
     (now, way): (Timestamp, Way),
 ) -> Result<QuoteUpdateStep, IntakeError> {
     let Way::Text(opens) = way else {
-        return send(tx, keys, (her, job), quoted, (now, By::Email)).await;
+        return send(tx, keys, (her, job), quotes, (now, By::Email)).await;
     };
     let emergency = current(&mut *tx, job)
         .await
@@ -256,14 +255,14 @@ async fn update(
     match (emergency, opens) {
         (true, _) => {
             let by = By::Text(Some(Exemption::EmergencyJob));
-            send(tx, keys, (her, job), quoted, (now, by)).await
+            send(tx, keys, (her, job), quotes, (now, by)).await
         }
         (false, Some(until)) => hold(tx, job, until, false).await,
-        (false, None) => send(tx, keys, (her, job), quoted, (now, By::Text(None))).await,
+        (false, None) => send(tx, keys, (her, job), quotes, (now, By::Text(None))).await,
     }
 }
 
-/// How [`send`] stores the update (TXT-018, D-5640).
+/// How [`send`] stores the update (TXT-018).
 #[derive(Debug, Clone, Copy)]
 enum By {
     /// The text through the shared insert (with its exemption, QH-004).
@@ -272,7 +271,7 @@ enum By {
     Email,
 }
 
-/// D-4419, D-1190: `First` with more than one shown quote means the first-quote text is still held
+/// `First` with more than one shown quote means the first-quote text is still held
 /// (no outbox row yet), so the event is queued once more, marked as the retry, [`RETRY_MINUTES`]
 /// after `opens` (the window's next opening, or now inside it); one shown quote sends nothing.
 async fn first_held(
@@ -295,7 +294,7 @@ async fn first_held(
     .await
 }
 
-/// TXT-017, TXT-025: queues the same event again for `until` (`retry` marks D-4419's one retry),
+/// TXT-017, TXT-025: queues the same event again for `until` (`retry` marks the one retry),
 /// keyed on the job and that instant (`core.task.dedupe_key` is unique for all time), so every
 /// event held to one instant becomes one task.
 async fn hold(
@@ -317,20 +316,20 @@ async fn hold(
     Ok(QuoteUpdateStep::Held(until))
 }
 
-/// TXT-017, TXT-018, TXT-032, SEC-037, D-5640: renders "You now have <k> quotes" in her language
-/// with her `/q/` link and stores it `by` text (keyed on template, contact, job and count) or
-/// by her update email alone, with the told row for `quoted` only when this call stored it; a row
+/// TXT-017, TXT-018, TXT-032, SEC-037: renders "You now have <k> quotes" in her language
+/// with her `/q/` link and stores it `by` text (keyed on template, contact, job and the
+/// confirmed count) or by her update email alone, with the told row for that count only when this call stored it; a row
 /// already stored gives [`QuoteUpdateStep::Nothing`] and no email stored
 /// [`JobTextSkip::NoUpdateEmail`] (its transaction rolls back). `Queued`'s ID is then the email's.
 async fn send(
     tx: &mut PgConnection,
     keys: &JobTextKeys,
     (her, job): (&JobHomeowner, Uuid),
-    quoted: u32,
+    quotes: QuotesIn,
     (now, by): (Timestamp, By),
 ) -> Result<QuoteUpdateStep, IntakeError> {
-    let body = body(tx, keys, (her, job), quoted, now).await?;
-    let subject = [job, Uuid::from_u128(u128::from(quoted))];
+    let body = body(tx, keys, (her, job), quotes.shown, now).await?;
+    let subject = [job, Uuid::from_u128(u128::from(quotes.confirmed))];
     let new = NewText {
         template_id: UPDATE_TEMPLATE,
         subject: &subject,
@@ -342,7 +341,7 @@ async fn send(
         By::Text(Some(e)) => enqueue_exempt(&mut *tx, &keys.outbox, &new, e)
             .await
             .map(Some),
-        By::Text(None) => askhava_messaging::api::enqueue(&mut *tx, &keys.outbox, &new)
+        By::Text(None) => laftly_messaging::api::enqueue(&mut *tx, &keys.outbox, &new)
             .await
             .map(Some),
         By::Email => queue_update_email(&mut *tx, &keys.outbox, &new).await,
@@ -354,7 +353,7 @@ async fn send(
     if !created {
         return Ok(QuoteUpdateStep::Nothing);
     }
-    let told = quoted.to_string();
+    let told = quotes.confirmed.to_string();
     models::insert_plain(tx, her.conversation, (&told_question(job), &told), now).await?;
     Ok(QuoteUpdateStep::Queued(Queued {
         outbox_id,
@@ -363,7 +362,7 @@ async fn send(
 }
 
 /// TXT-017, TXT-032, SEC-037: the update's words for `quoted` in her language with her `/q/` link
-/// (a token issued in `tx`).
+/// (the job's live token).
 async fn body(
     tx: &mut PgConnection,
     keys: &JobTextKeys,
@@ -389,4 +388,34 @@ async fn body(
         sent,
     };
     update_text(reader, counts, &link).map_err(|_| IntakeError::Template)
+}
+
+/// TXT-016, QH-007, TXT-042: after the vault read, lock through the fallback and
+/// its count retry. Another worker, pick, withdrawal or close could have won meanwhile.
+async fn fallback_stop(
+    tx: &mut PgConnection,
+    her: &JobHomeowner,
+    job: Uuid,
+    now: Timestamp,
+) -> Result<Option<QuoteUpdateStep>, IntakeError> {
+    if !models::lock_homeowner_request(tx, her.conversation).await? {
+        return Ok(Some(QuoteUpdateStep::Skipped(JobTextSkip::NoRequest)));
+    }
+    let status = lock_for_quote_change(tx, job)
+        .await
+        .map_err(|_| IntakeError::Job)?;
+    if !status.gets_count_updates() {
+        return Ok(Some(QuoteUpdateStep::Skipped(JobTextSkip::MovedOn)));
+    }
+    if job_homeowner(tx, job).await?.as_ref() != Some(her) {
+        return Ok(Some(QuoteUpdateStep::Skipped(JobTextSkip::NoRequest)));
+    }
+    let last = previous(tx, her, job).await?;
+    let notice = notice_for(tx, job, last, now)
+        .await
+        .map_err(|_| IntakeError::Job)?;
+    if !matches!(notice, Notice::First) || !untold_first(tx, her, job).await? {
+        return Ok(Some(QuoteUpdateStep::Nothing));
+    }
+    Ok(None)
 }

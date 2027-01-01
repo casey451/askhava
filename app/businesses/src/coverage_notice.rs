@@ -1,26 +1,26 @@
-//! The owner-inbox email for each request no business covers (OPS-041; T215, D-435, D-3332,
-//! D-3334, D-3336).
+//! Emails the owner when a request comes in that no business covers.
 //!
-//! `intake::routing` queues one `intake.not_covered` task (one per request and trade) in the
-//! transaction that logs the request as recruiting demand. [`run_coverage_notice`] handles it:
-//! it reads the payload's trade, town, request number and month count (no homeowner detail is in
-//! it), has `messaging::api::queue_coverage_email` store the email once per request and trade
-//! for the owner inbox and sends it through `messaging::api::send_email` to the address in
-//! [`CoverageMailer`]. The handler lives here, beside the other recruiting rules (BIZ-048), as architecture section 12
-//! says; `businesses` may not name `intake`, so the composition registers it under
-//! `intake::api::NOT_COVERED_KIND`. A rerun stores and sends nothing more (SEC-018). Recruiting
-//! from the count follows BIZ-048 and is not done here.
+//! `intake` queues one task per request and trade.
+//! [`run_coverage_notice`] stores the email through
+//! `messaging::api::queue_coverage_email` and sends it to the address in
+//! [`CoverageMailer`]. A rerun sends nothing more. The payload has no
+//! homeowner detail.
+//!
+//! This crate can't name `intake`, so `server` registers the handler.
+//! Contacting new businesses because of the count is not done here.
+//!
+//! Requirements: BIZ-048, OPS-041, SEC-018.
 
 use std::sync::Arc;
 
-use askhava_adapters::api::EmailAdapter;
-use askhava_core::api::{Claimed, Clock, HandlerError, Ran};
-use askhava_messaging::api::{
-    CoverageFacts, DailyLimit, EmailSent, EmailTo, MailboxKind, queue_coverage_email, send_email,
+use laftly_adapters::api::EmailAdapter;
+use laftly_core::api::{Claimed, Clock, HandlerError, Ran};
+use laftly_messaging::api::{
+    CoverageFacts, DailyLimit, EmailSent, EmailTo, MailboxKind, queue_coverage_email,
+    send_email_pooled,
 };
 use secrecy::{ExposeSecret, SecretString};
-use sqlx::PgPool;
-use sqlx::types::Uuid;
+use sqlx::{PgPool, types::Uuid};
 
 /// The handler error while the composition has no coverage email sender: the task fails and is
 /// tried again, so no not-covered email is lost.
@@ -33,7 +33,7 @@ const FAILED: HandlerError = HandlerError("not-covered email failed");
 /// The owner-inbox sender: the email key, the footer's postal line, the provider, the daily
 /// limit, the owner-inbox address and the clock. No `Debug` (the address, SEC-034).
 pub struct CoverageMailer<E> {
-    /// `ASKHAVA_ID_SECRET`, the email outbox key.
+    /// `LAFTLY_ID_SECRET`, the email outbox key.
     pub secret: SecretString,
     /// The footer's postal line and its mailbox kind (SEC-028).
     pub postal: (String, MailboxKind),
@@ -47,7 +47,7 @@ pub struct CoverageMailer<E> {
     pub clock: Arc<dyn Clock>,
 }
 
-/// The not-covered payload as `intake` writes it, checked once (rust brain R1).
+/// The not-covered payload as `intake` writes it, checked once, here.
 struct Payload {
     request: Uuid,
     trade: String,
@@ -103,10 +103,10 @@ fn payload(task: &Claimed) -> Result<Payload, HandlerError> {
     })
 }
 
-/// OPS-041, D-435, D-3336: emails the owner inbox once per not-covered request and trade:
+/// OPS-041: emails the owner inbox once per not-covered request and trade:
 /// trade, town, request number and the month's count, no homeowner detail; [`Ran::Done`] once
 /// the provider took it, now or on an earlier run, [`Ran::WaitUntil`] while the provider holds it
-/// (the task waits with no attempt spent, D-7418).
+/// (the task waits with no attempt spent).
 ///
 /// # Errors
 ///
@@ -134,7 +134,7 @@ pub async fn run_coverage_notice<E: EmailAdapter + Send + Sync>(
         .map_err(|_| FAILED)?;
     let keys = (&mailer.secret, &mailer.provider, mailer.limit);
     let to = EmailTo::Business(mailer.owner_inbox.expose_secret());
-    match send_email(&mut db, keys, row, to, now).await {
+    match send_email_pooled((&pool, db), keys, row, to, now).await {
         Ok(EmailSent::Sent(_) | EmailSent::AlreadySent) => Ok(Ran::Done),
         Ok(EmailSent::Waiting(until)) => Ok(Ran::WaitUntil(until)),
         Err(_) => Err(FAILED),

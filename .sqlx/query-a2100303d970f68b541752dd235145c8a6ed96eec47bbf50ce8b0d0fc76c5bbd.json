@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO intake.consent_record (homeowner_id, conversation_id, channel, inbox_id,\n        consent_version, consented_at) SELECT homeowner_id, id, 'sms', first_inbox_id, 'v1', opened_at\n        FROM intake.conversation WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a2100303d970f68b541752dd235145c8a6ed96eec47bbf50ce8b0d0fc76c5bbd"
+}

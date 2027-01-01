@@ -12,21 +12,21 @@
 
 use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
-use askhava_businesses::api::{
+use jiff::Timestamp;
+use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
+use laftly_businesses::api::{
     BAD_COVERAGE_PAYLOAD, CoverageMailer, NO_COVERAGE_SENDER, run_coverage_notice,
 };
-use askhava_core::api::{Claimed, HandlerError, SystemClock, brand};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
+use laftly_core::api::{Claimed, HandlerError, SystemClock, brand};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
     JobStart, NOT_COVERED_KIND, NOT_COVERED_TEMPLATE, Opened, Outcome, Request, Routing, TextIn,
     Why, apply_routing, begin_job, receive_text, recruiting_demand, route, split_request,
     tell_coverage, trade_is_open,
 };
-use askhava_jobs::api::{current, job_number};
-use askhava_messaging::api::{COVERAGE_EMAIL_TEMPLATE, DailyLimit, Language, MailboxKind};
-use askhava_quotes::api::Coverage;
-use jiff::Timestamp;
+use laftly_jobs::api::{current, job_number};
+use laftly_messaging::api::{COVERAGE_EMAIL_TEMPLATE, DailyLimit, Language, MailboxKind};
+use laftly_quotes::api::Coverage;
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
@@ -165,10 +165,10 @@ fn claimed(payload: Value) -> Claimed {
 /// TD-INT-07, TD-OPS-18 (INT-016, INT-017, OPS-041): a trade not open closes the request as Not
 /// covered with one demand row and one owner-email task with trade, town, request number and the
 /// month's count and no homeowner detail; a rerun adds nothing; a second request counts 2.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_07_a_trade_not_open_queues_one_owner_email_task(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let contact = Uuid::from_u128(0x7201);
@@ -204,10 +204,10 @@ async fn td_int_07_a_trade_not_open_queues_one_owner_email_task(pool: PgPool) {
 }
 
 /// TD-INT-07 (INT-022): a town off the list closes early and queues no owner email task.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_07_a_town_off_the_list_queues_no_owner_email(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let (_, job, outcome) = routed(&mut db, Uuid::from_u128(0x7203), "needles").await;
@@ -222,10 +222,10 @@ async fn td_int_07_a_town_off_the_list_queues_no_owner_email(pool: PgPool) {
 /// TD-OPS-18 (OPS-041, SEC-018, SEC-034): the handler emails the owner inbox once with the
 /// trade, town, request number and month's count; a rerun stores and sends nothing more; no
 /// homeowner contact, words or address is in the email.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_18_one_owner_inbox_email_with_no_homeowner_detail(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let contact = Uuid::from_u128(0x7204);
@@ -283,7 +283,7 @@ async fn td_ops_18_one_owner_inbox_email_with_no_homeowner_detail(pool: PgPool) 
 
 /// TD-OPS-18: with no sender the task fails and is tried again; a payload `intake` never writes
 /// (a phone number as the trade, a missing count) is refused before anything is stored.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_18_no_sender_or_a_bad_payload_sends_nothing(pool: PgPool) {
     let good = json!({"conversation": Uuid::from_u128(0x7205), "trade": "boat_lift",
         "label": "boat lift", "town": TOWN, "number": null, "month_count": 3});
@@ -317,10 +317,10 @@ async fn td_ops_18_no_sender_or_a_bad_payload_sends_nothing(pool: PgPool) {
 /// TD-INT-07 (INT-017, OPS-041, D-1020): when nobody covers one job of a request whose other job
 /// is still live, only that job goes Not covered and one owner-email task is queued for its trade
 /// with its own number; telling it again queues nothing more.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_07_one_uncovered_job_queues_its_owner_email_task(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let msg = text(Uuid::from_u128(0x7206));
@@ -387,7 +387,7 @@ async fn td_int_07_one_uncovered_job_queues_its_owner_email_task(pool: PgPool) {
 
 /// TD-OPS-18 (OPS-041, SEC-018, D-3336): one request with two uncovered trades gets one owner
 /// email for each trade, and running both tasks again stores and sends nothing more.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_18_two_uncovered_trades_of_one_request_get_one_email_each(pool: PgPool) {
     let request = Uuid::from_u128(0x7207);
     let boat = json!({"conversation": request, "trade": "boat_lift", "label": "boat lift",
@@ -419,4 +419,84 @@ async fn td_ops_18_two_uncovered_trades_of_one_request_get_one_email_each(pool: 
             .await
             .expect("rows");
     assert_eq!(rows, 2);
+}
+
+/// L-2748: the provider cannot reply until a query uses the only worker connection.
+struct CoverageProbe {
+    pool: PgPool,
+    keys: Mutex<Vec<String>>,
+    accepted: FakeMail,
+}
+
+impl EmailAdapter for CoverageProbe {
+    async fn send_email(
+        &self,
+        key: &IdempotencyKey,
+        email: &Email<'_>,
+    ) -> Result<String, AdapterError> {
+        let claims: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM messaging.email_outbox WHERE status = 'sending'",
+        )
+        .fetch_one(&self.pool)
+        .await
+        .expect("worker slot available during provider call");
+        assert_eq!(claims, 1);
+        {
+            let mut keys = self.keys.lock().expect("keys");
+            keys.push(key.as_str().to_owned());
+            if keys.len() == 1 {
+                return Err(AdapterError::Vendor {
+                    status: 429,
+                    code: None,
+                });
+            }
+        }
+        self.accepted.send_email(key, email).await
+    }
+
+    async fn remove_suppression(&self, _: &IdempotencyKey, _: &str) -> Result<(), AdapterError> {
+        Ok(())
+    }
+}
+
+/// TD-OPS-18, OPS-041: keep the provider hold, then send once with the same key.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn coverage_releases_the_only_connection_during_delivery(pool: PgPool) {
+    use laftly_core::api::{ManualClock, Ran};
+
+    let one = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(2))
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("single slot");
+    let clock = Arc::new(ManualClock::new(at()));
+    let mail = Arc::new(CoverageMailer {
+        secret: secret(),
+        postal: mailer().postal.clone(),
+        provider: CoverageProbe {
+            pool: one.clone(),
+            keys: Mutex::default(),
+            accepted: FakeMail::default(),
+        },
+        owner_inbox: SecretString::from(OWNER_INBOX.to_owned()),
+        limit: DailyLimit::new(1000, 80).expect("limit"),
+        clock: clock.clone(),
+    });
+    let task = claimed(json!({
+        "conversation": Uuid::new_v4(), "label": "Boat lift", "town": TOWN,
+        "number": 10, "month_count": 1
+    }));
+    let run = || run_coverage_notice(one.clone(), Some(Arc::clone(&mail)), task.clone());
+    let until = at() + jiff::SignedDuration::from_mins(1);
+    assert_eq!(run().await, Ok(Ran::WaitUntil(until)));
+    assert_eq!(run().await, Ok(Ran::WaitUntil(until)));
+    assert_eq!(mail.provider.keys.lock().expect("keys").len(), 1);
+    clock.set(until);
+    assert_eq!(run().await, Ok(Ran::Done));
+    assert_eq!(run().await, Ok(Ran::Done));
+    let keys = mail.provider.keys.lock().expect("keys");
+    assert_eq!(keys.len(), 2);
+    assert_eq!(keys[0], keys[1]);
+    assert_eq!(mail.provider.accepted.sent.lock().expect("sent").len(), 1);
 }

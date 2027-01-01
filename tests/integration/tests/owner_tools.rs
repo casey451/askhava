@@ -16,28 +16,28 @@ use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 
-use askhava_calls::api::OWNER_BRIDGE_KIND;
-use askhava_core::api::{Clock, Lease, ManualClock, NewTask, Registry, Settings, WorkerId};
-use askhava_core::api::{claim, enqueue};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
-use askhava_jobs::api::job_number;
-use askhava_messaging::api::{Audience, OWNER_ALERT_CALL_KIND, record_suspension};
-use askhava_ops::api::{NewAlert, Severity, raise_alert, record_push};
-use askhava_picks::api::ConfirmSettings;
-use askhava_portals::api::{
-    BridgeForm, CookieJar, OptOutForm, OwnerAuth, OwnerPrincipal, OwnerToolError, SecondFactor,
-    SettingsNotice, StripeAnswerForm, bootstrap_owner, owner_bridge_press,
-    owner_file_stripe_answer, owner_home_page, owner_principal, owner_record_opt_out,
-    owner_settings_page_with, owner_sign_in,
-};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::stripe_answer_filed;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_calls::api::OWNER_BRIDGE_KIND;
+use laftly_core::api::{Clock, Lease, ManualClock, NewTask, Registry, Settings, WorkerId};
+use laftly_core::api::{claim, enqueue};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
+use laftly_jobs::api::job_number;
+use laftly_messaging::api::{Audience, OWNER_ALERT_CALL_KIND, record_suspension};
+use laftly_ops::api::{NewAlert, Severity, raise_alert, record_push};
+use laftly_picks::api::ConfirmSettings;
+use laftly_portals::api::{
+    BridgeForm, CookieJar, OptOutForm, OwnerAuth, OwnerPrincipal, OwnerToolError, SecondFactor,
+    SettingsNotice, StripeAnswerForm, bootstrap_owner, owner_bridge_press,
+    owner_file_stripe_answer, owner_home_page, owner_principal, owner_record_opt_out,
+    owner_settings_page_with, owner_sign_in,
+};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::stripe_answer_filed;
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sha1::Sha1;
@@ -71,7 +71,7 @@ fn key(b: u8) -> String {
 }
 
 fn vault() -> Vault {
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x48).into(), &key(0x49).into(), &url).expect("vault")
 }
 
@@ -88,15 +88,22 @@ fn totp_code(secret: &[u8], now: Timestamp) -> String {
 
 /// The bootstrapped owner signed in at 0 with a TOTP code; the jar of that session.
 async fn signed_in(db: &mut PgConnection) -> CookieJar {
-    bootstrap_owner(db, Some(TOKEN), PASSWORD, at(0))
+    bootstrap_owner(db, (Some(TOKEN), &vault()), PASSWORD, at(0))
         .await
         .expect("bootstrap");
-    let secret: Vec<u8> = sqlx::query_scalar("SELECT totp_secret FROM portals.owner_factor")
-        .fetch_one(&mut *db)
-        .await
-        .expect("secret");
+    let (factor, owner, sealed): (sqlx::types::Uuid, sqlx::types::Uuid, Vec<u8>) =
+        sqlx::query_as("SELECT id, owner_id, totp_secret FROM portals.owner_factor")
+            .fetch_one(&mut *db)
+            .await
+            .expect("secret");
+    let secret = vault()
+        .open_owner_totp((factor, owner), &sealed)
+        .expect("opened")
+        .to_vec();
     let code = totp_code(&secret, at(0));
-    let auth = OwnerAuth::new("laftly.test", "https://laftly.test").expect("relying party");
+    let auth = OwnerAuth::new("laftly.test", "https://laftly.test")
+        .expect("relying party")
+        .with_vault(Some(std::sync::Arc::new(vault())));
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     owner_sign_in(db, CookieJar::new(), factor, &auth, at(0))
         .await
@@ -118,13 +125,17 @@ async fn count(db: &mut PgConnection, sql: &'static str) -> i64 {
 /// A homeowner (stored in the vault with [`HER`]) whose plumbing text opened job #n, a critical
 /// alert about her inbound text and its `messaging.inbox_contact` row: the alert and job number.
 async fn alerted(db: &mut PgConnection) -> (Uuid, i64) {
+    alerted_about(db, "my water heater is leaking all over the garage").await
+}
+
+/// [`alerted`] with her words.
+async fn alerted_about(db: &mut PgConnection, words: &str) -> (Uuid, i64) {
     let phone = Some(SecretString::from(HER));
     let new = NewContact {
         phone,
         ..NewContact::default()
     };
     let contact = store_contact(db, &vault(), &new).await.expect("contact");
-    let words = "my water heater is leaking all over the garage";
     let msg = TextIn {
         inbox_id: Uuid::from_u128(0x484),
         contact,
@@ -234,43 +245,48 @@ async fn calls(port: u16) -> Vec<(Value, String)> {
 }
 
 /// The `worker` binary's registry in dev, Twilio at the stand-in on `port`, with `owner` as
-/// `ASKHAVA_OWNER_PHONE` when given.
+/// `LAFTLY_OWNER_PHONE` when given.
 fn worker(port: u16, owner: Option<&str>, clock: Arc<dyn Clock>) -> Registry {
+    worker_omitting(port, owner, clock, "")
+}
+
+fn worker_omitting(port: u16, owner: Option<&str>, clock: Arc<dyn Clock>, omit: &str) -> Registry {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("t484-{port}"));
     std::fs::create_dir_all(&dir).expect("storage dir");
     let base = format!("http://127.0.0.1:{port}/twilio");
     let mut pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_STORAGE_BASE_URL",
+            "LAFTLY_STORAGE_BASE_URL",
             &format!("file://{}", dir.display()),
         ),
         (
-            "ASKHAVA_ID_SECRET",
+            "LAFTLY_ID_SECRET",
             "test-only-id-secret-for-t484-not-a-real-key",
         ),
         ("VAULT_KEY", &key(0x48)),
         ("VAULT_INDEX_KEY", &key(0x49)),
-        ("ASKHAVA_TWILIO_ACCOUNT_SID", SID),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", AUTH),
+        ("LAFTLY_TWILIO_ACCOUNT_SID", SID),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", AUTH),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_NUMBERS", &format!("{MAIN},{POOL}")),
-        ("ASKHAVA_MASKED_POOL_SIZE", "2"),
-        ("ASKHAVA_TWILIO_BASE_URL", &base),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", &base),
-        ("ASKHAVA_MAIN_NUMBER", MAIN),
-        ("ASKHAVA_PUBLIC_BASE_URL", "https://hooks.example.test"),
+        ("LAFTLY_MASKED_NUMBERS", &format!("{MAIN},{POOL}")),
+        ("LAFTLY_MASKED_POOL_SIZE", "2"),
+        ("LAFTLY_TWILIO_BASE_URL", &base),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", &base),
+        ("LAFTLY_MAIN_NUMBER", MAIN),
+        ("LAFTLY_PUBLIC_BASE_URL", "https://hooks.example.test"),
     ]
     .iter()
     .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
     .collect();
     if let Some(owner) = owner {
-        pairs.push(("ASKHAVA_OWNER_PHONE".to_owned(), owner.to_owned()));
+        pairs.push(("LAFTLY_OWNER_PHONE".to_owned(), owner.to_owned()));
     }
+    pairs.retain(|(key, _)| key != omit);
     let settings = Settings::from_pairs(pairs.clone()).expect("settings");
     let stream =
         offdb_stream::OffDbStream::from_settings(&settings, pairs.clone(), clock).expect("stream");
@@ -305,7 +321,7 @@ async fn run_due(pool: &PgPool, registry: &Registry, clock: &ManualClock) -> Vec
 /// OPS-028, SEC-043 (D-3753): one press queues one bridge task with
 /// the alert and press IDs only and one audit row; the same form again queues none; a stale
 /// factor or a non-critical alert queues nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn ops_028_one_press_queues_one_bridge_task(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let (alert, _) = alerted(&mut db).await;
@@ -372,7 +388,7 @@ async fn ops_028_one_press_queues_one_bridge_task(pool: PgPool) {
 /// OPS-028, CALL-006 (D-3753, D-3890): the press's handler rings Casey through the stand-in from
 /// the pool number, reads the 911 words and bridges him to her with the pool number shown, never
 /// his own number.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn ops_028_the_bridge_rings_through_the_stand_in(pool: PgPool) {
     let fake = stand_in();
     let clock = Arc::new(ManualClock::new(at(60)));
@@ -409,11 +425,35 @@ async fn ops_028_the_bridge_rings_through_the_stand_in(pool: PgPool) {
     );
 }
 
+/// OPS-028, INT-004 (D-7690): when her text was about a person trapped, the owner hears the person-hurt
+/// words, never "get everyone out".
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn the_bridge_reads_the_words_of_a_person_hurt(pool: PgPool) {
+    let fake = stand_in();
+    let clock = Arc::new(ManualClock::new(at(60)));
+    let registry = worker(fake.1, Some(CASEY), clock.clone());
+    let mut db = pool.acquire().await.expect("conn");
+    let (alert, _) = alerted_about(&mut db, "my dad is trapped under the water heater").await;
+    let jar = signed_in(&mut db).await;
+    let owner = principal(&mut db, &jar, 60).await;
+    let form = BridgeForm {
+        alert: alert.to_string(),
+        press: Uuid::from_u128(0x0b20).to_string(),
+    };
+    let pressed = owner_bridge_press(&mut db, &owner, &form, at(60)).await;
+    assert_eq!(pressed, Ok(true));
+    assert_eq!(run_due(&pool, &registry, &clock).await, vec![true]);
+    let placed = calls(fake.1).await;
+    let (_, twiml) = &placed[0];
+    assert!(twiml.contains("hurt or trapped, call 911 now"), "{twiml}");
+    assert!(!twiml.contains("get everyone out"), "{twiml}");
+}
+
 /// TD-OPS-10's call case (OPS-035, OPS-004, QH-004; D-3880, D-3890): at 02:00 and with the texting
 /// number suspended, `calls.owner_alert_call` places one call to Casey naming the alert kind and
 /// her job number, holding no homeowner detail; with no owner phone a second real alert's call
 /// fails closed and dials nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_10_the_automated_call_names_kind_and_job_at_night(pool: PgPool) {
     let fake = stand_in();
     let clock = Arc::new(ManualClock::new(at(0)));
@@ -468,6 +508,104 @@ async fn td_ops_10_the_automated_call_names_kind_and_job_at_night(pool: PgPool) 
     );
 }
 
+/// OPS-035 (L-1470, D-7664): the call about a homeowner with four jobs names the newest, and reads
+/// their numbers in one statement.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l1470_the_call_reads_all_her_job_numbers_at_once(pool: PgPool) {
+    let fake = stand_in();
+    let clock = Arc::new(ManualClock::new(at(0)));
+    let mut db = pool.acquire().await.expect("conn");
+    let (alert, first) = alerted(&mut db).await;
+    let mut newest = first;
+    for _ in 0..3 {
+        let job =
+            laftly_jobs::api::create(&mut db, at(-500), false, laftly_ops::api::Actor::System)
+                .await;
+        let job = job.expect("job");
+        sqlx::query("INSERT INTO intake.request_job (conversation_id, job_id, opened_at) SELECT id, $1, now() FROM intake.conversation")
+            .bind(job)
+            .execute(&mut *db)
+            .await
+            .expect("her job");
+        newest = job_number(&mut db, job).await.expect("number");
+    }
+    assert!(newest > first);
+    queue_call(&mut db, alert).await;
+    let one = laftly_integration::one_connection(&pool).await;
+    let registry = worker(fake.1, Some(CASEY), clock.clone());
+    assert_eq!(run_due(&one, &registry, &clock).await, vec![true]);
+    let placed = calls(fake.1).await;
+    assert!(placed[0].1.contains(&format!("on job {newest}.")));
+    let reads = laftly_integration::executed(&one, "%jobs.job_number%").await;
+    assert_eq!(reads, 1, "one read for four jobs");
+}
+
+/// A Twilio that answers every request with a server fault, and how many calls it was asked to place.
+async fn faulty_twilio() -> (u16, Arc<std::sync::atomic::AtomicUsize>) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind");
+    let port = listener.local_addr().expect("address").port();
+    let dials = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let seen = Arc::clone(&dials);
+    tokio::spawn(async move {
+        while let Ok((mut stream, _)) = listener.accept().await {
+            let mut head = vec![0; 16 * 1024];
+            let read = stream.read(&mut head).await.unwrap_or(0);
+            if String::from_utf8_lossy(&head[..read]).contains("/Calls.json") {
+                seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            }
+            let answer = "HTTP/1.1 500 Fault\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            let _ = stream.write_all(answer.as_bytes()).await;
+        }
+    });
+    (port, dials)
+}
+
+/// OPS-035, OPS-028, JOB-006, D-7650: an alert call nobody can confirm is dialled twice and its task
+/// ends as a dead letter, never as done, with one High alert for each critical alert, two on the same
+/// day too; a bridge press nobody can confirm is dialled once and its task is done at the next run.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn an_unconfirmed_alert_call_is_a_dead_letter_and_a_bridge_is_not(pool: PgPool) {
+    let (port, dials) = faulty_twilio().await;
+    let dialed = || dials.load(std::sync::atomic::Ordering::SeqCst);
+    let clock = Arc::new(ManualClock::new(at(0)));
+    let registry = worker(port, Some(CASEY), clock.clone());
+    let mut db = pool.acquire().await.expect("conn");
+    let (alert, _) = alerted(&mut db).await;
+    let second = NewAlert {
+        kind: KIND,
+        severity: Severity::Critical,
+        subject: Some(("messaging.inbox", Uuid::from_u128(0x485))),
+    };
+    let second = raise_alert(&mut db, &second).await.expect("second alert");
+    // Her job's own timers would come due in these thirty hours; only the calls are run here.
+    let timers = "DELETE FROM core.task WHERE kind IN ('jobs.timeout', 'intake.no_reply')";
+    sqlx::query(timers).execute(&pool).await.expect("no timers");
+    queue_call(&mut db, alert).await;
+    queue_call(&mut db, second).await;
+    let told = "SELECT count(*) FROM ops.alert WHERE kind = 'calls.owner_alert_failed' \
+                AND severity = 'high' AND subject_kind = 'ops.alert'";
+    for run in 1..=5 {
+        assert_eq!(count(&mut db, told).await, 0, "not before the last run");
+        let ran = run_due(&pool, &registry, &clock).await;
+        assert_eq!(ran, vec![false, false], "{run}");
+        clock.advance(SignedDuration::from_hours(6));
+    }
+    assert_eq!(count(&mut db, told).await, 2, "one for each alert");
+    assert!(run_due(&pool, &registry, &clock).await.is_empty());
+    let dead = "SELECT count(*) FROM core.task WHERE kind = 'calls.owner_alert_call' \
+                AND dead_at IS NOT NULL AND done_at IS NULL";
+    assert_eq!((count(&mut db, dead).await, dialed()), (2, 4));
+    let press = json!({ "alert": alert, "press": Uuid::from_u128(0x0b20) });
+    let task = NewTask::new(OWNER_BRIDGE_KIND, press, clock.now());
+    enqueue(&mut db, &task).await.expect("queued");
+    assert_eq!(run_due(&pool, &registry, &clock).await, vec![false]);
+    clock.advance(SignedDuration::from_hours(6));
+    assert_eq!(run_due(&pool, &registry, &clock).await, vec![true]);
+    assert_eq!(dialed(), 5, "one dial for the press");
+}
+
 /// Queues `alert`'s automated call as T204 does: the alert ID only, once per alert.
 async fn queue_call(db: &mut PgConnection, alert: Uuid) {
     let mut task = NewTask::new(OWNER_ALERT_CALL_KIND, json!({ "alert": alert }), at(0));
@@ -478,7 +616,7 @@ async fn queue_call(db: &mut PgConnection, alert: Uuid) {
 /// TD-CON-17's owner case through the settings page (CON-035, CON-022, D-3753): an owner-recorded
 /// opt-out lists the number at once with channel `owner`, is confirmed on screen, queues no text;
 /// a repeat changes nothing; a stale factor or a bad number lists nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn con_035_an_owner_recorded_opt_out_lists_at_once_with_no_text(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let jar = signed_in(&mut db).await;
@@ -533,7 +671,7 @@ async fn con_035_an_owner_recorded_opt_out_lists_at_once_with_no_text(pool: PgPo
 /// TD-FEE-30's precondition (PICK-048, FEE-014, D-2783, D-3753): no filing reads `false`; a filing
 /// with the fresh factor is stored once and `stripe_answer_filed` reads it; the page shows the
 /// newest; a stale factor or a blank reference files nothing; a later "no" filing is in force.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_30_a_filed_stripe_answer_is_stored_once_and_read(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     assert_eq!(
@@ -578,4 +716,191 @@ async fn td_fee_30_a_filed_stripe_answer_is_stored_once_and_read(pool: PgPool) {
         Ok(false),
         "the newest is in force"
     );
+}
+
+/// PICK-048: the decision on the owner page is the decision used by the charge gate.
+async fn assert_decision(db: &mut PgConnection, reference: &str, allows: bool, when: Timestamp) {
+    let latest = laftly_quotes::api::latest_stripe_answer(db)
+        .await
+        .expect("read")
+        .expect("filed");
+    assert_eq!(latest.reference, reference);
+    assert_eq!(latest.answered_on, "2026-10-30");
+    assert_eq!(latest.filed_at, when);
+    assert_eq!(latest.allows, allows);
+    assert_eq!(stripe_answer_filed(db).await, Ok(allows));
+    let page = owner_settings_page_with(db, "fake-csrf", None)
+        .await
+        .expect("settings");
+    assert!(page.contains(reference));
+}
+
+/// L-2921: both directions at the same clock instant and an older clock
+/// still put the last filing in force. A later clock keeps its own time.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn stripe_answers_follow_filing_order_across_clock_ties(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let jar = signed_in(&mut db).await;
+    let owner = principal(&mut db, &jar, 60).await;
+    let tick = |us| at(60) + SignedDuration::from_micros(us);
+    for (reference, allows, clock, effective) in [
+        ("FIRST-YES", true, at(60), at(60)),
+        ("THEN-NO", false, at(60), tick(1)),
+        ("THEN-YES", true, at(60), tick(2)),
+        ("OLDER-NO", false, at(59), tick(3)),
+        ("LATER-YES", true, at(61), at(61)),
+    ] {
+        let form = StripeAnswerForm {
+            answered_on: "2026-10-30".to_owned(),
+            reference: reference.to_owned(),
+            allows: if allows { "yes" } else { "no" }.to_owned(),
+        };
+        let result = owner_file_stripe_answer(&mut db, &owner, &form, clock).await;
+        assert_eq!(result, Ok(SettingsNotice::StripeAnswerFiled));
+        assert_decision(&mut db, reference, allows, effective).await;
+    }
+}
+
+/// L-2921: force an actual wait on the first filing's outer audit transaction.
+/// The second writer must see the first commit after acquiring the lock.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn concurrent_stripe_filings_follow_commits(pool: PgPool) {
+    use laftly_quotes::api::file_stripe_answer;
+    let mut first = pool.begin().await.expect("filing transaction");
+    let mut second = pool.acquire().await.expect("second writer");
+    laftly_integration::set_app_role(&mut second)
+        .await
+        .expect("app");
+    let day = "2026-10-30".parse().expect("day");
+    file_stripe_answer(&mut first, (day, "EARLY-YES", true), at(60))
+        .await
+        .expect("first filing");
+    let pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *second)
+        .await
+        .expect("pid");
+    let release = async {
+        let wait = "SELECT pg_backend_pid() = ANY(pg_blocking_pids($1))";
+        while !sqlx::query_scalar::<_, bool>(wait)
+            .bind(pid)
+            .fetch_one(&mut *first)
+            .await
+            .expect("waiting writer")
+        {
+            tokio::task::yield_now().await;
+        }
+        first.commit().await.expect("first commit");
+    };
+    let filing = file_stripe_answer(&mut second, (day, "FINAL-NO", false), at(60));
+    let ((), result) = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::join!(release, filing)
+    })
+    .await
+    .expect("second writer waited for first commit");
+    result.expect("second filing");
+    let when = at(60) + SignedDuration::from_micros(1);
+    assert_decision(&mut second, "FINAL-NO", false, when).await;
+}
+
+/// PICK-048, L-2921: historical UUID order is not evidence of a later approval.
+/// A new filing supersedes both, and an exhausted clock cannot append another.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn legacy_stripe_tie_denies_until_refiled(pool: PgPool) {
+    use laftly_quotes::api::{AutoConfirmError, file_stripe_answer};
+    let mut db = pool.acquire().await.expect("conn");
+    let legacy = "INSERT INTO quotes.stripe_written_answer
+        (id, answered_on, reference, allows, filed_at)
+        VALUES ($1, '2026-10-30', 'OLD-YES', true, $3),
+               ($2, '2026-10-30', 'OLD-NO', false, $3)";
+    sqlx::query(legacy)
+        .bind(Uuid::from_u128(1))
+        .bind(Uuid::from_u128(2))
+        .bind(at(60).to_sqlx())
+        .execute(&mut *db)
+        .await
+        .expect("legacy filings");
+    assert_decision(&mut db, "OLD-NO", false, at(60)).await;
+    let day = "2026-10-30".parse().expect("day");
+    file_stripe_answer(&mut db, (day, "NEW-YES", true), at(60))
+        .await
+        .expect("refile");
+    let next = at(60) + SignedDuration::from_micros(1);
+    assert_decision(&mut db, "NEW-YES", true, next).await;
+    file_stripe_answer(&mut db, (day, "LIMIT-NO", false), Timestamp::MAX)
+        .await
+        .expect("final representable filing");
+    let refused = file_stripe_answer(&mut db, (day, "OVER", true), Timestamp::MAX).await;
+    assert_eq!(refused, Err(AutoConfirmError::Database));
+    assert_eq!(stripe_answer_filed(&mut db).await, Ok(false));
+    assert_eq!(
+        count(&mut db, "SELECT count(*) FROM quotes.stripe_written_answer").await,
+        4
+    );
+}
+
+/// L-1472, OPS-028, OPS-035: dev can still start without the main line.
+/// Neither owner handler may assume the first pool number is safe to show.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn owner_calls_without_a_known_main_number_dial_nothing(pool: PgPool) {
+    let fake = stand_in();
+    let clock = Arc::new(ManualClock::new(at(60)));
+    let registry = worker_omitting(fake.1, Some(CASEY), clock.clone(), "LAFTLY_MAIN_NUMBER");
+    let mut db = pool.acquire().await.expect("conn");
+    let (alert, _) = alerted(&mut db).await;
+    let jar = signed_in(&mut db).await;
+    let owner = principal(&mut db, &jar, 60).await;
+    let form = BridgeForm {
+        alert: alert.to_string(),
+        press: Uuid::from_u128(0x1472).to_string(),
+    };
+    assert_eq!(
+        owner_bridge_press(&mut db, &owner, &form, at(60)).await,
+        Ok(true)
+    );
+    queue_call(&mut db, alert).await;
+    assert_eq!(run_due(&pool, &registry, &clock).await, vec![false, false]);
+    assert!(calls(fake.1).await.is_empty());
+}
+
+/// L-0477, PICK-048: the settings page and filing action reject the same dates
+/// before storage, leaving the active decision and its audit trail unchanged.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn stripe_answer_requires_a_storable_calendar_year(pool: PgPool) {
+    use laftly_portals::api::{OWNER_STRIPE_ANSWER_ACTION, SettingsError, SettingsField};
+
+    let mut db = pool.acquire().await.expect("conn");
+    let jar = signed_in(&mut db).await;
+    let owner = principal(&mut db, &jar, 60).await;
+    let form = |date: &str, allows: &str| StripeAnswerForm {
+        answered_on: date.to_owned(),
+        reference: "FAKE-DATE".to_owned(),
+        allows: allows.to_owned(),
+    };
+    for date in ["0001-01-01", " 9999-12-31 "] {
+        let valid = form(date, "no");
+        assert_eq!(
+            owner_file_stripe_answer(&mut db, &owner, &valid, at(60)).await,
+            Ok(SettingsNotice::StripeAnswerFiled)
+        );
+    }
+    for date in ["0000-01-01", "-000001-12-31", "2026-02-29"] {
+        let invalid = form(date, "yes");
+        assert_eq!(
+            owner_file_stripe_answer(&mut db, &owner, &invalid, at(61)).await,
+            Err(OwnerToolError::Refused)
+        );
+        assert_eq!(
+            SettingsError::stripe(&invalid).field(),
+            SettingsField::StripeDate
+        );
+    }
+    let rows = "SELECT count(*) FROM quotes.stripe_written_answer";
+    assert_eq!(count(&mut db, rows).await, 2);
+    assert_eq!(stripe_answer_filed(&mut db).await, Ok(false));
+    let audits: i64 = sqlx::query_scalar("SELECT count(*) FROM ops.audit_log WHERE action = $1")
+        .bind(OWNER_STRIPE_ANSWER_ACTION)
+        .fetch_one(&mut *db)
+        .await
+        .expect("audit count");
+    assert_eq!(audits, 2);
 }

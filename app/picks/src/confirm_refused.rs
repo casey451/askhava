@@ -1,19 +1,21 @@
-//! The refused-at-Confirm ending and the public Confirm deadline (PICK-020, PICK-046, PICK-047;
-//! D-056, D-4349, D-5017; T772).
+//! Ends a pick whose Confirm was refused, and reads the public Confirm deadline.
 //!
-//! The Confirm press (`payments`, T664) re-checks the stored license and account results
-//! (`confirm::check_at_confirm`, PICK-020) against the pick's stored window end, which
-//! [`confirm_deadline`] reads for it. When that check refuses, [`refuse_confirm`] runs the whole
-//! ending in the press's transaction: the pick ends and moves to her backup
-//! (`confirm::refused_at_confirm`), the job returns from Awaiting confirm to Quotes ready when no
-//! pick then waits, and only after that last move her PICK-047 or PICK-046 text event is queued
-//! at the job's new version, as `handlers::lapse_at` and `cant_take::end_waiting` do (D-3750).
-//! It closes no PaymentIntent: the caller does.
+//! The Confirm press checks the stored license and account results against the window's end, which
+//! [`confirm_deadline`] reads. When they refuse, [`refuse_confirm`] does the whole ending in the
+//! press's transaction: the pick ends and moves to the homeowner's backup, or the job returns to
+//! Quotes ready.
+//!
+//! Queue the homeowner's text only after the last job move, because it is tied to the job's
+//! version. The press (`portals::confirm_moves`) first closes the PaymentIntent, unless a charge
+//! may still succeed; the ending closes one left open.
+//!
+//! Requirements: PICK-020, PICK-046, PICK-047.
 
-use askhava_core::api::Guarded;
-use askhava_jobs::api::{JobStatus, current, move_to};
-use askhava_ops::api::Actor;
 use jiff::Timestamp;
+use laftly_core::api::Guarded;
+use laftly_core::api::database_failure;
+use laftly_jobs::api::{JobStatus, current, move_to};
+use laftly_ops::api::Actor;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -23,7 +25,7 @@ use crate::models::{self, PicksError};
 use crate::pick_ended::{pick_business, queue_backup_text};
 use crate::status::{PickStatus, awaits_confirm};
 
-/// PICK-020, D-056, D-5017: the stored end of pick `pick`'s Confirm window (`confirm_due`) while
+/// PICK-020: the stored end of pick `pick`'s Confirm window (`confirm_due`) while
 /// it still awaits its Confirm, the deadline `check_at_confirm` takes; `None` when the window has
 /// not started (its notice is not sent yet) or the pick no longer waits. It changes nothing.
 ///
@@ -41,18 +43,19 @@ pub async fn confirm_deadline(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok(due.flatten().map(|t| t.to_jiff()))
 }
 
-/// PICK-020, PICK-047, PICK-046, CON-029, D-4349, D-5017: inside the caller's transaction, ends
+/// PICK-020, PICK-047, PICK-046, CON-029: inside the caller's transaction, ends
 /// waiting pick `pick` of `job` whose Confirm `check_at_confirm` refused for `refusal` (an ended
 /// window expires it, an account or license refusal cancels it as `ineligible`; no fee, nothing
 /// released) and moves it at once to her backup. The job returns from Awaiting confirm to Quotes
 /// ready only when no pick then waits, and after that last move her PICK-047 text event
 /// ([`Backup::Moved`]) or, with the job not `paused` (her pause, CON-029), her PICK-046 one
 /// ([`Backup::NoBackup`]) is queued once. A pick no longer waiting is [`Backup::Done`] and queues
-/// nothing. No PaymentIntent is closed here: the caller closes it.
+/// nothing. The caller first checks that no charge may still succeed; the pick's PaymentIntent, if
+/// still open, ends with it.
 ///
 /// # Errors
 ///

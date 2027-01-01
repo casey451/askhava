@@ -91,7 +91,7 @@ No premises; providers' facilities are inherited through 5.19 to 5.23. Owner end
 | 8.3 | Access restriction | Yes | Vault readers, per-business data | — | PRIV-004; T088 | T | `vault_readers.rs`, `auth_matrix.rs` | Not yet | Designed, CI-tested |
 | 8.4 | Access to source code | Yes | Public repo; write access | R-14, R-37 | rulesets; N-01 | C | `docs/governance.md` s.2 | Build env only | Designed |
 | 8.5 | Secure authentication | Yes | — | TM R1, R2, R18 | SEC-004 to SEC-008; T272, T346 | T | `owner_auth.rs`, `business_signin.rs`, `step_up.rs` | Not yet | Designed, CI-tested |
-| 8.6 | Capacity management | Yes | Peaks, AI cost | — | T297, T236 | T | — | Not yet | Designed (queued) |
+| 8.6 | Capacity management | Yes | Peaks, AI cost | — | T1071, T236 | T | — | Not yet | Designed (queued) |
 | 8.7 | Malware protection | Yes, light | Uploads; owner devices | — | PRIV-025 decode limits | T + C | `docs/spec/privacy.md` | Not yet | Designed |
 | 8.8 | Technical vulnerabilities | Yes | — | R-36 | cargo-audit, npm audit; T138 ZAP | C | `ci.yml:290`–`307` | Build env only | Designed, CI-tested |
 | 8.9 | Configuration management | Yes | Host settings table | — | T135 (`docs/deploy.md`) | T | — | Not yet | Designed (queued) |
@@ -109,7 +109,7 @@ No premises; providers' facilities are inherited through 5.19 to 5.23. Owner end
 | 8.21 | Network services | Yes | Webhook signatures | — | SEC-049 | T | `webhook_forgery.rs`, `replay.rs` | Not yet | Designed, CI-tested |
 | 8.22 | Network segregation | Yes | Test and live separated | — | SEC-003 | C | `docs/architecture/09-environments.md` section 9, environments table | Not yet | Designed |
 | 8.23 | Web filtering | No (proposed) | No staff browsing estate | — | — | C | — | — | Proposed exclusion |
-| 8.24 | Cryptography | Yes | Vault, photos, export, links | — | PRIV-002, PRIV-023, PRIV-024; T354 | T + C | `vault.rs`; TD-PRIV-09 | Not yet | Designed, CI-tested (app) |
+| 8.24 | Cryptography | Yes | Vault, photos, export, links | — | PRIV-002, PRIV-023, PRIV-024; T354 | T + C | `vault.rs`, `vault/`; TD-PRIV-09 | Not yet | Designed, CI-tested (app) |
 | 8.25 | Secure development life cycle | Yes | — | — | `BUILD_BRIEF.md` s.12 | T | `docs/governance.md` | Build env only | Designed, CI-tested |
 | 8.26 | Application security requirements | Yes | ASVS L2 | — | `docs/spec/security.md` | T | `docs/threat-model.md` s.5 | Build env only | Designed, CI-tested |
 | 8.27 | Secure architecture | Yes | Module layers, vault isolation | — | `kit/layers.json` | T | `docs/architecture.md` s.3–6 | Build env only | Designed, CI-tested |

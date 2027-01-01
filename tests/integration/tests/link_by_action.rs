@@ -9,14 +9,14 @@
 //! expired, used or another business's pending link, a person who may not link and a digest
 //! another phone holds are refused with no change at all. Fake IDs only.
 
-use askhava_businesses::api::{
-    Acting, PHONE_LINKED_KIND, Roles, add_member, add_owner, approve_phone, create, remove_member,
-};
-use askhava_calls::api::{LINK_REQUEST_LIFE, LinkAction, link_by_action};
-use askhava_messaging::api::sender_put_pending;
-use askhava_ops::api::export_audit;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_businesses::api::{
+    Acting, PHONE_LINKED_KIND, Roles, add_member, add_owner, approve_phone, create, remove_member,
+};
+use laftly_calls::api::{LINK_REQUEST_LIFE, LinkAction, link_by_action};
+use laftly_messaging::api::sender_put_pending;
+use laftly_ops::api::export_audit;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -119,7 +119,7 @@ async fn phone(db: &mut PgConnection, business: Uuid) -> (Uuid, Uuid, Uuid, bool
 
 /// CALL-011, CALL-012: the owner's action links the blocked phone approved and findable at
 /// once, uses the pending link up and deletes its digests; no owner email is queued.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn call_012_the_owners_action_links_the_phone_approved(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let t = team(&mut db).await;
@@ -155,7 +155,7 @@ async fn call_012_the_owners_action_links_the_phone_approved(pool: PgPool) {
 /// CALL-012, BIZ-033: a "Confirm and billing" member's action links the phone by that member,
 /// not approved and out of the sender directory, and queues the owner's email; the owner's
 /// approval releases it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn call_012_a_members_action_waits_for_the_owner(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let t = team(&mut db).await;
@@ -193,7 +193,7 @@ async fn call_012_a_members_action_waits_for_the_owner(pool: PgPool) {
 }
 
 /// CALL-011: a pending link lives until its `expires_at`, not at it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn call_011_an_expired_pending_link_is_refused(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let t = team(&mut db).await;
@@ -209,7 +209,7 @@ async fn call_011_an_expired_pending_link_is_refused(pool: PgPool) {
 
 /// CALL-012, BIZ-038: another business's pending link, an unknown one, a "Cards and quotes"
 /// member, a removed member and a member of another business are refused with no change.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn call_012_a_person_who_may_not_link_is_refused(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let t = team(&mut db).await;
@@ -240,7 +240,7 @@ async fn call_012_a_person_who_may_not_link_is_refused(pool: PgPool) {
 
 /// CALL-011, D-3567: a digest another phone already holds refuses the link and rolls the new
 /// phone back, for the owner and for a member.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn call_011_a_number_another_phone_holds_is_refused(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let t = team(&mut db).await;

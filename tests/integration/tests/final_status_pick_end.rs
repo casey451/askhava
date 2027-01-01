@@ -9,24 +9,24 @@
 
 use std::sync::Mutex;
 
-use askhava_adapters::api::{
-    AdapterError, Charge, Delivery, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
-    WebhookVendor, verify_webhook,
-};
-use askhava_core::api::{Claimed, Guarded, MIGRATOR, WorkerId, claim};
-use askhava_jobs::api::{FINAL_STATUS_KIND, JobStatus, current, move_to};
-use askhava_messaging::api::{NewText, Relation, enqueue};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
-    LATE_KIND, PICK_ENDED_KIND, ReleaseError, StripeAccount, VerifiedStripeEvent, paid_release,
-    run_charge_check, run_late_refund,
-};
-use askhava_picks::api::{
-    INACTIVE_TEMPLATE, WindowRules, run_confirm_ends_at, run_confirm_reminder_at, run_final_status,
-};
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{
+    AdapterError, Charge, Delivery, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
+    WebhookVendor, verify_webhook,
+};
+use laftly_core::api::{Claimed, Guarded, MIGRATOR, WorkerId, claim};
+use laftly_jobs::api::{FINAL_STATUS_KIND, JobStatus, current, move_to};
+use laftly_messaging::api::{NewText, Relation, enqueue};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
+    LATE_KIND, PICK_ENDED_KIND, ReleaseError, StripeAccount, VerifiedStripeEvent, paid_release,
+    run_charge_check, run_late_refund,
+};
+use laftly_picks::api::{
+    INACTIVE_TEMPLATE, WindowRules, run_confirm_ends_at, run_confirm_reminder_at, run_final_status,
+};
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sha2::Sha256;
@@ -90,7 +90,7 @@ impl PaymentsAdapter for FakeStripe {
 /// A job in Awaiting confirm whose one fake business quoted and whose pick has `status`
 /// (`awaiting_confirm` or `paid`). Returns job, business, pick.
 async fn picked(db: &mut PgConnection, status: &str) -> (Uuid, Uuid, Uuid) {
-    let job = askhava_jobs::api::create(db, at(0), false, Actor::System)
+    let job = laftly_jobs::api::create(db, at(0), false, Actor::System)
         .await
         .expect("job");
     walk(
@@ -105,10 +105,10 @@ async fn picked(db: &mut PgConnection, status: &str) -> (Uuid, Uuid, Uuid) {
         1,
     )
     .await;
-    let business = askhava_businesses::api::create(db, false, at(0))
+    let business = laftly_businesses::api::create(db, false, at(0))
         .await
         .expect("business");
-    askhava_businesses::api::add_owner(db, business, Uuid::new_v4(), at(0))
+    laftly_businesses::api::add_owner(db, business, Uuid::new_v4(), at(0))
         .await
         .expect("owner");
     sqlx::query(

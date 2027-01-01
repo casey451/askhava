@@ -1,13 +1,12 @@
-//! The license lines on a quote card: the record line with its check date and link, the
-//! "license since" year, the city-license line for a no-license business and its business-reported
-//! insurance (LIC-026, LIC-032, LIC-034, LIC-037, LIC-038, WORD-006, WORD-016).
+//! Writes the license lines on a quote card.
 //!
-//! Pure functions over facts the caller read from the state record, the city list and the
-//! business's own sign-up; the words are `templates/license_lines.json`, English and Spanish. A
-//! card line states only a public record or the business's own answer: nothing here can produce a
-//! rating, review count, hire count or ranking (WORD-016). The pest-management card's LIC-047 line
-//! is not built here: a self-attested license has no check date, so [`licensed_lines`] gives it
-//! no check line, only the LIC-037 since-line when the record has an issue year. The "About us" line (BIZ-022) and the card order on the quote page are other tasks'.
+//! The record line with its check date and link, the "license since" year, the city license line
+//! and the insurance the business reports. The words are in `templates/license_lines.json`, in both
+//! languages. A line states only a public record or the business's own answer; nothing here can
+//! produce a rating, a review count or a ranking. A license the business only attested to gets no
+//! check line, because nobody checked it.
+//!
+//! Requirements: BIZ-022, LIC-026, LIC-032, LIC-034, LIC-037, LIC-038, LIC-047, WORD-006, WORD-016.
 
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -176,10 +175,11 @@ pub fn licensed_lines(
         return Ok(since_line(facts, since, &agency).into_iter().collect());
     }
     let date = format_date(words, facts.checked_on)?;
+    // Insert the supplied number last so any placeholders in it stay literal.
     let text = checked
         .replace("{agency}", &agency)
-        .replace("{number}", &facts.number)
-        .replace("{date}", &date);
+        .replace("{date}", &date)
+        .replace("{number}", &facts.number);
     let link = all
         .links
         .get(link_key)
@@ -206,7 +206,7 @@ fn since_line(facts: &LicenseFacts, since: &str, agency: &str) -> Option<CardLin
 /// city-license line, then the business-reported insurance (LIC-038, LIC-032, WORD-006).
 ///
 /// The city line says "since <year>" only when the city list gave a date. Insurance is shown
-/// as the business reported it and is never required; with no answer there is no line (D-061).
+/// as the business reported it and is never required; with no answer there is no line.
 /// The handyman line is LIC-024's English words in both languages: the spec fixes no Spanish.
 ///
 /// # Errors

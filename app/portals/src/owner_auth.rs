@@ -1,23 +1,20 @@
-//! Casey's owner sign-in (T086; SEC-005 to SEC-007, SEC-019, SEC-043, SEC-044; D-098, D-480,
-//! D-1917 to D-1921).
+//! How the owner signs in: a password plus a passkey, an authenticator code or a paper code.
 //!
-//! The owner signs in with an argon2id password plus a second factor: a passkey (WebAuthn,
-//! checked by webauthn-rs; the browser half is `static/passkey.ts`), a TOTP authenticator code, or,
-//! once at least two factors are registered, one offline recovery code (SEC-007). There is no
-//! email path of any kind. A sign-in starts a 12-hour owner session and its `owner_session` row;
-//! [`owner_principal`] ends it after 30 minutes without a request (SEC-043). The listed sensitive
-//! actions ([`OwnerAction`]) need a second factor within the last 5 minutes
-//! ([`require_owner_step_up`]); pause, refund and release ([`OwnerPower`]) need an owner principal
-//! ([`owner_power`]), so no business or homeowner session ever holds them (SEC-006). The first
-//! owner exists only through [`bootstrap_owner`], which the `server bootstrap-owner` command runs
-//! as the migration role; the app role cannot insert an owner, so no route can (SEC-044).
-//! The queries live in `models.rs`. No route is served yet (D-1921). Homeowner sign-in (SEC-008)
-//! is not here: it is phone plus texted code, never this password.
+//! There is no email path. A session lasts 12 hours and ends after 30 minutes without a request.
+//! `server::owner_signin` serves the pages.
+//! Never break: the first owner is made only by the `server bootstrap-owner` command, because the
+//! app's database role can't insert one. Sensitive actions need a second factor from the last 5
+//! minutes ([`require_owner_step_up`]). Pausing, refunding and releasing need an owner
+//! ([`owner_power`]), so no other session can ever do them.
+//! Requirements: SEC-005, SEC-006, SEC-007, SEC-008, SEC-019, SEC-043, SEC-044.
+
+use std::sync::Arc;
 
 use askama::Template;
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
 use axum_extra::extract::cookie::{Cookie, CookieJar};
 use jiff::{SignedDuration, Timestamp};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
+use laftly_privacy::api::Vault;
 use rand::TryRng;
 use rand::rngs::SysRng;
 use secrecy::SecretString;
@@ -26,15 +23,18 @@ use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 use thiserror::Error;
 use webauthn_rs::prelude::{
-    Passkey, PasskeyAuthentication, PasskeyRegistration, PublicKeyCredential,
+    AuthenticationResult, Passkey, PasskeyAuthentication, PasskeyRegistration, PublicKeyCredential,
     RegisterPublicKeyCredential, Url, Webauthn, WebauthnBuilder,
 };
 
 use crate::models as m;
-use crate::security::{SecurityEvent, SecurityEventKind, record_security_event};
+use crate::owner_factors::FactorChange;
+use crate::owner_recovery::{RECOVERY_WINDOW, may_start_adding};
+use crate::owner_totp::{new_totp, totp_ok};
+use crate::security::{SecurityEvent, SecurityEventKind, store_security_event};
 use crate::session::{Realm, SESSION_COOKIE, start_session};
 
-/// The longest an owner session lives, however busy (SEC-005, D-014).
+/// The longest an owner session lives, however busy (SEC-005).
 pub const OWNER_SESSION_LIFE: SignedDuration = SignedDuration::from_hours(12);
 /// An owner session with no request for longer than this is gone (SEC-043).
 pub const OWNER_IDLE_LIMIT: SignedDuration = SignedDuration::from_mins(30);
@@ -44,19 +44,19 @@ pub const OWNER_STEP_UP_WINDOW: SignedDuration = SignedDuration::from_mins(5);
 pub const MIN_OWNER_PASSWORD_CHARS: usize = 15;
 /// How many offline recovery codes the bootstrap makes (SEC-007, OPS-042).
 pub const RECOVERY_CODE_COUNT: usize = 10;
-/// Registered factors needed before a recovery code signs in (SEC-007, D-098).
+/// Registered factors needed before a recovery code signs in (SEC-007).
 pub const MIN_OWNER_FACTORS: i64 = 2;
 /// The owner sign-in page's path (logged as the route of a failed sign-in).
 pub const OWNER_SIGNIN_ROUTE: &str = "/owner/sign-in";
-/// The `POST` that issues a passkey sign-in challenge: [`passkey_sign_in_options`] (D-1919).
+/// The `POST` that issues a passkey sign-in challenge: [`passkey_sign_in_options`].
 pub const OWNER_PASSKEY_ROUTE: &str = "/owner/sign-in/passkey";
 /// The most passkey sign-in challenges live at once, a table-size bound only: each address is
-/// held back by `admit_owner_passkey_challenge` long before it (D-1919, D-4294).
+/// held back by `admit_owner_passkey_challenge` long before it.
 pub const MAX_LIVE_SIGN_IN_CHALLENGES: i64 = 10_000;
 /// The host variable holding the one-time bootstrap token (SEC-044).
-pub const BOOTSTRAP_TOKEN_VAR: &str = "ASKHAVA_OWNER_BOOTSTRAP_TOKEN";
+pub const BOOTSTRAP_TOKEN_VAR: &str = "LAFTLY_OWNER_BOOTSTRAP_TOKEN";
 const MIN_BOOTSTRAP_TOKEN_CHARS: usize = 32;
-const CHALLENGE_LIFE: SignedDuration = SignedDuration::from_mins(5);
+pub(crate) const CHALLENGE_LIFE: SignedDuration = SignedDuration::from_mins(5);
 const BREACHED: &str = include_str!("../data/breached_passwords.txt");
 
 /// Why a new owner password is refused (SEC-043).
@@ -71,6 +71,9 @@ pub enum PasswordProblem {
 /// Why an owner step failed. No variant carries a password, code, token or ID (PRIV-016).
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum OwnerAuthError {
+    /// The new password is the one in use.
+    #[error("the new owner password is the current one")]
+    SamePassword,
     /// The password or the second factor was wrong; logged as `auth_failed`.
     #[error("the owner sign-in was refused")]
     Refused,
@@ -98,9 +101,18 @@ pub enum OwnerAuthError {
     /// Hashing the password failed.
     #[error("hashing the password failed")]
     Hash,
+    /// No vault keys, or the authenticator secret could not be sealed or opened.
+    #[error("the owner's authenticator secret needs VAULT_KEY and VAULT_INDEX_KEY")]
+    Vault,
     /// A database call failed.
     #[error("an owner database call failed")]
     Database,
+    /// A paper code while fewer than [`MIN_OWNER_FACTORS`] methods work (SEC-007).
+    #[error("a recovery code needs two registered sign-in methods")]
+    TooFewMethods,
+    /// The commit of a password reset failed, so either password may be the stored one.
+    #[error("the owner password may or may not be changed")]
+    Unsure,
 }
 
 /// A sensitive owner action that needs a second factor within [`OWNER_STEP_UP_WINDOW`] (SEC-043).
@@ -146,7 +158,7 @@ pub enum OwnerPower {
     Release,
 }
 
-/// The owner's second factor for one sign-in or step-up (SEC-005, SEC-007, D-098).
+/// The owner's second factor for one sign-in or step-up (SEC-005, SEC-007).
 #[derive(Debug, Clone, Copy)]
 pub enum SecondFactor<'a> {
     /// A 6-digit code from a registered authenticator app.
@@ -168,9 +180,25 @@ pub struct OwnerPrincipal {
     owner: Uuid,
     session: Uuid,
     factor_at: Timestamp,
+    /// When a recovery code started the session; `None` for any other sign-in.
+    recovered_at: Option<Timestamp>,
 }
 
 impl OwnerPrincipal {
+    /// Whether a recovery code started this session and no fresh factor came since.
+    #[must_use]
+    pub fn by_recovery(&self, now: Timestamp) -> bool {
+        self.recovered_at.is_some() && !factor_fresh(self.factor_at, now)
+    }
+
+    /// Whether a recovery code started this session at most [`RECOVERY_WINDOW`] ago and no fresh
+    /// factor came since, so it may add one method with a second code.
+    #[must_use]
+    pub fn recovery_open(&self, now: Timestamp) -> bool {
+        let open = |at: Timestamp| at <= now && now.duration_since(at) <= RECOVERY_WINDOW;
+        self.recovered_at.is_some_and(open) && !factor_fresh(self.factor_at, now)
+    }
+
     /// The owner record's ID (the audit actor).
     #[must_use]
     pub fn owner(&self) -> Uuid {
@@ -184,8 +212,8 @@ impl OwnerPrincipal {
     }
 }
 
-/// What the bootstrap hands Casey once: the first authenticator's secret and the recovery codes.
-/// Both are secrets: never logged, stored or shown again (SEC-007, SEC-044).
+/// What the bootstrap hands the owner once: the first authenticator's secret and the recovery
+/// codes. Both are secrets: never logged, stored or shown again (SEC-007, SEC-044).
 #[derive(Debug)]
 pub struct OwnerEnrolment {
     /// The TOTP secret in base32, for an authenticator app.
@@ -194,15 +222,16 @@ pub struct OwnerEnrolment {
     pub recovery_codes: Vec<SecretString>,
 }
 
-/// The passkey relying party: Ask Hava's domain and origin (D-098).
-#[derive(Debug)]
+/// What checks the owner's second factor: the passkey relying party, Laftly's domain and origin,
+/// and the vault that opens an authenticator's secret.
 pub struct OwnerAuth {
-    webauthn: Webauthn,
+    webauthn: Option<Webauthn>,
+    vault: Option<Arc<Vault>>,
 }
 
 impl OwnerAuth {
-    /// The relying party for `rp_id` (such as `askhava.com`) served at `origin`, named with the
-    /// brand file's display name (WORD-001, D-1932, T294).
+    /// The relying party for `rp_id` (such as `laftly.com`) served at `origin`, named with the
+    /// brand file's display name (WORD-001).
     ///
     /// # Errors
     ///
@@ -211,16 +240,30 @@ impl OwnerAuth {
         let url = Url::parse(origin).map_err(|_| OwnerAuthError::Passkey)?;
         let builder = WebauthnBuilder::new(rp_id, &url).map_err(|_| OwnerAuthError::Passkey)?;
         let webauthn = builder
-            .rp_name(askhava_core::api::brand().display_name())
+            .rp_name(laftly_core::api::brand().display_name())
             .build();
         Ok(Self {
-            webauthn: webauthn.map_err(|_| OwnerAuthError::Passkey)?,
+            webauthn: Some(webauthn.map_err(|_| OwnerAuthError::Passkey)?),
+            vault: None,
         })
+    }
+
+    /// Adds the vault authenticator secrets are sealed under; without it every authenticator code
+    /// fails with [`OwnerAuthError::Vault`].
+    #[must_use]
+    pub fn with_vault(mut self, vault: Option<Arc<Vault>>) -> Self {
+        self.vault = vault;
+        self
+    }
+
+    /// The vault [`Self::with_vault`] gave, if any.
+    pub(crate) fn vault(&self) -> Option<&Vault> {
+        self.vault.as_deref()
     }
 }
 
 /// Why `password` may not be the owner password, or `None` when it may: at least 15 characters
-/// and not on the offline breached list, compared without case (SEC-043, D-491).
+/// and not on the offline breached list, compared without case (SEC-043).
 #[must_use]
 pub fn password_problem(password: &str) -> Option<PasswordProblem> {
     if password.chars().count() < MIN_OWNER_PASSWORD_CHARS {
@@ -252,13 +295,13 @@ pub fn factor_fresh(factor_at: Timestamp, now: Timestamp) -> bool {
 /// When an owner session signed in at `created` and last used at `now` ends: 30 minutes idle
 /// (plus one microsecond, the database's resolution, so `expires_at > now` keeps 30:00 live as
 /// [`idle_ended`] does), never past 12 hours. Stored as `portals.session.expires_at`, so
-/// `current_session` and `Session::owner_proof` refuse an idle owner session too (D-1917).
+/// `current_session` and `Session::owner_proof` refuse an idle owner session too.
 fn owner_session_end(created: Timestamp, now: Timestamp) -> Timestamp {
     let idle_end = now + OWNER_IDLE_LIMIT + SignedDuration::from_micros(1);
     idle_end.min(created + OWNER_SESSION_LIFE)
 }
 
-fn random<const N: usize>() -> Result<[u8; N], OwnerAuthError> {
+pub(crate) fn random<const N: usize>() -> Result<[u8; N], OwnerAuthError> {
     let mut bytes = [0u8; N];
     SysRng
         .try_fill_bytes(&mut bytes)
@@ -274,13 +317,19 @@ fn sha256(text: &str) -> Vec<u8> {
     Sha256::digest(text.as_bytes()).to_vec()
 }
 
-fn db<T, E>(result: Result<T, E>) -> Result<T, OwnerAuthError> {
+pub(crate) fn db<T, E>(result: Result<T, E>) -> Result<T, OwnerAuthError> {
     result.map_err(|_| OwnerAuthError::Database)
+}
+
+/// Keep the SQL failure at its caller before converting it to the owner's generic error.
+#[track_caller]
+pub(crate) fn sql<T>(result: Result<T, sqlx::Error>) -> Result<T, OwnerAuthError> {
+    result.map_err(laftly_core::api::database_failure(OwnerAuthError::Database))
 }
 
 /// The argon2id PHC string of `password` with a fresh 16-byte salt and the crate's default
 /// (OWASP) parameters (SEC-005).
-fn hash_password(password: &str) -> Result<String, OwnerAuthError> {
+pub(crate) fn hash_password(password: &str) -> Result<String, OwnerAuthError> {
     use argon2::{Argon2, PasswordHasher};
     let salt = random::<16>()?;
     let hash = Argon2::default().hash_password_with_salt(password.as_bytes(), &salt);
@@ -289,8 +338,8 @@ fn hash_password(password: &str) -> Result<String, OwnerAuthError> {
 }
 
 /// The argon2id check, logged (no value) as `owner password checked` so a test can see that a
-/// refused passkey answer ran none (D-4294).
-fn password_matches(password: &str, hash: &str) -> bool {
+/// refused passkey answer ran none.
+pub(crate) fn password_matches(password: &str, hash: &str) -> bool {
     use argon2::{Argon2, PasswordHash, PasswordVerifier};
     tracing::debug!("owner password checked");
     PasswordHash::new(hash).is_ok_and(|parsed| {
@@ -301,22 +350,30 @@ fn password_matches(password: &str, hash: &str) -> bool {
 }
 
 /// A recovery code as stored: dashes and spaces dropped, lower case.
-fn normal_code(code: &str) -> String {
+pub(crate) fn normal_code(code: &str) -> String {
     code.chars()
         .filter(|c| c.is_ascii_alphanumeric())
         .collect::<String>()
         .to_lowercase()
 }
 
-fn totp(secret: Vec<u8>) -> Option<totp_rs::Totp> {
-    totp_rs::Builder::new().with_secret(secret).build().ok()
+/// The stored form of recovery code `code`: the SHA256 of [`normal_code`].
+pub(crate) fn recovery_digest(code: &str) -> Vec<u8> {
+    sha256(&normal_code(code)).to_vec()
 }
 
-async fn record(conn: &mut PgConnection, entry: AuditEntry) -> Result<(), OwnerAuthError> {
+pub(crate) async fn record(
+    conn: &mut PgConnection,
+    entry: AuditEntry,
+) -> Result<(), OwnerAuthError> {
     db(audit(conn, &entry).await).map(|_| ())
 }
 
-fn owner_entry(owner: Uuid, action: &'static str, subject: (&'static str, Uuid)) -> AuditEntry {
+pub(crate) fn owner_entry(
+    owner: Uuid,
+    action: &'static str,
+    subject: (&'static str, Uuid),
+) -> AuditEntry {
     AuditEntry {
         actor: Actor::Owner(owner),
         action,
@@ -326,9 +383,9 @@ fn owner_entry(owner: Uuid, action: &'static str, subject: (&'static str, Uuid))
     }
 }
 
-/// Creates the one owner from the bootstrap command (SEC-044, SEC-007, D-1918): needs a token of
+/// Creates the one owner from the bootstrap command (SEC-044, SEC-007): needs a token of
 /// at least 32 characters from [`BOOTSTRAP_TOKEN_VAR`], a password [`password_problem`] passes and
-/// no owner yet. Stores the argon2id hash, one TOTP authenticator and [`RECOVERY_CODE_COUNT`]
+/// no owner yet. Stores the argon2id hash, one TOTP authenticator (sealed by `vault`) and [`RECOVERY_CODE_COUNT`]
 /// recovery codes (hashed) with a system audit row, in one transaction, and returns the secrets
 /// once. Run as the migration role: the app role cannot insert an owner.
 ///
@@ -339,7 +396,7 @@ fn owner_entry(owner: Uuid, action: &'static str, subject: (&'static str, Uuid))
 /// nothing is stored then.
 pub async fn bootstrap_owner(
     conn: &mut PgConnection,
-    token: Option<&str>,
+    (token, vault): (Option<&str>, &Vault),
     password: &str,
     now: Timestamp,
 ) -> Result<OwnerEnrolment, OwnerAuthError> {
@@ -350,17 +407,11 @@ pub async fn bootstrap_owner(
         return Err(OwnerAuthError::WeakPassword(problem));
     }
     let hash = hash_password(password)?;
-    let mut tx = db(conn.begin().await)?;
+    let mut tx = sql(conn.begin().await)?;
     let owner = db(m::insert_owner(&mut tx, &hash, now).await)?
         .ok_or(OwnerAuthError::AlreadyBootstrapped)?;
-    let secret = random::<20>()?;
-    db(m::insert_totp(&mut tx, owner, &secret, now).await)?;
-    let mut recovery_codes = Vec::with_capacity(RECOVERY_CODE_COUNT);
-    for _ in 0..RECOVERY_CODE_COUNT {
-        let code = hex(&random::<10>()?);
-        db(m::insert_recovery_code(&mut tx, owner, &sha256(&code)).await)?;
-        recovery_codes.push(SecretString::from(code));
-    }
+    let (_, secret) = new_totp(&mut tx, vault, owner, now).await?;
+    let recovery_codes = store_recovery_codes(&mut tx, owner).await?;
     let mut entry = owner_entry(
         owner,
         "portals.owner_bootstrapped",
@@ -368,7 +419,7 @@ pub async fn bootstrap_owner(
     );
     entry.actor = Actor::System;
     record(&mut tx, entry).await?;
-    db(tx.commit().await)?;
+    sql(tx.commit().await)?;
     let totp_secret = SecretString::from(totp_rs::Secret::from(secret).to_base32());
     Ok(OwnerEnrolment {
         totp_secret,
@@ -376,20 +427,18 @@ pub async fn bootstrap_owner(
     })
 }
 
-async fn totp_ok(
-    conn: &mut PgConnection,
+/// Makes and stores [`RECOVERY_CODE_COUNT`] recovery codes for `owner`, hashed; returns them once.
+pub(crate) async fn store_recovery_codes(
+    tx: &mut PgConnection,
     owner: Uuid,
-    code: &str,
-    now: Timestamp,
-) -> Result<bool, OwnerAuthError> {
-    let secs = u64::try_from(now.as_second()).unwrap_or(0);
-    for (factor, secret) in db(m::totp_factors(conn, owner).await)? {
-        let step = totp(secret).and_then(|t| t.check(code.trim(), secs));
-        if let Some(step) = step.and_then(|s| i64::try_from(s).ok()) {
-            return db(m::use_totp_step(conn, factor, step).await);
-        }
+) -> Result<Vec<SecretString>, OwnerAuthError> {
+    let mut codes = Vec::with_capacity(RECOVERY_CODE_COUNT);
+    for _ in 0..RECOVERY_CODE_COUNT {
+        let code = hex(&random::<10>()?);
+        db(m::insert_recovery_code(tx, owner, &sha256(&code)).await)?;
+        codes.push(SecretString::from(code));
     }
-    Ok(false)
+    Ok(codes)
 }
 
 async fn passkey_ok(
@@ -406,16 +455,31 @@ async fn passkey_ok(
     let (Some(state), Some(answer)) = (state, answer) else {
         return Ok(false);
     };
-    let Ok(result) = auth.webauthn.finish_passkey_authentication(&answer, &state) else {
+    let Ok(result) = auth.finish_passkey_authentication(&answer, &state) else {
         return Ok(false);
     };
-    for (factor, json) in db(m::passkeys(conn, owner).await)? {
-        let Ok(mut key) = serde_json::from_value::<Passkey>(json) else {
+    store_use(conn, owner, &result, now).await
+}
+
+/// SEC-005: stores what `result` says of the passkey that signed: `false` when the
+/// owner has none with its ID. The rows are read locked and written in one short transaction, so
+/// of two sign-ins at once the second starts from the first one's row and the stored signature
+/// counter never goes back.
+pub(crate) async fn store_use(
+    conn: &mut PgConnection,
+    owner: Uuid,
+    result: &AuthenticationResult,
+    now: Timestamp,
+) -> Result<bool, OwnerAuthError> {
+    let mut tx = sql(conn.begin().await)?;
+    for (factor, json) in db(m::passkeys_locked(&mut tx, owner, now).await)? {
+        let Some(mut key) = readable(factor, json) else {
             continue;
         };
-        if key.update_credential(&result).is_some() {
+        if key.update_credential(result).is_some() {
             let json = db(serde_json::to_value(&key))?;
-            db(m::update_passkey(conn, factor, json).await)?;
+            db(m::update_passkey(&mut tx, factor, json).await)?;
+            sql(tx.commit().await)?;
             return Ok(true);
         }
     }
@@ -423,7 +487,7 @@ async fn passkey_ok(
 }
 
 /// Whether `factor` is good for `owner` at `now`; a good TOTP step, passkey challenge or
-/// recovery code is used up (SEC-005, SEC-007, D-098). A recovery code counts only while at
+/// recovery code is used up (SEC-005, SEC-007). A recovery code counts only while at
 /// least [`MIN_OWNER_FACTORS`] factors are registered.
 async fn factor_ok(
     conn: &mut PgConnection,
@@ -432,22 +496,21 @@ async fn factor_ok(
     now: Timestamp,
 ) -> Result<bool, OwnerAuthError> {
     match factor {
-        SecondFactor::Totp(code) => totp_ok(conn, owner, code, now).await,
+        SecondFactor::Totp(code) => totp_ok(conn, owner, (auth.vault.as_deref(), code), now).await,
         SecondFactor::Passkey {
             challenge,
             credential,
         } => passkey_ok(conn, owner, (auth, challenge, credential), now).await,
         SecondFactor::RecoveryCode(code) => {
-            if db(m::factor_count(conn, owner).await)? < MIN_OWNER_FACTORS {
+            if db(m::factor_count(conn, owner, now).await)? < MIN_OWNER_FACTORS {
                 return Ok(false);
             }
-            let digest = sha256(&normal_code(code));
-            db(m::use_recovery_code(conn, owner, &digest, now).await)
+            db(m::use_recovery_code(conn, owner, &recovery_digest(code), now).await)
         }
     }
 }
 
-async fn refuse(
+pub(crate) async fn refuse(
     conn: &mut PgConnection,
     (kind, route, actor): (SecurityEventKind, &str, Option<Uuid>),
     error: OwnerAuthError,
@@ -459,7 +522,7 @@ async fn refuse(
         request_id: None,
         actor_ref: actor,
     };
-    db(record_security_event(conn, &event, now).await)?;
+    db(store_security_event(conn, &event, now).await)?;
     Ok(error)
 }
 
@@ -489,23 +552,22 @@ pub async fn owner_sign_in(
         let why = (SecurityEventKind::AuthFailed, OWNER_SIGNIN_ROUTE, None);
         return Err(refuse(conn, why, OwnerAuthError::Refused, now).await?);
     };
-    // A recovery code is not a fresh factor (SEC-043, D-1917): its session starts stale.
-    let factor_at = match factor {
-        SecondFactor::RecoveryCode(_) => Timestamp::UNIX_EPOCH,
-        _ => now,
-    };
-    start_owner_session(conn, jar, owner, (now, factor_at)).await
+    let recovery = matches!(factor, SecondFactor::RecoveryCode(_));
+    start_owner_session(conn, jar, owner, (now, recovery)).await
 }
 
-/// Starts `owner`'s 12-hour session at `now` with its step-up clock at `factor_at` and a
-/// `portals.owner_signed_in` audit row, in one transaction (SEC-005, SEC-043).
+/// Starts `owner`'s 12-hour session at `now` with its step-up clock at `now` and a
+/// `portals.owner_signed_in` audit row, in one transaction (SEC-005, SEC-043). A recovery code is
+/// not a fresh factor, so with `recovery` the clock starts stale, the session is marked,
+/// and a second row, `portals.owner_signed_in_by_recovery`, says so.
 async fn start_owner_session(
     conn: &mut PgConnection,
     jar: CookieJar,
     owner: Uuid,
-    (now, factor_at): (Timestamp, Timestamp),
+    (now, recovery): (Timestamp, bool),
 ) -> Result<CookieJar, OwnerAuthError> {
-    let mut tx = db(conn.begin().await)?;
+    let factor_at = [now, Timestamp::UNIX_EPOCH][usize::from(recovery)];
+    let mut tx = sql(conn.begin().await)?;
     let started = start_session(&mut tx, jar, (Realm::Owner, owner), OWNER_SESSION_LIFE, now);
     let jar = started.await.map_err(|e| match e {
         crate::session::PortalsError::NoRandom => OwnerAuthError::NoRandom,
@@ -513,7 +575,8 @@ async fn start_owner_session(
     })?;
     let token = jar.get(SESSION_COOKIE).map(|c| c.value().to_owned());
     let token = token.ok_or(OwnerAuthError::Database)?;
-    let session = db(m::insert_owner_session(&mut tx, &sha256(&token), (now, factor_at)).await)?;
+    let session =
+        db(m::insert_owner_session(&mut tx, &sha256(&token), (now, factor_at, recovery)).await)?;
     let ends = (now, owner_session_end(now, now));
     db(m::touch_owner_session(&mut tx, session, ends).await)?;
     let entry = owner_entry(
@@ -522,17 +585,25 @@ async fn start_owner_session(
         ("portals.session", session),
     );
     record(&mut tx, entry).await?;
-    db(tx.commit().await)?;
+    if recovery {
+        let action = "portals.owner_signed_in_by_recovery";
+        record(
+            &mut tx,
+            owner_entry(owner, action, ("portals.session", session)),
+        )
+        .await?;
+    }
+    sql(tx.commit().await)?;
     Ok(jar)
 }
 
-/// Signs the owner in by a passkey answer to `challenge` and `password` (SEC-005, SEC-040,
-/// D-492, D-4294): the assertion is checked first, with no argon2; an unverified one is counted
+/// Signs the owner in by a passkey answer to `challenge` and `password` (SEC-005, SEC-040):
+/// the assertion is checked first, with no argon2; an unverified one is counted
 /// in `OWNER_TRIES_ALL` (`admit_owner_account`, its answer unused) and refused with no password
 /// check, and only a verified one goes on to the password, never through the account limit, so
 /// junk passwords never lock this path. Either failure is one `auth_failed` event. The request's
 /// connection is released before that count and taken again after it, so a pool of one never
-/// waits on itself (D-6248); the refusal that follows needs no state read before the release.
+/// waits on itself; the refusal that follows needs no state read before the release.
 ///
 /// # Errors
 ///
@@ -544,7 +615,7 @@ pub async fn owner_passkey_sign_in(
     auth: &OwnerAuth,
     now: Timestamp,
 ) -> Result<CookieJar, OwnerAuthError> {
-    let mut conn = db(pool.acquire().await)?;
+    let mut conn = sql(pool.acquire().await)?;
     let account = db(m::owner_password(&mut conn).await)?;
     let mut verified = false;
     if let Some((owner, _)) = &account {
@@ -554,7 +625,7 @@ pub async fn owner_passkey_sign_in(
     if !verified {
         drop(conn);
         db(crate::limits::admit_owner_account(pool, now).await)?;
-        conn = db(pool.acquire().await)?;
+        conn = sql(pool.acquire().await)?;
     }
     let owner = account
         .filter(|(_, hash)| verified && password_matches(password, hash))
@@ -563,7 +634,7 @@ pub async fn owner_passkey_sign_in(
         let why = (SecurityEventKind::AuthFailed, OWNER_SIGNIN_ROUTE, None);
         return Err(refuse(&mut conn, why, OwnerAuthError::Refused, now).await?);
     };
-    start_owner_session(&mut conn, jar, owner, (now, now)).await
+    start_owner_session(&mut conn, jar, owner, (now, false)).await
 }
 
 /// The signed-in owner, or `None` for no cookie, a non-owner or expired session, or one idle for
@@ -595,6 +666,7 @@ pub async fn owner_principal(
         owner: row.owner,
         session: row.session,
         factor_at: row.factor_at,
+        recovered_at: row.recovery.then_some(row.created_at),
     }))
 }
 
@@ -624,7 +696,7 @@ pub async fn require_owner_step_up(
 
 /// Records a fresh second factor for the signed-in owner (the step-up, SEC-043): a good TOTP code
 /// or passkey answer restarts the 5-minute window at `now`; a bad one, or any recovery code (not
-/// a fresh passkey or TOTP, and left unused), is an `auth_failed` event (D-1917).
+/// a fresh passkey or TOTP, and left unused), is an `auth_failed` event.
 ///
 /// # Errors
 ///
@@ -685,228 +757,23 @@ pub async fn owner_sign_out(
     if let Some(cookie) = jar.get(SESSION_COOKIE) {
         db(m::end_owner_session_by_token(conn, &sha256(cookie.value())).await)?;
     }
+    Ok(clear_session_cookie(jar))
+}
+
+/// `jar` with this browser's session cookie cleared; asks the database nothing, so it cannot fail a
+/// sign-out that is already stored (SEC-043).
+pub fn clear_session_cookie(jar: CookieJar) -> CookieJar {
     let gone = format!("{SESSION_COOKIE}=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0");
-    let gone = Cookie::parse(gone).map_err(|_| OwnerAuthError::Database)?;
-    Ok(jar.add(gone))
-}
-
-/// "Sign out everywhere": ends every owner session, this one included, with an audit row
-/// (SEC-043). Returns how many ended.
-///
-/// # Errors
-///
-/// [`OwnerAuthError::Database`].
-pub async fn sign_out_everywhere(
-    conn: &mut PgConnection,
-    principal: &OwnerPrincipal,
-) -> Result<u64, OwnerAuthError> {
-    let mut tx = db(conn.begin().await)?;
-    let ended = db(m::end_owner_sessions(&mut tx).await)?;
-    let subject = ("portals.owner", principal.owner);
-    record(
-        &mut tx,
-        owner_entry(principal.owner, "portals.owner_signed_out_all", subject),
-    )
-    .await?;
-    db(tx.commit().await)?;
-    Ok(ended)
-}
-
-/// Changes the owner password (SEC-043): needs a fresh second factor, then [`password_problem`];
-/// stores the new argon2id hash and ends every other owner session (this one stays) with an audit
-/// row, in one transaction.
-///
-/// # Errors
-///
-/// [`OwnerAuthError::NeedsFreshFactor`], [`OwnerAuthError::WeakPassword`], or a hash or
-/// database failure.
-pub async fn change_owner_password(
-    conn: &mut PgConnection,
-    principal: &OwnerPrincipal,
-    (new_password, route): (&str, &str),
-    now: Timestamp,
-) -> Result<(), OwnerAuthError> {
-    require_owner_step_up(conn, principal, (OwnerAction::Settings, route), now).await?;
-    if let Some(problem) = password_problem(new_password) {
-        return Err(OwnerAuthError::WeakPassword(problem));
+    match Cookie::parse(gone) {
+        Ok(gone) => jar.add(gone),
+        Err(_) => jar,
     }
-    let hash = hash_password(new_password)?;
-    let mut tx = db(conn.begin().await)?;
-    db(m::set_owner_password(&mut tx, principal.owner, &hash).await)?;
-    db(m::end_other_owner_sessions(&mut tx, principal.session).await)?;
-    let entry = owner_entry(
-        principal.owner,
-        "portals.owner_password_changed",
-        ("portals.owner", principal.owner),
-    );
-    record(&mut tx, entry).await?;
-    db(tx.commit().await)
 }
 
-/// Registers another authenticator app (D-098, SEC-007): needs a fresh second factor; returns its
-/// base32 secret once, with an audit row.
-///
-/// # Errors
-///
-/// [`OwnerAuthError::NeedsFreshFactor`], or a random or database failure.
-pub async fn add_owner_totp(
-    conn: &mut PgConnection,
-    principal: &OwnerPrincipal,
-    route: &str,
-    now: Timestamp,
-) -> Result<SecretString, OwnerAuthError> {
-    require_owner_step_up(conn, principal, (OwnerAction::Settings, route), now).await?;
-    let secret = random::<20>()?;
-    let mut tx = db(conn.begin().await)?;
-    let factor = db(m::insert_totp(&mut tx, principal.owner, &secret, now).await)?;
-    let entry = owner_entry(
-        principal.owner,
-        "portals.owner_factor_added",
-        ("portals.owner_factor", factor),
-    );
-    record(&mut tx, entry).await?;
-    db(tx.commit().await)?;
-    Ok(SecretString::from(
-        totp_rs::Secret::from(secret).to_base32(),
-    ))
-}
-
-async fn owner_passkeys(conn: &mut PgConnection) -> Result<Vec<Passkey>, OwnerAuthError> {
-    let Some((owner, _)) = db(m::owner_password(conn).await)? else {
-        return Ok(Vec::new());
-    };
-    Ok(db(m::passkeys(conn, owner).await)?
-        .into_iter()
-        .filter_map(|(_, json)| serde_json::from_value(json).ok())
-        .collect())
-}
-
-/// Whether the owner has a passkey, so the sign-in page shows "Use a passkey" (D-098). It only
-/// reads: the page's `GET` stores nothing (D-1919).
-///
-/// # Errors
-///
-/// [`OwnerAuthError::Database`].
-pub async fn passkey_registered(conn: &mut PgConnection) -> Result<bool, OwnerAuthError> {
-    Ok(!owner_passkeys(conn).await?.is_empty())
-}
-
-/// The passkey sign-in options for `passkey.ts` and their challenge row, or `None` when no
-/// passkey is registered (D-098). Only the `POST` on [`OWNER_PASSKEY_ROUTE`] calls it, never the
-/// page's `GET` (D-1919). It first deletes every expired challenge, and refuses once
-/// [`MAX_LIVE_SIGN_IN_CHALLENGES`] sign-in challenges are live, so the table stays small. The row
-/// is used once and lasts 5 minutes.
-///
-/// # Errors
-///
-/// [`OwnerAuthError::Passkey`] (also when the cap is reached) or [`OwnerAuthError::Database`].
-pub async fn passkey_sign_in_options(
-    conn: &mut PgConnection,
-    auth: &OwnerAuth,
-    now: Timestamp,
-) -> Result<Option<(Uuid, String)>, OwnerAuthError> {
-    db(m::sweep_challenges(conn, now).await)?;
-    let keys = owner_passkeys(conn).await?;
-    if keys.is_empty() {
-        return Ok(None);
-    }
-    let started = auth.webauthn.start_passkey_authentication(&keys);
-    let (options, state) = started.map_err(|_| OwnerAuthError::Passkey)?;
-    let state = serde_json::to_value(&state).map_err(|_| OwnerAuthError::Passkey)?;
-    let row = (state, now + CHALLENGE_LIFE, MAX_LIVE_SIGN_IN_CHALLENGES);
-    let id = db(m::insert_sign_in_challenge(conn, row, now).await)?;
-    let id = id.ok_or(OwnerAuthError::Passkey)?;
-    let options = serde_json::to_string(&options).map_err(|_| OwnerAuthError::Passkey)?;
-    Ok(Some((id, options)))
-}
-
-/// Starts registering a passkey (D-098): needs a fresh second factor; returns the challenge row
-/// and the creation options for `passkey.ts`, excluding the passkeys already registered. The
-/// passkey's display name is "<display name> owner" from the brand file (WORD-001, D-1932, T294).
-///
-/// # Errors
-///
-/// [`OwnerAuthError::NeedsFreshFactor`], [`OwnerAuthError::Passkey`] or a database failure.
-pub async fn passkey_registration_options(
-    conn: &mut PgConnection,
-    principal: &OwnerPrincipal,
-    (auth, route): (&OwnerAuth, &str),
-    now: Timestamp,
-) -> Result<(Uuid, String), OwnerAuthError> {
-    require_owner_step_up(conn, principal, (OwnerAction::Settings, route), now).await?;
-    let known: Vec<_> = db(m::passkeys(conn, principal.owner).await)?
-        .into_iter()
-        .filter_map(|(_, json)| serde_json::from_value::<Passkey>(json).ok())
-        .map(|key| key.cred_id().clone())
-        .collect();
-    let shown = format!("{} owner", askhava_core::api::brand().display_name());
-    let started =
-        auth.webauthn
-            .start_passkey_registration(principal.owner, "owner", &shown, Some(known));
-    let (options, state) = started.map_err(|_| OwnerAuthError::Passkey)?;
-    let state = serde_json::to_value(&state).map_err(|_| OwnerAuthError::Passkey)?;
-    let id = db(m::insert_challenge(conn, "register", state, now + CHALLENGE_LIFE).await)?;
-    let options = serde_json::to_string(&options).map_err(|_| OwnerAuthError::Passkey)?;
-    Ok((id, options))
-}
-
-/// Finishes registering a passkey from the browser's answer (D-098): needs a fresh second factor
-/// and an unused, unexpired registration challenge; stores the credential with an audit row.
-///
-/// # Errors
-///
-/// [`OwnerAuthError::NeedsFreshFactor`], [`OwnerAuthError::Passkey`] for a bad or replayed
-/// answer, or a database failure.
-pub async fn finish_passkey_registration(
-    conn: &mut PgConnection,
-    principal: &OwnerPrincipal,
-    (auth, challenge, credential, route): (&OwnerAuth, Uuid, &str, &str),
-    now: Timestamp,
-) -> Result<(), OwnerAuthError> {
-    require_owner_step_up(conn, principal, (OwnerAction::Settings, route), now).await?;
-    let state = db(m::take_challenge(conn, challenge, "register", now).await)?;
-    let state: Option<PasskeyRegistration> = state.and_then(|s| serde_json::from_value(s).ok());
-    let answer: Option<RegisterPublicKeyCredential> = serde_json::from_str(credential).ok();
-    let (Some(state), Some(answer)) = (state, answer) else {
-        return Err(OwnerAuthError::Passkey);
-    };
-    let key = auth.webauthn.finish_passkey_registration(&answer, &state);
-    let key = key.map_err(|_| OwnerAuthError::Passkey)?;
-    let json = serde_json::to_value(&key).map_err(|_| OwnerAuthError::Passkey)?;
-    let mut tx = db(conn.begin().await)?;
-    let factor = db(m::insert_passkey(&mut tx, principal.owner, json, now).await)?;
-    let entry = owner_entry(
-        principal.owner,
-        "portals.owner_factor_added",
-        ("portals.owner_factor", factor),
-    );
-    record(&mut tx, entry).await?;
-    db(tx.commit().await)
-}
-
-#[derive(Template)]
-#[template(path = "owner_signin.html")]
-struct SignInView<'a> {
-    csrf: &'a str,
-    passkey: bool,
-    passkey_route: &'a str,
-    failed: bool,
-}
-
-/// The owner sign-in page (SEC-005, A11Y-013): password, then a code from an authenticator app
-/// or a recovery code, or "Use a passkey" when `passkey` ([`passkey_registered`]); that button's
-/// script asks [`OWNER_PASSKEY_ROUTE`] for the options by `POST`. `failed` shows the error
-/// summary. No email field and no email path (SEC-007).
-///
-/// # Errors
-///
-/// The template's render error.
-pub fn owner_signin_page(csrf: &str, passkey: bool, failed: bool) -> Result<String, askama::Error> {
-    SignInView {
-        csrf,
-        passkey,
-        passkey_route: OWNER_PASSKEY_ROUTE,
-        failed,
-    }
-    .render()
-}
+mod passkeys;
+pub(crate) use passkeys::passkey_made;
+use passkeys::readable;
+pub use passkeys::{
+    finish_passkey_registration, owner_signin_page, passkey_registered,
+    passkey_registration_options, passkey_sign_in_options, sign_out_everywhere,
+};

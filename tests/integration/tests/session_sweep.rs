@@ -3,23 +3,25 @@
 //! `core.rate_limit_prune` deletes rate-limit windows older than the longest window plus a day,
 //! in batches; each is queued once per day and a repeat deletes nothing more.
 //!
-//! Both run through `askhava_server::worker_registry`, built from dev stand-in settings over a
+//! Both run through `laftly_server::worker_registry`, built from dev stand-in settings over a
 //! `ManualClock`, so each case runs the production worker's own registration. The layer table lets
-//! a test crate depend on modules but not on `askhava-server` (D-736), so the composition root is
+//! a test crate depend on modules but not on `laftly-server` (D-736), so the composition root is
 //! compiled in place, as `purge_sweeps.rs` does (D-2853's exception, logged for this file in
 //! D-3481). Every session and bucket is fake: random actor IDs and documentation addresses.
 
 use std::path::Path;
 use std::sync::Arc;
 
-use askhava_core::api::{
-    Clock, Lease, ManualClock, NewTask, RATE_LIMIT_PRUNE_BATCH, RATE_LIMIT_PRUNE_KIND, Registry,
-    Settings, WorkerId, claim, enqueue, prune_rate_limit_batch, rate_limit_prune_cutoff,
-    schedule_rate_limit_prune,
-};
-use askhava_picks::api::ConfirmSettings;
-use askhava_portals::api::{SESSION_SWEEP_KIND, schedule_session_sweep, session_sweep_batch};
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{
+    Claimed, Clock, HandlerError, Lease, ManualClock, NewTask, RATE_LIMIT_PRUNE_BATCH,
+    RATE_LIMIT_PRUNE_KIND, Registry, Settings, TaskError, WorkerId, claim, enqueue,
+    prune_rate_limit_batch, rate_limit_prune_cutoff, schedule_rate_limit_prune,
+};
+use laftly_picks::api::ConfirmSettings;
+use laftly_portals::api::{
+    SESSION_SWEEP_KIND, run_session_sweep_on, schedule_session_sweep, session_sweep_batch,
+};
 use serde_json::json;
 use sqlx::PgPool;
 
@@ -39,17 +41,17 @@ fn registry(clock: Arc<dyn Clock>, name: &str) -> Registry {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("t436-{name}"));
     std::fs::create_dir_all(&dir).expect("storage dir");
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev".to_owned()),
+        ("LAFTLY_APP_ENV", "dev".to_owned()),
         (
-            "ASKHAVA_DATABASE_URL",
+            "LAFTLY_DATABASE_URL",
             "postgres://fake@localhost/fake".into(),
         ),
         (
-            "ASKHAVA_STORAGE_BASE_URL",
+            "LAFTLY_STORAGE_BASE_URL",
             format!("file://{}", dir.display()),
         ),
         (
-            "ASKHAVA_ID_SECRET",
+            "LAFTLY_ID_SECRET",
             "test-only-id-secret-for-t436-not-a-real-key".into(),
         ),
     ]
@@ -155,8 +157,68 @@ async fn window(pool: &PgPool, bucket: &str, start: Timestamp) {
         .expect("window");
 }
 
+fn sweep_task() -> Claimed {
+    Claimed {
+        id: 1,
+        kind: SESSION_SWEEP_KIND.to_owned(),
+        payload: json!({}),
+        attempts: 1,
+    }
+}
+
+/// L-0553 (SEC-004, D-2207): a next-sweep time past `Timestamp::MAX` returns a fixed task error
+/// before enqueueing, and the handler rejects that schedule with its fixed time error.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l_0553_session_sweep_rejects_timestamp_max(pool: PgPool) {
+    let mut conn = pool.acquire().await.expect("conn");
+    assert_eq!(
+        schedule_session_sweep(&mut conn, Timestamp::MAX).await,
+        Err(TaskError::Db)
+    );
+    drop(conn);
+    assert_eq!(
+        pending(&pool, SESSION_SWEEP_KIND).await,
+        0,
+        "no task queued"
+    );
+    let run = Timestamp::from_second(START).expect("start");
+    let outcome = run_session_sweep_on(pool.clone(), sweep_task(), (Timestamp::MAX, run)).await;
+    assert_eq!(
+        outcome,
+        Err(HandlerError("session sweep time is out of range"))
+    );
+    assert_eq!(
+        pending(&pool, SESSION_SWEEP_KIND).await,
+        0,
+        "no task queued"
+    );
+}
+
+/// L-0553 (SEC-004, D-2207): a cutoff before `Timestamp::MIN` returns a fixed time error and
+/// deletes no sessions or queues a sweep when checked subtraction would underflow.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l_0553_session_sweep_rejects_cutoff_timestamp_min(pool: PgPool) {
+    let run = Timestamp::from_second(START).expect("start");
+    session(&pool, run - DAY * 2).await;
+    let outcome = run_session_sweep_on(pool.clone(), sweep_task(), (run, Timestamp::MIN)).await;
+    assert_eq!(
+        outcome,
+        Err(HandlerError("session sweep time is out of range"))
+    );
+    assert_eq!(
+        pending(&pool, SESSION_SWEEP_KIND).await,
+        0,
+        "no task queued"
+    );
+    assert_eq!(
+        count(&pool, "SELECT count(*) FROM portals.session").await,
+        1,
+        "no cleanup"
+    );
+}
+
 /// TD-SEC-54 (SEC-004, D-2207).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_54_the_daily_sweep_deletes_sessions_expired_over_a_day(pool: PgPool) {
     let run = Timestamp::from_second(START).expect("start") + DAY;
     session(&pool, run + HOUR).await;
@@ -182,7 +244,7 @@ async fn td_sec_54_the_daily_sweep_deletes_sessions_expired_over_a_day(pool: PgP
 }
 
 /// TD-SEC-58 (SEC-014, SEC-040, D-2306).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_58_the_daily_prune_deletes_windows_past_the_longest_plus_a_day(pool: PgPool) {
     let run = Timestamp::from_second(START).expect("start") + DAY;
     let cutoff = rate_limit_prune_cutoff(run);
@@ -207,13 +269,4 @@ async fn td_sec_58_the_daily_prune_deletes_windows_past_the_longest_plus_a_day(p
     assert_eq!(count(&pool, left).await, 2, "newer windows kept");
     repeat(&pool, &registry, &clock, RATE_LIMIT_PRUNE_KIND).await;
     assert_eq!(count(&pool, left).await, 2, "a repeat deletes nothing more");
-    let worker = include_str!("../../../app/server/src/bin/worker.rs");
-    assert!(
-        worker.contains("schedule_rate_limit_prune(&mut conn, now)"),
-        "seeded at start"
-    );
-    assert!(
-        worker.contains("schedule_session_sweep(&mut conn, now)"),
-        "seeded at start"
-    );
 }

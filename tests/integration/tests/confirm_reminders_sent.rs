@@ -3,21 +3,21 @@
 //! drops the Hold line; an emergency pick gets its one, at night only to switched-on people; a
 //! pressed, cancelled, ended or lapsed pick gets none. PostgreSQL; every ID and mailbox is fake.
 
-use askhava_businesses::api::{Acting, Roles, add_member, add_owner, create};
-use askhava_core::api::{Claimed, Guarded, IdSecret, brand};
-use askhava_jobs::api::{JobStatus, job_number, move_to};
-use askhava_messaging::api::{
-    EmailError, Line, Lines, MailboxKind, NoticeSender, NumberState, PickEmail, PickEmailAsk,
-    SendChecks, business_notice,
-};
-use askhava_ops::api::Actor;
-use askhava_picks::api::{
-    BUSINESS_NOTICE_KIND, CONFIRM_REMINDER_KIND, ConfirmSettings, HOLD_END_TEMPLATE, WindowRules,
-    hold_pick, notice_sent, run_confirm_reminder_at,
-};
 use jiff::Timestamp;
 use jiff::civil::date;
 use jiff_sqlx::ToSqlx;
+use laftly_businesses::api::{Acting, Roles, add_member, add_owner, create};
+use laftly_core::api::{Claimed, Guarded, IdSecret, brand};
+use laftly_jobs::api::{JobStatus, job_number, move_to};
+use laftly_messaging::api::{
+    EmailError, Line, Lines, MailboxKind, NoticeSender, NumberState, PickEmail, PickEmailAsk,
+    SendChecks, business_notice,
+};
+use laftly_ops::api::Actor;
+use laftly_picks::api::{
+    BUSINESS_NOTICE_KIND, CONFIRM_REMINDER_KIND, ConfirmSettings, HOLD_END_TEMPLATE, WindowRules,
+    hold_pick, notice_sent, run_confirm_reminder_at,
+};
 use secrecy::SecretString;
 use serde_json::Value;
 use sqlx::types::Uuid;
@@ -58,7 +58,7 @@ async fn team(pool: &PgPool, seed: u128, night: bool) -> Uuid {
 /// A job (an emergency when `emergency`) picked at `at` with `business`'s pick notice sent then.
 async fn sent(pool: &PgPool, (business, emergency): (Uuid, bool), at: Timestamp) -> (Uuid, Uuid) {
     let mut db = pool.acquire().await.expect("conn");
-    let job = askhava_jobs::api::create(&mut db, at, emergency, Actor::System).await;
+    let job = laftly_jobs::api::create(&mut db, at, emergency, Actor::System).await;
     let job = job.expect("job");
     for step in [
         (JobStatus::Intake, JobStatus::Open),
@@ -134,7 +134,7 @@ impl SendChecks for NoChecks {
         _: &mut PgConnection,
         _: Uuid,
         _: Uuid,
-    ) -> Result<bool, askhava_messaging::api::EmailError> {
+    ) -> Result<bool, laftly_messaging::api::EmailError> {
         Ok(false)
     }
 
@@ -153,7 +153,7 @@ impl SendChecks for NoChecks {
         &self,
         _: &mut PgConnection,
         ask: PickEmailAsk,
-    ) -> Result<Option<PickEmail>, askhava_messaging::api::EmailError> {
+    ) -> Result<Option<PickEmail>, laftly_messaging::api::EmailError> {
         let link = format!(
             "https://example.test/b/a/confirm/{}/fake-{}",
             ask.pick, ask.mailbox
@@ -198,7 +198,7 @@ async fn emails(pool: &PgPool, notices: &[Value], now: Timestamp) -> i64 {
 /// TD-PICK-68: a notice sent at 9 a.m. (window to 1 p.m.) gets reminders at 10, 11 and noon,
 /// each once on a rerun, to the owner and the billing member; a HOLD at 10:30 moves the end to
 /// 3 p.m., so they go on to 2 p.m., the last one marked, with no Hold line; each is its own email.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_68_hourly_reminders_follow_the_window_and_a_hold(pool: PgPool) {
     let business = team(&pool, 0x6810, false).await;
     let (job, pick) = sent(&pool, (business, false), az(9, 0)).await;
@@ -258,7 +258,7 @@ async fn td_pick_68_hourly_reminders_follow_the_window_and_a_hold(pool: PgPool) 
 /// TD-PICK-68: an emergency pick's one reminder goes 30 minutes after the send, at night too and
 /// never held to 8 a.m.: by day to everyone who gets picks, at night only to the switched-on
 /// billing member, and to nobody at a business with nobody switched on.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_68_the_emergency_reminder_goes_once_by_the_night_routing(pool: PgPool) {
     let covered = team(&pool, 0x6820, true).await;
     let (_, by_day) = sent(&pool, (covered, true), az(9, 0)).await;
@@ -293,7 +293,7 @@ async fn td_pick_68_the_emergency_reminder_goes_once_by_the_night_routing(pool: 
 /// was cancelled after an earlier reminder get no reminder and no further run; a non-emergency
 /// run at night, or in the last 15 minutes before 8 p.m. (QH-005, D-5035), sends nothing and
 /// waits for 8 a.m., when the reminder goes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_68_a_pressed_ended_or_cancelled_pick_gets_none(pool: PgPool) {
     let business = team(&pool, 0x6840, false).await;
     let mut db = pool.acquire().await.expect("conn");

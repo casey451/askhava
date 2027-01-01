@@ -1,15 +1,15 @@
-//! The AI adapter: the Claude Messages API shape behind one trait, reachable
-//! during the build only at the deterministic stand-in (AI-009, SEC-018).
+//! The AI adapter: sends one request to the Claude Messages API behind a single trait.
 //!
-//! Stand-in and real clients share the Messages API shape; endpoint settings fence the host,
-//! environment and credential (AI-001, AI-009, SEC-001, SEC-002, SEC-032). The request body
-//! is built by `ai` from `ScrubbedText` (AI-004) and passed through unchanged.
+//! The build only ever reaches the stand-in. The stand-in and the real service share one API shape,
+//! and the endpoint settings limit which host, environment and credential may be used. The `ai`
+//! crate builds the body from scrubbed text only; this file passes it through unchanged.
+//! Requirements: AI-001, AI-004, AI-009, SEC-001, SEC-002, SEC-018, SEC-032.
 
 use std::future::Future;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 
-use askhava_core::api::{Environment, Settings, SettingsError};
+use laftly_core::api::{Environment, Settings, SettingsError};
 use reqwest::{Method, header::HeaderValue};
 use secrecy::{ExposeSecret, SecretString};
 
@@ -28,6 +28,18 @@ pub trait AiAdapter {
         idempotency: &IdempotencyKey,
         request: &serde_json::Value,
     ) -> impl Future<Output = Result<serde_json::Value, AdapterError>> + Send;
+
+    /// AI-024: capture the provider request ID even on an error. Adapters with no
+    /// response headers leave it absent. The JSON message ID has a different purpose.
+    fn create_message_with_id(
+        &self,
+        idempotency: &IdempotencyKey,
+        request: &serde_json::Value,
+        request_id: &mut Option<String>,
+    ) -> impl Future<Output = Result<serde_json::Value, AdapterError>> + Send {
+        *request_id = None;
+        self.create_message(idempotency, request)
+    }
 }
 
 /// The AI client of the build: the deterministic stand-in only (AI-009).
@@ -67,17 +79,27 @@ impl AiAdapter for StandInAi {
         idempotency: &IdempotencyKey,
         request: &serde_json::Value,
     ) -> Result<serde_json::Value, AdapterError> {
+        self.create_message_with_id(idempotency, request, &mut None)
+            .await
+    }
+
+    async fn create_message_with_id(
+        &self,
+        idempotency: &IdempotencyKey,
+        request: &serde_json::Value,
+        request_id: &mut Option<String>,
+    ) -> Result<serde_json::Value, AdapterError> {
         let call = self
             .http
             .request(Method::POST, &["v1", "messages"], Some(idempotency));
         let call = call.header("anthropic-version", API_VERSION).json(request);
-        self.http.json(call).await
+        self.http.json_with_request_id(call, request_id).await
     }
 }
 
-pub(crate) const MODE: &str = "ASKHAVA_ADAPTER_MODE_AI";
-pub(crate) const BASE: &str = "ASKHAVA_AI_BASE_URL";
-pub(crate) const API_KEY: &str = "ASKHAVA_AI_API_KEY";
+pub(crate) const MODE: &str = "LAFTLY_ADAPTER_MODE_AI";
+pub(crate) const BASE: &str = "LAFTLY_AI_BASE_URL";
+pub(crate) const API_KEY: &str = "LAFTLY_AI_API_KEY";
 const STAND_IN_BASE: &str = "http://127.0.0.1:4010/anthropic";
 const API_BASE: &str = "https://api.anthropic.com";
 
@@ -103,7 +125,7 @@ impl AiEndpointConfig {
     ///
     /// # Errors
     ///
-    /// Refused mode, base or key; names the setting only. Missing live key allows AI-off (D-2065).
+    /// Refused mode, base or key; names the setting only. Missing live key allows AI-off.
     pub fn from_settings<I>(settings: &Settings, pairs: I) -> Result<Self, SettingsError>
     where
         I: IntoIterator<Item = (String, String)>,
@@ -139,7 +161,7 @@ impl AiEndpointConfig {
         &self.base
     }
 
-    /// Builds a client or explicitly reports the missing live key (D-2065).
+    /// Builds a client or explicitly reports the missing live key.
     ///
     /// # Errors
     /// If the HTTP client cannot be built, names the base setting only.
@@ -223,7 +245,7 @@ fn check_key(
     }
 }
 
-/// Either checked HTTP client or a missing live key (AI-001, AI-009, D-2065).
+/// Either checked HTTP client or a missing live key (AI-001, AI-009).
 #[derive(Debug)]
 pub enum AiEndpoint {
     /// The deterministic stand-in over HTTP.
@@ -278,8 +300,19 @@ impl AiAdapter for ClaudeAi {
         idempotency: &IdempotencyKey,
         request: &serde_json::Value,
     ) -> Result<serde_json::Value, AdapterError> {
+        self.create_message_with_id(idempotency, request, &mut None)
+            .await
+    }
+
+    async fn create_message_with_id(
+        &self,
+        idempotency: &IdempotencyKey,
+        request: &serde_json::Value,
+        request_id: &mut Option<String>,
+    ) -> Result<serde_json::Value, AdapterError> {
+        *request_id = None;
         self.http
-            .json(self.message_request(idempotency, request)?)
+            .json_with_request_id(self.message_request(idempotency, request)?, request_id)
             .await
     }
 }

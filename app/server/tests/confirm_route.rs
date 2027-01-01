@@ -13,44 +13,6 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{
-    AdapterError, AdapterMode, Charge, IdempotencyKey, IntentMetadata, MaskedPool, PaymentIntent,
-    PaymentsAdapter, StripePayments, TwilioConfig,
-};
-use askhava_businesses::api::{
-    AccountStatus, Acting, Checks, ConfirmTerms, Event, Roles, SignUpForm, add_member, add_owner,
-    apply, confirm_assent_line, record_confirm_terms, record_session_step_up, sign_up,
-};
-use askhava_core::api::{
-    Claimed, ClientIpPolicy, Guarded, MIGRATOR, ManualClock, Settings, SystemClock, WorkerId, claim,
-};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{JobStart, Opened, TextIn, begin_job, on_opt_out, receive_text};
-use askhava_jobs::api::{JobStatus, TEXT_KIND, move_to, record_job_facts};
-use askhava_licensing::api::{
-    ClassMap, DailyCheck, Holder, Job, LicenseKind, arizona_day, check_license, import_roc_list,
-};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
-    AUTHORIZATION_TEXT, BusinessId, FeeJob, FeeMode, FeeQuote, IntentStripe, PeriodJob,
-    RecurringCap, Service, StripeAccount, StripeWebhook, VisitTier, accept_authorization,
-    ensure_customer, fee_at_pick, fee_terms_in_force, set_fee_limit, switch_fee_mode,
-};
-use askhava_picks::api::{BUSINESS_NOTICE_KIND, PagePick, page_pick};
-use askhava_portals::api::{
-    ApprovalSecret, CARD_OFF_LINE, CONFIRM_CONTENT_SECURITY_POLICY, CONTENT_SECURITY_POLICY,
-    CodeTo, ConfirmFee, ConfirmRoute, ConfirmSettings, ConfirmedPick, CookieJar, FEE_TERMS_LINE,
-    PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SecretAnswer, SignIn, SignInAddress, SignInMail,
-    business_principal, confirm_routes, csrf_token, decide_at_confirm, ensure_pre_session,
-    security_headers, set_inbox_shared, signin_post, signin_request,
-};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
-use askhava_quotes::api::{
-    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, Submitted, parse_quote,
-    send_cards, submit_quote,
-};
-use askhava_server::release_sink::PickReleaser;
-use askhava_server::{RouterParts, build_router, confirm_settings};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -60,12 +22,51 @@ use axum::routing::post;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{
+    AdapterError, AdapterMode, CardFacts, Charge, ConfirmedIntent, IdempotencyKey, IntentMetadata,
+    MaskedPool, PaymentIntent, PaymentsAdapter, StripePayments, TwilioConfig,
+};
+use laftly_businesses::api::{
+    AccountStatus, Acting, Checks, ConfirmTerms, Event, Roles, SignUpForm, add_member, add_owner,
+    apply, confirm_assent_line, record_confirm_terms, record_session_step_up, sign_up,
+};
+use laftly_core::api::{
+    Claimed, ClientIpPolicy, Guarded, MIGRATOR, ManualClock, Settings, SystemClock, WorkerId, claim,
+};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, on_opt_out, receive_text};
+use laftly_jobs::api::{JobStatus, TEXT_KIND, move_to, record_job_facts};
+use laftly_licensing::api::{
+    ClassMap, DailyCheck, Holder, Job, LicenseKind, arizona_day, check_license, import_roc_list,
+};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
+    AUTHORIZATION_TEXT, BusinessId, FeeJob, FeeMode, FeeQuote, IntentStripe, PeriodJob,
+    RecurringCap, SavedCard, Service, StripeAccount, StripeWebhook, VisitTier,
+    accept_authorization, ensure_customer, fee_at_pick, fee_terms_in_force, save_card, saved_cards,
+    set_fee_limit, switch_fee_mode,
+};
+use laftly_picks::api::{BUSINESS_NOTICE_KIND, PagePick, page_pick};
+use laftly_portals::api::{
+    Answer, ApprovalSecret, CARD_OFF_LINE, CONFIRM_CONTENT_SECURITY_POLICY,
+    CONTENT_SECURITY_POLICY, CodeTo, ConfirmFee, ConfirmRoute, ConfirmSettings, ConfirmedPick,
+    CookieJar, FEE_TERMS_LINE, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SecretAnswer, SignIn,
+    SignInAddress, SignInMail, business_principal, confirm_routes, csrf_token, decide_at_confirm,
+    ensure_pre_session, security_headers, set_inbox_shared, signin_post, signin_request,
+};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
+use laftly_quotes::api::{
+    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, Submitted, parse_quote,
+    send_cards, submit_quote,
+};
+use laftly_server::release_sink::PickReleaser;
+use laftly_server::{RouterParts, build_router, confirm_settings};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const ID_SECRET: &str = "test-only-id-secret-not-a-real-key-t261";
 const CLIENT_SECRET: &str = "pi_fake261_secret_fake";
 
@@ -75,25 +76,25 @@ fn now() -> Timestamp {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x61), &key(0x62), &url).expect("vault")
 }
 
 fn masked() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -103,12 +104,14 @@ fn masked() -> MaskedPool {
     config.pool().clone()
 }
 
-/// A Stripe that counts PaymentIntent creates and confirms; `approve` answers `requires_action`.
+/// A Stripe that counts PaymentIntent creates and confirms; `approve` answers `requires_action`,
+/// and `cut` loses the database right after a confirm answers (L-3202).
 #[derive(Default)]
 struct FakeStripe {
     creates: AtomicUsize,
     confirms: AtomicUsize,
     approve: AtomicBool,
+    cut: AtomicBool,
 }
 
 fn intent(id: &str, state: &str) -> PaymentIntent {
@@ -192,6 +195,9 @@ impl ApprovalSecret for FakeApproval {
     ) -> SecretAnswer<'a> {
         Box::pin(async move {
             let made = self.0.stripe.confirm_intent(key, intent, card).await?;
+            if self.0.stripe.cut.load(Ordering::SeqCst) {
+                self.0.pool.close().await;
+            }
             let approve = made.status == "requires_action";
             Ok((made, approve.then(|| SecretString::from(CLIENT_SECRET))))
         })
@@ -225,6 +231,16 @@ struct Counted {
 
 fn counted(pool: &PgPool, launch: Option<Timestamp>) -> Counted {
     let hooks = hooks(pool, FakeStripe::default());
+    let approval = Arc::new(FakeApproval(Arc::clone(&hooks)));
+    served(hooks, approval, launch)
+}
+
+/// The Confirm routes over `hooks`, each confirm through `approval`.
+fn served(
+    hooks: Arc<StripeWebhook<FakeStripe, PickReleaser>>,
+    approval: Arc<dyn ApprovalSecret>,
+    launch: Option<Timestamp>,
+) -> Counted {
     let settings = launch.map(|launch| ConfirmSettings {
         publishable_key: "pk_test_fake261".to_owned(),
         launch,
@@ -233,7 +249,7 @@ fn counted(pool: &PgPool, launch: Option<Timestamp>) -> Counted {
     let route = ConfirmRoute {
         hooks: Arc::clone(&hooks),
         settings,
-        approval: Arc::new(FakeApproval(Arc::clone(&hooks))),
+        approval,
     };
     let app = confirm_routes(route).layer(from_fn(security_headers));
     Counted { app, hooks }
@@ -355,7 +371,8 @@ async fn signed_in(pool: &PgPool, to: SignInAddress) -> CookieJar {
         .route(SIGNIN_ROUTE, post(signin_request::<OneMail>))
         .route(SIGNIN_LINK_ROUTE, post(signin_post::<OneMail>));
     let app =
-        SignIn::new(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail)).into_router(routes);
+        SignIn::new_link_only_for_tests(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail))
+            .into_router(routes);
     let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
     let asked = request(
         (&Method::POST, SIGNIN_ROUTE),
@@ -381,16 +398,20 @@ async fn signed_in(pool: &PgPool, to: SignInAddress) -> CookieJar {
     CookieJar::from_headers(&headers)
 }
 
+/// A fake phone no earlier call in this program gave: a random one can come twice in one test.
+fn next_phone() -> SecretString {
+    static LAST: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = LAST.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % 10_000;
+    SecretString::from(format!("+1928555{n:04}"))
+}
+
 /// Her contact and request with its AC job opened by `begin_job` (so linked by
 /// `intake.request_job`, D-5553; fake data); returns `(contact, job)`.
 async fn her_request(pool: &PgPool) -> (Uuid, Uuid) {
     let mut db = pool.acquire().await.expect("db");
     let new = NewContact {
         name: Some(SecretString::from("Dana Testperson")),
-        phone: Some(SecretString::from(format!(
-            "+1928555{:04}",
-            Uuid::new_v4().as_u128() % 10_000
-        ))),
+        phone: Some(next_phone()),
         email: None,
         address: Some(SecretString::from("100 Example Way, Lake Havasu City")),
         onsite_contact: None,
@@ -460,7 +481,7 @@ fn card(business: Uuid) -> (CardJob, CardBusiness) {
 /// (FEE-005).
 async fn quoted(pool: &PgPool, (business, job): (Uuid, Uuid)) {
     let mut db = pool.acquire().await.expect("db");
-    askhava_catalog::api::load_embedded(&mut db)
+    laftly_catalog::api::load_embedded(&mut db)
         .await
         .expect("catalog");
     let types = ["AC not cooling".to_owned()];
@@ -535,7 +556,7 @@ async fn new_business(
         up.expect("signed up").business
     } else {
         let mut db = pool.acquire().await.expect("db");
-        let made = askhava_businesses::api::create(&mut db, false, now()).await;
+        let made = laftly_businesses::api::create(&mut db, false, now()).await;
         made.expect("business")
     }
 }
@@ -652,8 +673,8 @@ async fn pause(pool: &PgPool, p: &Picked) {
     on_opt_out(&mut db, &text).await.expect("paused");
 }
 
-/// The waiver committed with no release after it, as a press that crashed between the two.
-async fn crashed_after_the_waiver(pool: &PgPool, p: &Picked, launch: Timestamp) {
+/// Stage the free win without releasing the pick or committing the caller's transaction.
+async fn stage_waiver(db: &mut PgConnection, p: &Picked, launch: Timestamp) {
     let job = PeriodJob {
         job: FeeJob {
             diagnostic_visit: false,
@@ -669,14 +690,14 @@ async fn crashed_after_the_waiver(pool: &PgPool, p: &Picked, launch: Timestamp) 
         pick: p.pick,
         business: BusinessId(p.business),
         job: p.job,
-        picked: &fee,
+        fee_cents: fee.cents(),
         same_customer_jobs: &[],
     };
-    let mut tx = pool.begin().await.expect("tx");
     let secret = SecretString::from(ID_SECRET);
-    let decided = decide_at_confirm(&mut tx, &secret, confirmed, Some(launch)).await;
-    assert!(matches!(decided, Ok(ConfirmFee::NoFee(_))));
-    tx.commit().await.expect("waiver committed");
+    let decided = decide_at_confirm(db, &secret, confirmed, Some(launch)).await;
+    let Ok(ConfirmFee::NoFee(_)) = decided else {
+        panic!("expected a waiver");
+    };
 }
 
 /// `line` as the page's template escapes it.
@@ -685,7 +706,7 @@ fn html(line: &str) -> String {
 }
 
 fn press(card: &str) -> String {
-    format!("&press={}&payment_method={card}", Uuid::new_v4())
+    with_terms(format!("&press={}&payment_method={card}", Uuid::new_v4()))
 }
 
 /// TD-SEC-37 (served), D-3813: without the settings part the page answers 200 with the card-off
@@ -816,10 +837,14 @@ async fn td_fee_45_a_press_charges_the_stored_fee_once(pool: PgPool) {
     assert!(read.text.contains("\"waiting\"") && !read.text.contains(CLIENT_SECRET));
 }
 
-/// The `kind` of each security event logged while it is the default subscriber: one line per
-/// stored event, written by the same `record_security_event` call (SEC-048).
-#[derive(Clone, Default)]
-struct Events(Arc<Mutex<Vec<String>>>);
+/// Capture security events for this SQLx test's current-thread runtime (SEC-048).
+/// As in address_changes_route, use a global subscriber so a parallel test cannot
+/// register the shared tracing callsite as disabled for a thread-local subscriber.
+#[derive(Clone)]
+struct Events {
+    thread: std::thread::ThreadId,
+    kinds: Arc<Mutex<Vec<String>>>,
+}
 
 /// The `kind` field of a "security event" line, if it is one.
 #[derive(Default)]
@@ -856,10 +881,13 @@ impl tracing::Subscriber for Events {
     fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
 
     fn event(&self, event: &tracing::Event<'_>) {
+        if std::thread::current().id() != self.thread {
+            return;
+        }
         let mut line = EventKind::default();
         event.record(&mut line);
         if let (true, Some(kind)) = (line.security, line.kind) {
-            self.0
+            self.kinds
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .push(kind);
@@ -876,8 +904,11 @@ impl tracing::Subscriber for Events {
 /// nothing.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn a_cards_and_quotes_member_gets_the_not_found_page(pool: PgPool) {
-    let events = Events::default();
-    let _guard = tracing::subscriber::set_default(events.clone());
+    let events = Events {
+        thread: std::thread::current().id(),
+        kinds: Arc::default(),
+    };
+    tracing::subscriber::set_global_default(events.clone()).expect("one global subscriber");
     let p = picked(&pool, false).await;
     let (business, mailbox) = (p.business, Uuid::new_v4());
     let by = Acting {
@@ -901,7 +932,7 @@ async fn a_cards_and_quotes_member_gets_the_not_found_page(pool: PgPool) {
     .await;
     assert_eq!((page.status, pressed.status), (404, 404));
     assert_eq!((c.creates(), c.confirms()), (0, 0), "no Stripe call");
-    let denied = events.0.lock().unwrap_or_else(PoisonError::into_inner);
+    let denied = events.kinds.lock().unwrap_or_else(PoisonError::into_inner);
     assert_eq!(denied.as_slice(), ["authz_denied", "authz_denied"]);
 }
 
@@ -1053,7 +1084,8 @@ async fn td_sec_32_a_shared_inbox_press_needs_a_fresh_code(pool: PgPool) {
 
 /// TD-FEE-58 (served): a free first win in the launch window shows "Confirm" with no
 /// PaymentIntent; a press after a crash between the waiver and the release releases once, and a
-/// repeated press releases nothing more.
+/// repeated press releases nothing more. PICK-021, PICK-022: the page opened again says it is
+/// confirmed with no fee, and shows no fee and no form.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_fee_58_a_zero_confirm_releases_once_through_the_production_sink(pool: PgPool) {
     let p = picked(&pool, true).await;
@@ -1066,6 +1098,22 @@ async fn td_fee_58_a_zero_confirm_releases_once_through_the_production_sink(pool
     assert!(first.text.contains("\"confirmed\""), "{}", first.text);
     let again = send(&app, (&Method::POST, &p.path()), &p.jar, &press("")).await;
     assert!(!again.text.contains("\"confirmed\""));
+    assert!(again.text.contains("Confirmed. No fee is due."));
+    let page = send(&app, (&Method::GET, &p.path()), &p.jar, "").await;
+    assert_eq!(page.status, 200);
+    assert!(
+        page.text.contains("Confirmed. No fee is due."),
+        "{}",
+        page.text
+    );
+    for gone in [
+        "$25",
+        "Before you confirm",
+        "id=\"confirm-form\"",
+        "js.stripe.com",
+    ] {
+        assert!(!page.text.contains(gone), "a settled pick shows {gone}");
+    }
     let queued = tasks(&pool).await;
     assert_eq!(
         naming(&queued, BUSINESS_NOTICE_KIND, p.pick),
@@ -1080,17 +1128,14 @@ async fn td_fee_58_a_zero_confirm_releases_once_through_the_production_sink(pool
 fn main_needs_the_confirm_keys_in_test_and_live() {
     let pairs = |env: &str, extra: &[(&str, &str)]| -> Vec<(String, String)> {
         let base = [
-            ("ASKHAVA_APP_ENV", env),
-            ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+            ("LAFTLY_APP_ENV", env),
+            ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
+            ("LAFTLY_STORAGE_BASE_URL", "file:///nonexistent/laftly-fake"),
             (
-                "ASKHAVA_STORAGE_BASE_URL",
-                "file:///nonexistent/askhava-fake",
+                "LAFTLY_ALLOW_LIST_TEST",
+                "twilio:ACtestfake01,stripe:acct_testfake,resend:test.example.com,bucket:laftly-test",
             ),
-            (
-                "ASKHAVA_ALLOW_LIST_TEST",
-                "twilio:ACtestfake01,stripe:acct_testfake,resend:test.example.com,bucket:askhava-test",
-            ),
-            ("ASKHAVA_ID_SECRET", ID_SECRET),
+            ("LAFTLY_ID_SECRET", ID_SECRET),
         ];
         base.iter()
             .chain(extra)
@@ -1104,16 +1149,209 @@ fn main_needs_the_confirm_keys_in_test_and_live() {
             .map(|part| part.is_some())
             .map_err(|e| e.to_string())
     };
-    let key = ("ASKHAVA_STRIPE_PUBLISHABLE_KEY", "pk_test_fake261");
-    let launch = ("ASKHAVA_LAUNCH_DATE", "2026-12-01T07:00:00Z");
+    let key = ("LAFTLY_STRIPE_PUBLISHABLE_KEY", "pk_test_fake261");
+    let launch = ("LAFTLY_LAUNCH_DATE", "2026-12-01T07:00:00Z");
     assert_eq!(
         built("test", &[launch]),
-        Err("missing ASKHAVA_STRIPE_PUBLISHABLE_KEY".to_owned())
+        Err("missing LAFTLY_STRIPE_PUBLISHABLE_KEY".to_owned())
     );
     assert_eq!(
         built("test", &[key]),
-        Err("missing ASKHAVA_LAUNCH_DATE".to_owned())
+        Err("missing LAFTLY_LAUNCH_DATE".to_owned())
     );
     assert_eq!(built("test", &[key, launch]), Ok(true));
     assert_eq!(built("dev", &[]), Ok(false));
+}
+
+#[path = "support/confirm_post.rs"]
+mod confirm_post;
+use confirm_post::with_terms;
+
+/// TD-TERMS-11, TERMS-033: an old document or an absent fingerprint must not
+/// start a paid or free attempt, even when a card and pick are otherwise valid.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn confirm_rejects_an_unbound_document_before_payment(pool: PgPool) {
+    for free in [false, true] {
+        let p = picked(&pool, free).await;
+        let c = counted(&pool, Some(now() - SignedDuration::from_hours(24)));
+        let body = format!("&press={}&payment_method=pm_card_visa", Uuid::new_v4());
+        for form in [&body, &format!("{body}&terms_hash=obsolete")] {
+            let response = send(&c.app, (&Method::POST, &p.path()), &p.jar, form).await;
+            assert_eq!(response.status, 422);
+            assert_eq!((c.creates(), c.confirms()), (0, 0));
+            assert!(!has_terms(&pool, &p).await);
+        }
+    }
+}
+
+/// Commit with no release, as a press that crashed between the two.
+async fn crashed_after_the_waiver(pool: &PgPool, p: &Picked, launch: Timestamp) {
+    let mut tx = pool.begin().await.expect("tx");
+    stage_waiver(&mut tx, p, launch).await;
+    tx.commit().await.expect("waiver committed");
+}
+
+/// L-0249: commit another job's win only once this press has reached the contested insert.
+async fn release_win(mut tx: sqlx::Transaction<'_, sqlx::Postgres>) {
+    while !sqlx::query_scalar!(
+        r#"SELECT EXISTS(SELECT 1 FROM pg_locks WHERE NOT granted
+           AND pg_backend_pid() = ANY(pg_blocking_pids(pid))) AS "waiting!""#
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .expect("waiting for the contested win")
+    {
+        tokio::task::yield_now().await;
+    }
+    tx.commit().await.expect("winner commits");
+}
+
+/// TD-FEE-58, L-0249: a card supplied to save on a $0 form never pays a changed fee.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn losing_a_free_win_requires_a_fresh_fee_review(pool: PgPool) {
+    let p = picked(&pool, true).await;
+    let launch = now() - SignedDuration::from_hours(24);
+    let c = counted(&pool, Some(launch));
+    let path = p.path();
+    let page = send(&c.app, (&Method::GET, &path), &p.jar, "").await;
+    let marker = r#"name="free_preview" value="true""#;
+    assert!(page.text.contains(marker));
+    let stale = format!("{}&save_card=yes&free_preview=true", press("pm_card_visa"));
+    let other = Picked {
+        pick: Uuid::new_v4(),
+        job: Uuid::new_v4(),
+        jar: p.jar.clone(),
+        ..p
+    };
+    let mut tx = pool.begin().await.expect("winner");
+    stage_waiver(&mut tx, &other, launch).await;
+    let winner = release_win(tx);
+    let post = send(&c.app, (&Method::POST, &path), &p.jar, &stale);
+    let ((), lost) = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::join!(winner, post)
+    })
+    .await
+    .expect("contested win");
+    let again = send(&c.app, (&Method::POST, &path), &p.jar, &stale).await;
+    for reply in [lost, again] {
+        assert_eq!(reply.status, 200);
+        assert!(reply.text.contains("try_later"), "{}", reply.text);
+        assert!(reply.text.contains("Nothing was charged"));
+        assert!(reply.text.contains("Review the fee"));
+        assert!(!reply.text.contains("minutes"));
+    }
+    assert_eq!((c.creates(), c.confirms()), (0, 0));
+    assert!(!has_terms(&pool, &p).await);
+    let page = send(&c.app, (&Method::GET, &path), &p.jar, "").await;
+    assert!(!page.text.contains(marker));
+    assert!(page.text.contains("Confirm and pay $25"));
+    assert_eq!((c.creates(), c.confirms()), (1, 0));
+    let paid = press("pm_card_visa");
+    let result = send(&c.app, (&Method::POST, &path), &p.jar, &paid).await;
+    assert!(result.text.contains("waiting"), "{}", result.text);
+    assert_eq!(c.confirms(), 1);
+}
+
+/// FEE-014, FEE-016, L-3202, L-3204: the database is lost right after Stripe answered the confirm.
+/// The press still gives Stripe's answer: a bank approval keeps its client secret and a paid card
+/// says the payment was sent, never a bare failure.
+async fn answered_then_cut(pool: &PgPool, approve: bool) -> Reply {
+    let p = picked(pool, false).await;
+    let c = counted(pool, Some(now() - SignedDuration::from_hours(24 * 400)));
+    c.hooks.stripe.approve.store(approve, Ordering::SeqCst);
+    c.hooks.stripe.cut.store(true, Ordering::SeqCst);
+    let body = press("pm_card_visa");
+    let reply = send(&c.app, (&Method::POST, &p.path()), &p.jar, &body).await;
+    assert_eq!(c.confirms(), 1);
+    reply
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l3202_a_bank_approval_survives_a_database_failure_after_stripe(pool: PgPool) {
+    let reply = answered_then_cut(&pool, true).await;
+    assert_eq!(reply.status, 200, "{}", reply.text);
+    assert!(reply.text.contains("\"approve\"") && reply.text.contains(CLIENT_SECRET));
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l3204_a_paid_press_survives_a_database_failure_after_stripe(pool: PgPool) {
+    let reply = answered_then_cut(&pool, false).await;
+    assert_eq!(reply.status, 200, "{}", reply.text);
+    assert!(reply.text.contains("\"waiting\"") && !reply.text.contains(CLIENT_SECRET));
+}
+
+/// L-0253: a saving confirm whose Stripe card read finds `rival`'s card saved meanwhile, as by
+/// another Confirm of the same business that also found no saved card.
+struct SavingApproval {
+    plain: FakeApproval,
+    rival: Option<BusinessId>,
+}
+
+impl ApprovalSecret for SavingApproval {
+    fn confirm_keeping_secret<'a>(
+        &'a self,
+        key: &'a IdempotencyKey,
+        intent: &'a str,
+        card: &'a str,
+    ) -> SecretAnswer<'a> {
+        self.plain.confirm_keeping_secret(key, intent, card)
+    }
+
+    fn confirm_saving<'a>(
+        &'a self,
+        key: &'a IdempotencyKey,
+        intent: &'a str,
+        card: &'a str,
+    ) -> Answer<'a, ConfirmedIntent> {
+        Box::pin(async move {
+            let made = self.plain.confirm_keeping_secret(key, intent, card).await?;
+            Ok(ConfirmedIntent {
+                intent: made.0,
+                client_secret: made.1,
+                payment_method: Some(card.to_owned()),
+            })
+        })
+    }
+
+    fn read_card<'a>(&'a self, _: &'a str) -> Answer<'a, CardFacts> {
+        Box::pin(async move {
+            if let Some(business) = self.rival {
+                let card = SavedCard::new("pm_fakerival253", "card", "visa", "1111");
+                let mut db = self.plain.0.pool.acquire().await.expect("db");
+                let saved = save_card(&mut db, business, &card.expect("card"), now()).await;
+                saved.expect("the other save");
+            }
+            Ok(CardFacts {
+                method_type: "card".to_owned(),
+                brand: "visa".to_owned(),
+                last4: "4242".to_owned(),
+            })
+        })
+    }
+}
+
+/// SEC-038, FEE-014, L-0253: a press planned as the business's first saved card stores it, but
+/// not once another card was saved meanwhile: that is a change, which needs a fresh code. The
+/// payment itself stands and the reply says the card was not saved.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l0253_a_card_saved_meanwhile_makes_the_save_a_change(pool: PgPool) {
+    for (rival, last4) in [(false, "4242"), (true, "1111")] {
+        let p = picked(&pool, false).await;
+        let hooks = hooks(&pool, FakeStripe::default());
+        let approval = SavingApproval {
+            plain: FakeApproval(Arc::clone(&hooks)),
+            rival: rival.then_some(BusinessId(p.business)),
+        };
+        let launch = Some(now() - SignedDuration::from_hours(24 * 400));
+        let c = served(hooks, Arc::new(approval), launch);
+        let card = format!("pm_fake{}", Uuid::new_v4().simple());
+        let body = format!("{}&save_card=yes", press(&card));
+        let reply = send(&c.app, (&Method::POST, &p.path()), &p.jar, &body).await;
+        assert!(reply.text.contains("\"waiting\""), "{}", reply.text);
+        assert_eq!(reply.text.contains("couldn't save your card"), rival);
+        let mut db = pool.acquire().await.expect("db");
+        let kept = saved_cards(&mut db, p.business).await.expect("cards");
+        let kept: Vec<&str> = kept.iter().map(|c| c.last4.as_str()).collect();
+        assert_eq!(kept, [last4]);
+    }
 }

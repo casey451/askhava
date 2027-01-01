@@ -1,64 +1,32 @@
-//! The card sender: every approved or released job card goes out once (T251; CARD-025, CARD-001,
-//! CARD-019, CARD-020, CARD-021, INT-029, INT-041, TXT-032, QH-005, CON-020; D-1521, D-2203,
-//! D-2330, D-2708, D-3189).
+//! Sends each approved or released job card to the businesses, once.
 //!
-//! Every fact comes from `quotes`' job-text store (T411): the card, its category, its remaining
-//! candidate job types and its emergency mark (`StoredCard`), and the scrubbed description. On
-//! `intake.cards_approved` ([`send_approved`]) the card is `quotes::api::stored_card` for the
-//! approved digest, sent only while `approved_card` holds (a changed card is
-//! [`CardsSent::Refused`]); on `intake.emergency_released` ([`send_emergency`]) it is the first
-//! of `quotes::api::unsent_cards` carrying the emergency mark, never a regular job's card waiting
-//! in its approval window; once that card is sent, a rerun takes the request's sent emergency card
-//! again, so a retry after the commit still sends TXT-032 once (D-3182). Since T747 (D-4748, closing
-//! D-3189's one-release gap) the event names its job ([`send_emergency_job`]): each emergency job
-//! of a request is released and sent once, a SPLIT's two included; an event queued before T747
-//! carries no `job` and keeps the request-wide behaviour. No stored card (or no town) is [`IntakeError::NoStoredCard`]: nothing is
-//! sent and the task fails, so it retries.
-//!
-//! Gates first, on both paths and every retry (D-3182): no consent record (`card_allowed`) sends
-//! nothing ([`CardsSent::Stopped`]); a 911 text waiting for SAFE (`safe_hold`, INT-005) sends
-//! nothing ([`CardsSent::Held`]) and the handler queues the same event again [`HOLD_RECHECK`] later.
-//! In the transaction the job's row is locked first (`jobs::api::lock_for_quote_change`): a job in
-//! Intake moves to Open (JOB-008, `move_to`), Open and No quotes yet go on (a rerun), and any other
-//! status (a job cancelled by CLOSE, closed, not covered) sends nothing ([`CardsSent::Stopped`]).
-//!
-//! One transaction marks the card sent, builds the pool (`quotes::api::card_pool_at`, the job's own
-//! town from `intake.property`, the band floor from the `band.<job>` answer T162 stores), records
-//! one card per selected business (`send_job_cards`, `ON CONFLICT DO NOTHING`, so a repeat records
-//! nothing), writes the job's first facts row (`jobs::api::record_job_facts`: exactly the stored
-//! category and candidates) and queues each new card's notice: `queue_card_notice` (held whole
-//! by quiet hours in `messaging`, its 24 hours from the actual send) or, on the emergency path,
-//! `queue_emergency_card`. After the commit the homeowner's TXT-032 text goes through the steps
-//! T240's job texts use: `may_text_request`, `messaging::api::send_window` (opt-out, quiet hours: a held
-//! row waits in the outbox, whose sender holds it to the window) and one outbox row per job.
-//!
-//! T249 (CARD-024, D-1519, D-1521): the pool also gets the ZIP of the same `intake.property` row,
-//! so `card_pool_at` fills the job's location and each business's reach, and the cards go through
-//! `send_job_cards_in_reach`; a property with no stored ZIP matches by towns only.
-//!
-//! T716 (D-5606, CARD-001, CARD-016): a job whose request stored (trade, job type) pairs is sent
-//! through `quotes::api::pair_pool_at` with the pairs the coverage count used
-//! (`order_dispatch::send_pairs`), so the businesses carded are exactly those counted; a job with
-//! no stored pair keeps `card_pool_at` with the stored card's facts.
+//! Businesses must get exactly the card the homeowner approved, so the card comes from the stored
+//! copy and is refused if it changed. One transaction marks it sent, records the businesses and
+//! queues their notices, so a retry sends nothing twice. Nothing goes without a consent record, or
+//! while a 911 text waits for SAFE.
+//! Requirements: CARD-001, CARD-016, CARD-019, CARD-020, CARD-021, CARD-024, CARD-025, CON-020,
+//! INT-005, INT-029, INT-041, JOB-008, QH-005, TXT-032.
 
 use std::sync::Arc;
 
-use askhava_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
-use askhava_jobs::api::{JobStatus, job_number, lock_for_quote_change, move_to, record_job_facts};
-use askhava_messaging::api::{
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
+use laftly_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
+use laftly_jobs::api::{JobStatus, job_number, lock_for_quote_change, move_to, record_job_facts};
+use laftly_messaging::api::{
     CARDS_OUT_WEB_EMAIL, SendWindow, SendingNumber, UpdateChannel, cards_out_email_ready,
-    held_until, load_lines, queue_cards_out_email, render, send_window, update_channel,
+    held_until, load_lines, queue_cards_out_email, render, send_window, spanish_switch,
+    update_channel,
 };
-use askhava_ops::api::Actor;
-use askhava_privacy::api::{Vault, update_status};
-use askhava_quotes::api::{
+use laftly_ops::api::Actor;
+use laftly_privacy::api::{Vault, update_status};
+use laftly_quotes::api::{
     CardLines, CardNotice, CardPool, CardsOut, Pool, Reader, Recipient, SLOW_AT_MOST, StoredCard,
     band_floor_cents, card_holders, card_pool_at, cards_out_text, description, mark_card_sent,
     pair_pool_at, queue_card_notice, queue_emergency_card, send_job_cards_in_reach, sent_card,
     stored_card, unsent_cards,
 };
-use jiff::{SignedDuration, Timestamp};
-use jiff_sqlx::ToSqlx;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
@@ -74,13 +42,19 @@ use crate::summary_step::{CARDS_APPROVED_KIND, approved_card};
 
 /// TXT-032's template ID, the cards-out text's first sentence.
 pub const CARDS_OUT_TEMPLATE: &str = "request_out";
-/// TXT-032: durable web-only cards-out notice kind.
+/// The key of the same notice for a request made only in the web chat (TXT-032). Such a request has
+/// no consent for texts, so the notice is stored for the chat page to show, in the transaction
+/// that sends the cards.
 pub const CARDS_OUT_WEB_TEMPLATE: &str = "cards_out_web";
-/// The "How soon?" code of "Today, it's urgent" (INT-030), for TXT-032's extra lines.
+/// The "How soon?" code of "Today, it's urgent" (INT-030). The cards-out text then has extra lines,
+/// so an urgent homeowner knows what to do while waiting (TXT-032).
 const TODAY: &str = "today";
+// A failed task's error is stored and shown to the owner, so these two fixed sentences are all a
+// failure says. They never quote the payload, the card or a database error, which could hold a
+// homeowner's words.
 const BAD_PAYLOAD: &str = "bad intake card sender payload";
 const FAILED: &str = "the intake card sender failed";
-/// INT-005, D-3182: how long a card event held by a 911 text waiting for SAFE waits before it runs
+/// INT-005: how long a card event held by a 911 text waiting for SAFE waits before it runs
 /// again; it repeats until SAFE comes or the job leaves Intake (INT-019's close ends it).
 pub const HOLD_RECHECK: SignedDuration = SignedDuration::from_mins(5);
 
@@ -103,7 +77,7 @@ impl CardsOutKeys {
         }
     }
 
-    /// TXT-035, D-3882: the keys with the configured business sending `number`; with none (the
+    /// TXT-035: the keys with the configured business sending `number`; with none (the
     /// default) business texting counts as off and every card notice goes by email (BIZ-036).
     #[must_use]
     pub fn with_business_number(mut self, number: Option<SendingNumber>) -> Self {
@@ -113,6 +87,33 @@ impl CardsOutKeys {
 }
 
 /// What one run of the sender did (CARD-025).
+///
+/// A run goes in this order:
+/// 1. The gates, on every path and every retry. No consent record sends nothing
+///    ([`CardsSent::Stopped`]). A 911 text waiting for SAFE sends nothing yet
+///    ([`CardsSent::Held`]), and the same event runs again [`HOLD_RECHECK`] later (INT-005).
+/// 2. The card comes from `quotes`' stored copy and is never rebuilt here. An approved card goes
+///    only while [`approved_card`] still holds for it, so a card that changed since is
+///    [`CardsSent::Refused`] (CARD-007). An emergency card is found by its emergency mark, so a
+///    regular card still waiting for approval never goes out this way (INT-029). No stored card,
+///    or no town, is an error: nothing is sent and the task retries.
+/// 3. One transaction does all of this, or none of it:
+///    - locks the job's row. A job in Intake moves to Open, one in Open or No quotes yet goes on
+///      (a rerun), and any other status is [`CardsSent::Stopped`] (JOB-008);
+///    - marks the card sent;
+///    - picks the businesses. When the request stored trade and job type pairs, those pairs are
+///      used, so the businesses that get the card are exactly the ones the homeowner's coverage
+///      text counted (CARD-001, CARD-016). The property's ZIP gives the distance to each
+///      business; without a ZIP they match by town only (CARD-024);
+///    - records one card per business. A repeat records nothing;
+///    - writes the job's first facts row, with exactly the stored category and job types;
+///    - queues each new card's notice. A regular one waits for quiet hours in `messaging`, and
+///      its 24 hours start when it is really sent. An emergency one goes at once (QH-005).
+/// 4. After the commit, the homeowner's "your request is out" text is queued, once per job. In
+///    quiet hours it waits in the outbox (TXT-032).
+///
+/// A rerun after the commit finds the card already sent and only queues a text that a failed
+/// run left out, so the homeowner hears once and no business is told twice.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CardsSent {
     /// Sent: the businesses newly carded by this run and the TXT-032 text, if one was queued.
@@ -122,7 +123,7 @@ pub enum CardsSent {
         /// The cards-out text queued now, if any.
         text: Option<Queued>,
     },
-    /// The stored card is not the one the homeowner approved (CARD-007): nothing is sent.
+    /// The card differs from the approved or previously sent one (CARD-007): nothing is sent.
     Refused,
     /// A 911 text of the request waits for SAFE (INT-005): nothing is sent; the handler queues the
     /// event again [`HOLD_RECHECK`] later.
@@ -132,7 +133,8 @@ pub enum CardsSent {
     Stopped,
 }
 
-/// The `intake.cards_approved` handler: [`run_cards_approved_at`] at the wall clock.
+/// The `intake.cards_approved` handler at the wall clock, for tests: `server` registers
+/// [`run_cards_approved_at`], whose clock a test can set.
 ///
 /// # Errors
 ///
@@ -146,7 +148,7 @@ pub async fn run_cards_approved(
 }
 
 /// The `intake.cards_approved` handler `server` registers on the worker clock (PICK-001,
-/// INT-005, D-4196): [`send_approved`] at `now`, which stamps each card's `sent_at` (the start of
+/// INT-005): [`send_approved`] at `now`, which stamps each card's `sent_at` (the start of
 /// its 24-hour quote window) and times a held run's recheck.
 ///
 /// # Errors
@@ -173,9 +175,9 @@ pub async fn run_cards_approved_at(
     settle(&mut db, (CARDS_APPROVED_KIND, &task), sent, now).await
 }
 
-/// The `intake.emergency_released` handler `server` registers (INT-029, D-4748): with a `job` in
-/// the payload [`send_emergency_job`], without one (an event queued before T747)
-/// [`send_emergency`]: [`run_emergency_released_at`] at the wall clock.
+/// The `intake.emergency_released` handler at the wall clock (INT-029), for tests: `server`
+/// registers [`run_emergency_released_at`]. A payload with a `job` sends that job's card; one
+/// without sends the request's first unsent emergency card.
 ///
 /// # Errors
 ///
@@ -189,7 +191,7 @@ pub async fn run_emergency_released(
 }
 
 /// The `intake.emergency_released` handler `server` registers on the worker clock (INT-005,
-/// INT-029, PICK-001, D-4196): the cards' `sent_at` and a held run's recheck are timed at `now`.
+/// INT-029, PICK-001): the cards' `sent_at` and a held run's recheck are timed at `now`.
 ///
 /// # Errors
 ///
@@ -218,7 +220,7 @@ pub async fn run_emergency_released_at(
     settle(&mut db, (EMERGENCY_RELEASED_KIND, &task), sent, now).await
 }
 
-/// INT-005, D-3182: a held run queues `kind` with the same payload [`HOLD_RECHECK`] from `now`,
+/// INT-005: a held run queues `kind` with the same payload [`HOLD_RECHECK`] from `now`,
 /// keyed by `task`'s row ID (a second run of the same task queues nothing more); an error fails
 /// the task so it retries; anything else finishes it.
 async fn settle(
@@ -253,7 +255,7 @@ async fn gate(db: &mut PgConnection, conversation: Uuid) -> Result<Option<CardsS
 }
 
 /// CARD-025, INT-041, CARD-007: sends job `job`'s card approved under `digest` in request
-/// `conversation`, only while `approved_card` holds for it and the gates pass (module comment).
+/// `conversation`, only while `approved_card` holds for it and the gates pass ([`CardsSent`]).
 /// Safe to run twice. Call it outside a transaction (the vault read).
 ///
 /// # Errors
@@ -281,7 +283,7 @@ pub async fn send_approved(
 /// INT-029, CARD-021, CARD-025: sends at once the first unsent stored card of request
 /// `conversation` that carries the emergency mark, the gates passing; a regular job's card is never
 /// sent here. With none unsent it reruns the request's sent emergency card, which records nothing
-/// new and sends the TXT-032 text a failed run left unsent, once (D-3182).
+/// new and sends the TXT-032 text a failed run left unsent, once.
 ///
 /// # Errors
 ///
@@ -299,9 +301,9 @@ pub async fn send_emergency(
     send_stored(db, keys, (conversation, &stored), now).await
 }
 
-/// INT-029, CARD-021, D-4748: as [`send_emergency`], for job `job` of request `conversation`
+/// INT-029, CARD-021: as [`send_emergency`], for job `job` of request `conversation`
 /// only: its unsent stored card carrying the emergency mark, else its sent one (a rerun records
-/// nothing new, D-3182). A SPLIT's second emergency job gets its own event and so its own card.
+/// nothing new). A SPLIT's second emergency job gets its own event and so its own card.
 ///
 /// # Errors
 ///
@@ -319,7 +321,7 @@ pub async fn send_emergency_job(
     send_stored(db, keys, (conversation, &stored), now).await
 }
 
-/// INT-029, D-4748: the jobs of request `conversation` with a stored emergency card, sent or not,
+/// INT-029: the jobs of request `conversation` with a stored emergency card, sent or not,
 /// in ID order; each gets its own `intake.emergency_released` event.
 ///
 /// # Errors
@@ -346,7 +348,7 @@ pub(crate) async fn emergency_jobs(
 }
 
 /// The first unsent emergency card of `conversation` (of job `only` when given), else its first
-/// sent one (D-3182, D-4748).
+/// sent one.
 async fn emergency_card(
     db: &mut PgConnection,
     conversation: Uuid,
@@ -371,12 +373,12 @@ async fn emergency_card(
     Err(IntakeError::NoStoredCard)
 }
 
-/// The send itself, then the TXT-032 text (module comment).
+/// The send itself, then the TXT-032 text (steps 3 and 4 of [`CardsSent`]).
 ///
 /// # Errors
 ///
-/// [`IntakeError::NoStoredCard`] with no property town, [`IntakeError::Quotes`] when matching or a
-/// notice fails, [`IntakeError::Job`] when the facts row or number fails, and the text's errors.
+/// [`IntakeError::NoStoredCard`] with no town or eligible card, [`IntakeError::Quotes`] for a
+/// match, stamp or notice failure, [`IntakeError::Job`] for facts or number, and text errors.
 async fn send_stored(
     db: &mut PgConnection,
     keys: &CardsOutKeys,
@@ -390,12 +392,14 @@ async fn send_stored(
         .map_err(|_| IntakeError::Quotes)?
         .map(|d| d.text())
         .unwrap_or_default();
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     if let Some(stop) = stops(&mut tx, (conversation, stored.job), now).await? {
         return Ok(stop);
     }
     let floor = band.as_deref().and_then(band_floor_cents);
-    let quotes = |_| IntakeError::Quotes;
     let pool = matched_pool(
         &mut tx,
         (conversation, stored),
@@ -404,9 +408,10 @@ async fn send_stored(
         now,
     )
     .await?;
-    mark_card_sent(&mut tx, stored.job, &stored.digest, now)
-        .await
-        .map_err(quotes)?;
+    // A replay must match the card that opened the original quote window.
+    if !stamp_or_replay(&mut tx, stored, now).await? {
+        return Ok(CardsSent::Refused);
+    }
     let new = send_matched_cards(&mut tx, stored, &pool, now).await?;
     let parts = (&pool, keys.business.clone());
     let count = notices(&mut tx, (conversation, stored), parts, &new, now).await?;
@@ -414,7 +419,9 @@ async fn send_stored(
     if !new.is_empty() {
         web_cards_email(&mut tx, keys, (conversation, stored), (&pool, count), now).await?;
     }
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     let text = cards_out(db, keys, (conversation, stored), (&pool, count), now).await?;
     Ok(CardsSent::Sent {
         recipients: new,
@@ -490,16 +497,23 @@ async fn web_cards_email(
         return Ok(());
     }
     let body = web_email_body(tx, stored.job, (pool, count), &language).await?;
-    let mut sp = tx.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut sp = tx
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     let link = crate::replies::quote_link(&mut sp, &keys.outbox, stored.job, now).await?;
     let queued =
         queue_cards_out_email(&mut sp, &keys.outbox, (contact, stored.job), (&body, &link))
             .await
             .map_err(|_| IntakeError::Outbox)?;
     if queued.is_some_and(|(_, created)| created) {
-        sp.commit().await.map_err(|_| IntakeError::Database)?;
+        sp.commit()
+            .await
+            .map_err(database_failure(IntakeError::Database))?;
     } else {
-        sp.rollback().await.map_err(|_| IntakeError::Database)?;
+        sp.rollback()
+            .await
+            .map_err(database_failure(IntakeError::Database))?;
     }
     Ok(())
 }
@@ -524,15 +538,17 @@ async fn web_email_body(
     let body = render(
         CARDS_OUT_WEB_EMAIL,
         language_from_code(language),
-        true,
+        spanish_switch(tx)
+            .await
+            .map_err(|_| IntakeError::Database)?
+            .is_on(),
         &values,
     )
     .map_err(|_| IntakeError::Template)?;
     Ok(body.body)
 }
 
-/// CARD-001, CARD-024, D-1521: the job's own town and its ZIP (none: towns only) from the
-/// newest property of request `conversation`'s homeowner.
+/// CARD-001, CARD-024: keep the release property's ID even for a later ZIP in town.
 ///
 /// # Errors
 /// [`IntakeError::NoStoredCard`] with no property town.
@@ -540,36 +556,37 @@ async fn property_place(
     db: &mut PgConnection,
     conversation: Uuid,
 ) -> Result<(String, Option<String>), IntakeError> {
-    let town = models::property_town(db, conversation)
+    let property = models::release_state(db, conversation)
+        .await?
+        .property
+        .ok_or(IntakeError::NoStoredCard)?;
+    let town = models::property_town(db, property)
         .await?
         .ok_or(IntakeError::NoStoredCard)?;
-    let zip = property_zip(db, conversation, &town).await?;
+    let zip = property_zip(db, property, &town).await?;
     Ok((town, zip))
 }
 
-/// CARD-024, INT-049, D-1521: the ZIP of the newest property of request `conversation`'s
-/// homeowner in `town` (the town `models::property_town` read), in the same order; none for a row
-/// stored before the ZIP. Keyed by the town, the pair is always one row's: a property stored
-/// between the two reads in another town is skipped here, never paired with the older town.
+/// CARD-024, INT-049: town-only matching for a legacy property with no ZIP.
 pub(crate) async fn property_zip(
     db: &mut PgConnection,
-    conversation: Uuid,
+    property: Uuid,
     town: &str,
 ) -> Result<Option<String>, IntakeError> {
     sqlx::query_scalar!(
-        "SELECT p.zip FROM intake.property p JOIN intake.conversation c \
-         ON c.homeowner_id = p.homeowner_id WHERE c.id = $1 AND p.town = $2 \
-         ORDER BY p.created_at DESC, p.id DESC LIMIT 1",
-        conversation,
+        "SELECT p.zip
+         FROM intake.property p
+         WHERE p.id = $1 AND p.town = $2",
+        property,
         town
     )
     .fetch_optional(db)
     .await
     .map(Option::flatten)
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
-/// JOB-008, D-3182: locks job `job`'s row in the caller's transaction, then the guarded move
+/// JOB-008: locks job `job`'s row in the caller's transaction, then the guarded move
 /// from Intake to Open (its cards go now; under the lock it applies only to a job in Intake);
 /// Open and No quotes yet go on (a rerun or retry), any other status takes no cards.
 async fn takes_cards(
@@ -587,13 +604,13 @@ async fn takes_cards(
     Ok(matches!(moved, Guarded::Applied(())) || status.takes_late_cards())
 }
 
-/// The `intake_answer` question T162 stores the size or budget band floor under (BIZ-049).
+/// The `intake_answer` question that holds the low end of the job's size or budget (BIZ-049).
 fn band_question(job: Uuid) -> String {
     format!("band.{}", job.simple())
 }
 
 /// CARD-019, CARD-020, CARD-021: queues each new recipient's notice with the card text sent to
-/// it; returns N, the job's card holders. TXT-035, BIZ-036, D-3881, D-3882: business texting is
+/// it; returns N, the job's card holders. TXT-035, BIZ-036: business texting is
 /// on only while the stored switch is on and `business` (the configured number) is set; a failed
 /// switch read is [`IntakeError::Database`], so the task is retried, never counted as off.
 async fn notices(
@@ -620,11 +637,13 @@ async fn notices(
         prefers_spanish: language == "es",
         fee_free: pool.fee_free,
     };
+    let ids: Vec<Uuid> = new.iter().map(|r| r.business).collect();
+    let known = laftly_businesses::api::businesses(tx, &ids)
+        .await
+        .map_err(|_| IntakeError::Quotes)?;
     for r in new {
-        let speaks = askhava_businesses::api::business(tx, r.business)
-            .await
-            .map_err(|_| IntakeError::Quotes)?
-            .speaks_spanish;
+        let business = known.get(&r.business).ok_or(IntakeError::Quotes)?;
+        let speaks = business.speaks_spanish;
         let card = stored.card.text_for(&lines, speaks);
         let notice = CardNotice {
             number,
@@ -655,13 +674,16 @@ async fn cards_out(
     let Some((contact, language)) = models::recipient(db, conversation).await? else {
         return Err(IntakeError::UnknownRequest);
     };
-    if count == 0 || !may_text_request(db, conversation).await? {
+    if !may_text_request(db, conversation).await? {
         return Ok(None);
     }
     let window = send_window(db, &keys.vault, contact, now)
         .await
         .map_err(|_| IntakeError::Outbox)?;
-    if !matches!(window, SendWindow::Now | SendWindow::Hold { .. }) {
+    if window == SendWindow::NotTextable {
+        crate::quote_callback::check(db, &keys.vault, (conversation, contact), now).await?;
+    }
+    if count == 0 || !matches!(window, SendWindow::Now | SendWindow::Hold { .. }) {
         return Ok(None);
     }
     let number = job_number(db, stored.job)
@@ -678,7 +700,10 @@ async fn cards_out(
     };
     let reader = Reader {
         wanted: language_from_code(&language),
-        spanish_on: true,
+        spanish_on: spanish_switch(db)
+            .await
+            .map_err(|_| IntakeError::Database)?
+            .is_on(),
     };
     let body = cards_out_text(reader, &out, &[]).map_err(|_| IntakeError::Template)?;
     let to = (contact, CARDS_OUT_TEMPLATE);
@@ -687,7 +712,7 @@ async fn cards_out(
     ))
 }
 
-/// TXT-032, D-5989, D-6037: snapshot the original count and update channel in the
+/// TXT-032: snapshot the original count and update channel in the
 /// recipients' transaction, independent of the SMS send window and without opening an address.
 async fn save_page_notice(
     tx: &mut PgConnection,
@@ -729,11 +754,11 @@ async fn save_page_notice(
     )
     .execute(tx)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     Ok(())
 }
 
-/// INT-005, JOB-008 (Hermes L-1621): why the send stops, in its transaction. Request
+/// INT-005, JOB-008: why the send stops, in its transaction. Request
 /// `conversation`'s row is locked and the SAFE hold read again under it: a 911 text's hold takes the
 /// same lock (`start_hold`), so one that lands after [`gate`] read none holds the cards here
 /// ([`CardsSent::Held`]) and never goes out beside them. Then [`takes_cards`] for job `job`.
@@ -748,4 +773,26 @@ async fn stops(
     }
     let takes = takes_cards(tx, job, now).await?;
     Ok((!takes).then_some(CardsSent::Stopped))
+}
+
+/// CARD-007, CARD-023: a worker clock earlier than `recorded_at` cannot
+/// stamp a first send. Retry without committing the job transition or any notices.
+/// Only the identical stored card may supply new recipients on a replay.
+async fn stamp_or_replay(
+    tx: &mut PgConnection,
+    stored: &StoredCard,
+    now: Timestamp,
+) -> Result<bool, IntakeError> {
+    let quotes = |_| IntakeError::Quotes;
+    if mark_card_sent(tx, stored.job, &stored.digest, now)
+        .await
+        .map_err(quotes)?
+    {
+        return Ok(true);
+    }
+    let sent = sent_card(tx, stored.job)
+        .await
+        .map_err(quotes)?
+        .ok_or(IntakeError::NoStoredCard)?;
+    Ok(sent == *stored)
 }

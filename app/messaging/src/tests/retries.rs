@@ -1,11 +1,15 @@
-//! Retry steps, call-back due times, the daily limit and the email layout (TD-TXT-05, TD-OPS-14,
-//! TD-BIZ-26, TD-A11Y-02; TXT-014, TXT-015, INT-023, OPS-038, SEC-028, A11Y-034). Fake data only.
+//! Checks the retry steps, the call-back due times, the daily email limit and the email layout.
+//!
+//! Fake data only.
+//! Requirements: A11Y-034, INT-023, OPS-038, SEC-028, TXT-014, TXT-015, TD-A11Y-02, TD-BIZ-26,
+//! TD-OPS-14, TD-TXT-05.
 
-use askhava_core::api::brand;
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::brand;
 use sqlx::types::Uuid;
 
 use crate::email::{DailyLimit, MailboxKind, Notice, PostalAddress, Recipient, next_reset, render};
+use crate::models::EmailError;
 use crate::retries::{NO_RUSH_CALL_BACK, Step, Urgency, call_back_due, next_step};
 use crate::templates::{Audience, Language};
 
@@ -35,7 +39,7 @@ fn to(audience: Audience, language: Language) -> Recipient<'static> {
         id: Uuid::from_u128(7),
         audience,
         language,
-        manage_url: "https://askhava.com/portal",
+        manage_url: "https://laftly.com/portal",
     }
 }
 
@@ -107,6 +111,35 @@ fn td_biz_26_postal_address_is_a_box_never_empty() {
     assert!(PostalAddress::new("100 Test Way PMB 12", MailboxKind::PrivateMailbox).is_ok());
 }
 
+/// SEC-028, TD-BIZ-26 (L-2078, L-2342): a home or suite address never passes as a mailbox: a bare
+/// `#` unit and letters inside another word name no box, and a box needs its number.
+#[test]
+fn l2078_a_street_unit_is_not_a_mailbox() {
+    let (po, private) = (MailboxKind::PoBox, MailboxKind::PrivateMailbox);
+    let refused = [
+        ("12 Test Way #4", private),
+        ("12 Test Way Apt # 4", private),
+        ("12 Test Shopmbay Way", private),
+        ("100 Test Way PMB, Faketown, AZ", private),
+        ("12 Test Tempo Boxwood Ln, Faketown, AZ 00000", po),
+        ("12 Test Depo Box Way, Faketown, AZ 00000", po),
+        ("PO Box, Faketown", po),
+    ];
+    for (line, kind) in refused {
+        let got = PostalAddress::new(line, kind);
+        assert_eq!(got, Err(EmailError::PostalAddress), "{line}");
+    }
+    let passed = [
+        ("P.O. Box 1234, Faketown, AZ 00000", po),
+        ("po box #1234, Faketown, AZ 00000", po),
+        ("100 Test Way, PMB #12, Faketown, AZ 00000", private),
+        ("100 Test Way PMB12, Faketown, AZ 00000", private),
+    ];
+    for (line, kind) in passed {
+        assert!(PostalAddress::new(line, kind).is_ok(), "{line}");
+    }
+}
+
 /// Each audience and language with its why-line, manage label and `lang` (SEC-028, A11Y-034).
 #[rustfmt::skip]
 const FOOTERS: [(Audience, Language, &str, &str, &str); 4] = [
@@ -134,7 +167,7 @@ fn td_biz_26_every_footer_has_address_link_and_why_line() {
                 "{lang}: postal address"
             );
             assert!(
-                part.contains("https://askhava.com/portal"),
+                part.contains("https://laftly.com/portal"),
                 "{lang}: portal link"
             );
         }
@@ -165,7 +198,7 @@ fn td_biz_26_notice_emails_contain_no_promotion() {
         "free trial",
     ];
     let notices = [
-        Notice::TextFailed("Ask Hava: fake text"),
+        Notice::TextFailed("Laftly: fake text"),
         Notice::OptedOut,
         Notice::StillOpen(7),
     ];

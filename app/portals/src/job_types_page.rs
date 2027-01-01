@@ -1,20 +1,17 @@
-//! The business's Job types page after sign-up (T375; BIZ-004, BIZ-049, BIZ-050, SEC-004; D-2730).
+//! The business's Job types page: what it does, changed after sign-up.
 //!
-//! [`job_types_page`] renders `templates/job_types.html` (it extends `business_layout.html`, so it
-//! shows the business-only "Get help" link, D-3155): the checklist as the sign-up capability step
-//! shows it, from T368's offer (`businesses::api::offer_for`, licensed trades first), the stored
-//! ticks checked, one save button, and after a save the result in the status region. A job type a
-//! license change removed is not in the offer, so it is never shown. [`shown_offer`] leaves out the
-//! recurring rows for a business that answered "no" to recurring work, as saving the capability
-//! step does; [`within`] says whether every posted tick is a shown row. The route
-//! [`JOB_TYPES_ROUTE`] is served by `server::business_portal` (owner or "Confirm and billing").
+//! It shows the same list as the sign-up step, built from the license, with the saved ticks
+//! checked. A job type the license no longer covers is not on it.
+//! Never break: a posted tick must be one of the rows shown ([`within`]). `server::business_portal`
+//! serves the page to the owner and "Confirm and billing" members.
+//! Requirements: BIZ-004, BIZ-049, BIZ-050, SEC-004.
 
 use std::collections::BTreeSet;
 
 use askama::Template;
-use askhava_businesses::api::{JobTypeChoice, TradeOffer};
+use laftly_businesses::api::{JobTypeChoice, TradeOffer};
 
-/// BIZ-004: the Job types page's route; reachable by URL, no served page links to it yet (D-3890).
+/// The Job types page's address. It works, but no page links to it yet (BIZ-004).
 pub const JOB_TYPES_ROUTE: &str = "/b/job-types";
 
 /// What the last save did, shown in the page's status region (BIZ-004, BIZ-050).
@@ -22,7 +19,7 @@ pub const JOB_TYPES_ROUTE: &str = "/b/job-types";
 pub enum JobTypesOutcome {
     /// The ticks were stored.
     Saved,
-    /// The ticks were stored and a `no_covered_job_type` pause was lifted (D-2730).
+    /// The ticks were stored and a `no_covered_job_type` pause was lifted.
     Resumed,
     /// A tick was outside the offer, so nothing was stored.
     NotSaved,

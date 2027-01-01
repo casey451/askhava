@@ -1,30 +1,24 @@
-//! The built browser files at `/static/<crate>/` (T362, D-2633; PICK-009, A11Y-033, SEC-012).
+//! Serves the built scripts, styles and fonts at `/static/<crate>/`.
 //!
-//! `npm run build` compiles each `app/<crate>/static/*.ts` to a `.js` beside it, and the image
-//! keeps only the `.js`, at `/srv/askhava/static/<crate>/` (D-1281). [`router`] serves one
-//! tower-http `ServeDir` per crate in [`CRATES`], each mounted as a nested service (never a
-//! one-line route and never a path constant, so `tests/security/tests/auth_matrix.rs` reads no
-//! route from it; its `/static` door is `Asset`). `build_router` merges it under the shared
-//! security headers. `ServeDir` sets the MIME type from the extension (`.js` as JavaScript, CSS,
-//! fonts, images), refuses `..` plain or percent-encoded, and answers 405 to any method but `GET`
-//! and `HEAD`; a directory answers 404 (no listing, no `index.html`), and so does an unknown
-//! crate (no mount). A content-hashed name (`name.<8+ hex>.ext`) is cached for a year; every
-//! other answer is revalidated. `portals`' own `/static/portals/feedback.css` route stays
-//! `portals`' (D-3106). Tests: `tests/static_files_route.rs` (TD-SEC-62).
+//! Each crate's folder is its own mount, so an unknown crate or folder is a 404 and nothing outside
+//! can be reached. A file with a hash in its name is cached for a year, anything else is checked
+//! each time. Keep it a nested service: the sign-in test lists every one-line route as a door to
+//! check.
+//! Requirements: A11Y-033, PICK-009, SEC-012, TD-SEC-62.
 
 use std::path::PathBuf;
 
-use askhava_core::api::{Environment, Settings};
 use axum::Router;
 use axum::extract::Request;
-use axum::http::{HeaderValue, header};
+use axum::http::{HeaderValue, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::Response;
+use laftly_core::api::{Environment, Settings};
 use tower_http::services::ServeDir;
 
 /// The image's folder of built files, `/srv/<internal name>/static`, one `<crate>/` folder each
-/// (the Dockerfile, D-1281). The internal name is this crate's package name before `-server`,
-/// so no brand literal is written here (`tests/docs/test_brand_literals.py`, D-1933, D-3242).
+/// (the Dockerfile). The internal name is this crate's package name before `-server`,
+/// so no brand literal is written here (`tests/docs/test_brand_literals.py`).
 #[must_use]
 pub fn image_dir() -> PathBuf {
     let internal = env!("CARGO_PKG_NAME").trim_end_matches("-server");
@@ -40,7 +34,7 @@ const LONG_CACHE: &str = "public, max-age=31536000, immutable";
 /// Every other answer: the browser asks again before reusing it.
 const REVALIDATE: &str = "no-cache";
 
-/// Where the built files are (PICK-009, A11Y-033, D-2633).
+/// Where the built files are (PICK-009, A11Y-033).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StaticRoot {
     /// `<dir>/<crate>/<file>`: the image's layout, or a test's temporary folder.
@@ -50,8 +44,8 @@ pub enum StaticRoot {
 }
 
 impl StaticRoot {
-    /// `ASKHAVA_STATIC_DIR` when set; else [`image_dir`] in test and live, and the working
-    /// directory's repository layout in dev and CI (D-2633).
+    /// `LAFTLY_STATIC_DIR` when set; else [`image_dir`] in test and live, and the working
+    /// directory's repository layout in dev and CI.
     #[must_use]
     pub fn from_settings(settings: &Settings) -> Self {
         match (settings.static_dir(), settings.environment()) {
@@ -79,7 +73,7 @@ impl Default for StaticRoot {
 }
 
 /// `/static/<crate>/` for every crate in [`CRATES`], served from `root` with no directory
-/// answer and the cache rule of [`content_hashed`] (PICK-009, A11Y-033, SEC-012, D-2633).
+/// answer and the cache rule of [`content_hashed`] (PICK-009, A11Y-033, SEC-012).
 pub fn router(root: &StaticRoot) -> Router {
     CRATES
         .iter()
@@ -91,11 +85,13 @@ pub fn router(root: &StaticRoot) -> Router {
         .layer(axum::middleware::from_fn(cache_control))
 }
 
-/// Middleware: a year's cache for a found content-hashed file, `no-cache` for anything else.
+/// Middleware: a year's cache for a found content-hashed file and its 304, `no-cache` otherwise.
 async fn cache_control(request: Request, next: Next) -> Response {
     let hashed = content_hashed(request.uri().path());
     let mut response = next.run(request).await;
-    let value = if hashed && response.status().is_success() {
+    let status = response.status();
+    let found = status.is_success() || status == StatusCode::NOT_MODIFIED;
+    let value = if hashed && found {
         LONG_CACHE
     } else {
         REVALIDATE

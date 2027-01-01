@@ -1,14 +1,11 @@
-//! The scrubber's fixed cases and the adversarial corpus (TD-AI-01, TD-AI-05, TD-AI-09, TD-AI-31; AI-002, PRIV-005, AI-003, AI-004, AI-009, AI-020).
+//! Tests the scrubber on fixed cases and on 96 hostile snippets in English and Spanish.
 //!
-//! The corpus is 96 English and Spanish contact snippets (fullwidth and Arabic-Indic digits,
-//! zero-width characters inside numbers, spelled-out, compound ("twenty-eight", "double five")
-//! and mixed numbers, "O"/"l" for 0/1, "at"/"dot" emails, @handles, bare domains, cross streets,
-//! house numbers without a suffix, gate codes, sign-offs, "mi nombre es"; T351's spaced gate
-//! codes, lower-case streets, spoken dashes, "it is"/"its"/"<name> here" names, "Best," sign-offs
-//! and `(at)`/`(dot)` and spaced `@` emails, D-2622; T658's lower-case Spanish and all-caps
-//! addresses, D-4327; T756's connector-joined phones, lone-"." and percent-encoded addresses and
-//! keycap digits, D-4765), each placed in four message frames. Recall on the listed contact tokens must be at least 99%, or this test, and so `Ci`,
-//! fails (AI-020). All names, numbers and addresses are fake.
+//! The snippets hide a contact detail in odd digits, spelled-out numbers, spelled emails, cross
+//! streets, gate codes and sign-offs, and each sits in four different messages. At least 99% of the
+//! details must be cut, or this test and `Ci` fail. All names, numbers and addresses are fake.
+//!
+//! Test design: TD-AI-01, TD-AI-05, TD-AI-09, TD-AI-31.
+//! Requirements: AI-002, AI-003, AI-004, AI-009, AI-020, PRIV-005.
 
 use secrecy::SecretString;
 
@@ -462,4 +459,14 @@ fn a_pair_joining_to_a_phone_length_is_cut() {
         run("write steve%40example.com%zz now").as_str(),
         "write [removed] now"
     );
+}
+
+/// AI-020, L-0894: marked contacts do not count toward the final sign-off's word limit.
+#[test]
+fn repeated_sign_off_cues_preserve_ordinary_words_before_a_long_contact_tail() {
+    let earlier = "Thanks for fixing the sink. ".repeat(64);
+    let contacts = " fake@example.test".repeat(128);
+    let message = format!("{earlier}Thanks, Steve Smith{contacts}");
+    let expected = format!("{earlier}Thanks, {REMOVED}");
+    assert_eq!(run(&message).as_str(), expected);
 }

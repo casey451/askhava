@@ -7,24 +7,24 @@
 //! business stored them, the cards-out text with its Arizona-time clocks, and a stored amount that
 //! only the business's own edit changes.
 
-use askhava_core::api::brand;
-use askhava_jobs::api::{JobStatus, create, move_to};
-use askhava_licensing::api::LicenseKind;
-use askhava_messaging::api::Language;
-use askhava_ops::api::Actor;
-use askhava_quotes::api::{
-    CardsOut, Counts, DayPart, Format, Notice, Period, Price, QuoteForm, QuoteRules, Reader,
-    SLOW_AT_MOST, Sent, Submitted, arizona_time, cards_out_text, first_quote_text, list_texts,
-    notice, notice_for, parse_quote, submit_quote, update_text, which_job_text,
-};
 use jiff::Timestamp;
 use jiff::civil::date;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::brand;
+use laftly_jobs::api::{JobStatus, create, move_to};
+use laftly_licensing::api::LicenseKind;
+use laftly_messaging::api::Language;
+use laftly_ops::api::Actor;
+use laftly_quotes::api::{
+    CardsOut, Counts, DayPart, Format, Notice, Period, Price, QuoteForm, QuoteRules, QuotesIn,
+    Reader, SLOW_AT_MOST, Sent, Submitted, arizona_time, cards_out_text, first_quote_text,
+    list_texts, notice, notice_for, parse_quote, submit_quote, update_text, which_job_text,
+};
 use sqlx::types::Uuid;
 
 type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;
 
-const LINK: &str = "https://askhava.com/q/sample-token";
+const LINK: &str = "https://laftly.com/q/sample-token";
 const EN: Reader = Reader {
     wanted: Language::En,
     spanish_on: false,
@@ -102,7 +102,7 @@ fn names(count: u128) -> Vec<(Uuid, String)> {
 
 /// TD-TXT-06 (TXT-016, TXT-017): the first quote gets the first-quote text; an update 2:59:59 after
 /// the previous text's delivery is held until 3:00:00, which sends it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_06_first_quote_then_updates_at_most_every_three_hours(mut db: Db) {
     let job = open_job(&mut db).await;
     let now = at("03T10:00:00");
@@ -115,7 +115,7 @@ async fn td_txt_06_first_quote_then_updates_at_most_every_three_hours(mut db: Db
     quote(&mut db, job, (2, 1), Price::Firm(21_000)).await;
     let first = Sent {
         at: at("03T10:00:00"),
-        quoted: 1,
+        confirmed: 1,
     };
     let early = at("03T12:59:59");
     let held = Notice::Held {
@@ -123,15 +123,77 @@ async fn td_txt_06_first_quote_then_updates_at_most_every_three_hours(mut db: Db
     };
     assert_eq!(notice_for(&mut db, job, Some(first), early).await, Ok(held));
     let on_time = at("03T13:00:00");
-    let due = Notice::Update { quoted: 2 };
+    let due = Notice::Update(QuotesIn {
+        shown: 2,
+        confirmed: 2,
+    });
     assert_eq!(
         notice_for(&mut db, job, Some(first), on_time).await,
         Ok(due)
     );
-    let told = Sent { quoted: 2, ..first };
+    let told = Sent {
+        confirmed: 2,
+        ..first
+    };
     let again = notice_for(&mut db, job, Some(told), at("03T23:00:00")).await;
     assert_eq!(again, Ok(Notice::Nothing));
-    assert_eq!(notice(0, None, now), Notice::Nothing);
+    assert_eq!(
+        notice(
+            QuotesIn {
+                shown: 0,
+                confirmed: 0
+            },
+            None,
+            now
+        ),
+        Notice::Nothing
+    );
+}
+
+/// TXT-017, D-7644, L-3032: an AI-read edit that waits for its confirm hides a quote but never
+/// lowers the count, so the next new quote is still told, and the edit's own confirm is not.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3032_an_edit_waiting_for_its_confirm_hides_no_new_quote(mut db: Db) {
+    let job = open_job(&mut db).await;
+    quote(&mut db, job, (1, 0), Price::Firm(19_000)).await;
+    quote(&mut db, job, (2, 1), Price::Firm(21_000)).await;
+    let told = Sent {
+        at: at("03T10:00:00"),
+        confirmed: 2,
+    };
+    let later = at("03T13:00:00");
+    confirm(&mut db, job, false).await;
+    let edited = notice_for(&mut db, job, Some(told), later).await;
+    assert_eq!(edited, Ok(Notice::Nothing));
+    quote(&mut db, job, (3, 2), Price::Firm(23_000)).await;
+    let in_now = |shown| {
+        Ok(Notice::Update(QuotesIn {
+            shown,
+            confirmed: 3,
+        }))
+    };
+    let new = notice_for(&mut db, job, Some(told), later).await;
+    assert_eq!(new, in_now(2));
+    confirm(&mut db, job, true).await;
+    let again = notice_for(&mut db, job, Some(told), later).await;
+    assert_eq!(again, in_now(3));
+    let told = Sent {
+        confirmed: 3,
+        ..told
+    };
+    let nothing = notice_for(&mut db, job, Some(told), later).await;
+    assert_eq!(nothing, Ok(Notice::Nothing));
+}
+
+/// Sets business 1's quote on `job` confirmed or waiting for its confirm.
+async fn confirm(db: &mut Db, job: Uuid, confirmed: bool) {
+    sqlx::query("UPDATE quotes.quote SET confirmed = $3 WHERE job_id = $1 AND business_id = $2")
+        .bind(job)
+        .bind(business(1))
+        .bind(confirmed)
+        .execute(&mut **db)
+        .await
+        .expect("confirmed");
 }
 
 /// TD-TXT-11, TD-TXT-14 (TXT-016, TXT-017, TXT-031): the first-quote and update texts hold their
@@ -166,7 +228,7 @@ fn td_txt_11_first_quote_and_update_texts() {
 
 /// TD-TXT-11, TD-TXT-14: 12 quotes make two texts of at most 10 lines in arrival order, each ending
 /// with the "2 YES" line, the share sentence and the Terms line; LISTA is Spanish; two jobs ask which.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_11_list_pages_in_arrival_order(mut db: Db) {
     let job = open_job(&mut db).await;
     assert_eq!(
@@ -211,7 +273,7 @@ async fn td_txt_11_list_pages_in_arrival_order(mut db: Db) {
 
 /// TD-TXT-14, TD-TXT-21 (WORD-011, D-358): a weekly price stays weekly and a range stays a range,
 /// character for character, and a stored amount changes only when the business edits it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_txt_21_amounts_are_stored_words_until_the_business_edits(mut db: Db) {
     let job = open_job(&mut db).await;
     let weekly = Price::Monthly {
@@ -332,4 +394,21 @@ fn td_txt_14_arizona_time_and_the_area_code_zone() {
         Ok("12 p.m. Arizona time (1 p.m. Mountain)")
     );
     assert!(arizona_time(winter, &["Nowhere/None".to_owned()], false).is_err());
+}
+
+/// L-2049, TXT-033, D-1193: display each distinct local clock at release.
+#[test]
+fn quebec_418_shows_both_release_clocks() {
+    let table = laftly_messaging::api::AreaCodes::embedded().expect("table");
+    let zones = table.zones_for("+14185550123").expect("Quebec");
+    let winter = "2026-01-16T08:00:00-07:00".parse().expect("time");
+    let summer = "2026-07-16T08:00:00-07:00".parse().expect("time");
+    assert_eq!(
+        arizona_time(winter, zones, false).as_deref(),
+        Ok("8 a.m. Arizona time (11 a.m. AST, 10 a.m. EST)")
+    );
+    assert_eq!(
+        arizona_time(summer, zones, false).as_deref(),
+        Ok("8 a.m. Arizona time (12 p.m. ADT, 11 a.m. EDT)")
+    );
 }

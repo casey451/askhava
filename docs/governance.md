@@ -1,4 +1,4 @@
-# Ask Hava engineering governance
+# Laftly engineering governance
 
 **Status:** adopted October 28, 2026 (D-479). **Owner:** Casey. **Applies to:** every session, human-started or scheduled, that changes this repository, and to the runner.
 
@@ -14,7 +14,7 @@ This file is the rulebook that `BUILD_BRIEF.md` (how), `docs/constitution.md` (g
 | **Blueprint** (locked) | `BUILD_BRIEF.md`, `CLAUDE.md`, `docs/constitution.md`, `docs/sources.md`, `docs/spec/*.md`, `docs/test-design.md`, `docs/threat-model.md`, `docs/code-docs.md`, this file, `docs/catalog/*.yaml`, `kit/tasks.json`, `kit/prompts/TEMPLATE.md`, `kit/runner.json` (the lane count and the owner-review switch, locked by D-620), `kit/layers.json`, `kit/allowed_crates.txt` and `kit/superseded_decisions.json` (protected paths, not in `kit/plan.lock`; they join it in a plan change after D-491, because the Governance check runs `main`'s lock script, which must first learn a new locked file), every script in `scripts/`, and sections 3 to 6 of `docs/architecture.md` (module ownership, dependency rules, the shared kernel, the job state machine) | A **plan-change session**: a session Casey starts for that purpose, or a `harness` task with an Opus review. Never a `build`, `docs`, `cleanup` or `audit` task through the runner, except the single locked file such a task explicitly owns in `kit/tasks.json` | The pull request rewrites `kit/plan.lock` and appends a `D-###` entry naming what changed and why; for a changed requirement, the entry names its ID. `Ci` fails otherwise (`scripts/check_plan_lock.py`, `scripts/check_pr_change.py`) |
 | **Work product** | `app/`, `tests/`, `migrations/`, the rest of `docs/` | The task that owns the path, plus the shared paths (`kit/tasks.json` → `shared_paths`) | The task's pull request passes `Ci`, `Twin`, `Ally`; the runner marks it DONE only after the squash commit's tree equals the tested head |
 
-**Harness** (`.github/`, `.claude/`, `runner/`, `stand_ins/`, `twin/`, the protected tests and scripts) is work product that only `harness` tasks change, each with an Opus review (`BUILD_BRIEF.md:70`).
+**Harness** (`.github/`, `.claude/`, `runner/`, `stand_ins/`, `twin/`, the protected tests and scripts) is work product that only a `harness` task or a plan change (section 1) changes, each with an Opus review (`BUILD_BRIEF.md:70`).
 
 ## 2. What a machine enforces, and what only a reader enforces
 
@@ -39,6 +39,7 @@ A rule enforced only by a document is a rule a tired session can skip. The matri
 | A check that exists on `main` cannot be skipped by deleting its inputs | `Ci` (the skip guard on `Cargo.toml`, lock files, `rust-toolchain.toml`, `deny.toml`, `tests/coverage_floor.json`) |
 | Rust: formatted, clippy clean with warnings denied and no `#[allow]` without a reason, `unsafe` forbidden, no wildcard arm in a status module, no TODO or `dbg!`, tests green, dependencies audited and licensed, lock files committed | `Ci` (`cargo fmt`, `clippy -D warnings -F clippy::allow_attributes_without_reason`, `scripts/check_rust_rules.py`, `cargo test`, `cargo audit`, `cargo deny`) |
 | Only approved crates | `Ci` (`scripts/check_crates.py` against the protected `kit/allowed_crates.txt`) |
+| All checked product and tooling files have the same 800-line limit (D-7613, D-7726) | `Ci` (`scripts/check_file_size.py`) |
 | Only `api` is public across crates; the layer table is `kit/layers.json`; no cross-schema query or foreign key; `ReleaseProof` cannot be built outside `payments`; status enums are exhaustively matched | Compiler plus the architecture test and trybuild cases (T009, SEC-029 to SEC-031) |
 | Coverage never drops; 95% branch floor on money, privacy, licensing | `Ci` from T169, which now precedes the first vault and licensing code |
 | The end-to-end journeys and the accessibility suite are required checks | `Ci` e2e job and `Ally` from T173 |
@@ -51,7 +52,7 @@ A rule enforced only by a document is a rule a tired session can skip. The matri
 | Live keys, live hosts, `main`, force-push, `claude/kit-state` deletion, issue comments, statuses, check runs and rulesets are unreachable from a session | Deny rules in `.claude/settings.json` (pattern rules; a session that edits a protected file could widen them, which the path rule catches) |
 | "Fix main": revert, never patch over; `main_red` clears only on a verified green run | Runner code (`runner/cycle.py`: FIX-MAIN task, `smoke_runs`, `main_red_history`; drills in `tests/test_failure_drills.py`, D-486) |
 | At most `lanes` tasks in flight (`kit/runner.json`, locked: 1 unless a logged plan change sets more; 5 since D-5554, 7 from D-3269), one per lane, plus FIX-MAIN on the reserved fix lane when no lane can take it while `main` is red (D-630); nothing claimed on a lane while its task is MERGE_PENDING; tasks side by side never own the same file, sit in different stages or include a cleanup task; a lease is honoured; a branch brought up to date with `main` carries exactly the reviewed work plus `main` | Runner code: the lease ref `claude/lease` pushed atomically with the state (D-486); `runner/lanes.py`, `runner/update_merge.py` and the per-lane concurrency groups of `backup-runner.yml` (D-620) |
-| The conflict rule (changes file wins on what, brief on how) | **Reader**, tightened in section 4 |
+| The conflict rule (the owner's newest dated instruction, logged word for word, then changes file on what, brief on how) | **Reader**, tightened in section 4 |
 | Progress is counted in verified requirements | `scripts/progress.py --markdown`, written into STATUS.md on every state commit (D-486) |
 
 ## 3. Decisions: how a choice becomes binding
@@ -67,7 +68,7 @@ A rule enforced only by a document is a rule a tired session can skip. The matri
 
 `BUILD_BRIEF.md:539` lets a session decide a conflict between the changes file and the brief by "what versus how". To stop a session from reclassifying any disagreement to get the answer it prefers:
 
-- **What** is defined mechanically: anything that changes a requirement line, a test-design expected value, a fee, a timing, a consent or privacy rule, or customer wording. It is never a judgement call, and the changes file always wins on it; the brief can never override a what-line. **How** is only: language, library, layout, process, tooling, model, review and test mechanics, and the brief wins on it.
+- **What** is defined mechanically: anything that changes a requirement line, a test-design expected value, a fee, a timing, a consent or privacy rule, or customer wording. It is never a judgement call: the owner's newest dated instruction, logged word for word in `docs/decisions.md`, wins on it, then the changes file; the brief can never override a what-line. **How** is only: language, library, layout, process, tooling, model, review and test mechanics, and the brief wins on it.
 - Decide-and-log covers only questions the sources leave open. It never permits departing from an explicit rule in `BUILD_BRIEF.md` sections 2, 7, 12 or the section 4 stack: such a departure makes the task `BLOCKED` with an end-of-build item, never a logged decision.
 - A conflict the session cannot place in one bucket with a one-sentence reason is **not decided by the session**: the task takes the option that changes nothing observable, logs the conflict as `open` in the decision entry (`Kind: conflict`, both lines quoted verbatim with `path:LINE`), and the item goes to the top of `docs/for-casey-review.md`.
 

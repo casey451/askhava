@@ -1,4 +1,4 @@
-//! The security test layer (`askhava-security`; SEC-029, D-488).
+//! The security test layer (`laftly-security`; SEC-029, D-488).
 //!
 //! This crate has no features and no code. Each task that proves a type
 //! cannot be misused adds a driver in `tests/security/tests/` with one

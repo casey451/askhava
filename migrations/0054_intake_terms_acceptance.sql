@@ -5,7 +5,7 @@
 -- digits), the language, the channel, the assent line shown beside the pick, the time, the request
 -- and the pick, and for a text pick the inbound message that picked. One acceptance per pick, so a
 -- pick handled twice stores one row. It holds IDs, codes and the published assent line only, never
--- a contact value (PRIV-028). Append-only for askhava_app, like intake.consent_record (postgres
+-- a contact value (PRIV-028). Append-only for laftly_app, like intake.consent_record (postgres
 -- brain P5). Business terms acceptances (business sign-up, Confirm page) are the businesses
 -- module's. The pick ID names a picks record by ID only: no cross-schema foreign key. New and empty.
 
@@ -25,4 +25,4 @@ CREATE TABLE intake.terms_acceptance (
   CHECK ((channel = 'text_pick') = (inbox_id IS NOT NULL))
 );
 CREATE INDEX terms_acceptance_conversation_idx ON intake.terms_acceptance (conversation_id);
-REVOKE UPDATE, DELETE, TRUNCATE ON intake.terms_acceptance FROM askhava_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON intake.terms_acceptance FROM laftly_app;

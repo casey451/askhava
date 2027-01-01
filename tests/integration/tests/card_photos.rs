@@ -9,12 +9,12 @@
 
 use std::sync::Mutex;
 
-use askhava_privacy::api::{CleanPhoto, clean};
-use askhava_quotes::api::{
+use jiff::civil::{Date, date};
+use laftly_privacy::api::{CleanPhoto, clean};
+use laftly_quotes::api::{
     CardPhotoOutcome, HomeownerAnswer, LeftOff, PhotoAiGate, PhotoScreener, ScreenCheck,
     ScreenFailed, ScreenVerdict, card_photo,
 };
-use jiff::civil::{Date, date};
 
 const PNG_HEX: &str = "89504e470d0a1a0a0000000d4948445200000002000000020802000000fdd49a73000000137445\
                        58744750530046414b452d4750532d33342e34384ea7dc82a60000001049444154789c6338a1\
@@ -231,5 +231,23 @@ async fn td_ai_11_any_flag_refusal_or_failure_keeps_the_photo_off() {
         let outcome = card_photo(photo().await, HomeownerAnswer::Confirmed, gate, &screen).await;
         assert_eq!(outcome, CardPhotoOutcome::LeftOff(reason));
         assert_eq!(screen.calls().len(), 2, "both checks run on every photo");
+    }
+}
+
+/// TD-AI-11 (AI-016, L-3064): each check's instruction asks for people, vehicle plates and
+/// readable text by name, so neither call leaves plates to the other.
+#[test]
+fn l3064_each_instruction_names_people_plates_and_text() {
+    for check in ScreenCheck::BOTH {
+        let asked = check.instruction();
+        assert!(asked.contains("plate"), "{asked}");
+        assert!(
+            asked.contains("face") || asked.contains("identified"),
+            "{asked}"
+        );
+        assert!(
+            asked.contains("text") || asked.contains("written words"),
+            "{asked}"
+        );
     }
 }

@@ -1,20 +1,12 @@
-//! The pilot scorecard's request inputs from `intake` (OPS-039, INT-047, INT-041; D-457, D-3753,
-//! D-3883; T478).
+//! Counts requests, finished intakes and approved cards for the owner's scorecard.
 //!
-//! Read-only, codes and counts only, each over a half-open window (`from` counted, `to` not).
-//! [`requests_by_source`] counts the requests opened per INT-047 source: a `g` link code, "web"
-//! for a web chat with no code, "text" for a request started by text. [`intake_completion`] counts
-//! the requests opened, those that reached the card step (a `card.<job>` row of the approval step,
-//! or an emergency choice, which skips it) and, for the rest, the step of each one's latest stored
-//! answer (its question code up to the first dot, so a trade's questions count as one step;
-//! "none" when nothing was answered yet), so a request still in
-//! progress counts where it stands now. [`cards_approved`] counts, for the job IDs passed (one
-//! trade's or all, from `jobs::api::jobs_by_trade`; `intake` stores no trade, D-3883), the cards
-//! approved in the window and those approved with no EDIT first (CARD-007's `intake_answer` rows:
-//! `sent.<digest>` and `edit`). No source code reaches a card or routing (D-457).
+//! Read-only: codes and counts, no homeowner detail. A window counts its start and not its end. A
+//! request still in progress counts at the step it stands on now.
+//! Requirements: CARD-007, INT-041, INT-047, OPS-039.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -61,7 +53,7 @@ pub struct CardApprovals {
 /// INT-047, OPS-039: the requests opened at or after `from` and before `to`, per source, sources
 /// in code order; a source with none is absent. Total only: no per-trade split, since a request
 /// gets a trade only once routed; a later split would be a job-ID variant over
-/// `intake.conversation.job_id` (D-4264).
+/// `intake.conversation.job_id`.
 ///
 /// # Errors
 ///
@@ -80,11 +72,13 @@ pub async fn requests_by_source(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// OPS-039: the requests opened at or after `from` and before `to`, those that reached the card
-/// step and where the rest stopped (module comment).
+/// step and where the rest stopped: the step of each one's latest stored answer, its question code
+/// up to the first dot, so a trade's questions count as one step. An emergency counts as having
+/// reached the card step, which it skips; "none" means nothing was answered yet.
 ///
 /// # Errors
 ///
@@ -110,7 +104,7 @@ pub async fn intake_completion(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     let mut out = IntakeCompletion {
         started: 0,
         reached_card: 0,
@@ -129,7 +123,7 @@ pub async fn intake_completion(
     Ok(out)
 }
 
-/// OPS-039, INT-041, D-3883: of jobs `jobs`, the cards approved at or after `from` and before `to`
+/// OPS-039, INT-041: of jobs `jobs`, the cards approved at or after `from` and before `to`
 /// and those approved with no EDIT before the approval.
 ///
 /// # Errors
@@ -161,5 +155,5 @@ pub async fn cards_approved(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }

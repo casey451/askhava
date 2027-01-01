@@ -7,15 +7,15 @@
 //! The directory link is the composition's: `messaging::api::sender_add` with the vault. All
 //! numbers and IDs are fake.
 
-use askhava_businesses::api::{
-    Acting, MEMBER_REMOVED_KIND, Roles, SenderLink, TeamError, add_member, add_owner,
-    approve_phone, create, link_phone, members, remove_member, set_roles,
-};
-use askhava_messaging::api::{OutboxError, sender_add, sender_business};
-use askhava_privacy::api::Vault;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use laftly_businesses::api::{
+    Acting, MEMBER_REMOVED_KIND, Roles, SenderLink, TeamError, add_member, add_owner,
+    approve_phone, create, current_member, link_phone, members, remove_member, set_roles,
+};
+use laftly_messaging::api::{OutboxError, sender_add, sender_business};
+use laftly_privacy::api::Vault;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -41,7 +41,7 @@ impl SenderLink for Directory {
 
 fn directory() -> Directory {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Directory(Vault::new(&key(0x53), &key(0x63), &url).expect("vault"))
 }
 
@@ -70,7 +70,7 @@ const REMOVED_EVENTS: &str = "SELECT count(*) FROM core.task \
 /// removal unlinks both staff phones the member linked, takes both out of the sender directory
 /// and queues one end-sessions event; the owner keeps both roles throughout. The member's phones
 /// work only once the owner approves them (BIZ-033, D-3081).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_34_removing_a_member_unlinks_both_phones_once(pool: PgPool) {
     let dir = directory();
     let mut db = pool.acquire().await.expect("connection");
@@ -125,4 +125,46 @@ async fn td_biz_34_removing_a_member_unlinks_both_phones_once(pool: PgPool) {
         set_roles(&mut db, by, owner, cards).await,
         Err(TeamError::OwnerKeepsBoth)
     );
+}
+
+/// BIZ-023, SEC-025, L-0179 (D-7660): one member read by ID is the member the team list holds; a
+/// removed member, another business's and an unknown ID are none.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l0179_one_member_reads_as_the_team_list_has_them(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let mut teams = Vec::new();
+    for n in [0, 10] {
+        let business = create(&mut db, false, at(0)).await.expect("business");
+        let boss = add_owner(&mut db, business, Uuid::from_u128(0xe0 + n), at(1)).await;
+        let by = Acting {
+            business,
+            member: boss.expect("owner"),
+        };
+        for (k, roles) in [(1, (true, false)), (2, (false, true)), (3, (true, true))] {
+            let roles = Roles::new(roles.0, roles.1).expect("roles");
+            add_member(&mut db, by, Uuid::from_u128(0xe0 + n + k), roles, at(2))
+                .await
+                .expect("add");
+        }
+        teams.push((by, members(&mut db, business).await.expect("members")));
+    }
+    for (by, team) in &teams {
+        assert_eq!(team.len(), 4);
+        for member in team {
+            let read = current_member(&mut db, by.business, member.id).await;
+            assert_eq!(read, Ok(Some(*member)));
+        }
+    }
+    let ((by, team), (other, _)) = (&teams[0], &teams[1]);
+    let gone = team[1].id;
+    remove_member(&mut db, *by, gone, at(5))
+        .await
+        .expect("remove");
+    for (business, member) in [
+        (by.business, gone),
+        (other.business, by.member),
+        (by.business, Uuid::from_u128(0xdead)),
+    ] {
+        assert_eq!(current_member(&mut db, business, member).await, Ok(None));
+    }
 }

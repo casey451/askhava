@@ -12,27 +12,28 @@
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::{
-    Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
-    set_job_types, set_towns, welcome_sent,
-};
-use askhava_catalog::api::load_embedded;
-use askhava_intake::api::rules::{
-    CONSENT_TEMPLATE, Inbound, NAME_ADDRESS_TEMPLATE, SAFETY_TEMPLATE, Settings, UNDER_18_TEMPLATE,
-};
-use askhava_intake::api::{
-    BEEP_TEMPLATE, COUNT_MANY_TEMPLATE, Handled, NOT_COVERED_TEMPLATE, RawReply, Reply,
-    TRADE_ASK_TEMPLATE, TextIn, ZIP_AGAIN_TEMPLATE, ZIP_QUESTION_TEMPLATE, receive_raw_reply,
-};
-use askhava_integration::set_app_role;
-use askhava_licensing::api::import_city_list;
-use askhava_messaging::api::{InboundText, Outcome, ProviderKeyword, Relation, on_inbound_text};
-use askhava_ops::api::Actor;
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use jiff::civil::date;
+use laftly_businesses::api::{
+    Checks, Event, JobTypeChoice, add_owner, apply, create, request_welcome, save_business_name,
+    set_job_types, set_towns, welcome_sent,
+};
+use laftly_catalog::api::load_embedded;
+use laftly_intake::api::rules::{
+    CONSENT_TEMPLATE, Inbound, NAME_ADDRESS_TEMPLATE, SAFETY_TEMPLATE, Settings, UNDER_18_TEMPLATE,
+};
+use laftly_intake::api::{
+    BEEP_TEMPLATE, COUNT_MANY_TEMPLATE, Handled, NOT_COVERED_TEMPLATE, RawReply, Reply,
+    SAFE_AGAIN_TEMPLATE, TRADE_ASK_TEMPLATE, TextIn, ZIP_AGAIN_TEMPLATE, ZIP_QUESTION_TEMPLATE,
+    receive_raw_reply,
+};
+use laftly_integration::set_app_role;
+use laftly_licensing::api::import_city_list;
+use laftly_messaging::api::{InboundText, Outcome, ProviderKeyword, Relation, on_inbound_text};
+use laftly_ops::api::Actor;
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -58,7 +59,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x71), &key(0x72), &url).expect("vault")
 }
 
@@ -120,7 +121,7 @@ async fn setup(db: &mut PgConnection) {
     import_city_list(db, date(2026, 11, 1), CITY)
         .await
         .expect("city list");
-    set_app_role(db).await.expect("SET ROLE askhava_app");
+    set_app_role(db).await.expect("SET ROLE laftly_app");
 }
 
 /// The `n`th (0 or 1) active, welcomed handyman business (LIC-031) serving the town, door repair.
@@ -177,7 +178,7 @@ async fn request(db: &mut PgConnection, contact: u128) -> Uuid {
 /// not-covered close deletes (D-4602 leaves that close to T716 and T723) is still seen.
 const WATCH: [&str; 4] = [
     "CREATE TABLE public.seen_link (conversation_id uuid NOT NULL, question_id text NOT NULL)",
-    "GRANT SELECT ON public.seen_link TO askhava_app",
+    "GRANT SELECT ON public.seen_link TO laftly_app",
     "CREATE FUNCTION public.see_link() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER AS $$ \
      BEGIN INSERT INTO public.seen_link VALUES (NEW.conversation_id, NEW.question_id); \
      RETURN NEW; END $$",
@@ -231,7 +232,7 @@ async fn keyed_link(db: &mut PgConnection, id: Uuid, trade: &str) -> String {
 /// TD-INT-52 (INT-038, INT-025, INT-037, CON-031): the first texts that never get the ZIP
 /// question: an under-18 text gets consent then INT-038's text, a 911-list text its safety text,
 /// an alarm-beep text the INT-037 question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_52_first_texts_that_get_no_zip_question(mut db: Db) {
     setup(&mut db).await;
     let cases: [(u128, &str, &[&str]); 3] = [
@@ -259,13 +260,14 @@ async fn td_int_52_first_texts_that_get_no_zip_question(mut db: Db) {
 }
 
 /// TD-INT-52 (INT-005, INT-025, INT-049): on a 911-list first text a ZIP before SAFE answers
-/// nothing (no text, no property), and SAFE then gets the ZIP question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+/// nothing (no property) and only gets the text that asks for SAFE again (D-7635), and SAFE then gets
+/// the ZIP question.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_52_a_zip_before_safe_answers_nothing(mut db: Db) {
     setup(&mut db).await;
     sent(&mut db, 0x0555_0204, "I smell gas in the kitchen", 0).await;
     let early = sent(&mut db, 0x0555_0204, HOME_ZIP, 1).await;
-    assert!(early.is_empty(), "{early:?}");
+    assert_eq!(early, [SAFE_AGAIN_TEMPLATE]);
     let id = request(&mut db, 0x0555_0204).await;
     assert_eq!(count(&mut db, PROPERTIES, id).await, 0, "no ZIP stored");
     assert_eq!(count(&mut db, ZIP_ROWS, id).await, 0, "not asked yet");
@@ -279,7 +281,7 @@ async fn td_int_52_a_zip_before_safe_answers_nothing(mut db: Db) {
 /// TD-INT-52 (INT-025, INT-049, D-4441 (d)): a 911-list match while the ZIP question is open gets
 /// only the INT-004 text; SAFE gets the ZIP question's text again with no new `zip` row; the next
 /// unusable reply still gets the one re-ask and a second gets nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_52_safe_asks_the_zip_again_with_no_row(mut db: Db) {
     setup(&mut db).await;
     let first = sent(&mut db, 0x0555_0205, DOOR, 0).await;
@@ -298,7 +300,7 @@ async fn td_int_52_safe_asks_the_zip_again_with_no_row(mut db: Db) {
 
 /// TD-INT-52 (INT-037, INT-025): after an alarm-beep first text "just chirping" gets the ZIP
 /// question; "2" gets the INT-004 text and, after SAFE, the ZIP question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_52_an_alarm_answer_goes_to_the_zip_question(mut db: Db) {
     setup(&mut db).await;
     let beep = "my smoke alarm is beeping";
@@ -316,7 +318,7 @@ async fn td_int_52_an_alarm_answer_goes_to_the_zip_question(mut db: Db) {
 /// TD-INT-52 (INT-037, INT-049, D-4441 (c)): the INT-037 question asked while the ZIP question is
 /// open, answered "1", gets the ZIP question's text again with no new `zip` row, and the re-ask
 /// is still unused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_52_an_alarm_answer_is_never_a_zip_answer(mut db: Db) {
     setup(&mut db).await;
     sent(&mut db, 0x0555_0208, DOOR, 0).await;
@@ -333,7 +335,7 @@ async fn td_int_52_an_alarm_answer_is_never_a_zip_answer(mut db: Db) {
 /// TD-INT-52 (CON-009, CON-013, CON-016, D-4529): after STOP a later text gets nothing. Both go
 /// as the route sends them (`app/server/src/inbound_text.rs`): `messaging::api::on_inbound_text`
 /// first, `receive_raw_reply` only while the number is not listed; nothing new is queued for her.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_52_after_stop_a_later_text_gets_nothing(mut db: Db) {
     setup(&mut db).await;
     let vault = vault();
@@ -402,7 +404,7 @@ async fn routed(
 /// TD-INT-52 (INT-007, INT-009, D-4602, D-5400): a two-word first text naming a trade opens no
 /// job; the ZIP's turn opens exactly one job, keyed with her new property, and the words are kept
 /// on the ZIP's turn. The text that turn sends is TD-INT-53's and is not asserted here.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_52_a_two_word_trade_opens_its_job_on_the_zip_turn(mut db: Db) {
     setup(&mut db).await;
     let first = sent(&mut db, 0x0555_0210, "sticky door", 0).await;
@@ -424,7 +426,7 @@ async fn td_int_52_a_two_word_trade_opens_its_job_on_the_zip_turn(mut db: Db) {
 /// TD-INT-52 (INT-016, INT-043, D-4441 (5), D-5550): a request whose words named no trade gets, on
 /// its ZIP's turn, only the `trade_ask` question: no job, no INT-016 reply, no close and no
 /// name-and-address question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_52_no_trade_gets_nothing_at_step_5(mut db: Db) {
     setup(&mut db).await;
     sent(&mut db, 0x0555_0211, NO_TRADE, 0).await;
@@ -440,8 +442,9 @@ async fn td_int_52_no_trade_gets_nothing_at_step_5(mut db: Db) {
 
 /// TD-INT-52 (INT-049, INT-016, INT-009, D-4441 (4)): a ZIP reply that also names a trade stores
 /// the property and opens the job through `open_job`, keyed with that property, with the
-/// coverage line; its words are never kept (INT-049).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+/// coverage line; its words are never kept (INT-049), only the first text's, held until then
+/// (D-7601).
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_52_a_zip_reply_naming_a_trade_opens_its_job(mut db: Db) {
     setup(&mut db).await;
     business(&mut db, 0).await;
@@ -454,13 +457,17 @@ async fn td_int_52_a_zip_reply_naming_a_trade_opens_its_job(mut db: Db) {
     let link = keyed_link(&mut db, id, "handyman").await;
     assert_eq!(strings(&mut db, LINKS, id).await, [link]);
     assert!(first_job(&mut db, id).await.is_some());
-    assert_eq!(count(&mut db, KEPT, id).await, 0, "no ZIP reply kept");
+    let kept = "SELECT words FROM quotes.job_description WHERE request_id = $1";
+    let kept = strings(&mut db, kept, id).await;
+    assert_eq!(kept, [NO_TRADE], "the first text only, no ZIP reply kept");
+    assert_eq!(count(&mut db, KEPT, id).await, 1);
+    assert!(!kept.iter().any(|w| w.contains(HOME_ZIP)), "no ZIP kept");
 }
 
 /// TD-INT-52 (INT-009, INT-007, D-4441 (a)): a later one-word trade answer ("plumbing") opens its
 /// job with no `begin_job`: never refused for its length, and never joined to the active
 /// same-trade job of her earlier request.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_52_a_one_word_trade_answer_opens_a_new_job(mut db: Db) {
     setup(&mut db).await;
     sent(&mut db, 0x0555_0213, "my kitchen sink is leaking", 0).await;

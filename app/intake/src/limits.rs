@@ -1,53 +1,50 @@
-//! Rate limits on new requests, and the shared limit check every module's limits run through
-//! (SEC-014, SEC-015, SEC-040, D-491, T089).
+//! Rate limits on new requests, and the shared check every module's limits run through.
 //!
-//! A [`Limit`] is a code-name scope, a ceiling and a [`Window`]; [`admit`] counts one request in
-//! each `(Limit, Key)` pair, narrowest first, through `core`'s one atomic upsert
-//! (`askhava_core::api::rate_limit_hit`), so the count is exact across web processes (SEC-040),
-//! and stops at the first pair over its ceiling: a wider bucket is never spent by a refused
-//! request. The narrower buckets a refused request already counted stay counted: `core`'s counter
-//! only adds, so a refusal by a wider limit costs the narrower keys one hit each (D-1953). The
-//! first refusal of a scope in a window raises one `ops` alert named by the scope, High unless
-//! the limit is [`Limit::quiet`] (SEC-015); later refusals in that window raise none. The
-//! refusal that takes the marker tries the alert [`ALERT_TRIES`] times (D-1953). A bucket
-//! is a scope plus an IP or a record ID, never a phone or email (PRIV-002). Intake's own limits
-//! are [`admit_new_request`]'s: 5 new requests per phone per hour (SEC-014, a Normal alert), per
-//! IP, and all numbers together per hour, so a burst of 100 fake requests is blocked and alerted
-//! High (SEC-015). It counts on a connection the caller hands it, so the inbound text route counts
-//! inside the delivery's transaction (D-2206, D-3083). [`count_emergency_request`] counts a
-//! 911-list first text's new request in [`REQUESTS_ALL`] only, after the delivery committed, and
-//! never refuses (SEC-015, INT-002, D-3613). `portals` keeps the sign-in, code,
-//! sign-up and quote limits and runs them through [`admit`] (D-491).
-//!
-//! T976 (SEC-014, SEC-040, D-6342): [`admit_web_chat`] counts each new web-chat session in its
-//! own [`WEB_CHATS_PER_IP`] namespace (10 per trusted IP per clock hour; with no IP one shared
-//! bucket, outside the live environment only) on the caller's transaction, and
-//! [`PRE_CODE_TURNS`] is the message turns one session gets before its request opens.
+//! The count is one atomic database step, so it is exact across web processes. Limits are checked
+//! narrowest first, and the first one over its ceiling stops the check. The first refusal in a
+//! window raises one alert.
+//! A bucket is named by an IP or a record ID, never a phone or an email. A 911 text is counted but
+//! never refused.
+//! Requirements: INT-002, PRIV-002, SEC-014, SEC-015, SEC-040.
 
 use std::net::IpAddr;
 
-use askhava_core::api::{RateDecision, ip_bucket, rate_limit_hit, rate_limit_hit_on};
-use askhava_ops::api::{NewAlert, Severity, raise_alert};
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{RateDecision, ip_bucket, rate_limit_hit, rate_limit_hit_on};
+use laftly_ops::api::{NewAlert, Severity, raise_alert, raise_alert_as};
+use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
 use sqlx::{Acquire, Connection, PgConnection, PgPool, Postgres};
 use thiserror::Error;
 
+use crate::web_chat::MAX_CODE_TRIES;
+
 /// New requests one phone (her vault contact) may open per hour (SEC-014); its refusal is one
-/// homeowner, not a burst, so its alert is Normal (the weekly digest, D-1953).
+/// homeowner, not a burst, so its alert is Normal (the weekly digest).
 pub const REQUESTS_PER_PHONE: Limit = Limit::hourly("intake.requests_per_phone", 5).quiet();
 /// New requests one client IP may open per hour (web requests, SEC-014, SEC-040).
 pub const REQUESTS_PER_IP: Limit = Limit::hourly("intake.requests_per_ip", 10);
 /// New requests all numbers together may open per hour; past it a burst is refused and
-/// alerted (SEC-015, D-1950).
+/// alerted (SEC-015). A first text on the 911 list is counted here only, after it was handled,
+/// and is never refused ([`count_emergency_request`]).
 pub const REQUESTS_ALL: Limit = Limit::hourly("intake.requests_all", 40);
 /// New web-chat sessions one trusted client IP may start per clock hour, apart from the
-/// new-request and code-send counters (SEC-014, SEC-040, D-6342).
-pub const WEB_CHATS_PER_IP: Limit = Limit::hourly("intake.web_chats_per_ip", 10).quiet();
-/// Message turns one web-chat session is admitted before its request opens (D-6342).
+/// new-request and code-send counters (SEC-014, SEC-040).
+pub const WEB_CHATS_PER_IP: Limit = Limit::hourly("intake.web_chats_per_ip", 10);
+/// Code tries on one number (her vault contact) per code life, every web chat together: the tries
+/// the homeowner sign-in gives one challenge (SEC-020, SEC-055).
+pub const CODE_TRIES_PER_NUMBER: Limit = Limit {
+    scope: "intake.chat_code_tries_per_number",
+    max: MAX_CODE_TRIES,
+    window: Window::CodeLife,
+    alert: Severity::High,
+};
+/// Message turns one web-chat session is admitted before its request opens. Until then nobody has
+/// proved a phone number, so this keeps a script from talking on for free.
 pub const PRE_CODE_TURNS: i32 = 10;
 
-/// Why a limit could not be checked; no variant carries a value (SEC-001).
+/// Why a limit could not be checked; no variant carries a value (SEC-001). Every caller refuses the
+/// request on either one: a limit that can't be counted must not let everyone through.
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum LimitError {
     /// The counter upsert failed.
@@ -59,8 +56,13 @@ pub enum LimitError {
 }
 
 /// How long a limit's window is.
+///
+/// Windows follow the clock, not the first request, so all web processes count in the same one. A
+/// person who hits a limit late in the window can therefore try again soon after.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Window {
+    /// Ten clock minutes, as long as a texted code lives (SEC-055).
+    CodeLife,
     /// A clock hour.
     Hour,
     /// An Arizona calendar day (UTC-7 all year).
@@ -68,11 +70,20 @@ pub enum Window {
 }
 
 /// One rate limit: its code-name scope (also the alert kind), ceiling and window (SEC-014).
+///
+/// [`admit`] counts one request in each limit it is given, the narrowest first, and stops at the
+/// first one over its ceiling. So a refused request never spends a wider limit. The narrower ones
+/// it already counted stay counted, since `core`'s counter only adds: a refusal by a wider limit
+/// costs each of them one.
+///
+/// The first refusal of a scope in a window raises one `ops` alert, and later ones raise none. The
+/// refusal that raises it tries [`ALERT_TRIES`] times (SEC-015).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limit {
-    /// The bucket prefix and the `ops` alert kind, such as `intake.requests_per_phone`.
+    /// The bucket prefix and the `ops` alert kind, such as `intake.requests_per_phone`. A changed
+    /// scope starts a new count and a new kind of alert.
     pub scope: &'static str,
-    /// Requests allowed per window.
+    /// Requests allowed per window; the next one is refused.
     pub max: i32,
     /// The window.
     pub window: Window,
@@ -103,7 +114,9 @@ impl Limit {
         }
     }
 
-    /// The same limit with a Normal alert: one person's limit, not a burst (D-1953).
+    /// The same limit with a Normal alert: one person's limit, not a burst. A Normal alert waits
+    /// for the owner's weekly digest instead of interrupting them, since one person who tries too
+    /// often is no sign of an attack.
     #[must_use]
     pub const fn quiet(self) -> Self {
         Self {
@@ -114,12 +127,19 @@ impl Limit {
 }
 
 /// What one limit counts by.
+///
+/// It is an address, a record ID or everyone. A phone or an email is never a key, because the
+/// counter's rows and the alerts are not in the vault. An IPv6 client counts by its /64 network,
+/// which one home usually has to itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Key {
     /// The client IP as `core::api::ClientIpPolicy::client_ip` reads it (SEC-040).
     Ip(IpAddr),
     /// A record: a vault contact, a business or the owner (never a phone or email, PRIV-002).
     Record(Uuid),
+    /// One client IP's requests about one record, so an address can't spend the record's whole
+    /// limit (SEC-014).
+    IpRecord(IpAddr, Uuid),
     /// Everyone together.
     All,
 }
@@ -137,6 +157,7 @@ fn bucket(limit: Limit, key: Key) -> String {
     match key {
         Key::Ip(ip) => ip_bucket(limit.scope, ip),
         Key::Record(id) => format!("{}:id:{id}", limit.scope),
+        Key::IpRecord(ip, id) => format!("{}:id:{id}", ip_bucket(limit.scope, ip)),
         Key::All => format!("{}:all", limit.scope),
     }
 }
@@ -145,6 +166,7 @@ fn bucket(limit: Limit, key: Key) -> String {
 /// hours.
 fn span(now: Timestamp, window: Window) -> (Timestamp, SignedDuration) {
     match window {
+        Window::CodeLife => (now, SignedDuration::from_mins(10)),
         Window::Hour => (now, SignedDuration::from_hours(1)),
         Window::ArizonaDay => (
             now - SignedDuration::from_hours(7),
@@ -166,7 +188,7 @@ async fn count(
         .map_err(|_| LimitError::Counter)
 }
 
-/// The counter call for `window` on the caller's connection (D-2206).
+/// The counter call for `window` on the caller's connection.
 async fn count_on(
     conn: &mut PgConnection,
     bucket: &str,
@@ -181,7 +203,7 @@ async fn count_on(
 
 /// Counts one request against each `(Limit, Key)` in order and stops at the first that is full;
 /// that scope's first refusal in its window raises one alert of the limit's severity (SEC-014,
-/// SEC-015, SEC-040). The narrower keys already counted keep their hit (D-1953).
+/// SEC-015, SEC-040). The narrower keys already counted keep their hit.
 ///
 /// # Errors
 ///
@@ -192,20 +214,30 @@ pub async fn admit(
     now: Timestamp,
 ) -> Result<Admission, LimitError> {
     for &(limit, key) in checks {
-        let decision = count(pool, &bucket(limit, key), (now, limit.window), limit.max).await?;
-        if decision == RateDecision::Limited {
-            alert_once(pool, limit, now).await?;
+        let decision = count(pool, &bucket(limit, key), (now, limit.window), limit.max).await;
+        if decision.map_err(|e| unkept(limit, e))? == RateDecision::Limited {
+            let alerted = alert_once(pool, limit, now).await;
+            alerted.map_err(|e| unkept(limit, e))?;
             return Ok(Admission::Refused(limit));
         }
     }
     Ok(Admission::Admitted)
 }
 
+/// Logs that `limit` could not be counted or its alert not written, by scope alone, and gives `error`
+/// back. Every caller refuses on it, and most answer as for a full limit, so without this line an
+/// outage reads as visitors trying too often (SEC-014, SEC-048).
+fn unkept(limit: Limit, error: LimitError) -> LimitError {
+    tracing::error!(limit = limit.scope, %error, "a rate limit could not be kept");
+    error
+}
+
 /// One alert per scope and window (SEC-015): the `<scope>:alerted` bucket admits only its first
 /// hit, and that refusal writes the alert, trying [`ALERT_TRIES`] times, since
 /// `core`'s counter cannot take the marker back. Holding the alert in a transaction until the
-/// marker answers would need two connections per refusal and starves the pool in a burst
-/// (D-1953). Every try failing is [`LimitError::Alert`], which the caller logs.
+/// marker answers would need two connections per refusal and starves the pool in a burst.
+/// Every try failing is [`LimitError::Alert`], which [`unkept`] logs. Every try writes
+/// under one ID ([`alert_id`]), so a stored alert whose answer was lost stays one.
 async fn alert_once(pool: &PgPool, limit: Limit, now: Timestamp) -> Result<(), LimitError> {
     let flag = format!("{}:alerted", limit.scope);
     if count(pool, &flag, (now, limit.window), 1).await? == RateDecision::Limited {
@@ -216,29 +248,38 @@ async fn alert_once(pool: &PgPool, limit: Limit, now: Timestamp) -> Result<(), L
         severity: limit.alert,
         subject: None,
     };
-    let mut tried = write_alert(pool, &alert).await;
+    let id = alert_id(limit, now);
+    let mut tried = write_alert(pool, id, &alert).await;
     for _ in 1..ALERT_TRIES {
         if tried.is_ok() {
             break;
         }
-        tried = write_alert(pool, &alert).await;
+        tried = write_alert(pool, id, &alert).await;
     }
     tried
 }
 
-/// How many times [`alert_once`] tries to write the alert, each on a fresh pool connection
-/// (D-1953).
+/// How many times [`alert_once`] tries to write
+/// the alert, each on a fresh pool connection.
 pub const ALERT_TRIES: usize = 3;
 
-async fn write_alert(pool: &PgPool, alert: &NewAlert) -> Result<(), LimitError> {
+/// The ID of the alert the refusal at `now` raises: only one refusal takes a window's marker, so the
+/// scope and that instant name the alert.
+fn alert_id(limit: Limit, now: Timestamp) -> Uuid {
+    let name = format!("{}:{}", limit.scope, now.as_nanosecond());
+    let mut id = [0; 16];
+    id.copy_from_slice(&Sha256::digest(name)[..16]);
+    Uuid::from_bytes(id)
+}
+
+async fn write_alert(pool: &PgPool, id: Uuid, alert: &NewAlert) -> Result<(), LimitError> {
     let mut conn = pool.acquire().await.map_err(|_| LimitError::Alert)?;
-    raise_alert(&mut conn, alert)
+    raise_alert_as(&mut conn, id, alert)
         .await
-        .map(|_| ())
         .map_err(|_| LimitError::Alert)
 }
 
-/// SEC-014, SEC-015, SEC-040, D-2206, D-3083: admits a new request from `contact` (her vault
+/// SEC-014, SEC-015, SEC-040: admits a new request from `contact` (her vault
 /// contact), from `ip` when it came by the web: 5 per phone per hour, [`REQUESTS_PER_IP`], then
 /// [`REQUESTS_ALL`] last. Every count, the alert marker and the alert run on the one connection
 /// acquired from `db`, inside a transaction (a savepoint when `db` is already in one), so the
@@ -274,7 +315,7 @@ where
 }
 
 /// [`admit`] on the caller's own connection `conn`, so a route or task that already holds one
-/// needs no second (SEC-014, SEC-015, D-2206, D-3041; L-0049). The counts, the marker and the
+/// needs no second (SEC-014, SEC-015). The counts, the marker and the
 /// alert run in one transaction of their own (a savepoint when `conn` is already in one) that
 /// commits on an admission and on a refusal alike, so a refused request stays counted.
 ///
@@ -295,9 +336,10 @@ pub async fn admit_with(
     Ok(admission)
 }
 
-/// SEC-014, SEC-040, D-6342: counts one new web-chat session from `ip` in [`WEB_CHATS_PER_IP`]
-/// on `conn` (the caller's transaction, so a session row and its count commit together); with no
-/// trusted IP every caller shares the one `:all` bucket (the caller refuses that in live).
+/// SEC-014, SEC-040: counts one new web-chat session from `ip` in [`WEB_CHATS_PER_IP`]
+/// on `conn` (the caller's transaction, so a session row and its count commit together). An IPv6
+/// client counts by its /64 (`ip_bucket`); with no trusted IP every caller shares the one
+/// `:all` bucket (the caller refuses that in live).
 ///
 /// # Errors
 ///
@@ -313,17 +355,19 @@ pub async fn admit_web_chat(
 
 /// [`admit`] on one connection: the counts, the `<scope>:alerted` marker and the one alert all
 /// commit or roll back together, so the alert needs no retry and a lost alert leaves no marker
-/// (SEC-014, SEC-015, D-2206).
+/// (SEC-014, SEC-015).
 async fn admit_on(
     conn: &mut PgConnection,
     checks: &[(Limit, Key)],
     now: Timestamp,
 ) -> Result<Admission, LimitError> {
     for &(limit, key) in checks {
-        let decision = count_on(conn, &bucket(limit, key), (now, limit.window), limit.max).await?;
-        if decision == RateDecision::Limited {
+        let failed = |e| unkept(limit, e);
+        let decision = count_on(conn, &bucket(limit, key), (now, limit.window), limit.max).await;
+        if decision.map_err(failed)? == RateDecision::Limited {
             let flag = format!("{}:alerted", limit.scope);
-            if count_on(conn, &flag, (now, limit.window), 1).await? != RateDecision::Limited {
+            let first = count_on(conn, &flag, (now, limit.window), 1).await;
+            if first.map_err(failed)? != RateDecision::Limited {
                 let alert = NewAlert {
                     kind: limit.scope,
                     severity: limit.alert,
@@ -331,7 +375,7 @@ async fn admit_on(
                 };
                 raise_alert(conn, &alert)
                     .await
-                    .map_err(|_| LimitError::Alert)?;
+                    .map_err(|_| failed(LimitError::Alert))?;
             }
             return Ok(Admission::Refused(limit));
         }
@@ -339,11 +383,11 @@ async fn admit_on(
     Ok(Admission::Admitted)
 }
 
-/// SEC-015, INT-002, INT-004, D-3613: counts the new request a 911-list first text opened in
+/// SEC-015, INT-002, INT-004: counts the new request a 911-list first text opened in
 /// [`REQUESTS_ALL`]'s bucket and hourly window, the one [`admit_new_request`] counts last, and
 /// raises the same one High alert per window when the count passes the limit; it never refuses.
 /// The phone's own [`REQUESTS_PER_PHONE`] bucket is left alone (an emergency from a phone at its
-/// limit still counts nothing there, D-3087), and a text has no IP. Each count and the alert run
+/// limit still counts nothing there), and a text has no IP. Each count and the alert run
 /// on their own pool connections, never in the caller's transaction, so the caller runs it after
 /// its delivery committed and holds no lock on the shared row while the emergency is handled.
 ///

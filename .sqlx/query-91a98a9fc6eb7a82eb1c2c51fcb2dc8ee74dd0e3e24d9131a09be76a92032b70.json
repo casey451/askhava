@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM intake.web_chat_session WHERE id IN (SELECT s.id FROM intake.web_chat_session s WHERE s.started_at < $1::timestamptz - interval '7 days' AND NOT EXISTS (SELECT 1 FROM intake.consent_record r WHERE r.web_chat_session = s.id) LIMIT $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "91a98a9fc6eb7a82eb1c2c51fcb2dc8ee74dd0e3e24d9131a09be76a92032b70"
+}

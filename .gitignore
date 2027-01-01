@@ -5,6 +5,8 @@ __pycache__/
 # Build output (D-476): never committed, never scanned
 /target/
 node_modules/
+# Compiled from app/*/static/*.ts by `npm run build`
+/app/*/static/*.js
 test-results/
 playwright-report/
 *.profraw

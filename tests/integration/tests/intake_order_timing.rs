@@ -13,32 +13,32 @@
 
 use std::collections::BTreeSet;
 
-use askhava_businesses::api::{
-    Acting, Checks, EMERGENCY_YES_LIFE, Event, JobTypeChoice, add_owner, apply, create,
-    record_alert_answer, request_welcome, save_business_name, send_emergency_test, set_after_hours,
-    set_emergency_emails, set_job_types, set_towns, welcome_sent,
-};
-use askhava_catalog::api::load_embedded;
-use askhava_intake::api::rules::{
-    CONSENT_TEMPLATE, Inbound, NAME_ADDRESS_TEMPLATE, SAFETY_TEMPLATE, Settings,
-};
-use askhava_intake::api::{
-    CHOICE_TEMPLATE, COUNT_MANY_TEMPLATE, EMERGENCY_RELEASED_KIND, HOW_SOON_TEMPLATE, Handled,
-    NEEDED_BY_TEMPLATE, NIGHT_MANY_TEMPLATE, NIGHT_NONE_TEMPLATE, PHOTO_ASK_TEMPLATE, RawReply,
-    Reply, SPANISH_NOT_YET_TEMPLATE, TRADE_QUESTION_TEMPLATE, TextIn, ZIP_QUESTION_TEMPLATE,
-    receive_raw_reply,
-};
-use askhava_integration::set_app_role;
-use askhava_licensing::api::import_city_list;
-use askhava_ops::api::Actor;
-use askhava_privacy::api::Vault;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use jiff::civil::date;
 use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::{
+    Acting, Checks, EMERGENCY_YES_LIFE, Event, JobTypeChoice, add_owner, apply, create,
+    record_alert_answer, request_welcome, save_business_name, send_emergency_test, set_after_hours,
+    set_emergency_emails, set_job_types, set_towns, welcome_sent,
+};
+use laftly_catalog::api::load_embedded;
+use laftly_intake::api::rules::{
+    CONSENT_TEMPLATE, HURT_TEMPLATE, Inbound, NAME_ADDRESS_TEMPLATE, SAFETY_TEMPLATE, Settings,
+};
+use laftly_intake::api::{
+    CHOICE_TEMPLATE, COUNT_MANY_TEMPLATE, EMERGENCY_RELEASED_KIND, HOW_SOON_TEMPLATE, Handled,
+    NEEDED_BY_TEMPLATE, NIGHT_MANY_TEMPLATE, NIGHT_NONE_TEMPLATE, PHOTO_ASK_TEMPLATE, RawReply,
+    Reply, SAFE_AGAIN_TEMPLATE, SPANISH_NOT_YET_TEMPLATE, TRADE_QUESTION_TEMPLATE, TextIn,
+    ZIP_QUESTION_TEMPLATE, receive_raw_reply,
+};
+use laftly_integration::{executed, one_connection, set_app_role};
+use laftly_licensing::api::import_city_list;
+use laftly_ops::api::Actor;
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
-use sqlx::PgConnection;
 use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool};
 
 type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;
 
@@ -61,7 +61,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x71), &key(0x72), &url).expect("vault")
 }
 
@@ -156,7 +156,7 @@ async fn setup(db: &mut PgConnection, night: bool) {
     listed.expect("city list");
     business(db, 0, night).await;
     business(db, 1, night).await;
-    set_app_role(db).await.expect("SET ROLE askhava_app");
+    set_app_role(db).await.expect("SET ROLE laftly_app");
 }
 
 /// Fake contact `contact` sends [`DOOR`] and her ZIP from `minute` on; returns her request once
@@ -238,7 +238,7 @@ async fn released(db: &mut PgConnection) -> i64 {
 /// TD-INT-46 (INT-043, INT-030, INT-039, CARD-007): regular. Answer 2 goes to the trade questions;
 /// an unusable reply gets the question again; each answer is stored, a stored AI follow-up the
 /// replay cannot ask shifts nothing, and the name-and-address question follows the last one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_46_regular_answer_2_then_the_trade_questions(mut db: Db) {
     setup(&mut db, false).await;
     let id = asked_how_soon(&mut db, 0x0555_0401, 0).await;
@@ -271,7 +271,7 @@ async fn td_int_46_regular_answer_2_then_the_trade_questions(mut db: Db) {
 /// TD-INT-46 (INT-039, INT-004, INT-005): a gas-smell answer queues the INT-004 text, writes the
 /// SAFE hold and the `intake.emergency_matched` audit row and holds the order; SAFE resumes at the
 /// next trade question, with no choice (the 911 text came after "How soon?").
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_46_a_gas_smell_answer_holds_the_order_until_safe(mut db: Db) {
     setup(&mut db, false).await;
     let id = asked_how_soon_hvac(&mut db, 0x0555_0402).await;
@@ -289,7 +289,11 @@ async fn td_int_46_a_gas_smell_answer_holds_the_order_until_safe(mut db: Db) {
     let audit = "SELECT count(*) FROM ops.audit_log WHERE action = 'intake.emergency_matched' \
                  AND subject_id = $1";
     assert_eq!(count(&mut db, audit, id).await, 1);
-    assert!(sent(&mut db, 0x0555_0402, "2", 6).await.is_empty(), "held");
+    // INT-025, D-7635: held, and asked again for SAFE.
+    assert_eq!(
+        sent(&mut db, 0x0555_0402, "2", 6).await,
+        [SAFE_AGAIN_TEMPLATE]
+    );
     assert_eq!(sent(&mut db, 0x0555_0402, "SAFE", 7).await, [Q]);
     assert_eq!(count(&mut db, hold, id).await, 0);
     let stored = ["bank.system_type=1", "bank.symptom=5", "bank.smell_kind=1"];
@@ -300,7 +304,7 @@ async fn td_int_46_a_gas_smell_answer_holds_the_order_until_safe(mut db: Db) {
 
 /// TD-INT-46 (INT-030, CARD-007): answer 4 asks the day and stores it ("Needed by Fri"), then the
 /// trade questions; an empty answer is never stored.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_46_answer_4_asks_the_day_and_stores_it(mut db: Db) {
     setup(&mut db, false).await;
     let id = asked_how_soon(&mut db, 0x0555_0403, 0).await;
@@ -317,7 +321,7 @@ async fn td_int_46_answer_4_asks_the_day_and_stores_it(mut db: Db) {
 /// with the emergency mark and queues `intake.emergency_released` once, before the trade
 /// questions (only those marked for an emergency job); Regular releases nothing. With no 911 text
 /// the stored card has no "911 text sent" line (CARD-007, D-4833).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_46_urgent_emergency_releases_once_and_regular_never(mut db: Db) {
     setup(&mut db, false).await;
     let id = asked_how_soon_hvac(&mut db, 0x0555_0404).await;
@@ -353,7 +357,7 @@ async fn td_int_46_urgent_emergency_releases_once_and_regular_never(mut db: Db) 
 /// soon?" answer but 4 then offers the choice; a 911 text while the choice is open holds it (an
 /// answer then does nothing) until SAFE, which offers it again. The emergency card carries the
 /// latest 911 text's "911 text sent: ..." line (CARD-007, D-4833).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_46_on_the_911_path_no_choice_until_safe(mut db: Db) {
     setup(&mut db, false).await;
     let gas = "I smell gas and my front door is sticking badly";
@@ -371,7 +375,11 @@ async fn td_int_46_on_the_911_path_no_choice_until_safe(mut db: Db) {
         sent(&mut db, 0x0555_0406, "now I see smoke", 4).await,
         [SAFETY_TEMPLATE]
     );
-    assert!(sent(&mut db, 0x0555_0406, "emergency", 5).await.is_empty());
+    // INT-025, D-7635: held, and asked again for SAFE.
+    assert_eq!(
+        sent(&mut db, 0x0555_0406, "emergency", 5).await,
+        [SAFE_AGAIN_TEMPLATE]
+    );
     assert!(answers(&mut db, id, "emergency_choice").await.is_empty());
     assert_eq!(
         sent(&mut db, 0x0555_0406, "SAFE", 6).await,
@@ -390,10 +398,32 @@ async fn td_int_46_on_the_911_path_no_choice_until_safe(mut db: Db) {
     assert!(card.lines().any(|l| l == line), "CARD-007: {card}");
 }
 
+/// CARD-007, INT-004, INT-005 (D-7690): a person trapped: the person-hurt text, nothing until SAFE, and
+/// the card says "911 text sent: person hurt or trapped" and none of her words about them.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_person_hurt_is_named_on_the_card_only_as_that(mut db: Db) {
+    setup(&mut db, false).await;
+    let trapped = "my dad is trapped behind the front door, it is sticking badly";
+    let first = sent(&mut db, 0x0555_0416, trapped, 0).await;
+    assert_eq!(first, [HURT_TEMPLATE, CONSENT_TEMPLATE]);
+    for (minute, words) in [(1, "SAFE"), (2, HOME_ZIP), (3, "1"), (4, "emergency")] {
+        sent(&mut db, 0x0555_0416, words, minute).await;
+    }
+    let id = request(&mut db, 0x0555_0416).await;
+    let card: String =
+        sqlx::query_scalar("SELECT card_text FROM quotes.shown_card WHERE request_id = $1")
+            .bind(id)
+            .fetch_one(&mut *db)
+            .await
+            .expect("card");
+    let line = "911 text sent: person hurt or trapped";
+    assert!(card.lines().any(|l| l == line), "CARD-007: {card}");
+}
+
 /// TD-INT-46 (INT-033, INT-006): at 21:00 Arizona with 2 after-hours businesses the count text
 /// comes before the choice; with none the zero text goes, no choice is offered, the job is stored
 /// as regular and the trade questions follow.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_46_at_night_the_count_comes_before_the_choice(mut db: Db) {
     setup(&mut db, true).await;
     asked_how_soon(&mut db, 0x0555_0407, NIGHT).await;
@@ -402,7 +432,7 @@ async fn td_int_46_at_night_the_count_comes_before_the_choice(mut db: Db) {
 }
 
 /// TD-INT-46 (INT-033): the night count of 0, as the case above says.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_46_at_night_with_no_business_no_choice_is_offered(mut db: Db) {
     setup(&mut db, false).await;
     let id = asked_how_soon(&mut db, 0x0555_0408, NIGHT).await;
@@ -417,7 +447,7 @@ async fn td_int_46_at_night_with_no_business_no_choice_is_offered(mut db: Db) {
 /// the ZIP comes in, once. The handyman set has no question marked for emergency jobs, so step
 /// 9's photo ask follows the coverage line (after the card, INT-029), with no "How soon?" and no
 /// choice; "no" then gets the name-and-address question (D-5459).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_46_the_zip_after_an_emergency_choice_releases_the_job(mut db: Db) {
     setup(&mut db, false).await;
     sent(&mut db, 0x0555_0409, DOOR, 0).await;
@@ -442,7 +472,7 @@ async fn td_int_46_the_zip_after_an_emergency_choice_releases_the_job(mut db: Db
 
 /// TD-INT-46 (TXT-041): while Spanish conversations are off, a Spanish first text gets the fixed
 /// Spanish line once, right after the first reply and before the ZIP question.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_46_the_spanish_line_follows_the_first_reply(mut db: Db) {
     setup(&mut db, false).await;
     let first = sent(
@@ -460,4 +490,21 @@ async fn td_int_46_the_spanish_line_follows_the_first_reply(mut db: Db) {
     assert_eq!(first, line);
     let again = sent(&mut db, 0x0555_0410, "Hola, ¿sigue ahí?", 1).await;
     assert!(!again.contains(&SPANISH_NOT_YET_TEMPLATE), "{again:?}");
+}
+
+/// INT-043 (L-1796, D-7666): the turn that answers "How soon?" and asks the first trade question
+/// reads the open step twice, before the answer and after it.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn an_answered_step_reads_the_next_one_once(pool: PgPool) {
+    let one = one_connection(&pool).await;
+    let mut db = one.acquire().await.expect("conn");
+    setup(&mut db, false).await;
+    asked_how_soon(&mut db, 0x0555_0420, 0).await;
+    drop(db);
+    let open_step = r"%LEFT JOIN LATERAL (SELECT a.choice, a.answered\_at%";
+    let before = executed(&one, open_step).await;
+    let mut db = one.acquire().await.expect("conn");
+    assert_eq!(sent(&mut db, 0x0555_0420, "2", 2).await, [Q]);
+    drop(db);
+    assert_eq!(executed(&one, open_step).await - before, 2);
 }

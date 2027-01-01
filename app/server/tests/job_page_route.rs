@@ -10,37 +10,14 @@
 //! offers "Send a new quote" (D-5619). The page offers "Not a fit for us" with its four reasons,
 //! and a tap posted through T306's route is recorded, changes no routing or fee and links back to
 //! the page (PICK-057, T668, D-5387). People sign in through `portals`' emailed-link sign-in, as
-//! `cant_take_route.rs` does. Every name, phone, street, ID and key is fake.
+//! `cant_take_route.rs` does. A carded job whose UUID is 32 decimal digits redirects the same way;
+//! that case rewrites other modules' tables, so it is
+//! `tests/integration/tests/job_page_decimal_uuid.rs`. Every name, phone, street, ID and key is fake.
 
 use std::collections::BTreeSet;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::LocalStorage;
-use askhava_businesses::api::{AccountStatus, Acting, Roles, add_member, add_owner, create};
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{MIGRATOR, Settings, SystemClock, TestControl};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{Answer, TextIn, receive_text, record_answer};
-use askhava_jobs::api::{JobStatus, create as create_job, job_number, move_to, record_job_facts};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_ops::api::{Actor as AuditActor, not_a_fit_counts};
-use askhava_payments::api::{
-    EntryKind, LedgerEntry, NewEntry, ledger_append, ledger_totals, no_fee_release,
-};
-use askhava_picks::api::{PagePick, Settled, accepted_pick, page_pick, settle};
-use askhava_portals::api::{
-    CookieJar, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail,
-    csrf_token, ensure_pre_session, reasons, signin_post, signin_request,
-};
-use askhava_privacy::api::{NewContact, PhotoSeal, Vault, clean, store_contact, store_photo};
-use askhava_quotes::api::{
-    CardBusiness, CardFacts, CardJob, CardParts, DEFAULT_MIN_WORDS, Format, KeptCard, OfferTown,
-    Place, Price, QuoteForm, QuoteRules, build_card, card_digest, card_holders, keep_card,
-    mark_card_sent, parse_quote, quote_standing, send_cards, submit_quote, withdraw_quote,
-};
-use askhava_server::homeowner_portal::PhotoParts;
-use askhava_server::{RouterParts, build_router, webhooks};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -49,12 +26,37 @@ use axum::routing::post;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use laftly_adapters::api::LocalStorage;
+use laftly_businesses::api::{AccountStatus, Acting, Roles, add_member, add_owner, create};
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{MIGRATOR, Settings, SystemClock, TestControl};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{Answer, TextIn, receive_text, record_answer};
+use laftly_jobs::api::{JobStatus, create as create_job, job_number, move_to, record_job_facts};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_ops::api::{Actor as AuditActor, not_a_fit_counts};
+use laftly_payments::api::{
+    EntryKind, LedgerEntry, NewEntry, ledger_append, ledger_totals, no_fee_release,
+};
+use laftly_picks::api::{PagePick, Settled, accepted_pick, page_pick, settle};
+use laftly_portals::api::{
+    CookieJar, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail,
+    csrf_token, ensure_pre_session, reasons, signin_post, signin_request,
+};
+use laftly_privacy::api::{NewContact, PhotoSeal, Vault, clean, store_contact, store_photo};
+use laftly_quotes::api::{
+    CardBusiness, CardFacts, CardJob, CardParts, DEFAULT_MIN_WORDS, Format, KeptCard, OfferTown,
+    Place, Price, QuoteForm, QuoteRules, build_card, card_digest, card_holders, keep_card,
+    mark_card_sent, parse_quote, quote_standing, send_cards, submit_quote, withdraw_quote,
+};
+use laftly_server::homeowner_portal::PhotoParts;
+use laftly_server::{RouterParts, build_router, webhooks};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const ID_SECRET: &str = "test-only-id-secret-not-a-real-key-0666";
 /// The fake homeowner's name, phone and street, which no job page may show (PRIV-006).
 const HER: [&str; 3] = ["Dana Fakename", "9285550142", "41 Example Drive"];
@@ -148,9 +150,10 @@ async fn sign_in(pool: &PgPool, to: SignInAddress, next: Option<i64>) -> (Cookie
         .route(SIGNIN_ROUTE, post(signin_request::<OneMail>))
         .route(SIGNIN_LINK_ROUTE, post(signin_post::<OneMail>));
     let app =
-        SignIn::new(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail)).into_router(routes);
+        SignIn::new_link_only_for_tests(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail))
+            .into_router(routes);
     let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
-    let csrf = askhava_portals::api::csrf_token(&jar).expect("csrf");
+    let csrf = laftly_portals::api::csrf_token(&jar).expect("csrf");
     let form = format!("csrf={csrf}&email=person%40x.example");
     answer(&app, request(&Method::POST, SIGNIN_ROUTE, &jar, form)).await;
     let token = mail
@@ -268,7 +271,7 @@ fn key(byte: u8) -> String {
 /// A fake homeowner (name, phone and street of [`HER`]) and her request, tied to a new open job:
 /// (request, job).
 async fn homeowner(db: &mut PgConnection) -> (Uuid, Uuid) {
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     let secret = |s: &str| Some(SecretString::from(s.to_owned()));
     let vault = Vault::new(&key(0x51).into(), &key(0x52).into(), &url).expect("vault");
     let new = NewContact {
@@ -355,9 +358,8 @@ async fn carded(pool: &PgPool, businesses: &[Uuid]) -> (Uuid, i64) {
     (job, number)
 }
 
-/// Her page pick of `business`'s quote 1 on `job`, settled `free` on the $0 path (FEE-012), so
-/// it is the job's accepted pick: the pick.
-async fn accepted(pool: &PgPool, (job, business): (Uuid, Uuid)) -> Uuid {
+/// Her page pick of quote 1 on `job`, waiting for its business's Confirm: the pick.
+async fn picked(pool: &PgPool, job: Uuid) -> Uuid {
     let (mut db, now) = (pool.acquire().await.expect("db"), Timestamp::now());
     let types = ["AC not cooling".to_owned()];
     record_job_facts(&mut db, job, "hvac_repair", &types)
@@ -367,6 +369,20 @@ async fn accepted(pool: &PgPool, (job, business): (Uuid, Uuid)) -> Uuid {
     let Ok(PagePick::Picked(pick)) = made else {
         panic!("a page pick")
     };
+    pick
+}
+
+/// Her page pick of `business`'s quote 1 on `job`, settled `free` on the $0 path (FEE-012), so
+/// it is the job's accepted pick: the pick.
+async fn accepted(pool: &PgPool, (job, business): (Uuid, Uuid)) -> Uuid {
+    let pick = picked(pool, job).await;
+    settled(pool, pick, (job, business)).await;
+    pick
+}
+
+/// Settles the waiting `pick` as `free`, the $0 path (FEE-012).
+async fn settled(pool: &PgPool, pick: Uuid, (job, business): (Uuid, Uuid)) {
+    let mut db = pool.acquire().await.expect("db");
     let key = format!("t666.free.{job}.{business}");
     let entry = LedgerEntry::new(NewEntry {
         kind: EntryKind::FreeFirstWin,
@@ -388,29 +404,28 @@ async fn accepted(pool: &PgPool, (job, business): (Uuid, Uuid)) -> Uuid {
         Settled::Moved(job)
     );
     tx.commit().await.expect("commit");
-    pick
 }
 
 /// The assembled router with the webhooks' ID secret and the photo parts.
 fn app(pool: &PgPool) -> Router {
     let mut pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
-        ("ASKHAVA_PUBLIC_BASE_URL", "https://askhava.example"),
-        ("ASKHAVA_ID_SECRET", ID_SECRET),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("LAFTLY_PUBLIC_BASE_URL", "https://laftly.example"),
+        ("LAFTLY_ID_SECRET", ID_SECRET),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
-        ("ASKHAVA_TWILIO_BASE_URL", "http://127.0.0.1:1"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
+        ("LAFTLY_TWILIO_BASE_URL", "http://127.0.0.1:1"),
     ]
     .iter()
     .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
@@ -674,6 +689,41 @@ async fn td_card_16_an_accepted_pick_leads_to_its_release(pool: PgPool) {
     shows_none_of_her(&page.text);
 }
 
+/// BIZ-038, PICK-033: while the business's pick waits, its owner finds the way to the Confirm page
+/// on the job page and on the portal home. A "Cards and quotes" member, who may not confirm, and
+/// the other business don't, and the link is gone once the pick is confirmed.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn a_waiting_pick_is_linked_from_the_job_page_and_the_home(pool: PgPool) {
+    catalog(&pool).await;
+    let (x, jar) = owner(&pool).await;
+    let (y, other) = owner(&pool).await;
+    let (job, number) = carded(&pool, &[x.business, y.business]).await;
+    let mut db = pool.acquire().await.expect("db");
+    quote(&mut db, (job, x.business), false).await;
+    drop(db);
+    let cards = Roles::new(true, false).expect("roles");
+    let (crew, _) = member(&pool, x, cards, None).await;
+    let app = app(&pool);
+    let home =
+        async |who: &CookieJar| answer(&app, request(&Method::GET, "/b", who, String::new())).await;
+    assert!(!home(&jar).await.text.contains("/confirm\""));
+    let pick = picked(&pool, job).await;
+    let link = format!("<a href=\"/b/picks/{pick}/confirm\"");
+    let job_page = open(&app, &number.to_string(), &jar).await;
+    for page in [&job_page, &home(&jar).await] {
+        assert_eq!(page.status, 200, "{}", page.text);
+        assert!(page.text.contains(&link), "{}", page.text);
+        assert!(page.text.contains(&format!("Confirm job {number}</a>")));
+    }
+    for who in [&crew, &other] {
+        for page in [open(&app, &number.to_string(), who).await, home(who).await] {
+            assert!(!page.text.contains(&link), "{}", page.text);
+        }
+    }
+    settled(&pool, pick, (job, x.business)).await;
+    assert!(!home(&jar).await.text.contains(&link));
+}
+
 /// TD-CARD-16 (PICK-051, D-5619): a quote withdrawn before its read-back confirm reads as
 /// withdrawn: "Send a new quote", never "Withdraw your quote".
 #[sqlx::test(migrator = "MIGRATOR")]
@@ -689,7 +739,7 @@ async fn td_card_16_a_withdrawn_never_confirmed_quote_reads_as_withdrawn(pool: P
     let gone = withdraw_quote(&mut db, (job, x.business), Timestamp::now()).await;
     assert_eq!(
         gone.expect("withdrawn"),
-        askhava_quotes::api::Withdrawal::Withdrawn
+        laftly_quotes::api::Withdrawal::Withdrawn
     );
     drop(db);
     let page = open(&app, &number.to_string(), &jar).await;

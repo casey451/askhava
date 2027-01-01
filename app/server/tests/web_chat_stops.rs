@@ -15,20 +15,6 @@
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 
-use askhava_core::api::{Environment, MIGRATOR, ManualClock};
-use askhava_intake::api::rules::{
-    CONSENT_TEMPLATE, Inbound, SAFETY_TEMPLATE, Settings as IntakeSettings, UNDER_18_TEMPLATE,
-};
-use askhava_intake::api::{
-    ChatError, ChatIn, ChatSettings, Checked, CodeStep, PageReply, SPANISH_NOT_YET_TEMPLATE,
-    TextIn, ask_zip_for_page, chat_message, check_code, check_code_replay, send_code, start_chat,
-};
-use askhava_messaging::api::{
-    CONFIRMATION_TEMPLATE, Language, OutboxError, RevokeChannel, render, suppress_indexed,
-};
-use askhava_privacy::api::{PhoneClear, Vault, clear_consent_phone, phone_digests};
-use askhava_server::inbound_text::Webhooks;
-use askhava_server::{RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -36,6 +22,20 @@ use axum::http::{Request, header};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use laftly_core::api::{Environment, MIGRATOR, ManualClock};
+use laftly_intake::api::rules::{
+    CONSENT_TEMPLATE, Inbound, SAFETY_TEMPLATE, Settings as IntakeSettings, UNDER_18_TEMPLATE,
+};
+use laftly_intake::api::{
+    ChatError, ChatIn, ChatSettings, Checked, CodeStep, PageReply, SPANISH_NOT_YET_TEMPLATE,
+    TextIn, ask_zip_for_page, chat_message, check_code, check_code_replay, send_code, start_chat,
+};
+use laftly_messaging::api::{
+    CONFIRMATION_TEMPLATE, Language, OutboxError, RevokeChannel, render, suppress_indexed,
+};
+use laftly_privacy::api::{PhoneClear, Vault, clear_consent_phone, phone_digests};
+use laftly_server::inbound_text::Webhooks;
+use laftly_server::{RouterParts, build_router};
 use secrecy::SecretString;
 use sqlx::pool::PoolConnection;
 use sqlx::postgres::PgPoolOptions;
@@ -43,15 +43,15 @@ use sqlx::types::Uuid;
 use sqlx::{PgPool, Postgres};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const PATH: &str = "/request";
-const PRE: &str = "__Host-askhava-pre";
+const PRE: &str = "__Host-laftly-pre";
 /// Made-up job words for the first message before the code.
 const FIRST: &str = "the kitchen sink drips under the cabinet";
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x36), &key(0x63), &url).expect("vault")
 }
 
@@ -70,6 +70,16 @@ fn settings(spanish: bool) -> IntakeSettings {
 struct FakeCode;
 
 impl CodeStep for FakeCode {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     async fn send(&self, _: &SecretString, _: &str) -> Result<(), ChatError> {
         Ok(())
     }
@@ -251,16 +261,13 @@ fn chat_settings(intake: IntakeSettings) -> ChatSettings {
     }
 }
 
-/// The lines the page shows as ours, unescaped.
+/// The lines the page shows as ours, unescaped, each with its one "Laftly:" as a text has it.
 fn ours(page: &str) -> Vec<String> {
-    let brand = format!("{}: ", askhava_core::api::brand().display_name());
-    page.split("<li class=\"said-ours\">")
+    page.split(" class=\"said-ours\">")
         .skip(1)
         .filter_map(|li| li.split("</li>").next())
         .map(|li| {
-            li.strip_prefix(brand.as_str())
-                .unwrap_or(li)
-                .replace("&#39;", "'")
+            li.replace("&#39;", "'")
                 .replace("&#x27;", "'")
                 .replace("&#34;", "\"")
                 .replace("&quot;", "\"")
@@ -466,6 +473,12 @@ async fn td_con_36_a_contact_with_no_digest_lists_nothing(pool: PgPool) {
     assert_eq!(cleared, Ok(PhoneClear::Cleared), "the phone cleared");
     tx.commit().await.expect("commit");
     let page = chat.say("STOP").await;
+    assert!(
+        page.contains(
+            "<div id=\"chat-notice\" role=\"alert\" tabindex=\"-1\" autofocus>\n<p><a href=\"#chat-words\">Something went wrong on our side. Please try again.</a></p>"
+        ),
+        "the visible failure summary"
+    );
     let confirm = body(CONFIRMATION_TEMPLATE, Language::En, false);
     assert!(!page.contains(&confirm), "no CON-009 words");
     assert!(ours(&page).is_empty(), "nothing shown as ours");
@@ -562,7 +575,7 @@ async fn td_con_36_an_under_18_age_after_the_code_closes_the_request(pool: PgPoo
 }
 
 /// TD-CON-36 (INT-038, PRIV-007, D-4726): after the code "I'm 11", on a router whose every
-/// connection is `askhava_app`, deletes the request's data except the consent record, and the
+/// connection is `laftly_app`, deletes the request's data except the consent record, and the
 /// chat session row, in the same transaction.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_con_36_an_under_13_age_deletes_the_request_data_and_the_session(pool: PgPool) {
@@ -570,7 +583,7 @@ async fn td_con_36_an_under_13_age_deletes_the_request_data_and_the_session(pool
         .max_connections(2)
         .after_connect(|conn, _| {
             Box::pin(async move {
-                sqlx::query!("SET ROLE askhava_app")
+                sqlx::query!("SET ROLE laftly_app")
                     .execute(conn)
                     .await
                     .map(|_| ())

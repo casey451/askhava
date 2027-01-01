@@ -1,24 +1,21 @@
-//! Casey counts a check-in PROBLEM report as a complaint (JOB-016, BIZ-011, BIZ-012, BIZ-029,
-//! OPS-005, SEC-006; D-4423).
+//! Turns a homeowner's PROBLEM reply into a complaint, when the owner decides to.
 //!
-//! A PROBLEM reply is not a complaint by itself. [`count_problem`] records one only when Casey
-//! presses "Count as a complaint" and picks one of [`PROBLEM_KINDS`]: in one transaction it locks
-//! the business row, answers [`Counted::Already`] when the business already has a complaint for
-//! the job, else runs `complaints::record_complaint` as built (its transaction becomes a savepoint;
-//! the words go only to its safety check and are never stored) and writes one
-//! [`PROBLEM_COUNTED_ACTION`] audit row by the owner naming the complaint. [`counted_jobs`] tells
-//! the owner portal which PROBLEM jobs are counted already.
+//! A PROBLEM reply is not a complaint by itself. [`count_problem`] runs only on the owner's press,
+//! with one of [`PROBLEM_KINDS`]. It locks the business, so a job is counted once
+//! ([`Counted::Already`]). The homeowner's words are used for the safety check and never stored.
+//! [`counted_jobs`] tells the owner's page which reports are counted.
+//! Requirements: BIZ-011, BIZ-012, BIZ-029, JOB-016, OPS-005, SEC-006.
 
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::Timestamp;
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
 use crate::complaints::{ComplaintError, NewComplaint, Recorded, record_complaint};
 
-/// JOB-016, D-4423: the kinds Casey may pick for a counted PROBLEM report.
+/// JOB-016: the kinds the owner may pick for a counted PROBLEM report.
 pub const PROBLEM_KINDS: [&str; 5] = ["no_show", "conduct", "work_or_price", "safety", "other"];
-/// SEC-006, D-4423: the audit action of a counted PROBLEM, by the owner, naming the complaint.
+/// SEC-006: the audit action of a counted PROBLEM, by the owner, naming the complaint.
 pub const PROBLEM_COUNTED_ACTION: &str = "businesses.problem_counted";
 
 const COMPLAINT: &str = "businesses.complaint";
@@ -32,13 +29,14 @@ pub enum Counted {
     Already,
 }
 
+#[track_caller]
 fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, ComplaintError> {
-    r.map_err(|_| ComplaintError::Database)
+    r.map_err(laftly_core::api::database_failure(ComplaintError::Database))
 }
 
-/// JOB-016, BIZ-011, BIZ-012, BIZ-029, OPS-005, SEC-006, D-4423: counts a PROBLEM report about
-/// `business` on `job` as one complaint of `kind`, Casey (`owner`) acting at `now`. `words` (the
-/// kept, scrubbed PROBLEM words) go only to the safety check, so a safety word raises
+/// JOB-016, BIZ-011, BIZ-012, BIZ-029, OPS-005, SEC-006: counts a PROBLEM report about
+/// `business` on `job` as one complaint of `kind`, the owner (`owner`) acting at `now`. `words`
+/// (the kept, scrubbed PROBLEM words) go only to the safety check, so a safety word raises
 /// `businesses.complaint_safety`. The business row is locked before the check, so two counts at
 /// once record one complaint; a job the business already has a complaint for answers
 /// [`Counted::Already`] and writes nothing.
@@ -94,18 +92,23 @@ pub async fn count_problem(
     Ok(Counted::Recorded(recorded))
 }
 
-/// JOB-016, D-4423: the jobs among `jobs` that have a complaint, each once. Reads only.
+/// JOB-016: each job of `jobs` with a business that has a complaint for it, each
+/// pair once. Reads only.
 ///
 /// # Errors
 /// [`ComplaintError::Database`].
 pub async fn counted_jobs(
     conn: &mut PgConnection,
     jobs: &[Uuid],
-) -> Result<Vec<Uuid>, ComplaintError> {
-    db(sqlx::query_scalar!(
-        "SELECT DISTINCT job_id FROM businesses.complaint WHERE job_id = ANY($1)",
+) -> Result<Vec<(Uuid, Uuid)>, ComplaintError> {
+    let rows = db(sqlx::query!(
+        "SELECT DISTINCT job_id, business_id FROM businesses.complaint WHERE job_id = ANY($1)",
         jobs
     )
     .fetch_all(conn)
-    .await)
+    .await)?;
+    Ok(rows
+        .into_iter()
+        .map(|r| (r.job_id, r.business_id))
+        .collect())
 }

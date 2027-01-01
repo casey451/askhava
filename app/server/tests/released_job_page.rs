@@ -9,30 +9,6 @@ use std::collections::BTreeSet;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{MaskedPool, TwilioConfig};
-use askhava_businesses::api::{AccountStatus, Acting, Roles, add_member, add_owner, create};
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{Guarded, MIGRATOR, Settings, SystemClock};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{Answer, TextIn, receive_text, record_answer};
-use askhava_jobs::api::{JobStatus, create as create_job, job_number, move_to, record_job_facts};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_ops::api::Actor as AuditActor;
-use askhava_payments::api::{
-    BusinessId, EntryKind, FeeJob, FeeMode, FeeQuote, LedgerEntry, NewEntry, PeriodJob,
-    RecurringCap, Service, VisitTier, fee_at_pick, fix_fee_at_pick, ledger_append, no_fee_release,
-};
-use askhava_picks::api::{PagePick, Released, Settled, page_pick, release, settle};
-use askhava_portals::api::{
-    CookieJar, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail,
-    csrf_token, ensure_pre_session, signin_post, signin_request,
-};
-use askhava_privacy::api::{NewContact, Vault, mailbox_for, store_contact};
-use askhava_quotes::api::{
-    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, parse_quote,
-    send_cards, submit_quote,
-};
-use askhava_server::{Hooks, RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -41,16 +17,40 @@ use axum::routing::post;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use laftly_adapters::api::{MaskedPool, TwilioConfig};
+use laftly_businesses::api::{AccountStatus, Acting, Roles, add_member, add_owner, create};
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{Guarded, MIGRATOR, Settings, SystemClock};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{Answer, TextIn, receive_text, record_answer};
+use laftly_jobs::api::{JobStatus, create as create_job, job_number, move_to, record_job_facts};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_ops::api::Actor as AuditActor;
+use laftly_payments::api::{
+    BusinessId, EntryKind, FeeJob, FeeMode, FeeQuote, LedgerEntry, NewEntry, PeriodJob,
+    RecurringCap, Service, VisitTier, fee_at_pick, fix_fee_at_pick, ledger_append, no_fee_release,
+};
+use laftly_picks::api::{PagePick, Released, Settled, page_pick, release, settle};
+use laftly_portals::api::{
+    CookieJar, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail,
+    csrf_token, ensure_pre_session, signin_post, signin_request,
+};
+use laftly_privacy::api::{NewContact, Vault, mailbox_for, store_contact};
+use laftly_quotes::api::{
+    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, parse_quote,
+    send_cards, submit_quote,
+};
+use laftly_server::{Hooks, RouterParts, build_router};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x51), &key(0x61), &url).expect("vault")
 }
 
@@ -137,7 +137,8 @@ async fn business_jar(pool: &PgPool, to: SignInAddress) -> CookieJar {
         .route(SIGNIN_ROUTE, post(signin_request::<OneMail>))
         .route(SIGNIN_LINK_ROUTE, post(signin_post::<OneMail>));
     let app =
-        SignIn::new(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail)).into_router(routes);
+        SignIn::new_link_only_for_tests(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail))
+            .into_router(routes);
     let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
     let asked = request(
         &Method::POST,
@@ -311,21 +312,21 @@ async fn her_request(db: &mut PgConnection, job: Uuid, now: Timestamp) -> Uuid {
 /// The fake masked pool the release shows (CALL-017).
 fn masked() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake_twilio_auth_token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", "+15005550100"),
-        ("ASKHAVA_TWILIO_BASE_URL", "http://127.0.0.1:1"),
-        ("ASKHAVA_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", "+15005550100"),
+        ("LAFTLY_TWILIO_BASE_URL", "http://127.0.0.1:1"),
+        ("LAFTLY_TWILIO_VERIFY_BASE_URL", "http://127.0.0.1:1"),
     ]
     .iter()
     .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
@@ -338,7 +339,7 @@ fn masked() -> MaskedPool {
 }
 
 /// `business`'s page pick on a new quoted job, released to her on the $0 path, and its job.
-async fn released_job(pool: &PgPool, business: Uuid) -> (Uuid, Uuid) {
+async fn released_job(pool: &PgPool, business: Uuid) -> (Uuid, Uuid, Uuid) {
     let now = Timestamp::now();
     let mut db = pool.acquire().await.expect("db");
     load_embedded(&mut db).await.expect("catalog");
@@ -376,10 +377,10 @@ async fn released_job(pool: &PgPool, business: Uuid) -> (Uuid, Uuid) {
         Settled::Moved(job)
     );
     tx.commit().await.expect("commit");
-    let proof = askhava_server::release_minter().mint(cleared, contact);
+    let proof = laftly_server::release_minter().mint(cleared, contact);
     let shown = release(pool, (&vault(), &masked()), (proof, false), now).await;
     assert!(matches!(shown.expect("release"), Released::Shown(_)));
-    (pick, job)
+    (pick, job, contact)
 }
 
 /// The assembled router, with the vault the portal's vault pages read.
@@ -397,7 +398,7 @@ async fn get(app: &Router, path: &str, jar: &CookieJar) -> Reply {
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn released_pick_page_shows_the_real_job_number(pool: PgPool) {
     let x = owner(&pool, "owner@x.example").await;
-    let (pick, job) = released_job(&pool, x.by.business).await;
+    let (pick, job, _) = released_job(&pool, x.by.business).await;
     let mut db = pool.acquire().await.expect("db");
     let number = job_number(&mut db, job).await.expect("number");
     drop(db);
@@ -458,4 +459,46 @@ async fn another_business_and_a_cards_member_get_the_one_not_found(pool: PgPool)
         unknown,
         "a cards-only member"
     );
+}
+
+/// BIZ-035. Read both business calls from the released line. A homeowner
+/// callback never becomes a business attempt, and no number or SID is shown.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn released_page_reads_the_masked_business_calls(pool: PgPool) {
+    use laftly_calls::api::{AnsweredBy, Caller, FinishedCall, job_line, log_finished_call};
+    let x = owner(&pool, "owner@x.example").await;
+    let (pick, job, contact) = released_job(&pool, x.by.business).await;
+    let mut db = pool.acquire().await.expect("db");
+    let line = job_line(&mut db, (job, x.by.business, contact))
+        .await
+        .expect("line")
+        .expect("open");
+    let now = Timestamp::now();
+    for (n, caller, answered) in [
+        (1, Caller::Business, AnsweredBy::Nobody),
+        (2, Caller::Homeowner, AnsweredBy::Person),
+        (3, Caller::Business, AnsweredBy::Person),
+    ] {
+        let call = FinishedCall {
+            line: line.0,
+            call_sid: format!("CA{n:032x}"),
+            caller,
+            answered,
+            length_seconds: 12,
+            ended_at: now + jiff::SignedDuration::from_mins(n),
+        };
+        assert!(log_finished_call(&mut db, &call).await.expect("log"));
+    }
+    drop(db);
+    let page = get(&app(&pool), &format!("/b/picks/{pick}"), &x.jar).await;
+    assert_eq!(page.status, 200, "{}", page.text);
+    assert_eq!(page.text.matches("<tr><td>").count(), 2);
+    assert!(
+        page.text
+            .contains("<td>No</td><td>No attempt recorded</td>")
+    );
+    assert!(page.text.contains("<td>Yes</td><td>Not needed</td>"));
+    assert!(!page.text.contains("No calls yet"));
+    assert!(!page.text.contains(&line.1) && !page.text.contains("9285550192"));
+    assert!(!page.text.contains("CA000000"));
 }

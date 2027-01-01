@@ -9,21 +9,6 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_businesses::api::{
-    Acting, Capability, CapabilityAnswers, Checks, Event, JobTypeChoice, LargestJob, Roles,
-    add_member, add_owner, apply, apply_lists, business, checklist_offer, create, job_types,
-    pre_ticked, save_capability,
-};
-use askhava_catalog::api::{Catalog, load_embedded, parse};
-use askhava_core::api::{MIGRATOR, SystemClock};
-use askhava_licensing::api::{ClassMap, check_license, import_roc_list};
-use askhava_ops::api::Actor;
-use askhava_portals::api::{
-    CookieJar, JOB_TYPES_ROUTE, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn,
-    SignInAddress, SignInMail, csrf_token, ensure_pre_session, signin_post, signin_request,
-};
-use askhava_privacy::api::{Vault, mailbox_for};
-use askhava_server::{Hooks, RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{HeaderMap, Method, Request, header};
@@ -32,18 +17,33 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use jiff::civil::Date;
+use laftly_businesses::api::{
+    Acting, Capability, CapabilityAnswers, Checks, Event, JobTypeChoice, Known, LargestJob, Roles,
+    add_member, add_owner, apply, apply_lists, business, checklist_offer, create, job_types,
+    pre_ticked, save_capability,
+};
+use laftly_catalog::api::{Catalog, load_embedded, parse};
+use laftly_core::api::{MIGRATOR, SystemClock};
+use laftly_licensing::api::{ClassMap, check_license, import_roc_list};
+use laftly_ops::api::Actor;
+use laftly_portals::api::{
+    CookieJar, JOB_TYPES_ROUTE, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn,
+    SignInAddress, SignInMail, csrf_token, ensure_pre_session, signin_post, signin_request,
+};
+use laftly_privacy::api::{Vault, mailbox_for};
+use laftly_server::{Hooks, RouterParts, build_router};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 /// The owner's fake license number.
 const NUMBER: &str = "ROC900100";
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x51), &key(0x61), &url).expect("vault")
 }
 
@@ -123,7 +123,8 @@ async fn signed_in(pool: &PgPool, to: SignInAddress) -> CookieJar {
         .route(SIGNIN_ROUTE, post(signin_request::<OneMail>))
         .route(SIGNIN_LINK_ROUTE, post(signin_post::<OneMail>));
     let app =
-        SignIn::new(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail)).into_router(routes);
+        SignIn::new_link_only_for_tests(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail))
+            .into_router(routes);
     let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
     let asked = request(
         &Method::POST,
@@ -175,7 +176,6 @@ async fn owner(pool: &PgPool, ticked: Vec<JobTypeChoice>) -> (Acting, CookieJar)
     let id = create(&mut db, false, now).await.expect("business");
     let member = add_owner(&mut db, id, mailbox, now).await.expect("owner");
     check_license(&mut db, id, NUMBER).await.expect("checked");
-    let offer = checklist_offer(map(), &catalog(), &["R-11", "R-37"]);
     let answers = CapabilityAnswers {
         ticked,
         towns: vec!["lake_havasu_city".to_owned()],
@@ -186,7 +186,7 @@ async fn owner(pool: &PgPool, ticked: Vec<JobTypeChoice>) -> (Acting, CookieJar)
         after_hours: false,
     };
     let by = (Actor::System, now);
-    save_capability(&mut db, id, &offer, &answers, by)
+    save_capability(&mut db, id, Known::default(), &answers, by)
         .await
         .expect("saved");
     let ok = Checks {
@@ -263,8 +263,12 @@ async fn stored(pool: &PgPool, id: Uuid) -> Vec<JobTypeChoice> {
 /// member gets the not-found page and its post stores nothing.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_biz_51_only_the_owner_or_billing_reaches_the_page(pool: PgPool) {
-    let (by, _) = owner(&pool, covered(&["R-37"], "plumbing_repair")).await;
+    let (by, owner_jar) = owner(&pool, covered(&["R-37"], "plumbing_repair")).await;
     let app = app(&pool);
+    let link = format!(r#"href="{JOB_TYPES_ROUTE}""#);
+    let (status, _, home) = answer(&app, request(&Method::GET, "/b", &owner_jar, "")).await;
+    assert_eq!(status, 200);
+    assert!(home.contains(&link));
     let out = ensure_pre_session(CookieJar::new()).expect("pre-session");
     let (code, _, text) = answer(&app, request(&Method::GET, JOB_TYPES_ROUTE, &out, "")).await;
     assert!(
@@ -285,6 +289,9 @@ async fn td_biz_51_only_the_owner_or_billing_reaches_the_page(pool: PgPool) {
         mailbox,
     };
     let jar = signed_in(&pool, to).await;
+    let (status, _, home) = answer(&app, request(&Method::GET, "/b", &jar, "")).await;
+    assert_eq!(status, 200);
+    assert!(!home.contains(&link));
     let (code, _, text) = answer(&app, request(&Method::GET, JOB_TYPES_ROUTE, &jar, "")).await;
     assert!(
         code == 404 && text.contains("We can't find that page"),
@@ -355,4 +362,39 @@ async fn td_biz_51_a_covered_tick_resumes_a_no_cover_pause(pool: PgPool) {
     let (code, _, page) = answer(&app, request(&Method::POST, JOB_TYPES_ROUTE, &jar, &form)).await;
     assert!(code == 200 && page.contains("back on"), "{code}");
     assert_eq!(status(&pool, by.business).await, "active");
+}
+
+/// BIZ-049, BIZ-050: signup cannot reuse an old offer after the license list changes.
+/// A business with no city names still gets the choices its ROC license covers.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn signup_and_portal_recheck_a_removed_class(pool: PgPool) {
+    use laftly_businesses::api::{BusinessesError, JobTypeOffer, save_current_job_types};
+    let plumbing = covered(&["R-37"], "plumbing_repair");
+    let electrical = covered(&["R-11"], "electrical");
+    let (by, _) = owner(&pool, electrical.clone()).await;
+    let mut db = pool.acquire().await.expect("db");
+    let offer = JobTypeOffer::load(&mut db, by.business)
+        .await
+        .expect("initial offer");
+    assert!(pre_ticked(&offer.trades).contains(&plumbing[0]));
+    record(&mut db, 2, &["R-11"]).await;
+    let now = Timestamp::now();
+    apply_lists(&mut db, (map(), &catalog()), now)
+        .await
+        .expect("changed list");
+    let answers = CapabilityAnswers {
+        ticked: plumbing,
+        towns: vec!["lake_havasu_city".to_owned()],
+        capability: Capability {
+            largest: LargestJob::NoLimit,
+            recurring: true,
+        },
+        after_hours: false,
+    };
+    let signup = offer.save_signup(&mut db, &answers, now).await;
+    assert!(matches!(signup, Err(BusinessesError::NotCovered)));
+    let portal = save_current_job_types(&mut db, by.business, &answers.ticked, now).await;
+    assert!(matches!(portal, Err(BusinessesError::NotCovered)));
+    drop(db);
+    assert_eq!(stored(&pool, by.business).await, sorted(electrical));
 }

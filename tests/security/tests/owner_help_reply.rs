@@ -8,18 +8,18 @@
 
 use std::sync::Arc;
 
-use askhava_core::api::{ManualClock, brand};
-use askhava_messaging::api::{AreaCodes, Language, SendWindow, window};
-use askhava_ops::api::{Asker, HelpLimits, open_help_request};
-use askhava_portals::api::{
-    CookieJar, OWNER_HELP_CLOSE_ROUTE, OWNER_HELP_REPLY_ROUTE, OWNER_HELP_ROUTE, OwnerAuth,
-    SecondFactor, bootstrap_owner, csrf_token, owner_help_routes, owner_sign_in, reply_body,
-};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, header};
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{ManualClock, brand};
+use laftly_messaging::api::{AreaCodes, Language, SendWindow, window};
+use laftly_ops::api::{Asker, HelpLimits, open_help_request};
+use laftly_portals::api::{
+    CookieJar, OWNER_HELP_CLOSE_ROUTE, OWNER_HELP_REPLY_ROUTE, OWNER_HELP_ROUTE, OwnerAuth,
+    SecondFactor, bootstrap_owner, csrf_token, owner_help_routes, owner_sign_in, reply_body,
+};
 use secrecy::SecretString;
 use sha1::Sha1;
 use sqlx::types::Uuid;
@@ -53,15 +53,22 @@ fn totp_code(secret: &[u8], now: Timestamp) -> String {
 /// The bootstrapped owner signed in at [`night`] with a TOTP code; the session's jar.
 async fn signed_in(db: &mut PgConnection) -> CookieJar {
     let now = night();
-    bootstrap_owner(db, Some(TOKEN), PASSWORD, now)
+    bootstrap_owner(db, (Some(TOKEN), &vault()), PASSWORD, now)
         .await
         .expect("bootstrap");
-    let secret: Vec<u8> = sqlx::query_scalar("SELECT totp_secret FROM portals.owner_factor")
-        .fetch_one(&mut *db)
-        .await
-        .expect("secret");
+    let (factor, owner, sealed): (sqlx::types::Uuid, sqlx::types::Uuid, Vec<u8>) =
+        sqlx::query_as("SELECT id, owner_id, totp_secret FROM portals.owner_factor")
+            .fetch_one(&mut *db)
+            .await
+            .expect("secret");
+    let secret = vault()
+        .open_owner_totp((factor, owner), &sealed)
+        .expect("opened")
+        .to_vec();
     let code = totp_code(&secret, now);
-    let auth = OwnerAuth::new("askhava.test", "https://askhava.test").expect("relying party");
+    let auth = OwnerAuth::new("laftly.test", "https://laftly.test")
+        .expect("relying party")
+        .with_vault(Some(std::sync::Arc::new(vault())));
     let factor = (PASSWORD, SecondFactor::Totp(&code));
     owner_sign_in(db, CookieJar::new(), factor, &auth, now)
         .await
@@ -159,7 +166,7 @@ async fn count(pool: &PgPool, sql: &'static str) -> i64 {
         .expect("count")
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_23_the_help_page_shows_nothing_without_the_owners_sign_in(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let contact = Uuid::new_v4();
@@ -187,7 +194,7 @@ async fn td_ops_23_the_help_page_shows_nothing_without_the_owners_sign_in(pool: 
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_23_a_300_character_reply_goes_once_and_waits_for_8_am(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let contact = Uuid::new_v4();
@@ -197,13 +204,15 @@ async fn td_ops_23_a_300_character_reply_goes_once_and_waits_for_8_am(pool: PgPo
     let text = format!("{}.", "help ".repeat(60).trim_end());
     assert_eq!(text.chars().count(), 300);
     let press = Uuid::new_v4();
-    for _ in 0..2 {
-        let (status, page) = reply(&app, &jar, (request, Some(press)), &text).await;
-        assert!(
-            status == 200 && page.contains("Reply saved."),
-            "{status} {page}"
-        );
-    }
+    let (status, page) = reply(&app, &jar, (request, Some(press)), &text).await;
+    assert!(status == 200 && page.contains("Reply saved."), "{page}");
+    let (status, page) = reply(&app, &jar, (request, Some(press)), &text).await;
+    assert!(
+        status == 200 && page.contains("This form was already used."),
+        "{page}"
+    );
+    assert!(!page.contains("Reply saved."));
+    assert_eq!(count(&pool, OUTBOX).await, 1);
     let (body, template, to, exempt): (String, String, Uuid, bool) = sqlx::query_as(
         "SELECT body, template_id, recipient_id, quiet_exempt_until IS NOT NULL \
          FROM messaging.outbox",
@@ -236,7 +245,7 @@ async fn td_ops_23_a_300_character_reply_goes_once_and_waits_for_8_am(pool: PgPo
     assert_eq!((status, count(&pool, OUTBOX).await), (200, 2));
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_23_a_long_or_unscreened_reply_and_an_email_asker_send_nothing(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let contact = Uuid::new_v4();
@@ -281,4 +290,81 @@ async fn td_ops_23_a_long_or_unscreened_reply_and_an_email_asker_send_nothing(po
     );
     let kept = "SELECT count(*) FROM privacy.message_body";
     assert_eq!(count(&pool, kept).await, 4);
+}
+
+/// L-0500: the owner edits an old form. Only a deliberate second press
+/// with the new form saves and queues those changes.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn an_edited_repeat_keeps_the_draft_under_a_new_press(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let contact = Uuid::new_v4();
+    let request = asked(&mut db, Asker::Homeowner(contact), Some(contact)).await;
+    let jar = signed_in(&mut db).await;
+    let app = served(&pool, true);
+    let press = Uuid::new_v4();
+    let old = (request, Some(press));
+    let (status, page) = reply(&app, &jar, old, "We can help.").await;
+    assert!(status == 200 && page.contains("Reply saved."), "{page}");
+    let edit = "We can help tomorrow.";
+    let (status, page) = reply(&app, &jar, old, edit).await;
+    assert!(
+        status == 200 && page.contains("This form was already used."),
+        "{page}"
+    );
+    assert!(!page.contains("Reply saved."));
+    assert!(page.contains(&format!(">\n{edit}</textarea>")));
+    assert_eq!(count(&pool, REPLIES).await, 1);
+    assert_eq!(count(&pool, OUTBOX).await, 1);
+    let (_, input) = page.split_once(r#"name="press" value=""#).expect("press");
+    let (id, _) = input.split_once('"').expect("value");
+    let fresh = Uuid::parse_str(id).expect("fresh press");
+    assert_ne!(fresh, press);
+    let (status, page) = reply(&app, &jar, (request, Some(fresh)), edit).await;
+    assert!(status == 200 && page.contains("Reply saved."), "{page}");
+    assert!(!page.contains(&format!(">\n{edit}</textarea>")));
+    assert_eq!(count(&pool, REPLIES).await, 2);
+    assert_eq!(count(&pool, OUTBOX).await, 2);
+    let bodies: Vec<String> = sqlx::query_scalar("SELECT body FROM messaging.outbox")
+        .fetch_all(&pool)
+        .await
+        .expect("messages");
+    assert!(bodies.contains(&reply_body(Language::En, "We can help.")));
+    assert!(bodies.contains(&reply_body(Language::En, edit)));
+}
+
+/// L-0507, OPS-036: an unknown ID and a repeated action both leave the
+/// request unchanged. Only a transition warrants a completion message.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn help_close_and_reopen_report_only_transitions(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let contact = Uuid::new_v4();
+    let request = asked(&mut db, Asker::Homeowner(contact), Some(contact)).await;
+    let jar = signed_in(&mut db).await;
+    let csrf = csrf_token(&jar).expect("csrf");
+    let app = served(&pool, true);
+    let missing = Uuid::new_v4();
+    for (action, success) in [("", "Request closed."), ("&reopen=1", "Request reopened.")] {
+        for (id, changed) in [(missing, false), (request, true), (request, false)] {
+            let form = format!("csrf={csrf}&request={id}{action}");
+            let (status, page) = send(&app, &jar, OWNER_HELP_CLOSE_ROUTE, Some(form)).await;
+            assert_eq!(status, 200);
+            assert!(!page.contains("Already done."));
+            assert_eq!(page.contains("Nothing changed."), !changed);
+            assert_eq!(page.contains(success), changed);
+            if !changed {
+                assert!(!page.contains("Request closed.") && !page.contains("Request reopened."));
+            }
+        }
+    }
+}
+
+/// Fake vault keys; they seal the owner's authenticator secret (L-0393).
+fn vault() -> laftly_privacy::api::Vault {
+    use base64::Engine as _;
+    let key = |b: u8| {
+        let text = base64::engine::general_purpose::STANDARD.encode([b; 32]);
+        secrecy::SecretString::from(format!("1:{text}"))
+    };
+    let url = secrecy::SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
+    laftly_privacy::api::Vault::new(&key(0x39), &key(0x93), &url).expect("vault")
 }

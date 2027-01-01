@@ -1,7 +1,9 @@
-//! The 4-month rule, the recurring cap and the absence of any early-joiner price lock (TD-FEE-02,
-//! TD-FEE-03, TD-FEE-21, TD-FEE-35, TD-FEE-41; REC-001 to REC-006, REC-010, REC-011, FEE-001,
-//! FEE-005, FEE-039).
-//! Every worked example with a period runs through `period_fee_for` to the cent. All data fake.
+//! Checks the fee for ongoing service: 4 months of its price, up to the cap.
+//!
+//! It also checks that no join date changes a fee. Every worked example with a period must match to
+//! the cent. Fake data only.
+//! Requirements: FEE-001, FEE-005, FEE-039, REC-001 to REC-006, REC-010, REC-011, TD-FEE-02,
+//! TD-FEE-03, TD-FEE-21, TD-FEE-35, TD-FEE-41.
 
 use std::collections::BTreeMap;
 
@@ -71,7 +73,7 @@ fn job(service: Service, cap: RecurringCap) -> PeriodJob {
 }
 
 /// The row's fee from the catalog's flags (REC-001); the setup charge is never read (FEE-044).
-fn row_fee(example: &Example, catalog: &askhava_catalog::api::Catalog, cap: RecurringCap) -> Fee {
+fn row_fee(example: &Example, catalog: &laftly_catalog::api::Catalog, cap: RecurringCap) -> Fee {
     let def = catalog
         .categories
         .iter()
@@ -101,7 +103,7 @@ fn row_fee(example: &Example, catalog: &askhava_catalog::api::Catalog, cap: Recu
 /// what holds them at $75.
 #[test]
 fn td_fee_03_every_recurring_worked_example_matches() {
-    let catalog = askhava_catalog::api::parse(CATEGORIES).expect("catalog parses");
+    let catalog = laftly_catalog::api::parse(CATEGORIES).expect("catalog parses");
     let examples: Examples = serde_saphyr::from_str(EXAMPLES).expect("examples parse");
     let mut checked = 0;
     for example in &examples.examples {

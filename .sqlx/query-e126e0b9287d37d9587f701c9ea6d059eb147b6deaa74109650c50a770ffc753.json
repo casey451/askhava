@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM core.task WHERE lease_owner IS NOT NULL\n               AND done_at IS NULL AND dead_at IS NULL AND lease_until > $1) AS \"running!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "running!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "e126e0b9287d37d9587f701c9ea6d059eb147b6deaa74109650c50a770ffc753"
+}

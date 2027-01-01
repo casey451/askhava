@@ -1,39 +1,29 @@
-//! The daily license-map re-apply and the way back from a `no_covered_job_type` pause (T372,
-//! D-2705, D-2596, D-2711, D-2730; BIZ-050, LIC-043, BIZ-009, BIZ-012, LIC-047, CARD-015).
+//! Updates job types when the state's license list changes, once a day.
 //!
-//! [`REAPPLY_KIND`] runs once a day at [`RUN_HOUR`] Arizona time, after the daily lists are
-//! recorded; each run first queues the next day's run ([`schedule_reapply`]), then
-//! [`apply_lists`] applies every recorded ROC list it has not applied yet, oldest first, so a class
-//! removed on a day the task did not run is never lost. A list is marked applied by one
-//! [`LIST_APPLIED`] audit row on its `licensing.list_import` row (no new table); the first list
-//! ever recorded has nothing before it and is only marked, and so is a list recorded late with a
-//! date older than one already applied (D-3356). For each list, `licensing::api::class_changes`
-//! gives, [`BATCH`] license numbers at a time, each number whose Active classes differ from the
-//! ones on the last earlier list it had any on (D-3355; a number missing from the newer list or
-//! lapsed is no change, and is compared with its last Active classes when it returns); every
-//! business whose latest daily check is under a changed number gets
-//! `capability::reapply_license` with the old and new classes and the list date, whose dedupe key
-//! (D-2596) makes a re-run for the same list queue nothing new. Who records the lists (T371) does
-//! not matter here.
+//! [`apply_lists`] applies every recorded list it hasn't applied yet, oldest first, so a day that
+//! was missed loses nothing. Each business whose license classes changed gets
+//! `capability::reapply_license`. A number missing from a new list is not a change by itself.
 //!
-//! [`lift_no_cover`] is the only way back from a `no_covered_job_type` pause (D-2711 as narrowed by
-//! D-2730): called by `save_job_types` and `save_capability` in their transaction, it lifts only
-//! when the rebuilt offer and the stored ticks share a licensed job type, and re-runs the other
-//! pause rules first: the complaint count, a pest license reported wrong and the latest daily
-//! check; the first that holds keeps the business paused with its reason. A license pause that
-//! replaced the owner's own pause returns the business to that pause; otherwise it becomes active.
+//! [`lift_no_cover`] is the only way back from a pause for having no covered job type. It needs a
+//! ticked job type the license covers, and it checks the other reasons for a pause first:
+//! complaints, a pest license reported wrong and the latest license check. If the owner had also
+//! paused the business, it goes back to that pause.
+//!
+//! Requirements: BIZ-009, BIZ-012, BIZ-050, CARD-015, LIC-043, LIC-047.
 
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
-use askhava_catalog::api::{Catalog, parse};
-use askhava_core::api::{HandlerError, NewTask, enqueue};
-use askhava_licensing::api::{
-    ClassMap, HolderParts, RocList, bound_businesses, class_changes, latest_check_active, roc_lists,
-};
-use askhava_ops::api::{Actor, AuditEntry, Change, audit, audit_once, audited, field_changed_last};
 use jiff::Timestamp;
 use jiff::tz::{TimeZone, offset};
+use laftly_catalog::api::{Catalog, parse};
+use laftly_core::api::{HandlerError, NewTask, enqueue};
+use laftly_licensing::api::{
+    ClassMap, HolderParts, RocList, bound_businesses, class_changes, latest_check_active, roc_lists,
+};
+use laftly_ops::api::{
+    Actor, AuditEntry, Change, audit, audit_once, audited_ids, field_changed_last,
+};
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -55,7 +45,7 @@ pub const RUN_HOUR: i8 = 7;
 pub const BATCH: i64 = 200;
 /// The audit subject kind of a recorded list.
 const LIST_SUBJECT: &str = "licensing.list_import";
-/// The handler's failure sentence (D-491).
+/// The handler's failure sentence.
 const FAILED: HandlerError = HandlerError("the license re-apply database call failed");
 /// The category catalog compiled into the build, the one `catalog::api::load_embedded` stores.
 const CATEGORIES: &str = include_str!("../../../docs/catalog/categories.yaml");
@@ -112,11 +102,20 @@ pub async fn run_reapply(pool: &PgPool, now: Timestamp) -> Result<(), HandlerErr
     Ok(())
 }
 
-/// BIZ-050, LIC-043, D-2705, D-3356: applies every recorded ROC list not yet marked
+/// BIZ-050, LIC-043: applies every recorded ROC list not yet marked
 /// [`LIST_APPLIED`], oldest first; returns how many lists it marked. The first list ever recorded,
 /// and a list recorded late with a date older than one already applied, are only marked: the later
 /// list already compared each number with the classes it had then, so applying the older one now
 /// would re-apply stale classes.
+///
+/// Each list is marked as applied by one audit row ([`LIST_APPLIED`]). The first list ever
+/// recorded has nothing to compare with, so it is only marked. So is a list that is recorded
+/// late, with a date older than one already applied.
+///
+/// Classes are compared with the last list the number had any on, [`BATCH`] numbers at a
+/// time. So a number that drops out and comes back is compared with what it last held.
+/// Running a list twice queues nothing new, because the date of the list is part of each
+/// task's key.
 ///
 /// # Errors
 ///
@@ -129,15 +128,13 @@ pub async fn apply_lists(
     let lists = roc_lists(conn)
         .await
         .map_err(|_| BusinessesError::Database)?;
-    let mut done = Vec::with_capacity(lists.len());
-    for list in &lists {
-        let applied = audited(conn, LIST_APPLIED, (LIST_SUBJECT, list.id)).await;
-        done.push(applied.map_err(|_| BusinessesError::Database)?);
-    }
-    let newest_done = done.iter().rposition(|d| *d);
+    // Read every batch before replay. A marker in a later batch also
+    // suppresses stale changes in earlier batches.
+    let done = applied_ids(conn, &lists).await?;
+    let newest_done = lists.iter().rposition(|list| done.contains(&list.id));
     let mut marked = 0;
     for (i, list) in lists.into_iter().enumerate() {
-        if done[i] {
+        if done.contains(&list.id) {
             continue;
         }
         if i > 0 && newest_done.is_none_or(|n| n < i) {
@@ -150,7 +147,7 @@ pub async fn apply_lists(
 }
 
 /// Re-applies the map to every business bound to a number whose classes on `new` changed from
-/// the ones it last had (D-3355), in batches of [`BATCH`] numbers (BIZ-050).
+/// the ones it last had, in batches of [`BATCH`] numbers (BIZ-050).
 async fn apply_list(
     conn: &mut PgConnection,
     maps: (&ClassMap, &Catalog),
@@ -191,7 +188,7 @@ async fn mark_applied(conn: &mut PgConnection, id: Uuid) -> Result<(), Businesse
     once.map(|_| ()).map_err(|_| BusinessesError::Audit)
 }
 
-/// BIZ-050, BIZ-009, BIZ-012, LIC-047, CARD-015 (D-2596, D-2711, D-2730): in the caller's
+/// BIZ-050, BIZ-009, BIZ-012, LIC-047, CARD-015: in the caller's
 /// transaction, with the business row already locked, lifts a `no_covered_job_type` pause of
 /// business `id` when the stored ticks hold a job type `offer` (rebuilt from `parts`) marks
 /// licensed. Before lifting, the other rules run in turn and the first that holds keeps it paused
@@ -200,6 +197,9 @@ async fn mark_applied(conn: &mut PgConnection, id: Uuid) -> Result<(), Businesse
 /// (audited); otherwise the business becomes active (status audit row). Any other status or
 /// reason, or no covered tick, is left as it is. Returns the status it moved to, if any. A
 /// `license` hold left here ends in `license_standing`'s run on a later Active check (LIC-008).
+///
+/// It runs inside the caller's transaction, so the new ticks and the lifted pause are stored
+/// together or not at all.
 ///
 /// # Errors
 /// `Database`, `Audit`, `Refused` or `MovedOn`.
@@ -255,7 +255,7 @@ async fn covers_a_tick(
     Ok(ticks.iter().any(|t| licensed.contains(t)))
 }
 
-/// BIZ-012, D-016: [`PAUSE_COUNT`] or more complaints within [`PAUSE_WINDOW_DAYS`] up to `now`,
+/// BIZ-012: [`PAUSE_COUNT`] or more complaints within [`PAUSE_WINDOW_DAYS`] up to `now`,
 /// the count `complaints::record_complaint` pauses on.
 pub(crate) async fn complaints_hold(
     tx: &mut PgConnection,
@@ -285,7 +285,7 @@ async fn check_active(tx: &mut PgConnection, id: Uuid) -> Result<bool, Businesse
     Ok(check.map_err(|_| BusinessesError::Database)? != Some(false))
 }
 
-/// D-969, D-970: the pause began as the owner's own: the business's latest status or pause-reason
+/// The pause began as the owner's own: the business's latest status or pause-reason
 /// audit row is the `pause_reason` field change `pause_for_rule` writes when a rule's reason
 /// replaces `self` (a pause from active writes a status row instead).
 async fn replaced_self(tx: &mut PgConnection, id: Uuid) -> Result<bool, BusinessesError> {
@@ -323,4 +323,19 @@ async fn set_reason(
         .await
         .map(|_| ())
         .map_err(|_| BusinessesError::Audit)
+}
+
+/// BIZ-050: check audit membership in bounded groups, including on idle days.
+async fn applied_ids(
+    conn: &mut PgConnection,
+    lists: &[RocList],
+) -> Result<BTreeSet<Uuid>, BusinessesError> {
+    let mut done = BTreeSet::new();
+    let width = usize::try_from(BATCH).map_err(|_| BusinessesError::Database)?;
+    for chunk in lists.chunks(width) {
+        let ids: Vec<_> = chunk.iter().map(|list| list.id).collect();
+        let seen = audited_ids(conn, LIST_APPLIED, (LIST_SUBJECT, &ids)).await;
+        done.extend(seen.map_err(|_| BusinessesError::Database)?);
+    }
+    Ok(done)
 }

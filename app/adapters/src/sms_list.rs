@@ -1,13 +1,10 @@
-//! Listing Twilio's sent log for the replay after a restore (OPS-015, OPS-017; D-2764, D-3155,
-//! D-3889).
+//! Lists the texts Twilio has already sent, for the replay after a restore.
 //!
-//! Twilio stores no custom key on a message, and its Messages list filters only by `To`, `From`
-//! and `DateSent` (whole UTC days), so the replay never asks for the app's derived key: it lists
-//! every message sent from one of the app's numbers over a window ([`SmsSentLog::list_sent`]:
-//! `From`, `DateSent>` and `DateSent<`, following `next_page_uri`) and keeps those whose send time
-//! falls inside it. The recipient and body come back as secrets; only `messaging` compares them
-//! with its outbox rows (`messaging::api::replay_match`). A separate trait over [`SmsAdapter`],
-//! so no existing texting fake changes (D-1753). A read, so it takes no idempotency key (D-596).
+//! Twilio keeps no key of ours on a message, and its list filters only by number and whole UTC day.
+//! So this lists every message in a window, page by page, and keeps those sent inside it. Received
+//! texts are in the same log; they are addressed to one of the account's own numbers. Numbers and
+//! bodies come back as secrets, and only `messaging` compares them with its own records.
+//! Requirements: OPS-015, OPS-017.
 
 use std::future::Future;
 
@@ -32,7 +29,7 @@ pub struct SentMessage {
     pub sid: String,
     /// The recipient's number; never logged or stored outside `messaging`.
     pub to: SecretString,
-    /// The sending number.
+    /// The sending number; empty when Twilio names none.
     pub from: String,
     /// The text, `None` when Twilio holds none (redacted).
     pub body: Option<SecretString>,
@@ -40,13 +37,14 @@ pub struct SentMessage {
     pub sent_at: Timestamp,
 }
 
-/// Listing the texts already sent (OPS-017, D-2764, D-3155).
+/// Listing the texts already sent (OPS-017).
 pub trait SmsSentLog: SmsAdapter {
-    /// Every message sent from `from` with a send time from `window.0` through `window.1`, all
-    /// pages; a message with no send time yet is left out.
+    /// Every message sent from `from`, or from any number with `None` (Laftly's number may have
+    /// changed since), with a send time from `window.0` through `window.1`, all pages; a message
+    /// with no send time yet is left out.
     fn list_sent(
         &self,
-        from: &str,
+        from: Option<&str>,
         window: (Timestamp, Timestamp),
     ) -> impl Future<Output = Result<Vec<SentMessage>, AdapterError>> + Send;
 }
@@ -63,7 +61,7 @@ struct MessagePage {
 struct RawMessage {
     sid: String,
     to: String,
-    from: String,
+    from: Option<String>,
     body: Option<String>,
     date_sent: Option<String>,
 }
@@ -83,7 +81,7 @@ impl RawMessage {
         Ok(Some(SentMessage {
             sid: self.sid,
             to: SecretString::from(self.to),
-            from: self.from,
+            from: self.from.unwrap_or_default(),
             body: self.body.filter(|b| !b.is_empty()).map(SecretString::from),
             sent_at,
         }))
@@ -91,21 +89,21 @@ impl RawMessage {
 }
 
 impl SmsSentLog for TwilioSms {
-    /// GET `Messages.json` with `From`, `DateSent>` and `DateSent<` (the window's UTC days) and
-    /// `PageSize`, then each `next_page_uri` on the same host (SEC-032).
+    /// GET `Messages.json` with `From` (when given), `DateSent>` and `DateSent<` (the window's UTC
+    /// days) and `PageSize`, then each `next_page_uri` on the same host (SEC-032).
     async fn list_sent(
         &self,
-        from: &str,
+        from: Option<&str>,
         (start, end): (Timestamp, Timestamp),
     ) -> Result<Vec<SentMessage>, AdapterError> {
         let (after, before) = (day(start), day(end));
         let first = format!("{}/Messages.json", self.http.account_url());
-        let query = [
-            ("From", from),
+        let mut query = vec![
             ("DateSent>", after.as_str()),
             ("DateSent<", before.as_str()),
             ("PageSize", SENT_LOG_PAGE_SIZE),
         ];
+        query.extend(from.map(|number| ("From", number)));
         let mut page: MessagePage = self.http.get_json(&first, &query).await?;
         let mut out = Vec::new();
         for _ in 0..SENT_LOG_MAX_PAGES {
@@ -129,7 +127,7 @@ fn day(at: Timestamp) -> String {
     at.strftime("%Y-%m-%d").to_string()
 }
 
-/// SEC-032, OPS-017 (D-3155): `next_page_uri` is followed only under this account's root, every
+/// SEC-032, OPS-017: `next_page_uri` is followed only under this account's root, every
 /// page is read, and the chain stops at [`SENT_LOG_MAX_PAGES`]. A local fake Twilio serves the
 /// pages. Fake numbers only.
 #[cfg(test)]
@@ -138,7 +136,7 @@ mod tests {
     use std::net::{TcpListener, TcpStream};
     use std::sync::{Arc, Mutex};
 
-    use askhava_core::api::Settings;
+    use laftly_core::api::Settings;
 
     use super::*;
     use crate::api::{TwilioConfig, twilio_clients};
@@ -151,17 +149,17 @@ mod tests {
     fn sms(base: &str) -> TwilioSms {
         let pool: Vec<String> = (0..10).map(|i| format!("+1500555{:04}", 100 + i)).collect();
         let pairs: Vec<(String, String)> = [
-            ("ASKHAVA_APP_ENV", "ci"),
-            ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
-            ("ASKHAVA_TWILIO_ACCOUNT_SID", SID),
-            ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+            ("LAFTLY_APP_ENV", "ci"),
+            ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
+            ("LAFTLY_TWILIO_ACCOUNT_SID", SID),
+            ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
             (
-                "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+                "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
                 "VA00000000000000000000000000000001",
             ),
-            ("ASKHAVA_MASKED_NUMBERS", &pool.join(",")),
-            ("ASKHAVA_TWILIO_BASE_URL", base),
-            ("ASKHAVA_TWILIO_VERIFY_BASE_URL", base),
+            ("LAFTLY_MASKED_NUMBERS", &pool.join(",")),
+            ("LAFTLY_TWILIO_BASE_URL", base),
+            ("LAFTLY_TWILIO_VERIFY_BASE_URL", base),
         ]
         .iter()
         .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
@@ -171,17 +169,78 @@ mod tests {
         twilio_clients(&config).expect("clients").0
     }
 
-    /// A fake Twilio answering each request's path with `page(path)`; the paths it was asked
-    /// for are kept. Its base URL is returned.
-    fn fake(page: fn(&str) -> String, asked: Arc<Mutex<Vec<String>>>) -> String {
-        let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
-        let port = listener.local_addr().expect("addr").port();
-        std::thread::spawn(move || {
-            for stream in listener.incoming() {
-                answer(stream.expect("stream"), page, &asked);
+    /// Owns the test listener until the last page has been read.
+    struct Fake {
+        base: String,
+        stop: std::sync::mpsc::Sender<()>,
+        worker: Option<std::thread::JoinHandle<()>>,
+    }
+
+    impl Drop for Fake {
+        fn drop(&mut self) {
+            let _ = self.stop.send(());
+            if let Some(worker) = self.worker.take()
+                && let Err(error) = worker.join()
+                && !std::thread::panicking()
+            {
+                std::panic::resume_unwind(error);
             }
-        });
-        format!("http://127.0.0.1:{port}/twilio")
+        }
+    }
+
+    /// The idle worker waits on the stop signal between connection attempts.
+    fn fake(page: fn(&str) -> String, asked: Arc<Mutex<Vec<String>>>) -> Fake {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+        listener.set_nonblocking(true).expect("nonblocking");
+        let port = listener.local_addr().expect("addr").port();
+        let (stop, signal) = std::sync::mpsc::channel();
+        let worker = std::thread::spawn(move || serve(listener, signal, page, asked));
+
+        Fake {
+            base: format!("http://127.0.0.1:{port}/twilio"),
+            stop,
+            worker: Some(worker),
+        }
+    }
+
+    /// Even with no requests, the worker must release its recording
+    /// before the test ends. A port number could already belong to another test.
+    #[test]
+    fn dropping_an_idle_fake_releases_its_worker() {
+        let asked = Arc::default();
+        let server = fake(two_pages, Arc::clone(&asked));
+        drop(server);
+        assert_eq!(Arc::strong_count(&asked), 1);
+    }
+
+    fn serve(
+        listener: TcpListener,
+        signal: std::sync::mpsc::Receiver<()>,
+        page: fn(&str) -> String,
+        asked: Arc<Mutex<Vec<String>>>,
+    ) {
+        use std::sync::mpsc::RecvTimeoutError;
+        use std::time::Duration;
+
+        loop {
+            match listener.accept() {
+                Ok((stream, _)) => {
+                    let timeout = Some(Duration::from_secs(3));
+                    stream.set_read_timeout(timeout).expect("read timeout");
+                    stream.set_write_timeout(timeout).expect("write timeout");
+                    answer(stream, page, &asked);
+                }
+                Err(e)
+                    if e.kind() == std::io::ErrorKind::WouldBlock
+                        && signal.recv_timeout(Duration::from_millis(2))
+                            == Err(RecvTimeoutError::Timeout) =>
+                {
+                    continue;
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break,
+                Err(e) => panic!("accept failed: {e}"),
+            }
+        }
     }
 
     /// Reads one request's head and answers it with `page(path)`, closing the connection.
@@ -248,20 +307,78 @@ mod tests {
         }
     }
 
+    /// SEC-032: a dot segment in any spelling the HTTP client reads (encoded, mixed, single)
+    /// and any other escape in the path is refused; an escape in the query still pages.
+    #[test]
+    fn page_url_refuses_an_encoded_climb_out_of_the_account() {
+        for base in ["http://127.0.0.1:9/twilio", "http://127.0.0.1:9"] {
+            let sms = sms(base);
+            for climb in [
+                "%2e%2e/%2e%2e/x",
+                "%2E%2E/x",
+                ".%2e/x",
+                "%2e./x",
+                "%2E%2e/.%2E/x.json?Page=1",
+                "%2e%2e",
+                "%2e/x",
+                "./x",
+                "%2e%2e%2fx",
+                "%252e%252e/x",
+                "Messages%2ejson",
+                "Messages.json/%2e%2e/%2e%2e/x",
+                "%09/x",
+                "<x>",
+            ] {
+                let uri = format!("{ROOT}{climb}");
+                assert_eq!(sms.http.page_url(&uri), Err(AdapterError::Decode), "{uri}");
+            }
+            let good = format!("{ROOT}Messages.json?DateSent%3E=2026-11-19&From=%2B15005550006");
+            assert_eq!(sms.http.page_url(&good), Ok(format!("{base}{good}")));
+        }
+    }
+
     /// OPS-017: every page is read through `next_page_uri`, on the configured host.
     #[tokio::test]
     async fn every_page_of_the_sent_log_is_listed() {
         let asked = Arc::default();
-        let sms = sms(&fake(two_pages, Arc::clone(&asked)));
-        let listed = sms.list_sent(FROM, window()).await.expect("listed");
+        let server = fake(two_pages, Arc::clone(&asked));
+        let sms = sms(&server.base);
+        let listed = sms.list_sent(Some(FROM), window()).await.expect("listed");
         let sids: Vec<&str> = listed.iter().map(|m| m.sid.as_str()).collect();
         assert_eq!(sids, [format!("SM{:032}", 1), format!("SM{:032}", 2)]);
         let asked = asked.lock().expect("asked").clone();
         assert_eq!(asked.len(), 2);
+        // The first page asks for this number and these days.
+        for part in [
+            "From=%2B1",
+            "DateSent%3E=2026-11-19",
+            "DateSent%3C=2026-11-2",
+            "PageSize=",
+        ] {
+            assert!(asked[0].contains(part), "{part}: {}", asked[0]);
+        }
         assert_eq!(
             asked[1],
             format!("/twilio{ROOT}Messages.json?Page=1&PageToken=PAtwo")
         );
+    }
+
+    /// OPS-017: with no number the whole account's log is asked for, and a message Twilio
+    /// names no sender for is listed with an empty one, not refused.
+    #[tokio::test]
+    async fn without_a_number_every_sender_is_listed() {
+        fn page(_: &str) -> String {
+            page_of(1, None).replace(&format!("\"{FROM}\""), "null")
+        }
+        let asked = Arc::default();
+        let server = fake(page, Arc::clone(&asked));
+        let sms = sms(&server.base);
+        let listed = sms.list_sent(None, window()).await.expect("listed");
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].from, "");
+        let asked = asked.lock().expect("asked").clone();
+        assert!(!asked[0].contains("From="), "{}", asked[0]);
+        assert!(asked[0].contains("DateSent%3E=2026-11-19"), "{}", asked[0]);
     }
 
     /// SEC-032: a `next_page_uri` off the account is refused and never fetched.
@@ -276,8 +393,9 @@ mod tests {
             )
         }
         let asked = Arc::default();
-        let sms = sms(&fake(page, Arc::clone(&asked)));
-        let listed = sms.list_sent(FROM, window()).await;
+        let server = fake(page, Arc::clone(&asked));
+        let sms = sms(&server.base);
+        let listed = sms.list_sent(Some(FROM), window()).await;
         assert_eq!(listed.err(), Some(AdapterError::Decode));
         assert_eq!(asked.lock().expect("asked").len(), 1);
     }
@@ -292,8 +410,9 @@ mod tests {
             )
         }
         let asked = Arc::default();
-        let sms = sms(&fake(page, Arc::clone(&asked)));
-        let listed = sms.list_sent(FROM, window()).await;
+        let server = fake(page, Arc::clone(&asked));
+        let sms = sms(&server.base);
+        let listed = sms.list_sent(Some(FROM), window()).await;
         assert_eq!(listed.err(), Some(AdapterError::Decode));
         let fetched = asked.lock().expect("asked").len();
         assert_eq!(

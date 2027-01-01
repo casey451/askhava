@@ -1,43 +1,37 @@
-//! The plain-word auto-answers to a homeowner's next message after HELP (CON-034, CON-018, T482,
-//! D-3753, D-3844, D-3882, D-4344).
+//! Answers a homeowner's common questions after they text HELP.
 //!
-//! [`help_question`] reads a message by plain word match, never by AI, against the fixed list of
-//! common questions: where the quotes are, how to close a request, whether it costs anything and
-//! whether this is a person. Only a short message ([`MAX_WORDS`]) that names exactly one question
-//! matches, so "my quote page says expired but the plumber said he quoted" is a help request, not
-//! the quotes answer. The close and cost answers are the registry's `close_howto` and
-//! `cost_answer`; the quotes and person answers are built here ([`quotes_answer`],
-//! [`person_answer`]), English and Spanish, each opening `<short name>:` and ending with the
-//! "reply with what's wrong" line, and are queued as [`QUOTES_ANSWER`] and [`PERSON_ANSWER`]
-//! (IDs outside the registry, as `pick_lapsed` is). [`answered_within`] reads `messaging.outbox`
-//! for any of the four answers sent to her in the last 24 hours, so her next message opens a
-//! help request instead (`intake`'s `reply_in` calls all of these). [`AUTO_ANSWERED_ACTION`] is
-//! the audit action of the digest line each answer writes.
+//! [`help_question`] matches plain words against a fixed list: where the quotes are, how to close a
+//! request, what it costs, and whether this is a person. It never uses AI. Only a short message
+//! ([`MAX_WORDS`]) that asks exactly one of them matches; anything else becomes a help request.
+//! [`answered_within`] says whether an answer went in the last 24 hours. If one did, the next
+//! message opens a help request instead.
+//! Requirements: CON-018, CON-034.
 
-use askhava_core::api::brand;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx as _;
+use laftly_core::api::brand;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
 use crate::models::OutboxError;
 use crate::templates::Language;
 
-/// The code-built "where are my quotes" answer's `template_id` (CON-034, D-3882).
+/// The code-built "where are my quotes" answer's `template_id` (CON-034).
 pub const QUOTES_ANSWER: &str = "quotes_answer";
-/// The code-built WORD-009 "is this a person" answer's `template_id` (CON-034, D-3882).
+/// The code-built WORD-009 "is this a person" answer's `template_id` (CON-034).
 pub const PERSON_ANSWER: &str = "person_answer";
 /// The registry's "how do I close" answer (CON-034).
 pub const CLOSE_ANSWER: &str = "close_howto";
-/// The registry's "does this cost anything" answer (CON-034, D-3844).
+/// The registry's "does this cost anything" answer (CON-034).
 pub const COST_ANSWER: &str = "cost_answer";
-/// Every auto-answer's `template_id`, read by [`answered_within`] (D-3882 (3)).
+/// Every auto-answer's `template_id`, read by [`answered_within`].
 pub const ANSWER_TEMPLATES: [&str; 4] = [QUOTES_ANSWER, CLOSE_ANSWER, COST_ANSWER, PERSON_ANSWER];
-/// The audit action of one auto-answer, the weekly digest's line (CON-034, D-3882 (2)).
+/// The audit action of one auto-answer, the weekly digest's line (CON-034).
 pub const AUTO_ANSWERED_ACTION: &str = "help.auto_answered";
 /// A message after an auto-answer within this long opens a help request (CON-034, OPS-036).
 pub const ANSWER_WINDOW: SignedDuration = SignedDuration::from_hours(24);
-/// A message longer than this many words is never a plain-word question (D-4344).
+/// A message longer than this many words is never a plain-word question.
 pub const MAX_WORDS: usize = 7;
 
 /// One of CON-034's common questions.
@@ -54,7 +48,7 @@ pub enum HelpQuestion {
 }
 
 impl HelpQuestion {
-    /// The `template_id` its answer is queued under (D-3882).
+    /// The `template_id` its answer is queued under.
     #[must_use]
     pub const fn template_id(self) -> &'static str {
         match self {
@@ -124,7 +118,7 @@ fn fold(words: &str) -> String {
     format!(" {joined} ")
 }
 
-/// CON-034, WORD-009, D-4344: the one common question a message of at most [`MAX_WORDS`] words
+/// CON-034, WORD-009: the one common question a message of at most [`MAX_WORDS`] words
 /// asks, by plain word match (never AI); `None` for a longer message, one naming no question or
 /// one naming two (each goes to a help request).
 #[must_use]
@@ -232,7 +226,7 @@ const fn status_words(standing: JobStanding, language: Language) -> &'static str
     }
 }
 
-/// CON-034, D-3882: the "where are my quotes" answer for job `number` standing at `standing`:
+/// CON-034: the "where are my quotes" answer for job `number` standing at `standing`:
 /// the status, the LIST line and her quote-page `link`, ending with the fix line.
 #[must_use]
 pub fn quotes_answer(number: i64, standing: JobStanding, link: &str, language: Language) -> String {
@@ -251,7 +245,7 @@ pub fn quotes_answer(number: i64, standing: JobStanding, link: &str, language: L
     }
 }
 
-/// CON-034, WORD-009, D-3882: the "is this a person" answer, never a claim to be a person.
+/// CON-034, WORD-009: the "is this a person" answer, never a claim to be a person.
 #[must_use]
 pub fn person_answer(language: Language) -> String {
     let ((b, name), fix) = (names(language), fix_line(language));
@@ -263,7 +257,7 @@ pub fn person_answer(language: Language) -> String {
     }
 }
 
-/// CON-034, D-3882 (3): whether an auto-answer was queued to `contact` within [`ANSWER_WINDOW`]
+/// CON-034: whether an auto-answer was queued to `contact` within [`ANSWER_WINDOW`]
 /// before `at`, read from `messaging.outbox` by [`ANSWER_TEMPLATES`].
 ///
 /// # Errors
@@ -286,5 +280,5 @@ pub async fn answered_within(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }

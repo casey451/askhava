@@ -1,16 +1,15 @@
-//! A homeowner's opt-out and START records, for her "Download my data" file (T820, D-5399,
-//! D-5804; PRIV-031, CON-022, CON-035).
+//! Lists a homeowner's own opt-outs and restarts, for "Download my data".
 //!
-//! [`optout_records`] reads `messaging.optout_event` under her homeowner-phone digests as
-//! `privacy::api::phone_digests` gives them (the way `intake::consent_purge` builds them), only
-//! from her vault contact's creation (`ops::api::contact_created_at`) on, so a reused number never
-//! shows an earlier holder's events; with no creation time known it returns none. Each record is
-//! its action, channel and time only: the detection (`detected`) is never returned.
+//! [`optout_records`] returns the action, the channel and the time of each. It starts from the day
+//! the contact was created, so a reused number never shows an earlier holder's events; with no such
+//! day on record it returns nothing.
+//! Requirements: CON-022, CON-035, PRIV-031.
 
-use askhava_ops::api::contact_created_at;
-use askhava_privacy::api::phone_digests;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
+use laftly_ops::api::contact_created_at;
+use laftly_privacy::api::phone_digests;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -28,7 +27,7 @@ pub struct OptOutRecord {
     pub at: Timestamp,
 }
 
-/// PRIV-031, CON-022, D-5399: `contact`'s opt-out and START events, oldest first, each at or after
+/// PRIV-031, CON-022: `contact`'s opt-out and START events, oldest first, each at or after
 /// her contact's creation; none when she has no phone digest or no creation time is held.
 ///
 /// # Errors
@@ -56,7 +55,7 @@ pub async fn optout_records(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| OptOutRecord {
@@ -65,4 +64,17 @@ pub async fn optout_records(
             at: r.effective_at.to_jiff(),
         })
         .collect())
+}
+
+/// Whether a known phone is absent from the current suppression list. Unlike
+/// the data export, this checks the number even if an earlier holder opted out.
+/// An absent phone never gives a page permission to promise a text.
+///
+/// # Errors
+/// [`OutboxError::Database`] when either index cannot be read.
+pub async fn contact_unlisted(db: &mut PgConnection, contact: Uuid) -> Result<bool, OutboxError> {
+    let digests = phone_digests(db, contact)
+        .await
+        .map_err(|_| OutboxError::Database)?;
+    Ok(!digests.is_empty() && crate::models::listing(db, &digests).await?.is_none())
 }

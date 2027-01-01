@@ -1,33 +1,25 @@
-//! The replay after a restore: texts and charges rebuilt from the vendors' records, with the IDs
-//! derived from what each identifies, so nothing replayed sends or charges twice (OPS-015,
-//! OPS-016, OPS-017; D-156, D-2764, D-3155, D-3753, D-3889, D-4292).
+//! Rebuilds what a restored backup missed, from Twilio's and Stripe's own records.
 //!
-//! Charges: every succeeded charge Stripe lists from [`CHARGE_MARGIN`] before `charges_since`
-//! goes to `payments::api::rebuild_charge`, which books a lost one once under the pick's derived
-//! charge key and never calls Stripe; an unmatched or refunded one is recorded as a
-//! [`ReplayItem`] for Casey. This module moves no money (FEE-032): an unmatched charge's refund
-//! is the nightly reconcile's own refund of a charge `payments` has no record of (D-3889).
-//!
-//! Texts: `messaging::api::replay_window` gives the sending numbers and the span of the
-//! outbox rows not yet sent; each number's sent log is listed from the span's start through the
-//! run time ([`SmsSentLog::list_sent`], never by a stored key, D-2764) and handed to
-//! `messaging::api::replay_match`, which answers row IDs only. A matched row is marked sent with
-//! the listed SID (`mark_replayed_sent`), never resent; an ambiguous one is recorded for Casey and
-//! never resent; an unmatched one is left to the ordinary sender. No number is logged or stored
-//! here. A vendor that cannot be reached is waited for and retried ([`Retry`]); reads only, so a
-//! retry repeats nothing outside. The run and its items are written in one transaction at the end.
+//! Every charge Stripe lists is booked once under the key derived from its pick. A charge that fits
+//! no pick is listed for the owner. This file moves no money. Every text Twilio lists is matched to
+//! an unsent row by its contents, never by a key. A match is marked as sent and never sent again. A
+//! row that fits several is held for owner review even after a restart. If a vendor is down,
+//! replay retries the read before returning an error. The recorded results are safe to replay.
+//! Requirements: FEE-032, OPS-015, OPS-016, OPS-017.
 
 use std::future::Future;
 use std::time::Duration;
 
-use askhava_adapters::api::{AdapterError, ListedCharge, SentMessage, SmsSentLog};
-use askhava_messaging::api::{
-    Lines, ListedText, ReplayMatch, ReplaySent, mark_replayed_sent, replay_match, replay_window,
-};
-use askhava_payments::api::{ChargePage, PAGE_SIZE, Rebuilt, StripeCharge, rebuild_charge};
-use askhava_privacy::api::Vault;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{AdapterError, ListedCharge, SentMessage, SmsSentLog};
+use laftly_core::api::database_failure;
+use laftly_messaging::api::{
+    CLOCK_SKEW, Lines, ListedText, ReplayMatch, ReplaySent, hold_for_recovery, mark_replayed_sent,
+    replay_match, replay_window,
+};
+use laftly_payments::api::{ChargePage, PAGE_SIZE, Rebuilt, StripeCharge, rebuild_charge};
+use laftly_privacy::api::Vault;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
@@ -45,7 +37,7 @@ pub trait ChargeSource {
     ) -> impl Future<Output = Result<ChargePage, AdapterError>> + Send;
 }
 
-impl<T: askhava_payments::api::ReconcileStripe> ChargeSource for T {
+impl<T: laftly_payments::api::ReconcileStripe> ChargeSource for T {
     fn list_page(
         &self,
         since: Timestamp,
@@ -97,14 +89,15 @@ pub struct ReplaySources<'a, S, C> {
     pub retry: Retry,
 }
 
-/// Why a replayed text or charge is listed for Casey (`recovery.replay_item.kind`).
+/// Why a replayed text or charge is listed for the owner (`recovery.replay_item.kind`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ItemKind {
-    /// More than one listed text could be this outbox row's, or its recipient cannot be read.
+    /// More than one listed text could be this outbox row's, one from a number not set today could
+    /// be, no sending number is set, or its recipient cannot be read.
     TextAmbiguous,
     /// `messaging` refused to mark the matched outbox row sent.
     TextRefused,
-    /// A Stripe charge no pick holds; the nightly reconcile refunds it (D-3889).
+    /// OPS-019. The nightly reconcile refunds this flagged charge with no matching pick.
     ChargeUnmatched,
     /// A Stripe charge already refunded; booked nowhere.
     ChargeRefunded,
@@ -123,7 +116,7 @@ impl ItemKind {
     }
 }
 
-/// One item listed for Casey: its kind and its subject, an outbox row ID or a Stripe charge ID
+/// One item listed for the owner: its kind and its subject, an outbox row ID or a Stripe charge ID
 /// (never a number or name).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReplayItem {
@@ -146,11 +139,11 @@ pub struct ReplayReport {
     pub charges_booked: i32,
     /// Charges the restored database already held.
     pub charges_already: i32,
-    /// Everything listed for Casey.
+    /// Everything listed for the owner.
     pub items: Vec<ReplayItem>,
 }
 
-/// OPS-015, OPS-016, OPS-017, D-3889: replays the charges, then the texts, and records the run.
+/// OPS-015, OPS-016, OPS-017: replays the charges, then the texts, and records the run.
 ///
 /// # Errors
 /// [`RecoveryError::Vendor`] when a vendor stayed unreachable through every retry;
@@ -187,7 +180,7 @@ where
     call().await.map_err(|_| RecoveryError::Vendor)
 }
 
-/// OPS-016, D-3753, D-4292: every listed charge through `rebuild_charge`, counted by its answer.
+/// OPS-016: every listed charge through `rebuild_charge`, counted by its answer.
 async fn replay_charges<S, C: ChargeSource>(
     conn: &mut PgConnection,
     from: &ReplaySources<'_, S, C>,
@@ -213,7 +206,7 @@ async fn replay_charges<S, C: ChargeSource>(
     }
 }
 
-/// OPS-016, D-4292: counts one `rebuild_charge` answer, or lists it for Casey.
+/// OPS-016: counts one `rebuild_charge` answer, or lists it for the owner.
 pub(crate) fn tally(report: &mut ReplayReport, rebuilt: Rebuilt) {
     match rebuilt {
         Rebuilt::Booked => report.charges_booked += 1,
@@ -241,7 +234,7 @@ fn item(report: &mut ReplayReport, kind: ItemKind, subject: String) {
     report.items.push(ReplayItem { kind, subject });
 }
 
-/// OPS-017, D-2764, D-3889: the unsent outbox rows matched to Twilio's sent log inside
+/// OPS-017: the unsent outbox rows matched to Twilio's sent log inside
 /// `messaging`; a matched row is marked sent, never resent.
 async fn replay_texts<S: SmsSentLog + Sync, C>(
     conn: &mut PgConnection,
@@ -250,17 +243,28 @@ async fn replay_texts<S: SmsSentLog + Sync, C>(
     report: &mut ReplayReport,
 ) -> Result<(), RecoveryError> {
     let db = |_| RecoveryError::Database;
-    let Some(window) = replay_window(conn, from.lines).await.map_err(db)? else {
-        return Ok(());
-    };
+    // Jobs created after the backup may have no surviving outbox row at all.
+    let window = replay_window(conn, from.lines).await.map_err(db)?;
     let mut sent = Vec::new();
-    for number in &window.numbers {
-        let listing = retried(from.retry, || {
-            from.sms.list_sent(number, (window.earliest, at))
-        });
-        sent.extend(listing.await?.into_iter().filter_map(text));
+    if from.lines.homeowner.number.is_some() || from.lines.business.number.is_some() {
+        let since = from
+            .charges_since
+            .saturating_sub(CLOCK_SKEW)
+            .unwrap_or(Timestamp::MIN);
+        let start = window.as_ref().map_or(since, |w| since.min(w.earliest));
+        sent = retried(from.retry, || from.sms.list_sent(None, (start, at))).await?;
     }
-    let (times, listed): (Vec<Timestamp>, Vec<ListedText>) = sent.into_iter().unzip();
+    let (times, listed): (Vec<Timestamp>, Vec<ListedText>) =
+        sent.into_iter().filter_map(text).unzip();
+    let numbers = listed.iter().filter_map(ListedText::highest_job_number);
+    if let Some(highest) = numbers.max() {
+        laftly_jobs::api::raise_number_floor(conn, highest)
+            .await
+            .map_err(|_| RecoveryError::Database)?;
+    }
+    if window.is_none() {
+        return Ok(());
+    }
     let keys = (from.vault, from.lines);
     for (row, found) in replay_match(conn, keys, &listed).await.map_err(db)? {
         match found {
@@ -271,10 +275,16 @@ async fn replay_texts<S: SmsSentLog + Sync, C>(
                 match marked.map_err(db)? {
                     ReplaySent::Marked => report.texts_marked += 1,
                     ReplaySent::AlreadySent => {}
-                    ReplaySent::Refused(_) => item(report, ItemKind::TextRefused, row.to_string()),
+                    ReplaySent::Refused(_) => {
+                        hold_for_recovery(conn, row).await.map_err(db)?;
+                        item(report, ItemKind::TextRefused, row.to_string());
+                    }
                 }
             }
-            ReplayMatch::Ambiguous => item(report, ItemKind::TextAmbiguous, row.to_string()),
+            ReplayMatch::Ambiguous => {
+                hold_for_recovery(conn, row).await.map_err(db)?;
+                item(report, ItemKind::TextAmbiguous, row.to_string());
+            }
             ReplayMatch::Unmatched => report.texts_unsent += 1,
         }
     }
@@ -293,8 +303,10 @@ async fn record(
     report: &ReplayReport,
     at: Timestamp,
 ) -> Result<Uuid, RecoveryError> {
-    let db = |_| RecoveryError::Database;
-    let mut tx = conn.begin().await.map_err(db)?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(database_failure(RecoveryError::Database))?;
     let run = sqlx::query_scalar!(
         "INSERT INTO recovery.replay_run \
          (ran_at, texts_marked, texts_unsent, charges_booked, charges_already) \
@@ -307,7 +319,7 @@ async fn record(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(db)?;
+    .map_err(database_failure(RecoveryError::Database))?;
     for it in &report.items {
         sqlx::query!(
             "INSERT INTO recovery.replay_item (run_id, kind, subject) VALUES ($1, $2, $3) \
@@ -318,8 +330,10 @@ async fn record(
         )
         .execute(&mut *tx)
         .await
-        .map_err(db)?;
+        .map_err(database_failure(RecoveryError::Database))?;
     }
-    tx.commit().await.map_err(db)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(RecoveryError::Database))?;
     Ok(run)
 }

@@ -1,45 +1,45 @@
-//! Rebuilding a charge lost in a restore from Stripe's record (OPS-016, FEE-028, FEE-030,
-//! FEE-042; D-3753, D-3844).
+//! Books a charge that Stripe has and a restored database lost.
 //!
-//! T110's replay lists Stripe's succeeded charges (`list_charge_page`) and hands each to
-//! [`rebuild_charge`], which books one Stripe already took and the restored database lost through
-//! the success path's own `book_success`, under the pick's `charge_key`: one evidence record, one
-//! `charge` ledger entry, its receipt task. It never calls Stripe. A listed charge carries no
-//! idempotency key or `pick-<id>-try<n>` label, so it is matched by its `metadata[pick_id]` and the
-//! PaymentIntent stored for that pick in `payments.pick_intent`, and booked on the pick's newest
-//! `payments.charge_attempt` (D-3844). The release and the attempt's status are not rerun here: the
-//! attempt's own check task converges on the same record (FEE-019).
+//! After a restore, the replay lists Stripe's charges and hands each to [`rebuild_charge`],
+//! which books a missing one through `book_success`, exactly as the first time. A listed charge
+//! carries no attempt label, so it is matched by its pick ID and the pick's stored
+//! PaymentIntent.
+//!
+//! This file never calls Stripe, and does not release the pick: the attempt's own check task
+//! does that.
+//!
+//! Requirements: FEE-019, FEE-028, FEE-030, FEE-042, OPS-016.
 
-use askhava_adapters::api::ListedCharge;
 use jiff::Timestamp;
+use laftly_adapters::api::ListedCharge;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
 use crate::charge::{book_success, is_charge_id};
 use crate::models::ChargeError;
 
-/// What [`rebuild_charge`] did with one listed charge (D-3753, TD-OPS-04).
+/// What [`rebuild_charge`] did with one listed charge (TD-OPS-04).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Rebuilt {
     /// Booked now: its evidence record, `charge` entry and receipt task were written.
     Booked,
     /// The pick already holds its evidence record; nothing changed.
     AlreadyBooked,
-    /// No held pick, PaymentIntent and attempt match it; booked nowhere. Its ID (`ch_…` or
-    /// `py_…`) is for T110 to refund and flag.
+    /// The pick, PaymentIntent, amount or attempt failed to match. The replay lists the charge ID
+    /// (`ch_…` or `py_…`) for review without booking it.
     Unmatched(String),
-    /// Stripe shows it refunded, fully or in part; booked nowhere. Its ID is for T110 to list.
+    /// Stripe shows it refunded, fully or in part; booked nowhere. The replay lists its ID.
     Refunded(String),
 }
 
-/// OPS-016, FEE-019, FEE-021, FEE-028, FEE-030, FEE-042, D-3753, D-3844, D-4292: books one
+/// OPS-016, FEE-019, FEE-021, FEE-028, FEE-030, FEE-042: books one
 /// succeeded `charge` as Stripe lists it, once, at `at`, on its own transaction (a savepoint
 /// inside a caller's), when its `metadata[pick_id]` names a pick `payments` holds, its
-/// PaymentIntent is the one stored for that pick and the pick has a `charge_attempt` row. It never
-/// calls Stripe. A refund (any amount) answers [`Rebuilt::Refunded`]; a pick with its evidence
+/// PaymentIntent and gross cents match the stored intent and the pick has a `charge_attempt` row.
+/// It never calls Stripe. A refund of any amount answers [`Rebuilt::Refunded`]. A pick with its evidence
 /// record answers [`Rebuilt::AlreadyBooked`]; anything else [`Rebuilt::Unmatched`].
 ///
-/// Locks, in `record`'s order (D-4292): the pick's newest `charge_attempt` row `FOR UPDATE`, then
+/// Locks, in `record`'s order: the pick's newest `charge_attempt` row `FOR UPDATE`, then
 /// its `pick_intent` row `FOR UPDATE`. `record` (the webhook and the 30-minute check) locks the
 /// attempt row `FOR UPDATE` and then `pick_intent` `FOR SHARE` through `hold_pick`;
 /// `confirm_and_pay`'s `begin_attempt`, `end_pick`, `end_intent_unless_charging` and
@@ -72,13 +72,14 @@ pub async fn rebuild_charge(
     };
     loop {
         let mut tx = db(conn.begin().await)?;
-        let try_no = match held_try(&mut tx, pick, intent).await? {
+        let try_no = match held_try(&mut tx, pick, intent, charge.amount).await? {
             Held::Try(try_no) => try_no,
             Held::Moved => {
                 db(tx.rollback().await)?;
                 continue;
             }
             Held::Answer(answer) => {
+                db(tx.rollback().await)?;
                 return Ok(answer.unwrap_or(Rebuilt::Unmatched(charge.id.clone())));
             }
         };
@@ -94,14 +95,19 @@ enum Held {
     Try(i32),
     /// A newer attempt was made while this call waited: start over.
     Moved,
-    /// `Some(AlreadyBooked)`, or `None` for unmatched (no such pick, another intent, no attempt).
+    /// `Some(AlreadyBooked)`, or `None` for unmatched (pick, intent, amount or attempt).
     Answer(Option<Rebuilt>),
 }
 
-/// D-3844, D-4292: locks pick `pick`'s newest `charge_attempt` row, then its `pick_intent` row,
+/// Locks pick `pick`'s newest `charge_attempt` row, then its `pick_intent` row,
 /// both `FOR UPDATE`, and then reads, in a fresh statement, whether its evidence record exists and
 /// whether that attempt is still the newest; the stored PaymentIntent must be `intent`.
-async fn held_try(tx: &mut PgConnection, pick: Uuid, intent: &str) -> Result<Held, ChargeError> {
+async fn held_try(
+    tx: &mut PgConnection,
+    pick: Uuid,
+    intent: &str,
+    amount: i64,
+) -> Result<Held, ChargeError> {
     let newest = db(sqlx::query_scalar!(
         "SELECT try_no FROM payments.charge_attempt WHERE pick_id = $1
           ORDER BY try_no DESC LIMIT 1 FOR UPDATE",
@@ -109,13 +115,14 @@ async fn held_try(tx: &mut PgConnection, pick: Uuid, intent: &str) -> Result<Hel
     )
     .fetch_optional(&mut *tx)
     .await)?;
-    let stored = db(sqlx::query_scalar!(
-        "SELECT stripe_intent_id FROM payments.pick_intent WHERE pick_id = $1 FOR UPDATE",
+    let stored = db(sqlx::query!(
+        "SELECT stripe_intent_id, amount_cents FROM payments.pick_intent WHERE pick_id = $1 FOR UPDATE",
         pick
     )
     .fetch_optional(&mut *tx)
     .await)?;
-    let (Some(newest), Some(true)) = (newest, stored.map(|s| s == intent)) else {
+    let (Some(newest), Some(stored)) = (newest, stored.filter(|s| s.stripe_intent_id == intent))
+    else {
         return Ok(Held::Answer(None));
     };
     let now = db(sqlx::query!(
@@ -127,6 +134,9 @@ async fn held_try(tx: &mut PgConnection, pick: Uuid, intent: &str) -> Result<Hel
     .await)?;
     Ok(if now.booked {
         Held::Answer(Some(Rebuilt::AlreadyBooked))
+    } else if stored.amount_cents != amount {
+        // book_success uses the intent's cents. Flag conflicting evidence for review.
+        Held::Answer(None)
     } else if now.try_no == Some(newest) {
         Held::Try(newest)
     } else {
@@ -134,6 +144,7 @@ async fn held_try(tx: &mut PgConnection, pick: Uuid, intent: &str) -> Result<Hel
     })
 }
 
+#[track_caller]
 fn db<T>(result: Result<T, sqlx::Error>) -> Result<T, ChargeError> {
-    result.map_err(|_| ChargeError::Database)
+    result.map_err(laftly_core::api::database_failure(ChargeError::Database))
 }

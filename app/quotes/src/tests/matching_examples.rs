@@ -1,19 +1,20 @@
-//! TD-LIC-02 (CARD-001, LIC-035): the matching worked examples M01 to M16 of
-//! `docs/catalog/matching_examples.yaml`, written before this code (D-110), as parametrized cases
-//! through `rules::card_for`, and CARD-003's no cap through `send_cards` on a fresh database.
+//! Tests matching with the written examples in `docs/catalog/matching_examples.yaml`.
 //!
-//! ROC cover comes from the shipped license map, never from the oracle's `map_covers`, so a map
-//! or matching mistake fails here. All IDs are generated; no homeowner data.
+//! License cover comes from the shipped license map, never from the examples, so a mistake in the
+//! map or the matching fails here. A second part shows on a real database that there is no cap. All
+//! IDs are generated.
+//! Test design: TD-LIC-02.
+//! Requirements: CARD-001, CARD-003, LIC-035.
 
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
-use askhava_businesses::api::AccountStatus;
-use askhava_catalog::api::{Catalog, parse};
-use askhava_licensing::api::{
+use jiff::Timestamp;
+use laftly_businesses::api::AccountStatus;
+use laftly_catalog::api::{Catalog, parse};
+use laftly_licensing::api::{
     Agency, CityListStanding, ClassMap, Holder, Job, LicenseKind, NoCardReason,
 };
-use jiff::Timestamp;
 use serde::Deserialize;
 use sqlx::types::Uuid;
 
@@ -247,7 +248,7 @@ type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;
 
 /// TD-LIC-02 (CARD-003): 50 qualified businesses get 50 recorded cards, one unqualified gets
 /// none, and a second run records nothing more (JOB-006).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_02_fifty_qualified_businesses_get_fifty_cards(mut db: Db) {
     let examples: Examples = serde_saphyr::from_str(EXAMPLES).expect("examples parse");
     let m01 = examples
@@ -280,7 +281,7 @@ async fn td_lic_02_fifty_qualified_businesses_get_fifty_cards(mut db: Db) {
 }
 
 /// D-1015: the app role can neither change nor delete a recorded card (postgres brain P5).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_app_role_cannot_change_or_delete_a_card(mut db: Db) {
     let examples: Examples = serde_saphyr::from_str(EXAMPLES).expect("examples parse");
     let m01 = examples
@@ -294,7 +295,7 @@ async fn the_app_role_cannot_change_or_delete_a_card(mut db: Db) {
     send_cards(&mut db, map(), job_id, &job, &[business(m01, 1)], now)
         .await
         .expect("send");
-    sqlx::query!("SET ROLE askhava_app")
+    sqlx::query!("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("role");

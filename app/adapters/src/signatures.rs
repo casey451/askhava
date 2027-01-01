@@ -1,23 +1,23 @@
-//! Inbound webhook signature checks (SEC-016, SEC-017, SEC-039, SEC-049, SEC-051; D-820).
+//! Checks the signature of every incoming webhook before any other code sees it.
 //!
-//! Every Twilio, Stripe, Resend (Svix) and Lob delivery passes [`verify_webhook`] on its raw body
-//! before any module sees it; only it builds a [`VerifiedWebhook`], so a module that takes one
-//! cannot be handed an unchecked body. Each MAC is compared in constant time
-//! (`Mac::verify_slice`); Stripe, Svix and Lob timestamps must lie within
-//! [`WEBHOOK_TOLERANCE_SECS`] of now, either way. A refused delivery goes to [`refuse`], which
-//! writes the one log line (vendor and reason codes, no values) and gives [`REJECTED_STATUS`], the
-//! 403 the route answers. Stripe source addresses are checked against the committed copy of
-//! Stripe's `ips_webhooks.json` compiled in from `data/stripe_webhook_ips.json`, never fetched.
-//! Dedupe is the module's: it records [`VerifiedWebhook::event_key`] (or, for Twilio, its own
-//! pair) through `askhava_core::api::Dedupe` in its `webhook_event` table (SEC-017).
+//! Twilio, Stripe, Resend and Lob deliveries pass [`verify_webhook`] on the raw body, before the
+//! body is parsed. Only it can build a [`VerifiedWebhook`], so a module that takes one can't be
+//! handed an unchecked body.
+//!
+//! Signatures are compared in constant time, and a dated one must be within
+//! [`WEBHOOK_TOLERANCE_SECS`] of now. Stripe's source addresses are checked against the copy in
+//! `data/stripe_webhook_ips.json`, which is never fetched. [`refuse`] logs reason codes only.
+//! Each module drops its own repeated deliveries, using [`VerifiedWebhook::event_key`].
+//!
+//! Requirements: SEC-016, SEC-017, SEC-039, SEC-049, SEC-051.
 
 use std::net::IpAddr;
 use std::sync::LazyLock;
 
-use askhava_core::api::EventKey;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
+use laftly_core::api::EventKey;
 use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
 use sha1::Sha1;
@@ -33,7 +33,7 @@ pub const WEBHOOK_TOLERANCE_SECS: i64 = 300;
 /// The status a refused delivery gets (SEC-016).
 pub const REJECTED_STATUS: u16 = 403;
 
-/// The committed copy of Stripe's published webhook addresses (SEC-049, D-492).
+/// The committed copy of Stripe's published webhook addresses (SEC-049).
 const STRIPE_IPS_JSON: &str = include_str!("../data/stripe_webhook_ips.json");
 
 static STRIPE_IPS: LazyLock<Vec<IpAddr>> = LazyLock::new(|| {
@@ -206,6 +206,10 @@ pub fn verify_webhook(
     now: i64,
 ) -> Result<VerifiedWebhook, SignatureError> {
     let key = secret.expose_secret();
+    // SEC-039: a blank secret or a bare `whsec_` is public knowledge, so it proves nothing.
+    if key.strip_prefix("whsec_").unwrap_or(key).trim().is_empty() {
+        return Err(SignatureError::Forged);
+    }
     let body = delivery.body;
     let event = match vendor {
         WebhookVendor::Twilio => return twilio(key, &delivery),
@@ -297,8 +301,8 @@ fn svix(secret: &str, d: &Delivery<'_>, now: i64) -> Result<EventKey, SignatureE
 }
 
 /// Whether a Stripe webhook may come from `client`, the address as SEC-040 takes it
-/// (`askhava_core::api::ClientIpPolicy::client_ip`): in sandbox and live only an address on the
-/// committed copy of Stripe's list, in stand-in mode only `stand_in_host` (SEC-049, D-492). Only
+/// (`laftly_core::api::ClientIpPolicy::client_ip`): in sandbox and live only an address on the
+/// committed copy of Stripe's list, in stand-in mode only `stand_in_host` (SEC-049). Only
 /// Stripe publishes its webhook addresses; the other vendors are checked by signature alone.
 ///
 /// # Errors

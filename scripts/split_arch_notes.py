@@ -16,7 +16,7 @@ them, mechanically (no rewording), the way scripts/split_crate_doc.py moved crat
   cross-reference entry in the crate it is about;
 - a note already in the NOTES.md files is a second copy (second_copies): the move refuses to run and --check
   fails, so a resync that kept an old section 10 cannot double every note;
-- every other crate the paragraph names strongly (an `app/<crate>/` path, `<crate>::` or an `askhava_<crate>`
+- every other crate the paragraph names strongly (an `app/<crate>/` path, `<crate>::` or an `laftly_<crate>`
   or `NNNN_<crate>_` name) gets one cross-reference entry (XREF) pointing at where the note went, and `adapters` always gets one for a section-7 note;
 - each section keeps a short stub (STUB) in place of its notes, saying where they are and how to grep them.
 
@@ -89,7 +89,7 @@ def crate_names(root: Path) -> list[str]:
 
 def strong_marks(crate: str) -> re.Pattern[str]:
     """Where a paragraph names a crate for sure: its folder, a path into it, its Rust or migration name."""
-    return re.compile(rf"app/{crate}\b|(?<![\w:]){crate}::|askhava_{crate}\b|\b\d{{4}}_{crate}_")
+    return re.compile(rf"app/{crate}\b|(?<![\w:]){crate}::|laftly_{crate}\b|\b\d{{4}}_{crate}_")
 
 
 def weak_marks(crate: str) -> re.Pattern[str]:

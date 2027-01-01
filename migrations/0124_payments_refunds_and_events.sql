@@ -31,5 +31,5 @@ CREATE TABLE payments.webhook_event (
   received_at timestamptz NOT NULL
 );
 
-GRANT SELECT, INSERT ON payments.webhook_event TO askhava_app;
-REVOKE UPDATE, DELETE, TRUNCATE ON payments.webhook_event FROM askhava_app;
+GRANT SELECT, INSERT ON payments.webhook_event TO laftly_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON payments.webhook_event FROM laftly_app;

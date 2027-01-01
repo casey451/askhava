@@ -13,5 +13,5 @@ CREATE TABLE portals.shared_inbox (
 );
 
 -- The switch only flips; nothing is deleted by the app.
-GRANT SELECT, INSERT ON portals.shared_inbox TO askhava_app;
-GRANT UPDATE (shared, changed_at) ON portals.shared_inbox TO askhava_app;
+GRANT SELECT, INSERT ON portals.shared_inbox TO laftly_app;
+GRANT UPDATE (shared, changed_at) ON portals.shared_inbox TO laftly_app;

@@ -1,0 +1,33 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.code, coalesce(array_agg(j.name ORDER BY j.name) FILTER (WHERE j.name IS NOT NULL), '{}') AS \"jobs!\" FROM catalog.category c LEFT JOIN catalog.job_type j ON j.category_id = c.id WHERE c.enabled GROUP BY c.code ORDER BY c.code",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "code",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "catalog.category",
+            "name": "code"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "jobs!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "06d1999362ec1cc3b397a10957af9c43cfcc23b09012798f7139517989da12a0"
+}

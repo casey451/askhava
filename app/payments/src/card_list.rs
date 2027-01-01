@@ -1,9 +1,11 @@
-//! One business's saved cards for the portal's billing page (BIZ-015, FEE-014; D-1912; T451).
+//! Lists one business's saved cards for the billing page in its portal.
 //!
-//! [`saved_cards`] lists the business's saved cards not removed, oldest first, as brand and last
-//! four only. The Stripe PaymentMethod ID (`pm_…`), the customer ID and every other card fact stay
-//! in `payments`: [`CardOnFile`] has no field that could carry them (FEE-014).
+//! [`saved_cards`] gives each card not removed, oldest first, as brand and last four digits only.
+//! [`CardOnFile`] has no field for a Stripe ID or any other card fact. Keep it that way: those stay
+//! inside `payments`.
+//! Requirements: BIZ-015, FEE-014.
 
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -34,7 +36,7 @@ pub async fn saved_cards(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| MoneyEventError::Database)?;
+    .map_err(database_failure(MoneyEventError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| CardOnFile {

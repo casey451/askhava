@@ -11,9 +11,9 @@
 -- its template version (PICK-016, D-492); append-only. All tables are new and empty.
 
 CREATE SCHEMA IF NOT EXISTS picks;
-GRANT USAGE ON SCHEMA picks TO askhava_app;
+GRANT USAGE ON SCHEMA picks TO laftly_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA picks
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO askhava_app;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO laftly_app;
 
 CREATE TABLE picks.pick (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -33,8 +33,8 @@ CREATE TABLE picks.pick (
 );
 CREATE UNIQUE INDEX pick_waiting_idx ON picks.pick (job_id) WHERE status = 'awaiting_confirm';
 CREATE INDEX pick_job_idx ON picks.pick (job_id);
-GRANT SELECT, INSERT, UPDATE ON picks.pick TO askhava_app;
-REVOKE DELETE, TRUNCATE ON picks.pick FROM askhava_app;
+GRANT SELECT, INSERT, UPDATE ON picks.pick TO laftly_app;
+REVOKE DELETE, TRUNCATE ON picks.pick FROM laftly_app;
 
 CREATE TABLE picks.code_attempt (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -49,15 +49,15 @@ CREATE TABLE picks.code_attempt (
 CREATE INDEX code_attempt_contact_idx ON picks.code_attempt (contact_id, sent_at);
 CREATE INDEX code_attempt_job_idx ON picks.code_attempt (job_id, sent_at);
 CREATE INDEX code_attempt_sent_idx ON picks.code_attempt (sent_at);
-GRANT SELECT, INSERT, UPDATE ON picks.code_attempt TO askhava_app;
-REVOKE DELETE, TRUNCATE ON picks.code_attempt FROM askhava_app;
+GRANT SELECT, INSERT, UPDATE ON picks.code_attempt TO laftly_app;
+REVOKE DELETE, TRUNCATE ON picks.code_attempt FROM laftly_app;
 
 CREATE TABLE picks.verify_cap_day (
   day date PRIMARY KEY,
   hit_at timestamptz NOT NULL
 );
-GRANT SELECT, INSERT ON picks.verify_cap_day TO askhava_app;
-REVOKE UPDATE, DELETE, TRUNCATE ON picks.verify_cap_day FROM askhava_app;
+GRANT SELECT, INSERT ON picks.verify_cap_day TO laftly_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON picks.verify_cap_day FROM laftly_app;
 
 CREATE TABLE picks.terms_line (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -67,5 +67,5 @@ CREATE TABLE picks.terms_line (
   queued_at timestamptz NOT NULL,
   UNIQUE (job_id, outbox_id)
 );
-GRANT SELECT, INSERT ON picks.terms_line TO askhava_app;
-REVOKE UPDATE, DELETE, TRUNCATE ON picks.terms_line FROM askhava_app;
+GRANT SELECT, INSERT ON picks.terms_line TO laftly_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON picks.terms_line FROM laftly_app;

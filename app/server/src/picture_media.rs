@@ -1,14 +1,14 @@
-//! The production picture-text media at Twilio (INT-044, SEC-018, SEC-032, SEC-041, PRIV-014;
-//! T794, D-5251): [`TwilioPictureMedia`] is the `privacy::api::PictureTextMedia` the composition
-//! hands to `take_picture_text` (registered by T675). The fetch is `privacy`'s guarded
-//! `fetch_twilio_media` (Twilio's hosts only), except that a stand-in-mode client reads the
-//! stand-in's copy through `TwilioSms::fetch_stand_in_media` or refuses (T915); the delete only delegates to the adapter's
-//! `SmsMediaDelete::delete_media_at`, so the URL parse and its tests live in `adapters`.
+//! Fetches a texted photo from Twilio, and deletes Twilio's copy afterwards.
+//!
+//! [`TwilioPictureMedia`] is what `register_picture_text` hands to the picture tasks. The fetch
+//! goes through `privacy`'s guarded reader, which takes Twilio's own hosts only, so a forged link
+//! can't make the server open another address. Only a stand-in client reads the stand-in's copy.
+//! Requirements: INT-044, PRIV-014, SEC-018, SEC-032, SEC-041.
 
-use askhava_adapters::api::{AdapterError, FetchError, IdempotencyKey, SmsMediaDelete, TwilioSms};
-use askhava_privacy::api::{PictureTextMedia, fetch_twilio_media};
+use laftly_adapters::api::{AdapterError, FetchError, IdempotencyKey, SmsMediaDelete, TwilioSms};
+use laftly_privacy::api::{PictureTextMedia, fetch_twilio_media};
 
-/// A picture text's media at Twilio, reached through the one texting client (D-453, SEC-032).
+/// A picture text's media at Twilio, reached through the one texting client (SEC-032).
 #[derive(Debug, Clone)]
 pub struct TwilioPictureMedia {
     sms: TwilioSms,
@@ -24,7 +24,7 @@ impl TwilioPictureMedia {
 
 impl PictureTextMedia for TwilioPictureMedia {
     /// SEC-041: the guarded fetch from Twilio's hosts only, with its size cap and timeout; a
-    /// stand-in client instead reads the stand-in's copy or refuses, never the real guard (T915).
+    /// stand-in client instead reads the stand-in's copy or refuses, never the real guard.
     async fn fetch_media(&self, url: &str) -> Result<Vec<u8>, FetchError> {
         match self.sms.fetch_stand_in_media(url).await {
             Some(result) => result,
@@ -32,8 +32,8 @@ impl PictureTextMedia for TwilioPictureMedia {
         }
     }
 
-    /// INT-044, PRIV-014, SEC-018, SEC-032: deletes the media at Twilio once stored; a URL of
-    /// another shape or account is `InvalidId` and nothing is sent.
+    /// Deletes the media at Twilio once stored; a URL of another shape or account is `InvalidId`
+    /// and nothing is sent (INT-044, PRIV-014, SEC-018, SEC-032).
     async fn delete_media(
         &self,
         idempotency: &IdempotencyKey,
@@ -43,17 +43,17 @@ impl PictureTextMedia for TwilioPictureMedia {
     }
 }
 
-/// INT-044, SEC-041 (T915): the actual composition media against a recording loopback Twilio:
-/// with test control built in, a stand-in client reads the picture from the configured root and
-/// deletes it there; without it, the fetch is refused and nothing is sent. Fake SIDs only.
+/// The actual composition media against a recording loopback Twilio: with test control built in, a
+/// stand-in client reads the picture from the configured root and deletes it there; without it, the
+/// fetch is refused and nothing is sent. Fake SIDs only (INT-044, SEC-041).
 #[cfg(test)]
 mod tests {
     use std::io::{BufRead, BufReader, Write};
     use std::net::{TcpListener, TcpStream};
     use std::sync::{Arc, Mutex};
 
-    use askhava_adapters::api::{TwilioConfig, twilio_clients};
-    use askhava_core::api::{Settings, TEST_CONTROL_COMPILED};
+    use laftly_adapters::api::{TwilioConfig, twilio_clients};
+    use laftly_core::api::{Settings, TEST_CONTROL_COMPILED};
     use secrecy::SecretString;
 
     use super::*;
@@ -99,17 +99,17 @@ mod tests {
     fn media(base: &str) -> TwilioPictureMedia {
         let pool: Vec<String> = (100..110).map(|n| format!("+1500555{n:04}")).collect();
         let pairs: Vec<(String, String)> = [
-            ("ASKHAVA_APP_ENV", "ci"),
-            ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
-            ("ASKHAVA_TWILIO_ACCOUNT_SID", AC),
-            ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+            ("LAFTLY_APP_ENV", "ci"),
+            ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
+            ("LAFTLY_TWILIO_ACCOUNT_SID", AC),
+            ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
             (
-                "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+                "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
                 "VA00000000000000000000000000000001",
             ),
-            ("ASKHAVA_MASKED_NUMBERS", &pool.join(",")),
-            ("ASKHAVA_TWILIO_BASE_URL", base),
-            ("ASKHAVA_TWILIO_VERIFY_BASE_URL", base),
+            ("LAFTLY_MASKED_NUMBERS", &pool.join(",")),
+            ("LAFTLY_TWILIO_BASE_URL", base),
+            ("LAFTLY_TWILIO_VERIFY_BASE_URL", base),
         ]
         .iter()
         .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
@@ -117,6 +117,43 @@ mod tests {
         let settings = Settings::from_pairs(pairs.clone()).unwrap();
         let config = TwilioConfig::from_settings(&settings, pairs).unwrap();
         TwilioPictureMedia::new(twilio_clients(&config).unwrap().0)
+    }
+
+    /// SEC-041: the `Authorization` header name and `Basic` scheme compare without
+    /// case, but the opaque synthetic credential keeps its exact case.
+    fn has_basic_auth(head: &str, fixture: &str) -> bool {
+        let Some((name, rest)) = fixture.split_once(':') else {
+            return false;
+        };
+        let Some((scheme, value)) = rest.trim_start().split_once(' ') else {
+            return false;
+        };
+        head.lines().any(|line| {
+            let Some((header, rest)) = line.split_once(':') else {
+                return false;
+            };
+            let Some((got_scheme, got_value)) = rest.trim_start().split_once(' ') else {
+                return false;
+            };
+            header.eq_ignore_ascii_case(name)
+                && got_scheme.eq_ignore_ascii_case(scheme)
+                && got_value == value
+        })
+    }
+
+    /// SEC-041: a scheme case change passes, while changing only the case of the
+    /// opaque fixture value fails.
+    #[test]
+    fn basic_auth_helper_keeps_fixture_value_case() {
+        let fixture = "authorization: Basic QUMwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDpmYWtlLWF1dGgtdG9rZW4=";
+        let head = |line: &str| format!("GET / HTTP/1.1\r\nHost: fake\r\n{line}\r\n\r\n");
+        assert!(has_basic_auth(&head(fixture), fixture));
+        let scheme_changed = fixture.replace("Basic", "bAsIc");
+        assert!(has_basic_auth(&head(&scheme_changed), fixture));
+        assert!(has_basic_auth(&head(fixture), &scheme_changed));
+        let value_changed = fixture.replace("QUMw", "qUmW");
+        assert!(!has_basic_auth(&head(&value_changed), fixture));
+        assert!(!has_basic_auth(&head(fixture), &value_changed));
     }
 
     #[tokio::test]
@@ -149,10 +186,7 @@ mod tests {
             seen[1]
         );
         let auth = "authorization: Basic QUMwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDpmYWtlLWF1dGgtdG9rZW4=";
-        assert!(seen.iter().all(|head| {
-            head.to_ascii_lowercase()
-                .contains(&auth.to_ascii_lowercase())
-        }));
+        assert!(seen.iter().all(|head| has_basic_auth(head, auth)));
         assert_eq!(seen.len(), 2);
     }
 }

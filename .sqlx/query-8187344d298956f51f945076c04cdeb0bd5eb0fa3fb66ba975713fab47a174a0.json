@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM portals.owner_factor WHERE owner_id = $1 AND usable_from > $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8187344d298956f51f945076c04cdeb0bd5eb0fa3fb66ba975713fab47a174a0"
+}

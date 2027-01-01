@@ -29,5 +29,5 @@ CREATE TABLE messaging.spanish_switch (
 );
 CREATE INDEX spanish_switch_latest_idx ON messaging.spanish_switch (changed_at DESC, id);
 
-GRANT SELECT, INSERT ON messaging.spanish_switch TO askhava_app;
-REVOKE UPDATE, DELETE, TRUNCATE ON messaging.spanish_switch FROM askhava_app;
+GRANT SELECT, INSERT ON messaging.spanish_switch TO laftly_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON messaging.spanish_switch FROM laftly_app;

@@ -1,14 +1,14 @@
-//! The owner-inbox email of one request no business covers (OPS-041; T215, D-435, D-3332,
-//! D-3334, D-3336).
+//! Tells the owner by email about a request that no business covers.
 //!
-//! `intake` queues one `intake.not_covered` task per request and trade when it logs recruiting
-//! demand; `businesses`' `coverage_notice` handler reads it and calls [`queue_coverage_email`],
-//! which stores one email per request and trade in T094's email outbox for the owner inbox: the
-//! trade, the town, the request number and the count of requests not covered so far that
-//! Arizona month, in the shared layout (`queue_account_email`). [`CoverageFacts`] has no field for a homeowner's name, phone, email,
-//! address or words, so none can reach the email (SEC-034, PRIV-001). The owner inbox is one fixed
-//! recipient ID, [`OWNER_INBOX`]; its address is given at send time by the composition, never
-//! stored. The weekly digest's roll-up by trade is T204's.
+//! `businesses` handles `intake`'s event and calls [`queue_coverage_email`], which stores
+//! one email per request and trade: the trade, the town, the request number and the month's
+//! count so far. [`CoverageFacts`] has no field for anything about the homeowner. Keep it
+//! that way.
+//!
+//! The recipient is the fixed [`OWNER_INBOX`]; its address is given at send time and never
+//! stored.
+//!
+//! Requirements: OPS-041, PRIV-001, SEC-034.
 
 use jiff::Timestamp;
 use secrecy::SecretString;
@@ -21,7 +21,7 @@ use crate::templates::Language;
 
 /// The email template ID of the not-covered email; with [`OWNER_INBOX`], the request and the
 /// trade's [`trade_subject`] it makes the email's key, so one request and trade gets one email
-/// (SEC-018, D-3336).
+/// (SEC-018).
 pub const COVERAGE_EMAIL_TEMPLATE: &str = "owner_not_covered";
 
 /// The owner inbox's recipient ID in the email outbox: not a business mailbox, so no business
@@ -31,12 +31,12 @@ pub const OWNER_INBOX: Uuid = Uuid::from_u128(0x0a5c_4a7a_0000_4000_8000_0000_00
 /// The key action that turns a trade label into the opaque subject ID [`trade_subject`] gives.
 const TRADE_ACTION: &str = "email.owner_not_covered.trade";
 
-/// OPS-041, SEC-018 (D-3336): the trade's subject ID in the email's key: the first 128 bits of
+/// OPS-041, SEC-018: the trade's subject ID in the email's key: the first 128 bits of
 /// the keyed HMAC over the label, so the same trade always gives the same ID, two trades of one
 /// request give two IDs, and the stored ID holds no words.
 #[must_use]
 pub fn trade_subject(secret: &SecretString, trade: &str) -> Uuid {
-    let key = askhava_adapters::api::IdempotencyKey::derive(secret, TRADE_ACTION, &[trade]);
+    let key = laftly_adapters::api::IdempotencyKey::derive(secret, TRADE_ACTION, &[trade]);
     let bits = key.as_str().chars().take(32).fold(0u128, |acc, c| {
         acc << 4 | u128::from(c.to_digit(16).unwrap_or(0))
     });
@@ -98,7 +98,7 @@ pub fn coverage_lines(facts: &CoverageFacts<'_>) -> (String, Vec<String>) {
 
 /// OPS-041, SEC-018: stores the not-covered email for `facts` once for the owner inbox at `now`
 /// (key over [`COVERAGE_EMAIL_TEMPLATE`], [`OWNER_INBOX`], the request and the trade's
-/// [`trade_subject`], D-3336); returns the row ID and whether this call created it. `send_email` sends it to the owner-inbox address.
+/// [`trade_subject`]); returns the row ID and whether this call created it. `send_email` sends it to the owner-inbox address.
 ///
 /// # Errors
 ///

@@ -124,7 +124,7 @@ def test_d_3144_safe_mode_release_waits_and_presses_are_refused() -> None:
 
 def test_d_3844_complaints_reach_casey_and_say_what_he_does() -> None:
     body = section("6. Complaints")
-    assert not has_all(body, ["How a complaint reaches Casey", "What Casey does with it",
+    assert not has_all(body, ["How a complaint reaches the owner", "What the owner does with it",
                               "weekly digest", "safety word", "3 complaints in 90 days"])
 
 
@@ -142,7 +142,13 @@ def test_d_4932_restore_is_the_operators_off_the_host() -> None:
     at = [next(n for n, s in sorted(steps.items()) if phrase in s) for phrase in order]
     assert at == sorted(at), f"restore order {at}"
     assert "escrowed private export key" in steps[4]
-    assert "`ASKHAVA_MIGRATION_DATABASE_URL`" in section("8. Restore")
+    assert "`LAFTLY_MIGRATION_DATABASE_URL`" in section("8. Restore")
+
+
+def test_restore_diagnostics_distinguish_the_worker_from_manual_replay() -> None:
+    restore = section("8. Restore")
+    assert not has_all(restore, ["missing restore setting", "`LAFTLY_RESTORE_ADMIN_URL`", "monthly restore test",
+                                 "manual replay below uses `LAFTLY_MIGRATION_DATABASE_URL`"])
 
 
 def test_d_3889_inbound_mail_retention_is_recorded() -> None:
@@ -152,25 +158,31 @@ def test_d_3889_inbound_mail_retention_is_recorded() -> None:
 def test_d_5412_1_key_format() -> None:
     body = section("Key format")
     assert not has_all(body, ["`<version>:<base64 of 32 bytes>`", "highest version active",
-                              "app/privacy/src/vault.rs:69"])
+                              "app/privacy/src/vault.rs:64"])
 
 
 def test_d_5412_2_start_check_refusals() -> None:
     body = section("Key format")
-    assert not has_all(body, ["`check_index_keys`", "app/server/src/main.rs:55",
-                              "app/server/src/bin/worker.rs:46", "app/privacy/src/vault.rs:985",
+    source = (ROOT / "app/server/src/main.rs").read_text(encoding="utf-8")
+    calls = [n for n, line in enumerate(source.splitlines(), 1)
+             if line.strip().startswith("laftly_server::check_index_keys(")]
+    assert len(calls) == 1
+    assert not has_all(body, ["`check_index_keys`", f"app/server/src/main.rs:{calls[0]}",
+                              "app/server/src/bin/worker.rs:48", "app/privacy/src/vault/index.rs:167",
                               "app/messaging/src/suppression_versions.rs:39"])
 
 
 def test_d_5412_3_rotation_order_and_refused_retirement() -> None:
     steps = numbered("Rotation")
     assert "add v2 to both lists" in steps[1]
-    assert "`server rotate-keys` until every batch is 0" in steps[2]
-    assert "`server retire-index-version 1`" in steps[3]
+    assert not has_all(steps[2], ["`server rotate-keys` until every batch is 0", "v1 still on both lists",
+                                  "opt-out events, contacts and stated names, photos, staff phones and mailboxes, "
+                                  "opt-outs", "authenticator secret"])
+    assert not has_all(steps[3], ["`server retire-index-version 1`", "opt-out events left to move"])
     assert not has_all(steps[4], ["Keep v1 on both lists", "note the count", "ask the developer",
                                   "Never delete those rows by hand"])
     assert "stale v1 phone digests" in steps[5]
-    assert not has_all(steps[6], ["Drop v1", "0 moved and 0 skipped", "none was refused"])
+    assert not has_all(steps[6], ["Drop v1", "all six lines", "0 moved and 0 skipped", "none was refused"])
 
 
 def test_d_5412_4_old_export_puts_v1_back_before_start() -> None:

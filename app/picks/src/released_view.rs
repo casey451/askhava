@@ -1,26 +1,21 @@
-//! The business portal's released view: a released pick's homeowner first name, address and
-//! (when she chose email contact) email, shown again to the signed-in business, with no stored
-//! copy (PICK-022 to PICK-024, PRIV-002, PRIV-003, PRIV-005, BIZ-037, BIZ-043, SEC-046; D-1739).
+//! Shows a released homeowner's details again to the business that paid for them.
 //!
-//! The business portal asks `picks`, never `privacy` (`docs/architecture.md` section 8).
-//! [`released_view`] takes the [`BusinessSessionProof`] the business session extractor makes and
-//! the pick's ID, and checks, server side and before any vault read: the pick has a
-//! `picks.release` row; its status is paid or free ([`crate::status::shows_release`]); the
-//! proof's business is the pick's business; and the person is, now, its owner or a "Confirm and
-//! billing" member, read through `businesses::api::members` at each view, so a member removed or
-//! demoted after the release is refused (PICK-024 and BIZ-043 send the release only to them). The
-//! pure [`may_view`] is the rule. Every refusal is one [`ViewAnswer::NotFound`] that reads nothing
-//! in the vault and says nothing about the pick. Then it opens the contact the release row is
-//! bound to (never one looked up again) through `privacy::api::read_released`: name and address,
-//! and the email only when the release row says she chose email contact (PICK-018); never the
-//! phone (PICK-023). Viewing is not an introduction: it writes no release row, notice, charge, fee
-//! or masked line, and may repeat. After the PRIV-007 purge or "Delete my data" the answer is
-//! [`ViewAnswer::Removed`] and nothing is opened.
+//! [`released_view`] takes a [`BusinessSessionProof`] and checks, before any vault read, that the
+//! pick was released, is still paid or free, and belongs to that business, and that the person is
+//! its owner or a "Confirm and billing" member right now. [`may_view`] is the pure rule. Every
+//! refusal is the same [`ViewAnswer::NotFound`], so it gives nothing away.
+//! It opens the contact the release was bound to, never one looked up again, with the email only if
+//! the homeowner chose email. Never the phone. Viewing writes nothing and may repeat. After a
+//! deletion the answer is [`ViewAnswer::Removed`].
+//!
+//! Requirements: BIZ-037, BIZ-043, PICK-018, PICK-022, PICK-023, PICK-024, PRIV-002, PRIV-003,
+//! PRIV-005, PRIV-007, SEC-046.
 
 use std::time::Duration;
 
-use askhava_businesses::api::{TeamMember, lock_member_seat, members};
-use askhava_privacy::api::{BusinessSessionProof, Field, Vault, VaultError, read_released};
+use laftly_businesses::api::{TeamMember, lock_member_seat, members};
+use laftly_core::api::database_failure;
+use laftly_privacy::api::{BusinessSessionProof, Field, Vault, VaultError, read_released};
 use sqlx::types::Uuid;
 use sqlx::{Acquire, PgConnection, PgPool};
 
@@ -55,7 +50,7 @@ pub struct ViewFacts {
     pub seat: Seat,
 }
 
-/// The released-view rule (PICK-022, PICK-024, PRIV-005, BIZ-037, BIZ-043, D-1739): released,
+/// The released-view rule (PICK-022, PICK-024, PRIV-005, BIZ-037, BIZ-043): released,
 /// paid or free, the same business, and the owner or a "Confirm and billing" member; anything
 /// else is the one not-found answer.
 #[must_use]
@@ -71,24 +66,30 @@ pub const fn may_view(facts: ViewFacts) -> bool {
 }
 
 /// What [`released_view`] answers.
+///
+/// A member who was removed or lost the role after the release is
+/// refused, because the role is read again at every view. The vault is
+/// asked only after that rule says yes, and each read leaves the
+/// vault's own audit row. A view makes no notice, no charge and no
+/// masked line.
 #[derive(Debug)]
 pub enum ViewAnswer {
     /// The details, read now from the vault and stored nowhere (PRIV-002).
     Shown(ReleaseView),
     /// The purge or "Delete my data" cleared them; nothing was opened (PRIV-007, PRIV-011).
     Removed,
-    /// Every refusal: no such released pick for this person; nothing was read (D-1739).
+    /// Every refusal: no such released pick for this person; nothing was read.
     NotFound,
 }
 
 /// How long [`released_view`] waits for its second, authorizing connection and, inside it, for
-/// any row lock (`SET LOCAL lock_timeout`) before failing closed (D-6238).
+/// any row lock (`SET LOCAL lock_timeout`) before failing closed.
 const AUTHORIZE_WAIT: Duration = Duration::from_secs(2);
 
 /// Shows released pick `pick` again to the business person `proof` names (PICK-022 to PICK-024,
-/// PRIV-003, PRIV-005, BIZ-037, BIZ-043, SEC-046, D-1739); see the module docs. The vault is read
-/// on a bare pooled connection, outside any transaction (D-753), and nothing is written but the
-/// vault's own audited read rows. D-6238 (D-6194 V05): after the pre-check on that bare
+/// PRIV-003, PRIV-005, BIZ-037, BIZ-043, SEC-046); see the module docs. The vault is read
+/// on a bare pooled connection, outside any transaction, and nothing is written but the
+/// vault's own audited read rows. After the pre-check on that bare
 /// connection, a second connection (waited for at most [`AUTHORIZE_WAIT`], holding no lock while
 /// it waits) locks the pick row, then the member row, `FOR SHARE` and re-runs the rule on what it
 /// locked ([`authorize`]); the vault is read while those locks hold and they are released at the
@@ -107,7 +108,10 @@ pub async fn released_view(
     proof: &BusinessSessionProof,
     pick: Uuid,
 ) -> Result<ViewAnswer, PicksError> {
-    let mut conn = pool.acquire().await.map_err(|_| PicksError::Database)?;
+    let mut conn = pool
+        .acquire()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
     let who = (proof.person(), proof.business());
     if viewable(&mut conn, who, pick).await?.is_none() {
         return Ok(ViewAnswer::NotFound);
@@ -115,17 +119,22 @@ pub async fn released_view(
     let mut second = tokio::time::timeout(AUTHORIZE_WAIT, pool.acquire())
         .await
         .map_err(|_| PicksError::Database)?
-        .map_err(|_| PicksError::Database)?;
-    let mut tx = second.begin().await.map_err(|_| PicksError::Database)?;
+        .map_err(database_failure(PicksError::Database))?;
+    let mut tx = second
+        .begin()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
     let Some(bound) = authorize(&mut tx, who, pick).await? else {
         return Ok(ViewAnswer::NotFound);
     };
     let answer = open(&mut conn, vault, proof, (pick, &bound)).await?;
-    tx.commit().await.map_err(|_| PicksError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
     Ok(answer)
 }
 
-/// D-6238 (PICK-024, BIZ-043, PRIV-005): in transaction `tx`, bounds every lock wait by
+/// PICK-024, BIZ-043, PRIV-005: in transaction `tx`, bounds every lock wait by
 /// [`AUTHORIZE_WAIT`], share-locks pick `pick`'s row, then (through
 /// `businesses::api::lock_member_seat`) the person's member row, and answers [`viewable`]'s
 /// binding decided on the locked seat (an unknown pick has no binding). Lock order pick, payment
@@ -138,17 +147,17 @@ async fn authorize(
     sqlx::query!("SET LOCAL lock_timeout = '2s'")
         .execute(&mut *tx)
         .await
-        .map_err(|_| PicksError::Database)?;
+        .map_err(database_failure(PicksError::Database))?;
     sqlx::query_scalar!("SELECT id FROM picks.pick WHERE id = $1 FOR SHARE", pick)
         .fetch_optional(&mut *tx)
         .await
-        .map_err(|_| PicksError::Database)?;
+        .map_err(database_failure(PicksError::Database))?;
     decide(tx, who, pick, true).await
 }
 
 /// The release binding of `pick` when [`may_view`] lets `person` of `business` see it, else
-/// `None`; reads `picks` and `businesses::api` only, never the vault (PICK-024, BIZ-037, BIZ-043,
-/// D-1739).
+/// `None`; reads `picks` and `businesses::api` only,
+/// never the vault (PICK-024, BIZ-037, BIZ-043).
 pub(crate) async fn viewable(
     conn: &mut PgConnection,
     who: (Uuid, Uuid),
@@ -158,7 +167,7 @@ pub(crate) async fn viewable(
 }
 
 /// [`viewable`]'s rule, the seat read through `businesses::api::members`, or share-locked through
-/// `businesses::api::lock_member_seat` when `locked` (D-6238).
+/// `businesses::api::lock_member_seat` when `locked`.
 async fn decide(
     conn: &mut PgConnection,
     (person, business): (Uuid, Uuid),
@@ -200,7 +209,7 @@ async fn seat_of(
 }
 
 /// `person`'s seat in `business`, its member row share-locked until the transaction ends
-/// (`businesses::api::lock_member_seat`, D-6238).
+/// (`businesses::api::lock_member_seat`).
 async fn locked_seat(
     tx: &mut PgConnection,
     business: Uuid,
@@ -241,4 +250,61 @@ async fn open(
         Ok(None) | Err(VaultError::NotFound) => Ok(ViewAnswer::Removed),
         Err(_) => Err(PicksError::Database),
     }
+}
+
+/// BIZ-035. One business attempt and, when due, the missed-call notice state.
+pub type ReleasedCall = (
+    laftly_payments::api::CallRecord,
+    Option<laftly_messaging::api::NoticeDelivery>,
+);
+
+/// BIZ-035, TXT-030. Read a released pick's business attempts in start order,
+/// including its one missed-call notice. Only the billing seat may read them.
+/// The line's number and the contact stay here.
+///
+/// # Errors
+/// [`PicksError::Database`] when the release, line or notice cannot be read.
+pub async fn released_calls(
+    db: &mut PgConnection,
+    proof: &BusinessSessionProof,
+    pick: Uuid,
+) -> Result<Vec<ReleasedCall>, PicksError> {
+    use crate::unreachable_refund::{MISSED_CALL_TEMPLATE, call_record, missed_call_at};
+    use laftly_calls::api::{call_log, job_line};
+    let who = (proof.person(), proof.business());
+    let Some(bound) = viewable(db, who, pick).await? else {
+        return Ok(Vec::new());
+    };
+    let row = sqlx::query!(
+        "SELECT job_id, released_at FROM picks.release WHERE pick_id = $1",
+        pick
+    )
+    .fetch_one(&mut *db)
+    .await
+    .map_err(database_failure(PicksError::Database))?;
+    let parties = (row.job_id, bound.business, bound.contact);
+    let Some((line, _)) = job_line(db, parties)
+        .await
+        .map_err(|_| PicksError::Database)?
+    else {
+        return Ok(Vec::new());
+    };
+    let log = call_log(db, line).await.map_err(|_| PicksError::Database)?;
+    let released = row.released_at.to_jiff();
+    let mut calls = log
+        .iter()
+        .map(call_record)
+        .filter(|c| c.caller == laftly_payments::api::Caller::Business && c.at >= released)
+        .collect::<Vec<_>>();
+    calls.sort_by_key(|c| c.at);
+    let mut notice = if missed_call_at(released, &calls).is_some() {
+        Some(
+            laftly_messaging::api::notice_delivery(db, bound.contact, pick, MISSED_CALL_TEMPLATE)
+                .await
+                .map_err(|_| PicksError::Database)?,
+        )
+    } else {
+        None
+    };
+    Ok(calls.into_iter().map(|c| (c, notice.take())).collect())
 }

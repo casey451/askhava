@@ -5,7 +5,7 @@
 //! and per (kind, route) in a minute, each still a 403, and the burst alert still fires once; the
 //! cap defaults to the alert threshold and a lower setting is raised to it. The webhook layer
 //! (`app/server/src/webhook_refusals.rs`, compiled here by `#[path]` as `offdb_stream.rs` is in
-//! `sentinel_db_logs.rs`, since no test crate depends on `askhava-server`) records each Stripe
+//! `sentinel_db_logs.rs`, since no test crate depends on `laftly-server`) records each Stripe
 //! and Twilio refusal as one `webhook_signature_failed` event with route and request ID and no
 //! actor, under the same cap, and a valid delivery records none. The routes under the layer
 //! refuse exactly as `payments`' Stripe route and `server`'s `inbound_text`, `inbound_voice`
@@ -17,16 +17,8 @@
 mod webhook_refusals;
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
-use askhava_adapters::api::{
-    AdapterMode, Delivery, WebhookVendor, check_webhook_source, refuse, verify_webhook,
-};
-use askhava_core::api::{ClientIpPolicy, ManualClock, Settings};
-use askhava_portals::api::{
-    EVENTS_PER_HOUR_ALERT, SECURITY_EVENT_CAP_FLOOR, SecurityEventKind, WebSecurity,
-    admit_security_event, configure_security_events, refuse_cross_site, security_event_cap,
-};
 use axum::Router;
 use axum::body::{Body, Bytes};
 use axum::extract::ConnectInfo;
@@ -35,6 +27,15 @@ use axum::middleware::from_fn_with_state;
 use axum::routing::post;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::Timestamp;
+use laftly_adapters::api::{
+    AdapterMode, Delivery, WebhookVendor, check_webhook_source, refuse, verify_webhook,
+};
+use laftly_core::api::{ClientIpPolicy, ManualClock, Settings};
+use laftly_portals::api::{
+    EVENTS_PER_HOUR_ALERT, Refusal, SECURITY_EVENT_CAP_FLOOR, SecurityEventKind, WebSecurity,
+    admit_security_event, configure_security_events, record_refusal, refuse_cross_site,
+    security_event_cap,
+};
 use secrecy::SecretString;
 use sha2::Sha256;
 use sqlx::PgPool;
@@ -104,7 +105,7 @@ async fn alerts(pool: &PgPool, kind: &str) -> i64 {
 
 /// TD-SEC-53 (SEC-048): 500 cross-site posts from one address to one route in a minute store
 /// the cap of rows, each answered 403, and the burst alert fires once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_53_a_flood_from_one_address_stores_the_cap(pool: PgPool) {
     let app = portal(pool.clone(), "/cap/one/{token}");
     for _ in 0..500 {
@@ -117,7 +118,7 @@ async fn td_sec_53_a_flood_from_one_address_stores_the_cap(pool: PgPool) {
 
 /// TD-SEC-53 (SEC-048, SEC-040): 500 posts, each with a new forged client address, store at most
 /// the per-(kind, route) ceiling, so a forged header buys no fresh cap.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_53_forged_addresses_stop_at_the_route_ceiling(pool: PgPool) {
     let app = portal(pool.clone(), "/cap/forged/{token}");
     for n in 0..500_u32 {
@@ -166,11 +167,11 @@ fn td_sec_53_the_cap_never_falls_below_the_alert_threshold() {
         SECURITY_EVENT_CAP_FLOOR
     );
     let base = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@127.0.0.1:1/none"),
     ];
     let parse = |value: Option<&str>| {
-        let extra = value.map(|v| ("ASKHAVA_SECURITY_EVENTS_PER_MINUTE", v));
+        let extra = value.map(|v| ("LAFTLY_SECURITY_EVENTS_PER_MINUTE", v));
         let pairs = base.iter().copied().chain(extra);
         Settings::from_pairs(pairs.map(|(k, v)| (k.to_owned(), v.to_owned())))
     };
@@ -302,7 +303,7 @@ async fn webhook_events(pool: &PgPool) -> Vec<(String, Option<Uuid>, Option<Uuid
 /// the list and a bad Twilio signature on the text, voice and call-status routes each record one
 /// `webhook_signature_failed` event with route and request ID and no actor; a valid delivery
 /// records none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_53_each_webhook_refusal_is_one_event(pool: PgPool) {
     let body =
         r#"{"id":"evt_fakecap1","type":"customer.created","livemode":false,"data":{"object":{}}}"#;
@@ -347,7 +348,7 @@ async fn td_sec_53_each_webhook_refusal_is_one_event(pool: PgPool) {
 /// TD-SEC-53 (SEC-016, SEC-048): webhook refusals share the cap: 60 forged Stripe deliveries
 /// from one address in a minute store the cap, each a 403. Timed a minute before the other
 /// cases, so the route's ceiling is this case's own.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_53_webhook_refusals_are_capped(pool: PgPool) {
     let app = stripe(pool.clone(), now() - jiff::SignedDuration::from_mins(1));
     for _ in 0..60 {
@@ -362,7 +363,12 @@ async fn td_sec_53_webhook_refusals_are_capped(pool: PgPool) {
 /// voice and Twilio call-callback routers, and on no other.
 #[test]
 fn td_sec_53_the_layer_is_on_the_four_webhook_routers() {
-    let lib = include_str!("../../../app/server/src/lib.rs");
+    let lib = concat!(
+        include_str!("../../../app/server/src/lib.rs"),
+        include_str!("../../../app/server/src/router.rs"),
+        include_str!("../../../app/server/src/router/pages.rs"),
+        include_str!("../../../app/server/src/router/parts.rs"),
+    );
     for wired in [
         "refused(inbound_text::routes(h))",
         "refused(inbound_voice::routes(v))",
@@ -372,4 +378,151 @@ fn td_sec_53_the_layer_is_on_the_four_webhook_routers() {
         assert!(lib.contains(wired), "{wired} in build_router");
     }
     assert_eq!(lib.matches("refused(").count(), 4, "four routers only");
+}
+
+/// L-0550 (SEC-048): an alert insert failure does not discard the security event row. Seeded
+/// with 49 events, five more while the alert insert fails are all stored, each still reports the
+/// alert error, and once the alert insert works again the next event raises one alert.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l0550_alert_failure_still_stores_the_event(pool: PgPool) {
+    use laftly_portals::api::{PortalsError, SecurityEvent, record_security_event};
+
+    let at = now();
+    let event = SecurityEvent {
+        kind: SecurityEventKind::AuthFailed,
+        route: "/l0550",
+        request_id: None,
+        actor_ref: None,
+    };
+    let mut db = pool.acquire().await.expect("connection");
+    for _ in 0..EVENTS_PER_HOUR_ALERT - 1 {
+        assert!(
+            !record_security_event(&mut db, &event, at)
+                .await
+                .expect("event")
+        );
+    }
+    sqlx::query(
+        "CREATE FUNCTION public.l0550_fail_alert() RETURNS trigger LANGUAGE plpgsql \
+         AS $$ BEGIN RAISE EXCEPTION 'l0550 alert insert failed'; RETURN NEW; END $$",
+    )
+    .execute(&pool)
+    .await
+    .expect("function");
+    sqlx::query(
+        "CREATE TRIGGER l0550_fail_alert BEFORE INSERT ON ops.alert \
+         FOR EACH ROW EXECUTE FUNCTION public.l0550_fail_alert()",
+    )
+    .execute(&pool)
+    .await
+    .expect("trigger");
+    for _ in 0..5 {
+        let result = record_security_event(&mut db, &event, at).await;
+        assert!(matches!(result, Err(PortalsError::Alert)), "{result:?}");
+    }
+    assert_eq!(rows(&pool, "auth_failed").await, 54);
+    sqlx::query("DROP TRIGGER l0550_fail_alert ON ops.alert")
+        .execute(&pool)
+        .await
+        .expect("drop trigger");
+    assert!(
+        record_security_event(&mut db, &event, at)
+            .await
+            .expect("event")
+    );
+    assert_eq!(rows(&pool, "auth_failed").await, 55);
+    assert_eq!(alerts(&pool, "portals.auth_failed_burst").await, 1);
+}
+
+/// Sends `request` until it waits for the pool's one connection, held here, then hangs up: the
+/// refusal's row must still be stored once the connection is free.
+async fn stored_after_a_hang_up(pool: &PgPool, app: Router, request: Request<Body>, kind: &str) {
+    let held = pool.acquire().await.expect("the one connection");
+    let mut sending = Box::pin(app.oneshot(request));
+    let answered =
+        std::future::poll_fn(|cx| std::task::Poll::Ready(sending.as_mut().poll(cx).is_ready()));
+    assert!(!answered.await, "{kind}: the refusal waits for its record");
+    drop(sending);
+    drop(held);
+    for _ in 0..500 {
+        if rows(pool, kind).await > 0 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    assert_eq!(rows(pool, kind).await, 1, "{kind}: the event was lost");
+}
+
+/// L-0170 (SEC-048, SEC-016): a sender that hangs up while its refusal waits to be recorded still
+/// leaves the one row, for a forged webhook and for a cross-site post.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l0170_a_hang_up_does_not_lose_the_event(pool: PgPool) {
+    let one = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .connect_with(pool.connect_options().as_ref().clone())
+        .await
+        .expect("a pool of one");
+    let forged = twilio_request(SMS_PATH);
+    let app = twilio_routes(one.clone());
+    stored_after_a_hang_up(&one, app, forged, "webhook_signature_failed").await;
+    let app = portal(one.clone(), "/l0170/{token}");
+    let crossed = cross_site("/l0170/fake", "203.0.113.77");
+    stored_after_a_hang_up(&one, app, crossed, "csrf_rejected").await;
+}
+
+/// The `message` of each error log line this test saw.
+#[derive(Clone, Default)]
+struct Errors(Arc<Mutex<Vec<String>>>);
+
+struct Message<'a>(&'a mut String);
+
+impl tracing::field::Visit for Message<'_> {
+    fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+        if field.name() == "message" {
+            *self.0 = format!("{value:?}");
+        }
+    }
+}
+
+impl tracing::Subscriber for Errors {
+    fn enabled(&self, metadata: &tracing::Metadata<'_>) -> bool {
+        *metadata.level() == tracing::Level::ERROR
+    }
+    fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+        tracing::span::Id::from_u64(1)
+    }
+    fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+    fn event(&self, event: &tracing::Event<'_>) {
+        let mut line = String::new();
+        event.record(&mut Message(&mut line));
+        self.0.lock().expect("lines").push(line);
+    }
+    fn enter(&self, _: &tracing::span::Id) {}
+    fn exit(&self, _: &tracing::span::Id) {}
+}
+
+/// L-3322 (SEC-048): when only the burst alert fails, the row is stored and the log names the
+/// alert, never a record that was not made.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3322_a_failed_alert_is_logged_as_one(pool: PgPool) {
+    sqlx::query("ALTER TABLE ops.alert ADD CONSTRAINT l3322_none CHECK (false) NOT VALID")
+        .execute(&pool)
+        .await
+        .expect("no alert can be written");
+    let errors = Errors::default();
+    let _guard = tracing::subscriber::set_default(errors.clone());
+    for _ in 0..EVENTS_PER_HOUR_ALERT {
+        let refusal = Refusal {
+            kind: SecurityEventKind::AuthzDenied,
+            route: "/l3322".to_owned(),
+            request_id: None,
+            client: IpAddr::V4(Ipv4Addr::new(203, 0, 113, 78)),
+            actor_ref: None,
+        };
+        record_refusal(&pool, refusal, now()).await;
+    }
+    assert_eq!(rows(&pool, "authz_denied").await, EVENTS_PER_HOUR_ALERT);
+    let lines = errors.0.lock().expect("lines").clone();
+    assert_eq!(lines, ["security event alert not raised"]);
 }

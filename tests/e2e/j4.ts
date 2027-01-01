@@ -11,7 +11,7 @@ import { ownerCode, signInOwner } from "./owner_session";
 import { captureLog, logBoundary, proveJourney, type Capture, type Expected, type Sentinel } from "./journey_proof";
 import { keyedSecrets } from "./webserver";
 import { fixtureAt, seedContact, type Canary, type JourneyOptions } from "./sentinel_helpers";
-import { cardNotice, contactByPhone, contactOfJob, Inventory, textsAbout } from "./sentinel_inventory";
+import { cardNotice, contactByPhone, contactOfJob, Inventory, lapseNotice, textsAbout } from "./sentinel_inventory";
 import { keyedTextIn } from "./twilio_signature";
 const BASE = keyedUrl();
 const STRIPE_AUTH = { authorization: `Bearer sk_test_${"e2e".repeat(4)}` };
@@ -67,7 +67,7 @@ async function submit(page: Page, drive: Driver, name: string): Promise<void> {
  * step-ups together passed in the late project; so J4 steps up again only for a new session or once 3 minutes are gone (D-5714).
  */
 const steppedUp = { session: "", at: 0 };
-const OWNER_COOKIE = "__Host-askhava-session"; // owner_session.ts's SESSION_COOKIE
+const OWNER_COOKIE = "__Host-laftly-session"; // owner_session.ts's SESSION_COOKIE
 async function ownerHome(page: Page, drive: Driver): Promise<void> {
   await signInOwner(page, BASE);
   const session = (await page.context().cookies()).find((c) => c.name === OWNER_COOKIE)?.value ?? "";
@@ -110,10 +110,14 @@ export async function restore(browser: Browser, was: Before): Promise<void> {
     expect(before()).toEqual(was);
   } finally { await context.close(); }
 }
+/**
+ * To the next 9 a.m. Arizona unless it is 9 a.m. to 4 p.m. now. Step 1 moves the clock over half an hour with a card still
+ * unquoted, so a later start would reach the 5 p.m. open-cards email (CARD-022), as J1's `cardDay` avoids (D-7632).
+ */
 async function sendingHours(control: Control): Promise<void> {
   const d = new Date(await control.now());
   const seconds = ((d.getUTCHours() + 17) % 24) * HOUR + d.getUTCMinutes() * MINUTE + d.getUTCSeconds();
-  if (seconds < 9 * HOUR || seconds > 17 * HOUR) await control.advanceClock((9 * HOUR - seconds + 24 * HOUR) % (24 * HOUR));
+  if (seconds < 9 * HOUR || seconds > 16 * HOUR) await control.advanceClock((9 * HOUR - seconds + 24 * HOUR) % (24 * HOUR));
 }
 /**
  * Precondition, as J1's `seedHvacBusinesses`: retires earlier fixture coolers, then one active HVAC business in town, R-39 on
@@ -252,14 +256,14 @@ export async function step1Retries(j: J4): Promise<void> {
   expect((await j.control.setFaults({ twilio: null })).twilio ?? null).toBeNull();
   await run?.checkpoint("pre-release", [...requests, j.later].map((r) => r.job));
 }
-async function say(j: J4, words: string): Promise<void> {
-  await j.drive.type(j.page.getByLabel("What job do you need done?"), words);
+async function say(j: J4, words: string, label = "Your answer"): Promise<void> {
+  await j.drive.type(j.page.getByLabel(label), words);
   await j.drive.press(j.page.getByRole("button", { name: "Send", exact: true }));
 }
 async function chat(j: J4, words: string): Promise<void> {
   await j.page.context().clearCookies();
   await j.page.goto(`${BASE}/request`);
-  await say(j, words);
+  await say(j, words, "What job do you need done?");
 }
 /** TXT-024, INT-003: an emergency in the verified chat `webRequest` opened (the code step is done first, D-6789). */
 async function safety(j: J4, words: string): Promise<void> {
@@ -283,6 +287,18 @@ async function webRequest(j: J4, phone: string, words: string): Promise<void> {
   await j.drive.press(j.page.getByRole("button", { name: "Check the code" }));
   await expect(j.page.locator("#chat-notice")).toContainText("we've got your request");
 }
+/**
+ * A minute job may already have scheduled its successor while its batch is still running.
+ * Require both a future run and no unfinished work through the clock jump.
+ */
+async function minuteSettled(kind: "messaging.send_due" | "payments.pause_watch", through: string, pick?: string): Promise<void> {
+  const scope = pick === undefined ? "" : ` OR (kind IN ('payments.charge_check','payments.pay_timer') AND payload->>'pick'='${pick}')`;
+  await expect.poll(() => psql(`SELECT
+      count(*) FILTER (WHERE kind = '${kind}' AND run_at > '${through}') > 0
+      AND count(*) FILTER (WHERE run_at <= '${through}') = 0
+    FROM core.task WHERE (kind = '${kind}'${scope}) AND done_at IS NULL AND dead_at IS NULL`),
+  { timeout: 30_000, message: `${kind} finished through ${through}` }).toBe("t");
+}
 export async function step2Suspension(j: J4): Promise<void> {
   await ownerHome(j.page, j.drive);
   j.textsAtSuspension = (await j.control.sentTexts()).length;
@@ -290,8 +306,7 @@ export async function step2Suspension(j: J4): Promise<void> {
   expect(modeState()).toMatch(/\|suspended$/);
   if (j.later === undefined) throw new Error("missing later homeowner");
   const later = await firstQuote(j, j.later);
-  await j.control.advanceClock(10 * MINUTE);
-  await j.page.waitForTimeout(5_000);
+  await minuteSettled("messaging.send_due", await j.control.advanceClock(10 * MINUTE));
   expect(psql(`SELECT status || '|' || attempts FROM messaging.outbox WHERE id = '${later.outbox}'`)).toMatch(/^(queued|expired)\|0$/);
   expect(psql(`SELECT count(*) FROM messaging.text_retry WHERE outbox_id = '${later.outbox}'`)).toBe("0");
   expect((await j.control.sentTexts()).filter((m) => m.body === later.body)).toEqual([]);
@@ -356,12 +371,20 @@ const stripeDown = (pick: string): string =>
     JOIN payments.charge_attempt a ON a.pick_id = t.pick_id AND a.try_no = 2 WHERE t.pick_id = '${pick}' AND t.kind = 'stripe-down'`);
 const intentEnded = (pick: string): string => psql(`SELECT ended_at IS NOT NULL FROM payments.pick_intent WHERE pick_id = '${pick}'`);
 async function unreachableConfirm(j: J4, seeded: Seeded): Promise<string> {
-  expect(await press(j, seeded, "pm_card_chargeDeclined", 1), "setup: the first press opens the intent").toBe("declined");
+  await press(j, seeded, "pm_card_chargeDeclined", 1);
+  // The attempt is stored as `sent` before Stripe answers; the decline follows.
+  await expect.poll(() => psql(`SELECT status FROM payments.charge_attempt WHERE pick_id = '${seeded.pick}' AND try_no = 1`),
+    { message: "setup: the first press opens the intent", timeout: 30_000 }).toBe("declined");
   const intent = psql(`SELECT stripe_intent_id FROM payments.pick_intent WHERE pick_id = '${seeded.pick}'`);
   const armed = await j.page.request.post(`${STAND_IN}/_stand_in/stripe/confirm_fault`, { data: { payment_intent: intent, fault: "unavailable" } });
   expect(armed.status()).toBe(200);
   expect(await press(j, seeded, "pm_card_visa", 2), "a 503 is never a decline").toMatch(/^(sent|unreachable)$/);
   await j.control.setFaults({ stripe: "unavailable" });
+  // The stand-in can record the 503 while the attempt is still sent. The server
+  // commits its answer and the release timer together before we can inspect them.
+  await expect.poll(() => stripeDown(seeded.pick), {
+    message: "FEE-018: the outage timer was committed", timeout: 30_000,
+  }).not.toBe("");
   const attempts = await confirmAttempts(j.page, intent);
   expect(attempts.map((a) => a.idempotency_key_digest), "FEE-016: one key per attempt").toEqual([1, 2].map((n) => sha256(attemptKey(seeded.pick, n))));
   expect(attempts[1]?.outcome).toBe("unavailable");
@@ -370,8 +393,8 @@ async function unreachableConfirm(j: J4, seeded: Seeded): Promise<string> {
 }
 async function fourHourRelease(j: J4, seeded: Seeded): Promise<void> {
   const due = Number(psql(`SELECT extract(epoch FROM due_at)::bigint FROM payments.pay_timer WHERE pick_id = '${seeded.pick}' AND kind = 'stripe-down'`));
-  await j.control.advanceClock(due - Math.floor(Date.parse(await j.control.now()) / 1000) - 30);
-  await j.page.waitForTimeout(5_000);
+  const beforeDue = await j.control.advanceClock(due - Math.floor(Date.parse(await j.control.now()) / 1000) - 30);
+  await minuteSettled("payments.pause_watch", beforeDue, seeded.pick);
   expect(intentEnded(seeded.pick), "not ended before its due time").toBe("f");
   await j.control.advanceClock(60);
   await expect.poll(() => intentEnded(seeded.pick), { timeout: 90_000 }).toBe("t");
@@ -396,6 +419,8 @@ export async function step3Stripe(j: J4): Promise<void> {
     VALUES ('${seeded.job}', '${alternate}', 'firm', 19000, false, '', 'Sample alternative quote', false, true, '${quoteAt}')`);
   const intent = await unreachableConfirm(j, seeded);
   await fourHourRelease(j, seeded);
+  // PICK-046, FEE-018, D-7632: her released pick's one notice, by email.
+  run?.homeowner(3, contactOfJob(seeded.job), seeded.job, [lapseNotice(seeded.job, seeded.pick)]);
   await j.control.setFaults({ stripe: null });
   expect((await j.page.request.delete(`${STAND_IN}/_stand_in/stripe/confirm_fault?payment_intent=${intent}`)).status()).toBe(200);
   const late = await j.page.request.post(`${STAND_IN}/stripe/v1/payment_intents/${intent}/confirm`, {
@@ -416,6 +441,7 @@ export async function step4Ai(j: J4): Promise<void> {
   await expect(j.page.locator("main form").locator("textarea, input:not([type=hidden])")).toHaveCount(1);
   const asked = j.page.locator("main ol .said-ours").last(); // INT-021: the fixed bank's questions, each at once
   await expect(asked).toContainText("What's the ZIP code where the work is?", { timeout: 5_000 });
+  await expect(j.page.getByLabel("Your answer")).toHaveAccessibleDescription(/What.s the ZIP code/);
   await say(j, "86403");
   await expect(asked).toContainText("How soon do you need this?", { timeout: 5_000 });
   await expect(j.page.locator("main")).not.toContainText(/we have your message/i);
@@ -448,10 +474,10 @@ async function carrierSinceSwitch(j: J4): Promise<void> {
   }
 }
 /**
- * Every worker-registered `core.task` kind whose handler can queue a homeowner text, directly or one or two tasks on (D-6830):
- * `tests/task_kinds_deferred.json` still lists `quotes.count_update`, `payments.pick_ended`, `payments.pay_timer`,
- * `picks.address_needed`, `picks.fraud_warning`, `intake.cards_approved` and `intake.emergency_released`, but the worker
- * registers them (stale entries), so they are here; the daily `jobs.timer_backstop`, which re-queues itself, is not.
+ * Every worker-registered `core.task` kind whose handler can queue a homeowner text, directly or one or two tasks on (D-6830),
+ * among them `quotes.count_update`, `payments.pick_ended`, `payments.pay_timer`, `picks.address_needed`,
+ * `picks.fraud_warning`, `intake.cards_approved` and `intake.emergency_released`. The daily `jobs.timer_backstop`,
+ * which re-queues itself, is left out.
  */
 const HOMEOWNER_TEXT_TASKS = ["jobs.homeowner_text", "quotes.count_update", "jobs.timeout", "jobs.check_in", "quotes.windows_end",
   "payments.pick_ended", "payments.pay_timer", "picks.confirm_ends", "picks.payment_returned", "intake.no_reply", "intake.request_no_reply",
@@ -595,7 +621,7 @@ export async function closingChecks(j: J4): Promise<void> {
 /** TD-PRIV-02 (T970): the sentinel run's inventory; absent, every step runs exactly as before. */
 const sentinelRuns = new WeakMap<J4, Inventory>();
 /** The texts `homeowner`'s eleven replies draw (one trade question per answer), then her card and request. */
-const J4_INTAKE = ["consent", "zip_question", "how_soon", "coverage_count_one", ...Array<string>(5).fill("trade_question"), "photo_ask", "name_address", "card_shown", "request_out"];
+const J4_INTAKE = ["consent", "zip_question", "how_soon", "coverage_count_one", ...Array<string>(5).fill("trade_question"), "photo_ask", "name_address", "card_link", "request_out"];
 /** The stripe-down pick's Confirm page: its first press is the pre-release checkpoint, a later one a closing page. */
 async function sentinelPress(j: J4, seeded: Seeded, content: string, n: number): Promise<void> {
   const run = sentinelRuns.get(j);

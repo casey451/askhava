@@ -1,51 +1,34 @@
-//! The business's "LINK <PIN>" reply that links a blocked phone (CALL-011, CALL-003, CALL-012,
-//! CALL-025; D-311, D-1696, D-1755, D-2247, D-3079, T391).
+//! Links a blocked staff phone, by a "LINK 1234" text or by the link in an email.
 //!
-//! T390's `link_after_dial` stores one pending link per line after a blocked call connected it
-//! (`calls.link_request`, the caller's keyed `sender-dir` digests only). [`link_reply`] is called
-//! by the inbound text route, in the delivery's transaction, for a text from a linked business
-//! phone that [`link_pin`] reads as `LINK` and 4 digits. It links only when, in order: the
-//! replying phone has fewer than 3 refused LINK replies this Arizona day (counted by its keyed
-//! digest in `calls.link_reply_refusal`, never its number; past 3 the PIN is never compared, so
-//! the reply is no PIN oracle), it is the business's main phone (CALL-012), and a live pending link
-//! (`now < expires_at`, never used) on an open line of that same business has a stored PIN equal
-//! to the digits, and no other live pending link of it does (D-3567). Then, in a savepoint:
-//! `businesses::api::link_by_reply` adds a staff phone linked as by the owner (BIZ-033) with its
-//! audit row, `messaging::api::sender_put_pending` files the pending digests under it (a digest
-//! another phone holds refuses), the pending link is marked used and its digests deleted. A
-//! transaction lock on the replying phone's digest serialises its LINK replies (D-3567).
-//! Anything else is [`LinkReply::Refused`] with no change but one more refusal counted. Pending
-//! links no longer live and used ones of the business are deleted when met. Nothing here logs or stores a number or a PIN (PRIV-002, PRIV-016).
+//! [`link_reply`] needs the business's main phone and the PIN of the line that the blocked call
+//! reached. After 3 refused replies a day the PIN is not compared at all, so nobody can use replies
+//! to guess it. [`link_by_action`] links for a signed-in person of the same business, with no PIN;
+//! a member's phone still waits for the owner's approval. Phones are stored only as keyed digests.
+//! Never log or store a number or a PIN here.
 //!
-//! [`link_by_action`] (T458, D-3675) links the same pending link for the signed-in person who
-//! pressed the email's "Link this phone" link, with no PIN: a live, unused pending link of the
-//! person's own business is locked, then, in a savepoint, `businesses::api::link_pending_phone`
-//! adds the phone (the owner's approved; a "Confirm and billing" member's waiting for the
-//! owner, CALL-012, BIZ-033), the digests are filed, a member's line is held out of the sender
-//! directory (`messaging::api::sender_hold`) until the owner's `approve_phone` releases it, and
-//! the pending link is marked used with its digests deleted. Anything else is
-//! [`LinkAction::Refused`] with no change at all (no refusal is counted: the session, not a PIN,
-//! proves the person).
+//! Requirements: BIZ-033, CALL-003, CALL-011, CALL-012, CALL-025, PRIV-002, PRIV-016.
 
-use askhava_businesses::api::{
-    Acting, BusinessesError, is_main_phone, link_by_reply, link_pending_phone,
-};
-use askhava_messaging::api::{OutboxError, sender_hold, sender_line, sender_put_pending};
-use askhava_privacy::api::{IndexPurpose, Vault, normalize_phone};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_businesses::api::{
+    Acting, BusinessesError, is_main_phone, link_by_reply, link_pending_phone,
+};
+use laftly_core::api::database_failure;
+use laftly_messaging::api::{OutboxError, sender_hold, sender_line, sender_put_pending};
+use laftly_privacy::api::{IndexPurpose, Vault, normalize_phone};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
 use crate::models::CallsError;
-use crate::pins::{arizona_day, stored_pin};
+use crate::pins::arizona_day;
+use crate::routing::JobPin;
 
 /// Refused LINK replies a phone may send per Arizona day before every LINK from it is refused
-/// unread (CALL-025's per-call PIN count, D-3079).
+/// unread (CALL-025's per-call PIN count).
 pub const LINK_REFUSALS_PER_DAY: i16 = 3;
 
-/// How a LINK reply ended; both answer the sender the same way: nothing (D-3079).
+/// How a LINK reply ended; both answer the sender the same way: nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LinkReply {
     /// The blocked phone is now a staff phone of the replying business.
@@ -55,7 +38,7 @@ pub enum LinkReply {
 }
 
 /// The 4 PIN digits of a text that is exactly `LINK` and 4 digits, any case, any spaces around
-/// or between (CALL-011, D-3079); any other text is `None` and keeps its usual path.
+/// or between (CALL-011); any other text is `None` and keeps its usual path.
 #[must_use]
 pub fn link_pin(text: &str) -> Option<&str> {
     let mut words = text.split_whitespace();
@@ -65,7 +48,7 @@ pub fn link_pin(text: &str) -> Option<&str> {
 }
 
 /// Handles business `business`'s LINK reply from linked phone `from` with `pin` at `now`, on the
-/// caller's transaction (CALL-011, CALL-003, CALL-012, CALL-025, D-3079): links the pending
+/// caller's transaction (CALL-011, CALL-003, CALL-012, CALL-025): links the pending
 /// blocked phone as a staff phone, or refuses with no change but the daily refusal count.
 ///
 /// # Errors
@@ -98,19 +81,25 @@ pub async fn link_reply(
     Ok(LinkReply::Refused)
 }
 
-/// Holds the phone's transaction lock (its newest-version digest) until the caller's transaction
-/// ends, so parallel LINK replies from one phone read and count refusals one at a time and never
-/// compare more than 3 PINs a day (CALL-025, D-3567).
+/// Holds the phone's transaction locks, one per index-key version of its digest, until the
+/// caller's transaction ends, so parallel LINK replies from one phone read and count refusals one
+/// at a time and never compare more than 3 PINs a day (CALL-025). While a key rotation
+/// rolls out, an instance that knows only the old key and one that knows both share the old
+/// digest's lock. Each lock is its own statement, in ascending digest order, so
+/// two replies never wait for each other in a circle (as `messaging`'s opt-out).
 async fn lock_phone(conn: &mut PgConnection, keys: &[(u16, [u8; 32])]) -> Result<(), CallsError> {
-    let newest = keys.iter().max_by_key(|(v, _)| *v).map(|(_, d)| d.to_vec());
-    sqlx::query_scalar!(
-        r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(
+    let mut digests: Vec<&[u8; 32]> = keys.iter().map(|(_, digest)| digest).collect();
+    digests.sort_unstable();
+    for digest in digests {
+        sqlx::query_scalar!(
+            r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(
              hashtextextended(encode($1::bytea, 'hex'), 391))) AS lock"#,
-        newest.unwrap_or_default()
-    )
-    .fetch_one(conn)
-    .await
-    .map_err(|_| CallsError::Database)?;
+            digest.as_slice()
+        )
+        .fetch_one(&mut *conn)
+        .await
+        .map_err(database_failure(CallsError::Database))?;
+    }
     Ok(())
 }
 
@@ -131,7 +120,7 @@ async fn refusals_today(
     )
     .fetch_one(conn)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     Ok(refused.unwrap_or(0))
 }
 
@@ -153,7 +142,7 @@ async fn count_refusal(
     )
     .execute(conn)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     Ok(())
 }
 
@@ -171,14 +160,14 @@ async fn forget_spent(
     )
     .execute(conn)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     Ok(())
 }
 
 /// The one live, unused pending link on an open line of `business` whose stored PIN is `pin`, when
 /// `from` is the business's main phone (CALL-012); locked for the link. PINs are unique per pool
 /// number only, so two lines of one business can share one: then nothing matches, the reply fails
-/// closed (D-3567).
+/// closed.
 async fn matching_request(
     conn: &mut PgConnection,
     vault: &Vault,
@@ -197,7 +186,7 @@ async fn matching_request(
         return Ok(None);
     }
     let live = sqlx::query!(
-        "SELECT r.id, r.line_id FROM calls.link_request r \
+        "SELECT r.id, p.pin FROM calls.link_request r \
          JOIN calls.number_pool p ON p.id = r.line_id \
          WHERE r.business_id = $1 AND p.business_id = $1 AND p.closed_at IS NULL \
          AND r.used_at IS NULL AND r.expires_at > $2 ORDER BY r.requested_at FOR UPDATE OF r",
@@ -206,10 +195,11 @@ async fn matching_request(
     )
     .fetch_all(&mut *conn)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     let mut matched = Vec::new();
     for row in live {
-        if stored_pin(conn, row.line_id).await?.map(|p| p.digits()) == Some(pin.to_owned()) {
+        let stored = row.pin.as_deref().and_then(JobPin::parse);
+        if stored.is_some_and(|p| p.digits() == pin) {
             matched.push(row.id);
         }
     }
@@ -228,14 +218,19 @@ async fn link_request(
     request: Uuid,
     now: Timestamp,
 ) -> Result<bool, CallsError> {
-    let mut tx = conn.begin().await.map_err(|_| CallsError::Database)?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     let line = link_by_reply(&mut tx, business, now)
         .await
         .map_err(businesses_error)?;
     if !file_and_use(&mut tx, (business, line), (request, false), now).await? {
         return Ok(false);
     }
-    tx.commit().await.map_err(|_| CallsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     Ok(true)
 }
 
@@ -264,7 +259,7 @@ async fn file_and_use(
     )
     .fetch_all(&mut *tx)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     let digests: Vec<(u16, [u8; 32])> = rows
         .into_iter()
         .filter_map(|r| {
@@ -290,11 +285,11 @@ async fn file_and_use(
     )
     .execute(&mut *tx)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     Ok(true)
 }
 
-/// CALL-011, BIZ-038, D-3675: the ID of line `line`'s pending link while it is live at `now`
+/// CALL-011, BIZ-038: the ID of line `line`'s pending link while it is live at `now`
 /// (never used, `now` before its `expires_at`): the object an email's "Link this phone" link
 /// names. `None` when the line has none.
 ///
@@ -314,10 +309,10 @@ pub async fn pending_link(
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| CallsError::Database)
+    .map_err(database_failure(CallsError::Database))
 }
 
-/// How a "Link this phone" action ended (CALL-011, CALL-012, D-3675).
+/// How a "Link this phone" action ended (CALL-011, CALL-012).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LinkAction {
     /// The owner linked the blocked phone: it works at once.
@@ -330,7 +325,7 @@ pub enum LinkAction {
     Refused,
 }
 
-/// CALL-011, CALL-012, BIZ-033, D-3675: links pending link `request`'s blocked phone for the
+/// CALL-011, CALL-012, BIZ-033: links pending link `request`'s blocked phone for the
 /// signed-in person `by`, on the caller's transaction. Only a live pending link (`now` before
 /// its `expires_at`, never used) of `by.business` links, in a savepoint: the staff phone
 /// (`businesses::api::link_pending_phone`), its digests in the sender directory, held out of it
@@ -347,7 +342,10 @@ pub async fn link_by_action(
     request: Uuid,
     now: Timestamp,
 ) -> Result<LinkAction, CallsError> {
-    let mut tx = conn.begin().await.map_err(|_| CallsError::Database)?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     let live = sqlx::query_scalar!(
         "SELECT id FROM calls.link_request WHERE id = $1 AND business_id = $2 \
          AND used_at IS NULL AND expires_at > $3 FOR UPDATE",
@@ -357,7 +355,7 @@ pub async fn link_by_action(
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     if live.is_none() {
         return Ok(LinkAction::Refused);
     }
@@ -369,7 +367,9 @@ pub async fn link_by_action(
     if !file_and_use(&mut tx, target, (request, !phone.approved), now).await? {
         return Ok(LinkAction::Refused);
     }
-    tx.commit().await.map_err(|_| CallsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     Ok(if phone.approved {
         LinkAction::Linked
     } else {

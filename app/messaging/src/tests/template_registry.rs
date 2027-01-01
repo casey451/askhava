@@ -1,7 +1,7 @@
-//! The template registry (TD-TXT-01; TXT-001 to TXT-004, TXT-039, TXT-044, BIZ-018, WORD-008).
-//! Fake data only.
+//! Checks the text templates: both languages, the opening name, the length and the drafts.
+//! Requirements: BIZ-018, TXT-001 to TXT-004, TXT-039, TXT-044, WORD-008, TD-TXT-01.
 
-use askhava_core::api::brand;
+use laftly_core::api::brand;
 
 use crate::api::{
     Audience, Encoding, Language, Registry, TemplateError, count_segments, render, template_ids,
@@ -11,7 +11,7 @@ const VALUES: &[(&str, &str)] = &[
     ("job", "1042"),
     ("count", "3"),
     ("trade", "plumbing"),
-    ("link", "askhava.com/q/x"),
+    ("link", "laftly.com/q/x"),
     ("quoted", "2"),
     ("business", "Test Plumbing"),
     ("number", "the masked number"),
@@ -28,9 +28,9 @@ fn registry() -> &'static Registry {
 }
 
 /// TD-TXT-01, TXT-001, TXT-003, WORD-008: every kind has both languages, Spanish is a draft, every
-/// text begins "Ask Hava:" and renders with the sample values.
+/// text begins "Laftly:" and renders with the sample values.
 #[test]
-fn every_kind_has_both_languages_and_begins_ask_hava() {
+fn every_kind_has_both_languages_and_begins_laftly() {
     let ids = template_ids().expect("ids");
     assert!(ids.iter().any(|id| id == "consent"));
     for id in &ids {
@@ -87,6 +87,7 @@ fn spanish_only_while_the_setting_is_on_except_the_stay_on_texts() {
 fn the_required_stay_on_texts_are_flagged() {
     for stays in [
         "emergency_911",
+        "emergency_hurt",
         "help_reply",
         "opt_out_confirmation",
         "spanish_not_yet",
@@ -94,6 +95,26 @@ fn the_required_stay_on_texts_are_flagged() {
         let text = render(stays, Language::Es, false, VALUES).expect("renders");
         assert_eq!(text.language, Language::Es, "{stays}");
     }
+}
+
+/// TD-INT-69 (INT-004, INT-025, D-7635): the texts about danger, and no other, carry the safety desk
+/// mark in both languages.
+#[test]
+fn td_int_69_the_danger_texts_are_marked_for_the_safety_desk() {
+    let marked: Vec<String> = template_ids()
+        .expect("ids")
+        .into_iter()
+        .filter(|id| registry().for_safety_desk(id))
+        .collect();
+    assert_eq!(
+        marked,
+        [
+            "emergency_911",
+            "emergency_hurt",
+            "safe_again",
+            "safe_reminder"
+        ]
+    );
 }
 
 /// TD-TXT-01, BIZ-018: language is per person; the owner phone English and a team phone Spanish.
@@ -145,7 +166,7 @@ fn pair(id: &str, es_extra: &str, es_draft: &str) -> (String, String) {
 }
 
 /// TXT-001, TXT-003, WORD-008: a missing Spanish kind, a non-draft Spanish text or a text that does not
-/// begin "Ask Hava:" is refused at load.
+/// begin "Laftly:" is refused at load.
 #[test]
 fn a_registry_that_breaks_a_rule_is_refused() {
     let (en, es) = pair("a", "{brand_short}: Hola.", "true");
@@ -155,6 +176,16 @@ fn a_registry_that_breaks_a_rule_is_refused() {
     assert!(Registry::parse(&en, &not_draft).is_err());
     let (_, no_prefix) = pair("a", "Hola.", "true");
     assert!(Registry::parse(&en, &no_prefix).is_err());
+    // BIZ-018, L-2331: only a homeowner's text may stay in Spanish while the setting is off.
+    for (audience, valid) in [("homeowner", true), ("business", false)] {
+        let en = format!(
+            r#"{{"a": {{"audience":"{audience}","segments":1,"text":"{{brand_short}}: Hi."}}}}"#
+        );
+        let es = format!(
+            r#"{{"a": {{"audience":"{audience}","segments":1,"draft":true,"spanish_stays_on":true,"text":"{{brand_short}}: Hola."}}}}"#
+        );
+        assert_eq!(Registry::parse(&en, &es).is_ok(), valid, "{audience}");
+    }
 }
 
 /// TD-TXT-01 (TXT-044): the recorded `segments` is not below the counted one, the English consent text
@@ -192,4 +223,54 @@ fn the_segment_counter_follows_gsm_rules() {
     let ucs = count_segments(&format!("í{}", "a".repeat(69)));
     assert_eq!((ucs.encoding, ucs.segments), (Encoding::Ucs2, 1));
     assert_eq!(count_segments(&format!("í{}", "a".repeat(70))).segments, 2);
+}
+
+/// TXT-044, L-2334: a character of two units (the GSM-7 extension table, an emoji) is never split
+/// across two parts of a long text; it opens the next part and leaves the last unit empty.
+#[test]
+fn a_two_unit_character_is_never_split_across_two_parts() {
+    let gsm = |before, after| format!("{}€{}", "a".repeat(before), "a".repeat(after));
+    let ucs = |before, after| format!("{}\u{1F527}{}", "í".repeat(before), "í".repeat(after));
+    let cases = [
+        ("a".repeat(306), 2),
+        ("a".repeat(307), 3),
+        (gsm(158, 0), 1),
+        (gsm(159, 0), 2),
+        (gsm(151, 153), 2),
+        (gsm(152, 152), 3),
+        (gsm(152, 151), 2),
+        (gsm(153, 151), 2),
+        (gsm(153, 152), 3),
+        ("[".repeat(80), 1),
+        ("[".repeat(152), 2),
+        ("[".repeat(153), 3),
+        ("í".repeat(134), 2),
+        ("í".repeat(135), 3),
+        (ucs(68, 0), 1),
+        (ucs(69, 0), 2),
+        (ucs(65, 67), 2),
+        (ucs(66, 66), 3),
+        (ucs(66, 65), 2),
+        (ucs(67, 65), 2),
+        ("\u{1F527}".repeat(35), 1),
+        ("\u{1F527}".repeat(66), 2),
+        ("\u{1F527}".repeat(67), 3),
+    ];
+    for (text, segments) in cases {
+        assert_eq!(count_segments(&text).segments, segments, "{text}");
+    }
+}
+
+/// L-2356 (TXT-003): "número de llamadas" is how many calls, never a phone number.
+#[test]
+fn no_spanish_text_calls_a_phone_number_a_count_of_calls() {
+    let reg = registry();
+    for id in reg.ids() {
+        let (text, _) = reg.template(&id, Language::Es).expect("template");
+        assert!(!text.contains("número de llamadas"), "{id}: {text}");
+    }
+    let (closed, _) = reg
+        .template("line_closed_cancelled", Language::Es)
+        .expect("template");
+    assert!(closed.contains("el número de teléfono de ese trabajo ya no funciona"));
 }

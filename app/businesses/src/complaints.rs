@@ -1,22 +1,18 @@
-//! Complaints about a business and the owner's phone-link email (BIZ-011, BIZ-012, BIZ-029,
-//! BIZ-033; D-016, D-200, D-222, D-258, D-280, D-311).
+//! Records complaints about a business, and pauses it at the third within 90 days.
 //!
-//! [`record_complaint`] stores a complaint with its kind and a safety mark, never the homeowner's
-//! words or contact (PRIV-001); a safety word raises [`SAFETY_ALERT`] at once (OPS-005), the
-//! [`BOX_CLOSED_KIND`] task is due when the 5-day reply box closes, and the third complaint within
-//! 90 days pauses the business through `service::pause_for_rule` (BIZ-012). The homeowner's reply
-//! is [`ReplyFacts::text`] (BIZ-011). The business reads its
-//! complaints with [`complaints`] (kind and dates, no homeowner detail) and answers once with
-//! [`reply`] before the box closes (BIZ-029); [`run_box_closed`] then lists the complaint for
-//! Casey's digest as one [`DIGEST_ALERT`] row and [`for_casey`] shows it with the reply.
-//! [`phone_link_notice`] queues one [`PHONE_LINKED_KIND`] owner email when a member other than the
-//! owner links a phone or changes its number, one per number set (BIZ-033, D-3081); the text is
-//! T148's (D-493).
+//! [`record_complaint`] stores the kind and a safety mark, never the homeowner's words. A safety
+//! word alerts the owner at once. The business has 5 days to answer once ([`reply`]); then the
+//! complaint and its answer go on the owner's list.
+//! [`phone_link_notice`] emails the owner when someone else links a phone or changes its number.
+//! Not connected yet: the text to the homeowner, [`ReplyFacts::text`] (see `docs/status.md`).
+//! Requirements: BIZ-011, BIZ-012, BIZ-029, BIZ-033, OPS-005, PRIV-001.
 
-use askhava_core::api::{Claimed, HandlerError, NewTask, brand, enqueue};
-use askhava_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
+use std::collections::HashMap;
+
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::{Claimed, HandlerError, NewTask, brand, enqueue};
+use laftly_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
@@ -30,7 +26,7 @@ use crate::team::Acting;
 pub const REPLY_BOX: SignedDuration = SignedDuration::from_hours(5 * 24);
 /// BIZ-029: the longest reply a business may write, in characters.
 pub const REPLY_MAX: usize = 1000;
-/// BIZ-012, D-016: this many complaints within [`PAUSE_WINDOW_DAYS`] pause the business.
+/// BIZ-012: this many complaints within [`PAUSE_WINDOW_DAYS`] pause the business.
 pub const PAUSE_COUNT: i64 = 3;
 /// BIZ-012: the pause window in days; a complaint exactly this many days old still counts.
 pub const PAUSE_WINDOW_DAYS: i32 = 90;
@@ -39,7 +35,7 @@ pub const PAUSE_WINDOW_DAYS: i32 = 90;
 pub const BOX_CLOSED_KIND: &str = "businesses.complaint_box_closed";
 /// OPS-005, BIZ-012: the `ops.alert` kind listing a closed complaint in the weekly digest.
 pub const DIGEST_ALERT: &str = "businesses.complaint";
-/// OPS-005, D-222: the `ops.alert` kind of a complaint holding a safety word (the OPS-032 push).
+/// OPS-005: the `ops.alert` kind of a complaint holding a safety word (the OPS-032 push).
 pub const SAFETY_ALERT: &str = "businesses.complaint_safety";
 /// BIZ-033: the `core.task` kind that emails the owner after another member links a phone.
 pub const PHONE_LINKED_KIND: &str = "businesses.phone_linked";
@@ -47,7 +43,7 @@ pub const PHONE_LINKED_KIND: &str = "businesses.phone_linked";
 const COMPLAINT: &str = "businesses.complaint";
 const PHONE: &str = "businesses.staff_phone";
 
-/// OPS-005, D-222: the safety words, English and Spanish, folded (D-7425), matched as whole words.
+/// OPS-005: the safety words, English and Spanish, folded, matched as whole words.
 pub(crate) const SAFETY_WORDS: [&str; 34] = [
     "unsafe",
     "threat",
@@ -85,7 +81,7 @@ pub(crate) const SAFETY_WORDS: [&str; 34] = [
     "fuego",
 ];
 
-/// Why a complaint call failed. No variant carries a value (rust brain R5, R6).
+/// Why a complaint call failed. No variant carries a value, so none can reach a log.
 #[derive(Debug, Clone, Copy, thiserror::Error, PartialEq, Eq)]
 pub enum ComplaintError {
     /// A database call failed.
@@ -111,14 +107,15 @@ pub enum ComplaintError {
     Unknown,
 }
 
+#[track_caller]
 fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, ComplaintError> {
-    r.map_err(|_| ComplaintError::Database)
+    r.map_err(laftly_core::api::database_failure(ComplaintError::Database))
 }
 
-/// OPS-005, D-222, D-7425: a safety word as a whole word, read through `core`'s `fold_text`.
+/// OPS-005: a safety word as a whole word, read through `core`'s `fold_text`.
 #[must_use]
 pub fn has_safety_word(words: &str) -> bool {
-    let folded = askhava_core::api::fold_text(words);
+    let folded = laftly_core::api::fold_text(words);
     folded
         .split(|c: char| !c.is_alphanumeric())
         .any(|w| SAFETY_WORDS.contains(&w))
@@ -138,8 +135,8 @@ pub struct ReplyFacts<'a> {
 }
 
 impl ReplyFacts<'_> {
-    /// BIZ-011, TXT-007, D-1720: the homeowner's reply: the apology, the not-a-contractor line, the
-    /// business's own phone, the job and the ROC link through askhava.com; Spanish when `spanish`
+    /// BIZ-011, TXT-007: the homeowner's reply: the apology, the not-a-contractor line, the
+    /// business's own phone, the job and the ROC link through laftly.com; Spanish when `spanish`
     /// (a draft for native review, TXT-003). At most 3 GSM-7 segments with usual values.
     #[must_use]
     pub fn text(&self, spanish: bool) -> String {
@@ -195,7 +192,7 @@ fn good_kind(kind: &str) -> bool {
     first && rest && kind.len() <= 32
 }
 
-/// BIZ-011, BIZ-012, OPS-005, D-016, D-222, D-280: stores the complaint with its audit row,
+/// BIZ-011, BIZ-012, OPS-005: stores the complaint with its audit row,
 /// raises [`SAFETY_ALERT`] at once for a safety word, queues [`BOX_CLOSED_KIND`] for when the
 /// reply box closes and, when it is the third or later within 90 days, pauses the business for
 /// complaints (a business not active or already paused by a rule stays as it is). One transaction.
@@ -212,6 +209,13 @@ pub async fn record_complaint(
     }
     let safety = has_safety_word(c.words);
     let mut tx = db(conn.begin().await)?;
+    // Lock before the foreign key check takes KEY SHARE. Otherwise two
+    // inserts can each block the other's upgrade to FOR UPDATE at count time.
+    // This also matches count_problem's order when called on its transaction.
+    crate::models::lock_business(&mut tx, c.business)
+        .await
+        .map_err(|_| ComplaintError::Database)?;
+    db(laftly_core::api::lock_retention_source(&mut tx).await)?;
     let id = db(sqlx::query_scalar!(
         "INSERT INTO businesses.complaint (business_id, job_id, kind, safety, received_at) \
          VALUES ($1, $2, $3, $4, $5) RETURNING id",
@@ -243,21 +247,15 @@ pub async fn record_complaint(
     Ok(Recorded { id, safety, paused })
 }
 
-/// BIZ-012, D-016: pauses `business` for complaints when it has [`PAUSE_COUNT`] or more within
+/// BIZ-012: pauses `business` for complaints when it has [`PAUSE_COUNT`] or more within
 /// [`PAUSE_WINDOW_DAYS`] up to `now`; true only when this call paused it. The business row is
-/// locked before the count, so two complaints recorded at once cannot both miss the third (D-1719);
+/// locked before the count, so two complaints recorded at once cannot both miss the third;
 /// a business that moved on meanwhile stays as it is and the complaint stays recorded.
 async fn pause_on_count(
     tx: &mut PgConnection,
     business: Uuid,
     now: Timestamp,
 ) -> Result<bool, ComplaintError> {
-    db(sqlx::query_scalar!(
-        "SELECT id FROM businesses.business WHERE id = $1 FOR UPDATE",
-        business
-    )
-    .fetch_optional(&mut *tx)
-    .await)?;
     let count = db(sqlx::query_scalar!(
         "SELECT count(*) AS \"n!\" FROM businesses.complaint WHERE business_id = $1 \
          AND received_at <= $2 AND received_at >= $2 - make_interval(days => $3)",
@@ -351,7 +349,7 @@ pub async fn complaints(
         .collect())
 }
 
-/// BIZ-029, D-200: stores `business`'s one reply to `complaint`, accepted only before the box
+/// BIZ-029: stores `business`'s one reply to `complaint`, accepted only before the box
 /// closes 5 days after the complaint (at exactly 5 days it is refused), with its audit row.
 ///
 /// # Errors
@@ -391,9 +389,9 @@ pub async fn reply(
     db(tx.commit().await)
 }
 
-/// BIZ-012, BIZ-029, OPS-005: a complaint as Casey reads it, with the business's reply.
+/// BIZ-012, BIZ-029, OPS-005: a complaint as the owner reads it, with the business's reply.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CaseyView {
+pub struct OwnerView {
     /// The business complained about.
     pub business: Uuid,
     /// The job it is about.
@@ -410,31 +408,43 @@ pub struct CaseyView {
     pub listed_at: Option<Timestamp>,
 }
 
-/// BIZ-029, OPS-005: complaint `id` with its reply, for the owner portal and the digest.
+/// BIZ-029, OPS-005: each complaint of `ids` with its reply, by complaint, for the owner's
+/// digest, read in one statement.
 ///
 /// # Errors
-/// [`ComplaintError::Unknown`] or `Database`.
-pub async fn for_casey(conn: &mut PgConnection, id: Uuid) -> Result<CaseyView, ComplaintError> {
-    let r = db(sqlx::query!(
-        "SELECT business_id, job_id, kind, safety, received_at, reply, listed_at \
-         FROM businesses.complaint WHERE id = $1",
-        id
+/// [`ComplaintError::Unknown`] when any of them is no complaint, or `Database`.
+pub async fn owner_views(
+    conn: &mut PgConnection,
+    ids: &[Uuid],
+) -> Result<HashMap<Uuid, OwnerView>, ComplaintError> {
+    let rows = db(sqlx::query!(
+        "SELECT id, business_id, job_id, kind, safety, received_at, reply, listed_at \
+         FROM businesses.complaint WHERE id = ANY($1)",
+        ids
     )
-    .fetch_optional(conn)
-    .await)?
-    .ok_or(ComplaintError::Unknown)?;
-    Ok(CaseyView {
-        business: r.business_id,
-        job: r.job_id,
-        kind: r.kind,
-        safety: r.safety,
-        received_at: r.received_at.to_jiff(),
-        reply: r.reply,
-        listed_at: r.listed_at.map(|t| t.to_jiff()),
-    })
+    .fetch_all(conn)
+    .await)?;
+    let views = rows.into_iter().map(|r| {
+        let view = OwnerView {
+            business: r.business_id,
+            job: r.job_id,
+            kind: r.kind,
+            safety: r.safety,
+            received_at: r.received_at.to_jiff(),
+            reply: r.reply,
+            listed_at: r.listed_at.map(|t| t.to_jiff()),
+        };
+        (r.id, view)
+    });
+    let found: HashMap<Uuid, OwnerView> = views.collect();
+    if ids.iter().all(|id| found.contains_key(id)) {
+        Ok(found)
+    } else {
+        Err(ComplaintError::Unknown)
+    }
 }
 
-/// BIZ-012, OPS-005, D-222: once complaint `id`'s reply box has closed at `now`, marks it listed
+/// BIZ-012, OPS-005: once complaint `id`'s reply box has closed at `now`, marks it listed
 /// and raises one [`DIGEST_ALERT`] row for the weekly digest, in one transaction; false when it
 /// was listed before, so a repeat is safe (JOB-006).
 ///
@@ -481,7 +491,7 @@ pub async fn run_box_closed(pool: PgPool, task: Claimed) -> Result<(), HandlerEr
     run_box_closed_at(pool, task, Timestamp::now()).await
 }
 
-/// BIZ-029, D-4196: the [`BOX_CLOSED_KIND`] handler `server` registers on the worker clock:
+/// BIZ-029: the [`BOX_CLOSED_KIND`] handler `server` registers on the worker clock:
 /// [`list_closed`] at `now`; a box still open fails the attempt so it is retried, never dropped
 /// (JOB-006).
 ///
@@ -507,7 +517,7 @@ pub async fn run_box_closed_at(
     }
 }
 
-/// BIZ-033, D-258, D-311, D-3081: after `by` linked phone `line` or changed its number, queues one
+/// BIZ-033: after `by` linked phone `line` or changed its number, queues one
 /// [`PHONE_LINKED_KIND`] email to the owner, with its audit row, when `by` is not the owner; true
 /// when queued. The task is keyed by the phone and its `number_set_at` (in the payload too), so
 /// each number the owner is asked to approve gets its own email and a repeat of the same one none.
@@ -561,22 +571,4 @@ pub async fn phone_link_notice(
     )
     .await?;
     Ok(true)
-}
-
-/// BIZ-033, BIZ-018, TD-BIZ-11: the owner email's line after team member `member` (the name the
-/// sender reads from the vault) linked the phone ending `last4`, in Spanish when `spanish`.
-#[must_use]
-pub fn phone_linked_line(member: &str, last4: &str, spanish: bool) -> String {
-    let domain = brand().domain();
-    if spanish {
-        let short = brand().es().short_name();
-        format!(
-            "{short}: {member}, de su equipo, vinculó el número que termina en {last4} a su cuenta. Si no lo reconoce, entre en {domain}/b y quítelo."
-        )
-    } else {
-        let short = brand().short_name();
-        format!(
-            "{short}: {member}, on your team, linked the phone number ending in {last4} to your account. If you don't recognize it, sign in at {domain}/b and remove it."
-        )
-    }
 }

@@ -9,20 +9,20 @@
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
 
-use askhava_adapters::api::ListedCharge;
-use askhava_messaging::api::{
-    LaunchChannel, Line, Lines, ListedText, NewText, Relation, ReplayMatch, ReplayRefusal,
-    ReplaySent, SendingNumber, enqueue, mark_replayed_sent, replay_match, replay_window,
-};
-use askhava_payments::api::{RECEIPT_KIND, Rebuilt, rebuild_charge};
-use askhava_privacy::api::{NewContact, Vault, store_contact};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::ListedCharge;
+use laftly_messaging::api::{
+    LaunchChannel, Line, Lines, ListedText, NewText, Relation, ReplayMatch, ReplayRefusal,
+    ReplaySent, SendingNumber, enqueue, mark_replayed_sent, replay_match, replay_window,
+};
+use laftly_payments::api::{RECEIPT_KIND, Rebuilt, rebuild_charge};
+use laftly_privacy::api::{NewContact, Vault, store_contact};
 use secrecy::SecretString;
 use serde_json::Value;
-use sqlx::PgPool;
 use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
@@ -38,7 +38,7 @@ fn secret() -> SecretString {
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x51), &key(0x61), &url).expect("vault")
 }
 
@@ -126,7 +126,7 @@ async fn stored(pool: &PgPool, id: Uuid) -> (String, Option<String>, bool, i64) 
 
 /// OPS-017, D-3753: each unsent status is marked sent once with the found SID, its body cleared,
 /// one audit row; a second call changes nothing. Nothing here can send: no carrier is given.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn each_unsent_status_is_marked_sent_once_with_the_found_sid(pool: PgPool) {
     let (vault, lines) = (vault(), lines());
     let her = contact(&pool, &vault, HER).await;
@@ -147,7 +147,7 @@ async fn each_unsent_status_is_marked_sent_once_with_the_found_sid(pool: PgPool)
 
 /// OPS-017, D-3753: a `blocked` or `expired` row, a SID on another row, a wrong recipient, a
 /// wrong sender and a missing row are refused, and nothing changes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn closed_rows_taken_sids_and_wrong_numbers_are_refused(pool: PgPool) {
     let (vault, lines) = (vault(), lines());
     let her = contact(&pool, &vault, HER).await;
@@ -206,7 +206,7 @@ async fn closed_rows_taken_sids_and_wrong_numbers_are_refused(pool: PgPool) {
 /// D-2764, D-3889: the window spans the unsent rows; each row is matched by recipient, sender,
 /// body digest and time, a body-less row by time near its claim; a SID already stored or from
 /// another number matches nothing; two candidates are ambiguous; only row IDs come back.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn replay_match_answers_row_ids_by_recipient_sender_digest_and_time(pool: PgPool) {
     let (vault, lines) = (vault(), lines());
     let (her, him) = (
@@ -260,6 +260,62 @@ async fn replay_match_answers_row_ids_by_recipient_sender_digest_and_time(pool: 
         .await
         .expect("match");
     assert!(lone.contains(&(other, ReplayMatch::Unmatched)));
+}
+
+/// OPS-017, L-2251: a text to her that fits a row but came from a number not in today's setting is
+/// ambiguous, with a body or with none, never unsent; one to somebody else, one with other words and
+/// one sent before the row are not hers; the one text from today's number still matches; and with
+/// no number set every row is ambiguous, whatever was listed.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l2251_a_text_from_an_older_number_is_checked_by_a_person(pool: PgPool) {
+    const OLD: &str = "+19285550111";
+    let (vault, lines) = (vault(), lines());
+    let (her, him) = (
+        contact(&pool, &vault, HER).await,
+        contact(&pool, &vault, HIM).await,
+    );
+    let mut db = pool.acquire().await.expect("connection");
+    let hers = row(&pool, (her, 1), "queued", None).await;
+    let bodyless = row(&pool, (him, 2), "unknown", Some(60)).await;
+    let matched = async |db: &mut PgConnection, lines: &Lines, log: &[ListedText]| {
+        let found = replay_match(db, (&vault, lines), log).await.expect("match");
+        let of = |row| {
+            found
+                .iter()
+                .find(|(id, _)| *id == row)
+                .expect("row")
+                .1
+                .clone()
+        };
+        (of(hers), of(bodyless))
+    };
+    let old = [
+        listed(1, (HER, OLD), Some(BODY), 30),
+        listed(2, (HIM, OLD), None, 61),
+    ];
+    let person = (ReplayMatch::Ambiguous, ReplayMatch::Ambiguous);
+    assert_eq!(matched(&mut db, &lines, &old).await, person);
+    let not_hers = [
+        listed(3, (HIM, OLD), Some(BODY), 30),
+        listed(4, (HER, OLD), Some("Laftly: other fake words"), 30),
+        listed(5, (HER, OLD), Some(BODY), -6),
+    ];
+    let unsent = (ReplayMatch::Unmatched, ReplayMatch::Unmatched);
+    assert_eq!(matched(&mut db, &lines, &not_hers).await, unsent);
+    let both = [
+        listed(1, (HER, OLD), Some(BODY), 30),
+        listed(6, (HER, FROM), Some(BODY), 31),
+    ];
+    let found = matched(&mut db, &lines, &both).await;
+    assert_eq!(found.0, ReplayMatch::Matched(sid(6)));
+    let unset = Lines {
+        homeowner: Line::at_launch(LaunchChannel::Sms, None),
+        business: Line::at_launch(LaunchChannel::Sms, None),
+    };
+    for log in [&both[..], &[]] {
+        assert_eq!(matched(&mut db, &unset, log).await, person);
+    }
+    assert_eq!(stored(&pool, hers).await.0, "queued", "nothing was marked");
 }
 
 /// The stand-in server on a port it picked itself; killed on drop.
@@ -367,7 +423,7 @@ async fn counts(pool: &PgPool) -> (i64, i64, i64) {
 /// OPS-016, D-3753, D-3844, TD-OPS-04: a lost charge is rebuilt once from Stripe's record with
 /// one ledger row; an unknown pick, a mismatched PaymentIntent and a pick with no attempt row are
 /// unmatched; a charge refunded in full or in part is booked nowhere; Stripe is never charged.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_lost_charge_is_rebuilt_once_and_the_rest_are_answered(pool: PgPool) {
     let server = stand_in();
     let base = server.1.as_str();
@@ -411,6 +467,15 @@ async fn a_lost_charge_is_rebuilt_once_and_the_rest_are_answered(pool: PgPool) {
     };
     let mut db = pool.acquire().await.expect("connection");
     let now = Timestamp::now();
+    // L-0634: the right identifiers alone cannot justify booking a different amount.
+    for amount in [7499, 7501] {
+        let conflict = ListedCharge { amount, ..of(1) };
+        let answer = rebuild_charge(&mut db, &conflict, now)
+            .await
+            .expect("amount");
+        assert_eq!(answer, Rebuilt::Unmatched(conflict.id));
+        assert_eq!(counts(&pool).await, (0, 0, 0));
+    }
     assert_eq!(
         rebuild_charge(&mut db, &of(1), now).await.expect("rebuild"),
         Rebuilt::Booked
@@ -469,4 +534,37 @@ async fn a_lost_charge_is_rebuilt_once_and_the_rest_are_answered(pool: PgPool) {
         assert_eq!(answer, Rebuilt::Unmatched(charge.id.clone()));
     }
     assert_eq!(counts(&pool).await, (1, 1, 1));
+}
+
+/// L-2250, OPS-017. The same SID fits rows on both sides of the page boundary.
+/// The shared timestamp also checks that paging uses the row ID to break ties.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn replay_keeps_shared_sids_ambiguous_across_pages(pool: PgPool) {
+    let (vault, lines) = (vault(), lines());
+    let her = contact(&pool, &vault, HER).await;
+    let mut ids = Vec::new();
+    for n in 1..=65 {
+        ids.push(row(&pool, (her, n), "queued", None).await);
+    }
+    ids.sort();
+    let mut db = pool.acquire().await.expect("connection");
+    let reads = "SELECT count(*) FROM ops.audit_log WHERE action LIKE 'vault_read.%'";
+    let before: i64 = sqlx::query_scalar(reads)
+        .fetch_one(&mut *db)
+        .await
+        .expect("before");
+    let log = [listed(1, (HER, FROM), Some(BODY), 1)];
+    let found = replay_match(&mut db, (&vault, &lines), &log)
+        .await
+        .expect("match");
+    let expected: Vec<_> = ids
+        .into_iter()
+        .map(|id| (id, ReplayMatch::Ambiguous))
+        .collect();
+    assert_eq!(found, expected);
+    let after: i64 = sqlx::query_scalar(reads)
+        .fetch_one(&mut *db)
+        .await
+        .expect("after");
+    assert_eq!(after - before, 2, "one audited read per page");
 }

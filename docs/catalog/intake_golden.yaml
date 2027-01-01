@@ -385,3 +385,14 @@ rows:
   - {id: epoxy_floors-08, trade: epoxy_floors, job_type: "garage floor epoxy", question: size, lang: es, text: "Quiero epóxico en el piso del garaje"}
   - {id: epoxy_floors-09, trade: epoxy_floors, job_type: "garage floor epoxy", question: size, lang: es, text: "Necesito recubrir el piso del garaje"}
   - {id: epoxy_floors-10, trade: epoxy_floors, job_type: "garage floor epoxy", question: size, lang: es, text: "El piso del garaje está manchado, quiero epóxico"}
+  - {id: garage_doors-01, trade: garage_doors, job_type: "spring repair", question: problem, lang: en, text: "Heard a loud bang in the garage and now the door won't open"}
+  - {id: garage_doors-02, trade: garage_doors, job_type: "spring repair", question: problem, lang: en, text: "The garage door spring snapped"}
+  - {id: garage_doors-03, trade: garage_doors, job_type: "spring repair", question: problem, lang: es, text: "Se rompió el resorte de la puerta de la cochera"}
+  - {id: garage_doors-04, trade: garage_doors, job_type: "cable or track repair", question: problem, lang: en, text: "Garage door came off the track and is hanging crooked"}
+  - {id: garage_doors-05, trade: garage_doors, job_type: "cable or track repair", question: problem, lang: en, text: "The cable snapped on my garage door"}
+  - {id: garage_doors-06, trade: garage_doors, job_type: "cable or track repair", question: problem, lang: es, text: "La puerta de la cochera se salió del riel"}
+  - {id: garage_doors-07, trade: garage_doors, job_type: "opener repair", question: problem, lang: en, text: "Garage door opener just clicks and the door doesn't move"}
+  - {id: garage_doors-08, trade: garage_doors, job_type: "opener repair", question: problem, lang: es, text: "El abridor de la cochera no funciona"}
+  - {id: garage_doors-09, trade: garage_doors, job_type: "opener replacement", question: problem, lang: en, text: "Want a new garage door opener put in"}
+  - {id: garage_doors-10, trade: garage_doors, job_type: "door replacement", question: problem, lang: en, text: "Need a new insulated garage door, 16 by 7"}
+  - {id: garage_doors-11, trade: garage_doors, job_type: "door replacement", question: problem, lang: es, text: "Quiero una puerta de cochera nueva"}

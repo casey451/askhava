@@ -1,29 +1,27 @@
-//! The AI-019 code checks every AI-written question, job card and project file passes (AI-019,
-//! AI-021, CARD-008, WORD-003, WORD-022, D-492, D-493).
+//! Checks every question, job card and project file the AI writes before anyone sees it.
 //!
-//! [`check_output`] runs, in order: the AI-021 screen (length cap, CARD-010 list, URL ban), then
-//! on a folded copy (accents dropped, lower-cased, spaces collapsed) dollar amounts and price
-//! words, the English and Spanish cause words, the WORD-022 phrases of
-//! `data/word_022_phrases.json` (kept equal to `scripts/trace_spec.py` by
-//! `tests/docs/test_word_022_phrases.py`), the WORD-003 claims, the business names the caller
-//! passes (D-493: `ai` cannot call `businesses`), a fact absent from her own words (a number or a
-//! capitalized name, a sentence-start word too unless it is an ordinary opener of
-//! `data/sentence_openers.json`), and last the CARD-008 contact shapes. Any hit refuses the whole text; the
-//! writer then uses the fixed template or her scrubbed words (D-988).
+//! [`check_output`] looks, in order, for: too much text, banned words and links; prices; words that
+//! state a cause; promises Laftly may not make; business names (the caller passes them, because
+//! this crate may not ask `businesses`); a number or name the homeowner never gave; and contact
+//! details. Any hit refuses the whole text, and the fixed wording or the homeowner's own words are
+//! used instead. The phrase list in `data/word_022_phrases.json` must match
+//! `scripts/trace_spec.py`; a test checks.
+//!
+//! Requirements: AI-019, AI-021, CARD-008, CARD-010, WORD-003, WORD-022.
 
 use std::collections::HashSet;
 use std::sync::OnceLock;
 
-use askhava_core::api::{brand, is_dash};
+use laftly_core::api::{brand, is_dash, number_tokens, spoken_digits};
 use serde::Deserialize;
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
 use crate::schemas::{ScreenHit, Screened, TextKind, screen_text};
 
-/// The WORD-022 phrase file, compiled in (WORD-022, D-493).
+/// The WORD-022 phrase file, compiled in (WORD-022).
 const WORD_022_FILE: &str = include_str!("../data/word_022_phrases.json");
-/// The ordinary sentence openers, compiled in (AI-019, D-2209, D-3083).
+/// The ordinary sentence openers, compiled in (AI-019).
 const OPENERS_FILE: &str = include_str!("../data/sentence_openers.json");
 
 /// Dollar and price words, folded (AI-019); the Spanish fee words are [`SPANISH_PRICE_WORDS`].
@@ -72,7 +70,7 @@ pub(crate) const PRICE_WORDS: &[&str] = &[
     "quotes",
     "quoted",
 ];
-/// The AI-019 cause words, English and Spanish, folded (AI-019, D-492).
+/// The AI-019 cause words, English and Spanish, folded (AI-019).
 pub(crate) const CAUSE_WORDS: &[&str] = &[
     "probably",
     "likely",
@@ -129,17 +127,12 @@ pub(crate) const CONTACT_PHRASES: &[&str] = &[
     "pregunte por",
     "pregunta por",
 ];
-/// Number words a phone number can be spelled in, folded (CARD-008).
-const DIGIT_WORDS: &[&str] = &[
-    "zero", "oh", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "cero",
-    "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve",
-];
-/// A run of this many number words is a contact detail (CARD-008, D-988).
+/// A run of this many number words is a contact detail (CARD-008).
 const DIGIT_WORD_RUN: usize = 3;
 /// This many digits in a run, separators allowed, is a contact detail (CARD-008).
 const DIGIT_RUN: usize = 7;
 
-/// Why an AI-written text was refused (AI-019, AI-021). Names the check, never the text (D-485).
+/// Why an AI-written text was refused (AI-019, AI-021). Names the check, never the text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CheckHit {
     /// The AI-021 screen: length cap, CARD-010 list or link.
@@ -190,7 +183,7 @@ pub(crate) fn check_output(
     let names = against.business_names.iter().map(|n| fold(n));
     if names
         .filter(|n| !n.is_empty())
-        .any(|n| has_phrase(&folded, &n))
+        .any(|n| occurs(&folded, &n, false))
     {
         return Err(CheckHit::BusinessName);
     }
@@ -216,7 +209,7 @@ pub(crate) fn price_or_cause(text: &str, folded: &str) -> Option<CheckHit> {
 }
 
 /// Accents dropped, lower-cased, curly apostrophes and dashes made plain ([`plain_mark`]) and
-/// spaces collapsed, so "PROBABLEMENTE" and "próbablemente" fold alike (AI-019, D-492, D-7425).
+/// spaces collapsed, so "PROBABLEMENTE" and "próbablemente" fold alike (AI-019).
 pub(crate) fn fold(text: &str) -> String {
     let plain: String = text
         .nfkd()
@@ -238,15 +231,23 @@ fn is_word(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
 
-/// Whether `phrase` occurs in `hay` between word edges; a trailing `*` lets word letters follow.
+/// Whether the listed `phrase` occurs in `hay` between word edges; a trailing `*` lets word letters
+/// follow. A business name is no pattern: check it with [`occurs`].
 fn has_phrase(hay: &str, phrase: &str) -> bool {
-    let (stem, wild) = phrase
+    phrase
         .strip_suffix('*')
-        .map_or((phrase, false), |s| (s, true));
-    hay.match_indices(stem).any(|(at, _)| {
-        let before = hay[..at].chars().next_back().is_none_or(|c| !is_word(c));
-        let after = hay[at + stem.len()..].chars().next();
-        before && (wild || after.is_none_or(|c| !is_word(c)))
+        .map_or_else(|| occurs(hay, phrase, false), |s| occurs(hay, s, true))
+}
+
+/// Whether `stem` occurs in `hay` as written, starting at a word edge and ending at one unless
+/// `wild`. Every start is looked at, overlapping ones too, so "bo bo" is found in "xbo bo bo"
+/// (AI-019).
+fn occurs(hay: &str, stem: &str, wild: bool) -> bool {
+    let mut before = None;
+    hay.char_indices().any(|(at, c)| {
+        let edge = before.replace(c).is_none_or(|b| !is_word(b));
+        let rest = hay[at..].strip_prefix(stem).filter(|_| edge);
+        rest.is_some_and(|r| wild || r.chars().next().is_none_or(|n| !is_word(n)))
     })
 }
 
@@ -282,11 +283,43 @@ pub(crate) fn word_022() -> Option<&'static [String]> {
         .as_deref()
 }
 
-/// AI-019's "adds no fact": a digit run (any script), or a capitalized word, that her words,
-/// answers and photo notes do not hold (D-988). A word starting a line or following `.`, `!`, `?`
+/// The numbers of `text`, each folded and whole: digits joined by `.` or `,`, with the commas of
+/// thousands dropped, so "1,500" is 1500 and never holds a 500 (AI-019). More marks
+/// than one number can hold ("928,555,0142") make a list, read part by part.
+fn numbers(text: &str) -> Vec<String> {
+    let mut all = Vec::new();
+    for run in text.split(|c| !(is_digit(c) || matches!(c, '.' | ','))) {
+        let run = run.trim_matches(['.', ',']);
+        let whole = run.split('.').next().unwrap_or_default();
+        let mut groups = whole.split(',');
+        let first = groups.next().map_or(0, |g| g.chars().count());
+        let thousands = (1..=3).contains(&first) && groups.all(|g| g.chars().count() == 3);
+        let points = run.matches('.').count();
+        if thousands && points <= 1 && !run.contains(".,") {
+            all.push(fold(&run.replace(',', "")));
+        } else if run.matches([',', '.']).count() <= 1 {
+            all.push(fold(run));
+        } else {
+            all.extend(run.split([',', '.']).map(fold));
+        }
+    }
+    all.retain(|number| !number.is_empty());
+    all
+}
+
+/// Whether the word after `token` starts a sentence: the token ends in `.`, `!`, `?` or `:`, with
+/// any closing quote or bracket after the mark left aside (AI-019).
+fn ends_sentence(token: &str) -> bool {
+    token
+        .trim_end_matches(['"', '\'', '”', '’', '»', ')', ']'])
+        .ends_with(['.', '!', '?', ':'])
+}
+
+/// AI-019's "adds no fact": a number (any script, read whole by [`numbers`]), or a capitalized
+/// word, that her words, answers and photo notes do not hold. A word starting a line or following `.`, `!`, `?`
 /// or `:` (a label such as "Note:" too) counts unless it is an ordinary opener ([`is_opener`]), so
-/// "Rheem unit is leaking." and "Rheem: unit is leaking." add a fact (D-2209, D-3083). A word
-/// joined by `-` or `'` is known when each part is, as her words are split there ("Wi-Fi", D-3227).
+/// "Rheem unit is leaking." and "Rheem: unit is leaking." add a fact. A word
+/// joined by `-` or `'` is known when each part is, as her words are split there ("Wi-Fi").
 fn adds_fact(text: &str, sources: &[&str]) -> bool {
     let known: HashSet<String> = sources
         .iter()
@@ -298,8 +331,8 @@ fn adds_fact(text: &str, sources: &[&str]) -> bool {
         })
         .collect();
     let unknown = |w: &str| !w.is_empty() && !known.contains(&fold(w));
-    let numbers = text.split(|c: char| !is_digit(c));
-    if numbers.filter(|n| !n.is_empty()).any(unknown) {
+    let given: HashSet<String> = sources.iter().flat_map(|s| numbers(s)).collect();
+    if numbers(text).iter().any(|n| !given.contains(n)) {
         return true;
     }
     text.lines().any(|line| {
@@ -310,14 +343,14 @@ fn adds_fact(text: &str, sources: &[&str]) -> bool {
                 && word != "I"
                 && !(starts && is_opener(word))
                 && !is_brand_word(word);
-            starts = token.ends_with(['.', '!', '?', ':']);
+            starts = ends_sentence(token);
             named && word.split(|c| !is_word(c)).any(unknown)
         })
     })
 }
 
-/// Whether `word` is on the ordinary-opener list of `data/sentence_openers.json`, folded (AI-019,
-/// D-2209). The list is read once; a broken file leaves it empty, so every unknown capitalized
+/// Whether `word` is on the ordinary-opener list of `data/sentence_openers.json`, folded (AI-019).
+/// The list is read once; a broken file leaves it empty, so every unknown capitalized
 /// sentence start counts (fail closed).
 pub(crate) fn is_opener(word: &str) -> bool {
     static OPENERS: OnceLock<HashSet<String>> = OnceLock::new();
@@ -336,7 +369,7 @@ struct OpenerFile {
 }
 
 /// A word of the brand's display or short name, English or Spanish, which a question may name
-/// capitalised without adding a fact (AI-019, WORD-001, D-1932).
+/// capitalised without adding a fact (AI-019, WORD-001).
 fn is_brand_word(word: &str) -> bool {
     let names = brand();
     [
@@ -351,8 +384,8 @@ fn is_brand_word(word: &str) -> bool {
 
 /// CARD-008's shapes: 7 or more digits in any script with no letter between (a space, line break,
 /// tab or any punctuation may part them: "928/555/0142", "928,555,0142", as the scrubber cuts any
-/// token holding 7 digits; D-7426, Hermes L-2591), a run of number words, an email sign or a
-/// contact phrase.
+/// token holding 7 digits), a run of number words ([`spelled_number`]), an
+/// email sign or a contact phrase.
 fn is_contact(text: &str, folded: &str) -> bool {
     let mut run = 0;
     for c in text.chars() {
@@ -365,25 +398,52 @@ fn is_contact(text: &str, folded: &str) -> bool {
             return true;
         }
     }
-    let mut words = 0;
-    for word in folded
-        .split(|c: char| !is_word(c))
-        .filter(|w| !w.is_empty())
-    {
-        words = if DIGIT_WORDS.contains(&word) {
-            words + 1
-        } else {
-            0
-        };
-        if words >= DIGIT_WORD_RUN {
+    spelled_number(folded)
+        || text.contains('@')
+        || CONTACT_PHRASES.iter().any(|p| has_phrase(folded, p))
+}
+
+/// CARD-008's run of number words: [`DIGIT_WORD_RUN`] in a row, or [`DIGIT_RUN`] digits typed and
+/// spelled together ("5 five 5 five 1 two 3", "fifty-five 5501 dos").
+/// "Treinta y cinco" is one number word. "And" or "y" between two number words ends the
+/// row but not the digit count, so "rooms one, two and three" stays; an "o" beside a typed digit
+/// is a zero; any other word ends both.
+pub(crate) fn spelled_number(folded: &str) -> bool {
+    let tokens = number_tokens(folded);
+    let words: Vec<&str> = tokens.iter().map(|t| t.0).collect();
+    let typed = |i: Option<usize>| {
+        i.and_then(|i| words.get(i))
+            .is_some_and(|w| w.starts_with(is_digit))
+    };
+    let zero = |i: usize| {
+        let glued = |i: usize| tokens.get(i).is_some_and(|t| t.1);
+        let single =
+            |i: Option<usize>| typed(i) && i.is_some_and(|i| words[i].chars().count() == 1);
+        (typed(i.checked_sub(1)) && glued(i))
+            || (typed(Some(i + 1)) && glued(i + 1))
+            || (single(i.checked_sub(1)) && single(Some(i + 1)))
+    };
+    let (mut said, mut digits) = (0, 0);
+    for (i, word) in words.iter().enumerate() {
+        let spelled = |i: Option<usize>| i.is_some_and(|i| spoken_digits(&words, i).is_some());
+        match (*word, spoken_digits(&words, i)) {
+            (_, Some(n)) => (said, digits) = (said + usize::from(n > 0), digits + n),
+            _ if typed(Some(i)) => digits += word.chars().count(),
+            ("o", _) if zero(i) => digits += 1,
+            ("double" | "doble", _) => digits += 1,
+            ("triple", _) => digits += 2,
+            ("and" | "y", _) if spelled(i.checked_sub(1)) && spelled(Some(i + 1)) => said = 0,
+            _ => (said, digits) = (0, 0),
+        }
+        if said >= DIGIT_WORD_RUN || digits >= DIGIT_RUN {
             return true;
         }
     }
-    text.contains('@') || CONTACT_PHRASES.iter().any(|p| has_phrase(folded, p))
+    false
 }
 
-/// A curly apostrophe as `'` and every dash or minus sign as `-` (`core`'s one list, D-7425), so
-/// a claim written "top\u{2011}rated" or "background\u{2010}checked" is the claim (Hermes L-2581).
+/// A curly apostrophe as `'` and every dash or minus sign as `-` (`core`'s one list), so
+/// a claim written "top\u{2011}rated" or "background\u{2010}checked" is the claim.
 fn plain_mark(c: char) -> char {
     match c {
         '\u{2018}' | '\u{2019}' | '\u{02BC}' => '\'',
@@ -392,14 +452,14 @@ fn plain_mark(c: char) -> char {
     }
 }
 
-/// A WORD-003 claim, English or Spanish, in the folded text (WORD-003, D-7426).
+/// A WORD-003 claim, English or Spanish, in the folded text (WORD-003).
 fn is_claim(folded: &str) -> bool {
     let mut claims = CLAIM_WORDS.iter().chain(SPANISH_CLAIMS);
     claims.any(|p| has_phrase(folded, p))
 }
 
 /// The Spanish forms of the WORD-003 claims, folded, beside [`CLAIM_WORDS`]: vetted, background
-/// checked, top rated and number one (WORD-003, D-7426, Hermes L-2578). A hit only falls back.
+/// checked, top rated and number one (WORD-003). A hit only falls back.
 pub(crate) const SPANISH_CLAIMS: &[&str] = &[
     "verificado",
     "verificada",
@@ -413,7 +473,7 @@ pub(crate) const SPANISH_CLAIMS: &[&str] = &[
     "el numero uno",
 ];
 
-/// The Spanish fee and charge words, folded, beside [`PRICE_WORDS`]'s "fee" and "charge" (AI-019,
-/// D-7426, Hermes L-2579). "cargo" alone also means "in charge", so only "cargo por" and the
+/// The Spanish fee and charge words, folded, beside [`PRICE_WORDS`]'s "fee" and "charge" (AI-019).
+/// "cargo" alone also means "in charge", so only "cargo por" and the
 /// plural are listed.
 pub(crate) const SPANISH_PRICE_WORDS: &[&str] = &["tarifa", "tarifas", "cargos", "cargo por"];

@@ -1,13 +1,10 @@
-//! The Stripe card detach a leaving business's saved cards go through (BIZ-051; T734, D-4727,
-//! D-5670).
+//! Asks Stripe to forget one saved card of a business that is leaving.
 //!
-//! [`StripeCardDetach`] sends `POST /v1/payment_methods/{pm}/detach` with the same client the
-//! payments adapter builds (the configured base URL, the secret key as `Authorization: Bearer`,
-//! the 15-second timeout, no redirects, no proxy; SEC-032). The `Idempotency-Key` is derived from
-//! the payment method's ID under the secret key itself, so a repeated detach reuses it and the key
-//! never carries personal data (SEC-018). The key never reaches `Debug`, an error or a log line
-//! (R6). `adapters` names no domain crate (`kit/layers.json`), so this is a plain call: the
-//! composition wraps it in `portals`' `CardDetach` (`server::business_leave_routes`).
+//! It uses the same client settings as the payments adapter (15-second limit, no redirects, no
+//! proxy). The idempotency key is derived from the payment method's ID, so a repeated request is
+//! safe and carries no personal data. The secret key never reaches an error or a log line. This
+//! crate may not name `portals`, so `server::business_leave_routes` wraps this call for it.
+//! Requirements: BIZ-051, SEC-018, SEC-032.
 
 use std::sync::Arc;
 
@@ -58,9 +55,38 @@ impl StripeCardDetach {
         let idempotency = IdempotencyKey::derive(&self.key, DETACH_ACTION, &[payment_method]);
         let path = ["v1", "payment_methods", payment_method, "detach"];
         let request = self.http.request(Method::POST, &path, Some(&idempotency));
-        self.http.send(request.form(&[] as &[(&str, &str)])).await?;
-        Ok(())
+        let result = self.http.send(request.form(&[] as &[(&str, &str)])).await;
+        match result {
+            Ok(_) => Ok(()),
+            Err(
+                error @ (AdapterError::Vendor {
+                    status: 400 | 500..=599,
+                    ..
+                }
+                | AdapterError::OutcomeUnknown),
+            ) => {
+                // The first call may have succeeded before an interrupted response. Only
+                // Stripe's explicit detached state for this method settles an ambiguous retry.
+                let path = ["v1", "payment_methods", payment_method];
+                let get = self.http.request(Method::GET, &path, None);
+                let method = self.http.json::<serde_json::Value>(get).await;
+                if method.is_ok_and(|m| detached(&m, payment_method)) {
+                    Ok(())
+                } else {
+                    Err(error)
+                }
+            }
+            Err(error) => Err(error),
+        }
     }
+}
+
+/// A missing customer field is not evidence that the card has no customer.
+fn detached(method: &serde_json::Value, id: &str) -> bool {
+    method.get("id").and_then(serde_json::Value::as_str) == Some(id)
+        && method
+            .get("customer")
+            .is_some_and(serde_json::Value::is_null)
 }
 
 #[cfg(test)]
@@ -83,6 +109,17 @@ mod tests {
                 "{bad}"
             );
         }
+    }
+
+    #[test]
+    fn only_an_explicitly_detached_matching_method_confirms_a_retry() {
+        use serde_json::json;
+
+        let id = "pm_Fake1";
+        assert!(detached(&json!({"id": id, "customer": null}), id));
+        assert!(!detached(&json!({"id": id}), id));
+        assert!(!detached(&json!({"id": "pm_Other", "customer": null}), id));
+        assert!(!detached(&json!({"id": id, "customer": "cus_Fake"}), id));
     }
 
     #[test]

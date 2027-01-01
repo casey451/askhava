@@ -12,16 +12,17 @@
 //! `problem_complaint.rs` does (D-2853's exception, logged for this file in D-5956). Every address
 //! is under the reserved `.test` or `example.com` domains and every phone is a 555-01xx number.
 
-use askhava_ops::api::export_audit;
-use askhava_privacy::api::{
-    CONVERSATION_EMAIL_STORED, Field, InboundWords, NewContact, Purpose, Reader, UpdateAddress,
-    Vault, VaultError, grant_for, keep_conversation_address, purge_contact,
-    read_conversation_for_pick_code, read_for_pick_code, read_inbound_for,
-    read_own_conversation_email, store_contact, store_shared_email, store_update_address,
-};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
+use laftly_ops::api::export_audit;
+use laftly_privacy::api::{
+    CONVERSATION_EMAIL_STORED, Field, InboundWords, NewContact, Purpose, Reader, UpdateAddress,
+    Vault, VaultError, grant_for, keep_conversation_address, purge_contact,
+    read_conversation_for_pick_code, read_for_pick_code, read_inbound_for,
+    read_own_conversation_email, read_update_address, store_contact, store_shared_email,
+    store_update_address,
+};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -51,7 +52,7 @@ type Row = (Uuid, Option<Uuid>, Option<String>);
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x62), &key(0x86), &url).expect("vault")
 }
 
@@ -127,7 +128,7 @@ async fn reads(db: &mut PgConnection, action: &str) -> i64 {
 
 /// INT-012, PRIV-002, D-5848: a cued address is stored once and sealed, the scrub unchanged; a
 /// new one replaces it; an unclear message keeps it; the pick-code read is audited and counted.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_typed_address_is_stored_once_and_sealed(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let a = her(&mut db, "928-555-0141").await;
@@ -165,7 +166,7 @@ async fn a_typed_address_is_stored_once_and_sealed(pool: PgPool) {
 }
 
 /// INT-012, D-5996: a cued Spanish address is taken; with accents and a colon.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_cued_spanish_address_is_taken(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let a = her(&mut db, "928-555-0148").await;
@@ -179,12 +180,23 @@ async fn a_cued_spanish_address_is_taken(pool: PgPool) {
         for_code(&mut db, a).await.as_deref(),
         Some("rosa@mail.test")
     );
+    // L-0816: use a different address so the first capture cannot mask a missed cue.
+    says(
+        &mut db,
+        a,
+        "Mi correo electro\u{301}nico es: rosa.other@mail.test gracias",
+    )
+    .await;
+    assert_eq!(
+        for_code(&mut db, a).await.as_deref(),
+        Some("rosa.other@mail.test")
+    );
 }
 
 /// D-5996, D-5997, D-6292: an uncued, third-party, quoted, reported or forwarded address, a
 /// second address in any spelling, extra text or a hidden character is never taken: no row, no
 /// capture audit, and the scrub still cuts each address.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_uncued_quoted_or_forwarded_address_is_never_taken(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let a = her(&mut db, "928-555-0149").await;
@@ -220,7 +232,7 @@ async fn an_uncued_quoted_or_forwarded_address_is_never_taken(pool: PgPool) {
 
 /// INT-050, D-5997: the update-choice entry point keeps a bare address once, sealed, inside the
 /// caller's transaction, replacing an earlier one; a malformed answer writes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_update_choice_keeps_a_bare_address(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let a = her(&mut db, "928-555-0150").await;
@@ -242,7 +254,7 @@ async fn the_update_choice_keeps_a_bare_address(pool: PgPool) {
 
 /// PICK-029, D-050: a quote-page or page-pick address is never returned by either read, and the
 /// pick-code grant still opens no contact email.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_quote_page_or_page_pick_address_is_never_returned(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let a = her(&mut db, "928-555-0142").await;
@@ -266,7 +278,7 @@ async fn a_quote_page_or_page_pick_address_is_never_returned(pool: PgPool) {
 }
 
 /// PRIV-007: the contact purge removes her conversation address.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_purge_removes_it(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let a = her(&mut db, "928-555-0143").await;
@@ -279,7 +291,7 @@ async fn the_purge_removes_it(pool: PgPool) {
 
 /// SEC-046, PRIV-021, D-5972: with rows for A and B, A's proof returns only A's address and B's
 /// only B's; one with none gets nothing; each read is audited as its homeowner without the value.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_homeowner_proof_reads_only_her_own_address(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let a = her(&mut db, "928-555-0144").await;
@@ -305,7 +317,7 @@ async fn a_homeowner_proof_reads_only_her_own_address(pool: PgPool) {
 }
 
 /// PRIV-003, D-753: a read on a connection inside a transaction is refused and opens nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_read_inside_a_transaction_is_refused(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let a = her(&mut db, "928-555-0147").await;
@@ -313,4 +325,57 @@ async fn a_read_inside_a_transaction_is_refused(pool: PgPool) {
     let mut tx = sqlx::Acquire::begin(&mut *db).await.expect("tx");
     let read = read_conversation_for_pick_code(&mut tx, &vault(), a).await;
     assert_eq!(read.err(), Some(VaultError::InTransaction));
+}
+
+/// PRIV-002, L-1353, L-0821: an address row pointed at another contact, or copied into the other
+/// address table, never opens; put back, it opens for its own contact.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn an_address_row_moved_to_another_contact_never_opens(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let a = her(&mut db, "+19285550161").await;
+    let b = her(&mut db, "+19285550162").await;
+    keep_conversation_address(&mut db, &vault(), a, "ana@example.com")
+        .await
+        .expect("kept");
+    let update = UpdateAddress::parse("ana@example.com").expect("address");
+    store_update_address(&mut db, &vault(), a, &update, Timestamp::now())
+        .await
+        .expect("stored");
+    point_at(&mut db, (a, b)).await;
+    let code = read_conversation_for_pick_code(&mut db, &vault(), b).await;
+    assert_eq!(code.err(), Some(VaultError::Sealed), "conversation");
+    let sent = read_update_address(&mut db, &vault(), b).await;
+    assert_eq!(sent.err(), Some(VaultError::Sealed), "update");
+    point_at(&mut db, (b, a)).await;
+    assert_eq!(
+        for_code(&mut db, a).await.as_deref(),
+        Some("ana@example.com")
+    );
+    sqlx::query(
+        "UPDATE privacy.conversation_email c SET id = u.id, email = u.email \
+         FROM privacy.update_email u WHERE u.contact_id = c.contact_id",
+    )
+    .execute(&mut *db)
+    .await
+    .expect("copied");
+    let copied = read_conversation_for_pick_code(&mut db, &vault(), a).await;
+    assert_eq!(
+        copied.err(),
+        Some(VaultError::Sealed),
+        "copied across tables"
+    );
+}
+
+/// Points both address rows of contact `from` at contact `to`, as a stray write could.
+async fn point_at(db: &mut PgConnection, (from, to): (Uuid, Uuid)) {
+    for table in ["conversation_email", "update_email"] {
+        let sql = format!("UPDATE privacy.{table} SET contact_id = $2 WHERE contact_id = $1");
+        let moved = sqlx::query(sqlx::AssertSqlSafe(sql))
+            .bind(from)
+            .bind(to)
+            .execute(&mut *db)
+            .await
+            .expect("moved");
+        assert_eq!(moved.rows_affected(), 1, "{table}");
+    }
 }

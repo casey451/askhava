@@ -6,9 +6,9 @@
 //! request as they were and records the event. That no text follows and the CON-028 event are
 //! `tests/integration/tests/optout_job_notice.rs` (TD-CON-21).
 
-use askhava_jobs::api::current;
-use askhava_messaging::api::{APP_OPT_OUT_WORDS, PROVIDER_OPT_OUT_WORDS, SPANISH_OPT_OUT_WORDS};
 use jiff::Timestamp;
+use laftly_jobs::api::current;
+use laftly_messaging::api::{APP_OPT_OUT_WORDS, PROVIDER_OPT_OUT_WORDS, SPANISH_OPT_OUT_WORDS};
 use proptest::prelude::*;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
@@ -83,7 +83,7 @@ fn text(contact: u128, words: &str, minute: i64) -> TextIn<'_> {
 /// TD-CON-06 (CON-012, CON-029, JOB-020, D-005): every opt-out word from a number with a live job
 /// leaves the job row as it was and the request open, and records the event;
 /// only CANCEL and CANCELAR mark the job paused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_con_06_an_opt_out_changes_no_job_status(mut db: Db) {
     for (contact, word) in (0x6001..).zip(words()) {
         let first = text(contact, "my kitchen sink is leaking under the cabinet", 0);

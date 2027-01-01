@@ -1,4 +1,4 @@
-# askhava-privacy: the contact vault
+# laftly-privacy: the contact vault
 
 ## Purpose
 The layer-2 crate that holds every homeowner contact detail (name, phone, email, street address, on-site contact), each sealed on its own under `VAULT_KEY`, and the only code that opens one (PRIV-001, PRIV-002). Every other record refers to a contact by its ID. Plaintext leaves only through `api`, each read audit-logged with its reader and purpose (PRIV-003, PRIV-004).
@@ -11,7 +11,7 @@ The layer-2 crate that holds every homeowner contact detail (name, phone, email,
 - Only the readers of `docs/architecture.md` section 8 name a read function: `tests/security/tests/vault_readers.rs`.
 - A homeowner session reads only its own record; a release never opens the phone: `src/api.rs` `realm_tests`.
 - No `Debug` on `Vault`; every plaintext is a `SecretString`; `VaultError` carries no value (PRIV-016).
-- Only `realm_tests::the_session_mint_is_taken_once` calls `session_mint()` here (D-751). More: `(never 8)` in NOTES.md.
+- Only `realm_tests::the_session_mint_is_taken_once` calls `session_mint()` here. More: `(never 8)` in NOTES.md.
 - A photo's bytes leave `open_link` only after its open audit committed: `tests/integration/tests/photo_open_audit.rs`. More: `(never 9)` in NOTES.md.
 - `open_link` refuses a purged or deleted photo's link: `tests/integration/tests/vault_scrub_photo_review.rs`. More: `(never 10)` in NOTES.md.
 - A sealed photo opens only under its own job and photo ID: `tests/integration/tests/photo_links.rs`. More: `(never 11)` in NOTES.md.
@@ -34,7 +34,7 @@ The layer-2 crate that holds every homeowner contact detail (name, phone, email,
 - An update address lives only in `privacy.update_email`: `tests/integration/tests/update_email_choice.rs`. More: `(never 28)` in NOTES.md.
 - Her conversation address lives only in `privacy.conversation_email`, opened only by its three readers: `tests/integration/tests/conversation_email.rs`, `conversation_email_send.rs`. More: `(never 29)` in NOTES.md.
 - The `(Picks, Release)` grant never covers `OnsiteContact`: `tests/integration/tests/vault_phone_grant_review.rs`. More: `(never 30)` in NOTES.md.
-- INT-044, PRIV-014: carrier media preparation does not attach; intake commits before carrier deletion: `picture_text_fetch_boundary.rs` (T993).
+- INT-044, PRIV-014: carrier media preparation does not attach; intake commits before carrier deletion: `picture_text_fetch_boundary.rs`.
 
 ## Detail
 `app/privacy/NOTES.md`: one entry per line, `- [REQUIREMENT-IDS] (section) text`; grep it by ID, file or word (`grep -n 'FEE-039' app/privacy/NOTES.md`), never read it whole; append yours, one line each (`docs/code-docs.md` section 2).

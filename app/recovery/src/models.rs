@@ -1,19 +1,18 @@
-//! The nightly export's settings and `recovery`'s error (OPS-013, OPS-051, PRIV-024, SEC-052;
-//! D-4293, D-4707).
+//! The backup's settings and this crate's errors.
 //!
-//! [`ExportSettings`] holds the offline recipient's public key and the `askhava_backup` role's URL,
-//! both parsed once from `Settings`. The recipient is X25519 only: an `ssh-` recipient or any
-//! passphrase form is refused at load, and no identity, passphrase or private key is ever a
-//! setting, so the host can encrypt an export but never decrypt one (PRIV-024, TD-PRIV-09).
+//! The settings hold a public key and a read-only database address. A private key or a passphrase
+//! is refused, so this machine can encrypt a backup but never open one.
+//! Test design: TD-PRIV-09.
+//! Requirements: OPS-013, OPS-051, PRIV-024, SEC-052.
 
 use std::str::FromStr;
 
-use askhava_core::api::Settings;
+use laftly_core::api::Settings;
 use secrecy::SecretString;
 use thiserror::Error;
 
 /// Why an export failed. No variant carries a URL, a password or a database message; a tool
-/// error names only the binary, the `PATH` it searched and the major version it found (D-4708).
+/// error names only the binary, the `PATH` it searched and the major version it found.
 #[derive(Debug, Clone, Error, PartialEq, Eq)]
 pub enum RecoveryError {
     /// The recipient key or the backup role's URL is missing or invalid (fails closed).
@@ -80,6 +79,7 @@ impl RecoveryError {
 /// The nightly export's recipient and source database (PRIV-024, OPS-051).
 #[derive(Clone)]
 pub struct ExportSettings {
+    #[expect(deprecated, reason = "PRIV-024 keeps the offline X25519 recovery key")]
     pub(crate) recipient: age::x25519::Recipient,
     pub(crate) backup_url: SecretString,
 }
@@ -91,8 +91,8 @@ impl std::fmt::Debug for ExportSettings {
 }
 
 impl ExportSettings {
-    /// PRIV-024, D-4293, D-4707: the export settings from `ASKHAVA_EXPORT_RECIPIENT` (an X25519
-    /// `age1` recipient only) and `ASKHAVA_BACKUP_DATABASE_URL`.
+    /// PRIV-024: the export settings from `LAFTLY_EXPORT_RECIPIENT` (an X25519
+    /// `age1` recipient only) and `LAFTLY_BACKUP_DATABASE_URL`.
     ///
     /// # Errors
     ///
@@ -100,10 +100,10 @@ impl ExportSettings {
     pub fn from_settings(settings: &Settings) -> Result<Self, RecoveryError> {
         let recipient = settings
             .export_recipient()
-            .map_err(|_| RecoveryError::Settings("ASKHAVA_EXPORT_RECIPIENT"))?;
+            .map_err(|_| RecoveryError::Settings("LAFTLY_EXPORT_RECIPIENT"))?;
         let backup_url = settings
             .backup_database_url()
-            .map_err(|_| RecoveryError::Settings("ASKHAVA_BACKUP_DATABASE_URL"))?
+            .map_err(|_| RecoveryError::Settings("LAFTLY_BACKUP_DATABASE_URL"))?
             .clone();
         Ok(Self {
             recipient: parse_recipient(recipient)?,
@@ -113,7 +113,8 @@ impl ExportSettings {
 }
 
 /// PRIV-024: an X25519 recipient, or [`RecoveryError::Settings`] for anything else.
+#[expect(deprecated, reason = "PRIV-024 keeps the offline X25519 recovery key")]
 pub(crate) fn parse_recipient(raw: &str) -> Result<age::x25519::Recipient, RecoveryError> {
     age::x25519::Recipient::from_str(raw.trim())
-        .map_err(|_| RecoveryError::Settings("ASKHAVA_EXPORT_RECIPIENT"))
+        .map_err(|_| RecoveryError::Settings("LAFTLY_EXPORT_RECIPIENT"))
 }

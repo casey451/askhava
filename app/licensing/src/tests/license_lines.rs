@@ -1,5 +1,6 @@
-//! The quote-card license lines (TD-LIC-11, TD-LIC-14, TD-LIC-25; LIC-026, LIC-032, LIC-034,
-//! LIC-037, LIC-038, WORD-016). Every business, number and date is fake.
+//! Tests the license lines on a quote card. Every business, number and date is fake.
+//! Test design: TD-LIC-11, TD-LIC-14, TD-LIC-25.
+//! Requirements: LIC-026, LIC-032, LIC-034, LIC-037, LIC-038, WORD-016.
 
 use jiff::civil::date;
 
@@ -229,4 +230,22 @@ fn template_file_parses_and_bad_files_are_refused() {
     assert!(parse_templates("{").is_none());
     let short = text.replacen("\"January\", ", "", 1);
     assert!(parse_templates(&short).is_none());
+}
+
+/// L-2005, LIC-034: only the template's date placeholder is expanded.
+#[test]
+fn agency_number_keeps_literal_date_token_in_both_languages() {
+    let facts = LicenseFacts {
+        number: "A-{date}-0042".to_owned(),
+        ..agency(Agency::SeptageHauler, None)
+    };
+    for (language, checked) in [
+        (CardLanguage::English, "November 3, 2026"),
+        (CardLanguage::Spanish, "3 de noviembre de 2026"),
+    ] {
+        let lines = licensed_lines(&facts, language).unwrap();
+        assert_eq!(lines.len(), 1);
+        assert!(lines[0].text.contains(&facts.number));
+        assert_eq!(lines[0].text.matches(checked).count(), 1);
+    }
 }

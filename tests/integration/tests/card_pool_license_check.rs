@@ -5,26 +5,26 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use askhava_adapters::api::LicenseLists;
-use askhava_businesses::api::{
-    Checks, Event, JobTypeChoice, active_license_numbers, add_owner, apply, create,
+use jiff::civil::{Date, date};
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::LicenseLists;
+use laftly_businesses::api::{
+    Checks, Event, JobTypeChoice, active_license_numbers, add_owner, apply, create, pause_self,
     request_welcome, set_job_types, set_towns, welcome_sent,
 };
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{Claimed, Guarded};
-use askhava_integration::set_app_role;
-use askhava_jobs::api::{JobStatus, move_to};
-use askhava_licensing::api::{
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{Claimed, Guarded};
+use laftly_integration::set_app_role;
+use laftly_jobs::api::{JobStatus, move_to};
+use laftly_licensing::api::{
     ActiveLicenses, Agency, CardFacts as LicenseCard, DAILY_LISTS_KIND, DailyListSettings,
     ImportError, ROC_HEADER, card_facts, import_roc_list, record_agency_license, run_daily_list,
 };
-use askhava_ops::api::Actor;
-use askhava_quotes::api::{
+use laftly_ops::api::Actor;
+use laftly_quotes::api::{
     CardFacts, CardParts, DEFAULT_MIN_WORDS, Place, build_card, card_digest, card_pool,
     card_pool_at, keep_card, late_cards, mark_card_sent,
 };
-use jiff::civil::{Date, date};
-use jiff::{SignedDuration, Timestamp};
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -149,7 +149,7 @@ async fn run(pool: &PgPool, lists: &LicenseLists, payload: Value, now: &str) -> 
 /// TD-LIC-33 (CARD-015, LIC-007): a recorded ROC list writes one check per active ROC business,
 /// a page a run and the rest in the next queued run; a re-run of the same list day writes none;
 /// the quote card's ROC line then dates from that day's check, not from sign-up's.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_33_a_recorded_list_checks_every_active_business_once(pool: PgPool) {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("t654-{}", Uuid::new_v4()));
     std::fs::create_dir_all(&dir).expect("fixture dir");
@@ -181,12 +181,13 @@ async fn td_lic_33_a_recorded_list_checks_every_active_business_once(pool: PgPoo
     let first = count(&mut db, today, one).await + count(&mut db, today, two).await;
     assert_eq!(first, 1, "one page a run");
     let queued = "SELECT payload FROM core.task WHERE kind = 'licensing.daily_lists' \
-                  AND done_at IS NULL ORDER BY run_at DESC LIMIT 1";
+                  AND done_at IS NULL AND run_at = $1::text::timestamptz";
     for (now, next_run) in [
         ("2026-11-02T14:00:00Z", "2026-11-02T15:00:00Z"),
         ("2026-11-02T15:00:00Z", "2026-11-03T13:00:00Z"),
     ] {
         let payload: Value = sqlx::query_scalar(queued)
+            .bind(now)
             .fetch_one(&mut *db)
             .await
             .expect("next");
@@ -228,7 +229,7 @@ async fn licensed(db: &mut PgConnection) -> Uuid {
     let agency = (Agency::HomeInspector, "HI-9001");
     let recorded = record_agency_license(db, b, agency, Actor::System).await;
     recorded.expect("agency license");
-    set_app_role(db).await.expect("SET ROLE askhava_app");
+    set_app_role(db).await.expect("SET ROLE laftly_app");
     b
 }
 
@@ -237,7 +238,7 @@ async fn licensed(db: &mut PgConnection) -> Uuid {
 /// later Inactive lookup stops it and the next Active check gives it again; a fresh Active lookup
 /// while the list fails keeps it; plain `card_pool` tests the status only; its agency license
 /// stands throughout.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_33_roc_classes_need_a_fresh_active_latest_check(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn").detach();
     let b = licensed(&mut db).await;
@@ -275,7 +276,7 @@ async fn td_lic_33_roc_classes_need_a_fresh_active_latest_check(pool: PgPool) {
 /// A plumbing job, Open, with its card stored and sent at [`T0`].
 async fn open_job(db: &mut PgConnection) -> Uuid {
     let at = ts(T0);
-    let job = askhava_jobs::api::create(db, at, false, Actor::System).await;
+    let job = laftly_jobs::api::create(db, at, false, Actor::System).await;
     let job = job.expect("job");
     let open = (JobStatus::Intake, JobStatus::Open);
     let moved = move_to(db, job, open, at, Actor::System).await;
@@ -301,7 +302,7 @@ async fn open_job(db: &mut PgConnection) -> Uuid {
 
 /// TD-LIC-33 (CARD-015, LIC-008, D-5117): at the sender, the late-cards run gives a business
 /// whose latest Active check is over 72 hours old no card, and one when the check is fresh.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_33_late_cards_need_the_fresh_check(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn").detach();
     let b = licensed(&mut db).await;
@@ -314,4 +315,46 @@ async fn td_lic_33_late_cards_need_the_fresh_check(pool: PgPool) {
     let fresh = late_cards(&mut db, b, ts(T0) + hours(1)).await;
     assert_eq!(fresh.expect("run"), vec![job]);
     assert_eq!(count(&mut db, cards, b).await, 1);
+}
+
+/// TD-CARD-17, TD-LIC-33 (CARD-004, D-1018, L-3073): a plumber that holds the card and pauses gets
+/// no more daily checks, and four days later it still keeps overflow off; a job nobody holds goes
+/// to the business with overflow on, and so does the held one once a later check is not Active.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3073_a_holder_paused_for_four_days_still_covers_its_job(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("conn").detach();
+    let holder = licensed(&mut db).await;
+    let covered = open_job(&mut db).await;
+    check(&mut db, holder, "active", "2026-11-05", ts(T0)).await;
+    let got = late_cards(&mut db, holder, ts(T0) + hours(1)).await;
+    assert_eq!(got.expect("run"), vec![covered]);
+    let paused = pause_self(&mut db, holder, ts(T0) + hours(2)).await;
+    paused.expect("paused");
+    let open = open_job(&mut db).await;
+    let other = plumber(&mut db).await;
+    let choice = JobTypeChoice::new(PIPE.0, "leak repair");
+    let allowed: BTreeSet<_> = [choice.clone()].into();
+    let ticked = set_job_types(&mut db, other, &[choice], &allowed, Actor::System).await;
+    ticked.expect("job types");
+    sqlx::query("UPDATE businesses.business SET overflow_on = true WHERE id = $1")
+        .bind(other)
+        .execute(&mut db)
+        .await
+        .expect("overflow on");
+    let later = ts(T0) + hours(98);
+    check(&mut db, other, "active", "2026-11-09", later).await;
+    let sent = late_cards(&mut db, other, later).await;
+    assert_eq!(
+        sent.expect("run"),
+        vec![open],
+        "the holder covers the other"
+    );
+    let ended = later + hours(1);
+    check(&mut db, holder, "inactive", "2026-11-09", ended).await;
+    let sent = late_cards(&mut db, other, ended).await;
+    assert_eq!(
+        sent.expect("run"),
+        vec![covered],
+        "a later inactive check ends the holder's cover"
+    );
 }

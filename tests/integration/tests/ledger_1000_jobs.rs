@@ -14,13 +14,13 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
-use askhava_payments::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use laftly_payments::api::{
     CONFIRM_FEE_ACTION, DisputeOpened, EntryKind, LedgerEntry, MoneyTotals, MoneyView, NewEntry,
     ReconcileStripe, RefundOutcome, RefundReason, RefundTrigger, StripeCharge, business_statement,
     ledger_append, money_view, reconcile, record_dispute, request_refund,
 };
-use jiff::{SignedDuration, Timestamp};
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -245,7 +245,8 @@ async fn check_views(pool: &PgPool, jobs: &[Job], expected: MoneyTotals) {
             .find(|k| k.code() == c)
             .expect("kind")
     };
-    let fold = MoneyView::from_entries(rows.iter().map(|(c, a)| (kind(c), *a)));
+    let fold =
+        MoneyView::from_entries(rows.iter().map(|(c, a)| (kind(c), *a))).expect("ledger totals");
     let window = (
         Timestamp::UNIX_EPOCH,
         Timestamp::now() + SignedDuration::from_hours(24),
@@ -280,7 +281,7 @@ async fn check_views(pool: &PgPool, jobs: &[Job], expected: MoneyTotals) {
 /// TD-FEE-16 (FEE-028, FEE-029, FEE-030, FEE-032): 1,000 simulated jobs; the ledger matches
 /// Stripe to the cent on two nights, unknown charges are matched or refunded once, and a second
 /// night writes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_16_ledger_matches_stripe_on_1000_jobs(pool: PgPool) {
     let (stripe, jobs) = (FakeStripe::default(), jobs());
     for job in &jobs {
@@ -321,7 +322,7 @@ async fn td_fee_16_ledger_matches_stripe_on_1000_jobs(pool: PgPool) {
         assert_eq!((report.stripe, report.ledger), (expected, expected));
     }
     let stripe_side = MoneyTotals::of_stripe(stripe.charges.lock().expect("lock").iter());
-    assert_eq!(stripe_side, expected, "Stripe's own side, to the cent");
+    assert_eq!(stripe_side, Ok(expected), "Stripe's own side, to the cent");
     let refunded = jobs
         .iter()
         .filter(|j| matches!(j.fate, Fate::Refunded | Fate::Closed));

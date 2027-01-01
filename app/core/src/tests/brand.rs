@@ -1,8 +1,7 @@
-//! The brand file (TD-WORD-34; WORD-001, WORD-008, WORD-021, TXT-006, FEE-049, D-1932).
-//!
-//! Example cases: the embedded file parses; each bad field is refused naming the field; a second
-//! install is refused; `fill` replaces each brand token in English and Spanish, leaves `{job}`
-//! alone and refuses `{brand_x}`. The fake brand "Fakeco" is invented for these tests.
+//! Tests the brand file: it parses, each bad field is named, and `fill` replaces each token.
+//! A second install is refused. The brand "Fakeco" is invented for these tests.
+//! Test design: TD-WORD-34.
+//! Requirements: FEE-049, TXT-006, WORD-001, WORD-008, WORD-021.
 
 use serde_json::{Value, json};
 

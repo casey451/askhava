@@ -8,20 +8,20 @@
 //! queues its three purge stages. A final job's dead timer is not revived; a timer that dies a
 //! third time raises one High `jobs.timer_dead` alert and stays dead; a missing timer is queued
 //! again. The dead-letter check is compiled in place from `app/server/src/no_handler_alert.rs`
-//! (the layer table keeps `askhava-server` out of test crates, D-736). All data is fake.
+//! (the layer table keeps `laftly-server` out of test crates, D-736). All data is fake.
 
 use std::sync::Arc;
 
-use askhava_core::api::{
+use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{
     Clock, Environment, Guarded, Lease, ManualClock, Outcome, Registry, WorkerId, claim,
 };
-use askhava_jobs::api::{
+use laftly_jobs::api::{
     BACKSTOP_KIND, Backstop, JobStatus, PURGE_DUE_KIND, TIMER_DEAD_ALERT, TIMER_KIND,
     TIMER_REVIVED, create, current, move_to, revive_timers, run_timer, schedule_backstop,
     sweep_closed,
 };
-use askhava_ops::api::Actor;
-use jiff::{SignedDuration, Timestamp};
+use laftly_ops::api::Actor;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 
@@ -139,7 +139,7 @@ async fn count(pool: &PgPool, sql: &'static str, id: Uuid) -> i64 {
 
 /// TD-OPS-38 (JOB-003, JOB-006, OPS-004, PRIV-007): dead after 5 failures with one alert, revived,
 /// then closed and its purge stages queued.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_38_a_dead_timer_alerts_once_and_the_backstop_revives_it(pool: PgPool) {
     let (clock, registry) = setup();
     let id = quotes_ready_job(&pool, clock.now()).await;
@@ -203,7 +203,7 @@ async fn td_ops_38_a_dead_timer_alerts_once_and_the_backstop_revives_it(pool: Pg
 }
 
 /// TD-OPS-38 (JOB-006): a final job's dead timer stays dead.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_38_a_final_jobs_dead_timer_is_not_revived(pool: PgPool) {
     let (clock, _) = setup();
     let mut conn = pool.acquire().await.expect("conn");
@@ -226,7 +226,7 @@ async fn td_ops_38_a_final_jobs_dead_timer_is_not_revived(pool: PgPool) {
 }
 
 /// TD-OPS-38 (OPS-004): a timer that dies a third time raises one High alert and is left.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_38_a_timer_dead_three_times_alerts_and_is_left(pool: PgPool) {
     let (clock, registry) = setup();
     let id = quotes_ready_job(&pool, clock.now()).await;
@@ -265,7 +265,7 @@ async fn td_ops_38_a_timer_dead_three_times_alerts_and_is_left(pool: PgPool) {
 
 /// TD-OPS-38 (JOB-003): a waiting job whose timer row is gone gets it queued again, and the
 /// backstop's own run is queued once a day.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_38_a_missing_timer_is_queued_again(pool: PgPool) {
     let (clock, _) = setup();
     let id = quotes_ready_job(&pool, clock.now()).await;
@@ -295,4 +295,144 @@ async fn td_ops_38_a_missing_timer_is_queued_again(pool: PgPool) {
         .await
         .expect("runs");
     assert_eq!(runs, 1);
+}
+
+/// L-1499: late checks cover every missed UTC day, including an already revived
+/// timer. A failed alert leaves its group pending and a resolution stays final.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn late_dead_letter_check_recovers_after_alert_failure(pool: PgPool) {
+    let now: Timestamp = START.parse().expect("time");
+    sqlx::query(
+        "INSERT INTO core.task (kind, run_at, dead_at, last_error) VALUES
+         ('test.a', now(), '2026-10-20 23:59Z', NULL),
+         ('test.a', now(), '2026-10-21 00:00Z', 'failed'),
+         ('test.a', now(), '2026-10-21 00:01Z', 'failed'),
+         ('test.b', now(), '2026-10-21 00:01Z', 'failed'),
+         ('test.missing', now(), '2026-10-21 00:01Z', $1)",
+    )
+    .bind(laftly_core::api::NO_HANDLER)
+    .execute(&pool)
+    .await
+    .expect("dead letters");
+    sqlx::raw_sql(
+        "UPDATE core.task SET dead_at = NULL WHERE kind = 'test.b';
+         ALTER TABLE ops.alert ADD CONSTRAINT test_fault CHECK (kind <> 'core.task_dead_letter')",
+    )
+    .execute(&pool)
+    .await
+    .expect("revive and block ordinary alert");
+    assert!(
+        no_handler_alert::run_check(&pool, Environment::Test, now)
+            .await
+            .is_err()
+    );
+    assert_eq!(alerts(&pool, no_handler_alert::ALERT).await.len(), 1);
+    sqlx::query("ALTER TABLE ops.alert DROP CONSTRAINT test_fault")
+        .execute(&pool)
+        .await
+        .expect("allow alert");
+    no_handler_alert::run_check(&pool, Environment::Test, now)
+        .await
+        .expect("retry");
+    let raised = alerts(&pool, no_handler_alert::DEAD_ALERT).await;
+    assert_eq!(raised.len(), 3);
+    let first: Timestamp = "2026-10-20T23:59:00Z".parse().expect("time");
+    let day = first.as_second().div_euclid(86_400);
+    for (kind, utc_day) in [("test.a", day), ("test.a", day + 1), ("test.b", day + 1)] {
+        assert!(raised.contains(&(
+            "high".to_owned(),
+            kind.to_owned(),
+            no_handler_alert::day_id(kind, utc_day),
+        )));
+    }
+    sqlx::raw_sql(
+        "UPDATE ops.alert SET resolved_at = now() WHERE kind = 'core.task_dead_letter';
+         INSERT INTO core.task (kind, run_at, dead_at) VALUES ('test.a', now(), '2026-10-20 23:59Z')",
+    )
+    .execute(&pool)
+    .await
+    .expect("late death for a resolved day");
+    no_handler_alert::run_check(&pool, Environment::Test, now)
+        .await
+        .expect("repeat");
+    assert!(alerts(&pool, no_handler_alert::DEAD_ALERT).await.is_empty());
+    assert_eq!(alerts(&pool, no_handler_alert::ALERT).await.len(), 1);
+}
+
+/// L-1499: resume oldest-first without replaying a completed page.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn dead_letter_check_bounds_catch_up(pool: PgPool) {
+    let now: Timestamp = START.parse().expect("time");
+    sqlx::query(
+        "INSERT INTO core.task (kind, run_at, dead_at)
+         SELECT 'test.page', now(), '2026-10-01 12:00Z'::timestamptz - n * interval '24 hours'
+         FROM generate_series(0, 64) AS n",
+    )
+    .execute(&pool)
+    .await
+    .expect("65 days");
+    for expected in [64, 65] {
+        no_handler_alert::run_check(&pool, Environment::Live, now)
+            .await
+            .expect("check");
+        let raised = alerts(&pool, no_handler_alert::DEAD_ALERT).await;
+        assert_eq!(raised.len(), expected);
+        let last: Timestamp = "2026-10-01T12:00:00Z".parse().expect("time");
+        let newest = no_handler_alert::day_id("test.page", last.as_second().div_euclid(86_400));
+        assert_eq!(raised.iter().any(|row| row.2 == newest), expected == 65);
+    }
+}
+
+/// L-2616. The final failure is still uncommitted when the backstop checks this timer.
+/// The check must wait for the writer before deciding whether the timer can be revived.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn revival_waits_for_a_pending_final_failure(pool: PgPool) {
+    use laftly_core::api::{Revival, revive_dead};
+    use std::time::Duration;
+
+    let now: Timestamp = START.parse().expect("time");
+    let id = quotes_ready_job(&pool, now).await;
+    let mut reader = pool.acquire().await.expect("reader");
+    let job = current(&mut reader, id).await.expect("job");
+    let key = format!("{TIMER_KIND}.{id}.{}.{}", job.version, job.timer_version);
+    let reader_pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *reader)
+        .await
+        .expect("reader pid");
+    let mut writer = pool.begin().await.expect("writer");
+    let writer_pid: i32 = sqlx::query_scalar(
+        "UPDATE core.task SET dead_at = now(), attempts = 5 WHERE dedupe_key = $1 RETURNING pg_backend_pid()",
+    )
+    .bind(&key)
+    .fetch_one(&mut *writer)
+    .await
+    .expect("pending death");
+
+    let mut check = tokio::spawn(async move { revive_dead(&mut reader, &key, now, 2).await });
+    let wait = async {
+        loop {
+            let blocked: bool = sqlx::query_scalar("SELECT $2 = ANY(pg_blocking_pids($1))")
+                .bind(reader_pid)
+                .bind(writer_pid)
+                .fetch_one(&pool)
+                .await
+                .expect("blockers");
+            if blocked {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    tokio::select! {
+        early = &mut check => panic!("answered before the final failure committed: {early:?}"),
+        result = tokio::time::timeout(Duration::from_secs(5), wait) => result.expect("writer blocks revival"),
+    }
+    writer.commit().await.expect("commit failure");
+    let answer = tokio::time::timeout(Duration::from_secs(5), check)
+        .await
+        .expect("check finished")
+        .expect("task")
+        .expect("revival");
+    assert_eq!(answer, Revival::Revived(1));
+    assert_eq!(timer_dead(&pool, id).await, Some(false));
 }

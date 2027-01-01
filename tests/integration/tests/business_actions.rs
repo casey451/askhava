@@ -5,19 +5,22 @@
 //!
 //! Every job number, price, ID and date is fake.
 
-use askhava_core::api::brand;
-use askhava_payments::api::{FeeError, FeeJob, PeriodJob, RecurringCap, Service, Tier, VisitTier};
-use askhava_portals::api::{
-    ActionFacts, ActionKind, ChargeAsked, FactProblem, FactsForm, HELP_REQUEST_KIND,
-    OPEN_IN_BROWSER_LINE, QuoteFormFacts, action_email_text, action_page, ask_about_charge,
-    busy_days, busy_until_line, charge_answer, email_reply, fee_lines, parse_facts, prefill,
-    quote_form_page, quote_minutes,
-};
-use askhava_quotes::api::{
-    DayPart, Parts, Period, Permit, Price, QuoteFacts, Spanish, TripFee, record_quote_minutes,
-};
 use jiff::Timestamp;
 use jiff::civil::date;
+use laftly_core::api::brand;
+use laftly_payments::api::{
+    FeeError, FeeJob, JobFeeFacts, PeriodJob, RecurringCap, Service, Tier, VisitTier,
+};
+use laftly_portals::api::{
+    ActionFacts, ActionKind, ChargeAsked, FactProblem, FactsForm, HELP_REQUEST_KIND,
+    MAX_EMAIL_REPLY_BYTES, OPEN_IN_BROWSER_LINE, QuoteFormFacts, action_email_text, action_page,
+    ask_about_charge, busy_days, busy_until_line, charge_answer, email_reply, fee_lines, fee_rule,
+    parse_facts, prefill, quote_form_page, quote_minutes,
+};
+use laftly_quotes::api::{
+    DayPart, Format, Parts, Period, Permit, Price, QuoteFacts, Spanish, TripFee,
+    record_quote_minutes,
+};
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 
@@ -109,16 +112,7 @@ fn td_pick_37_tiers_monthly_and_fee_free_quotes_show_their_fees_before_submit() 
         fee_lines(&monthly(60_000), recurring).expect("capped"),
         ["If picked, this quote's fee is $75 (4 months of the price $2,400, capped at $75)."]
     );
-    let per_visit = Price::Monthly {
-        cents: 5_000,
-        period: Period::Visit,
-        setup: None,
-    };
-    assert_eq!(
-        fee_lines(&per_visit, recurring),
-        Err(FeeError::NeedsPeriod),
-        "a per-visit price has no visit schedule, so no guessed weekly fee (D-1957)"
-    );
+    assert_per_visit_fees(recurring);
     let free = PeriodJob {
         job: FeeJob {
             fee_free: true,
@@ -130,6 +124,56 @@ fn td_pick_37_tiers_monthly_and_fee_free_quotes_show_their_fees_before_submit() 
         fee_lines(&Price::Firm(30_000), free).expect("free"),
         ["No introduction fee for this job."]
     );
+}
+
+fn assert_per_visit_fees(recurring: PeriodJob) {
+    let per_visit = Price::Monthly {
+        cents: 5_000,
+        period: Period::Visit,
+        setup: None,
+    };
+    assert_eq!(
+        fee_lines(&per_visit, recurring),
+        Err(FeeError::NeedsPeriod),
+        "a per-visit price has no visit schedule, so no guessed weekly fee (D-1957)"
+    );
+    assert_eq!(
+        laftly_portals::api::scheduled_fee_lines(
+            &per_visit,
+            recurring,
+            Some(laftly_quotes::api::VisitSchedule::Monthly)
+        )
+        .expect("scheduled visit"),
+        ["If picked, this quote's fee is $25 (4 months of the price $200)."]
+    );
+}
+
+/// PICK-039: before there is a price the form says how the fee will be set, from the fee table, and
+/// nothing for a job whose fee facts are not settled.
+#[test]
+fn td_pick_37_the_fee_rule_for_each_format_before_a_price() {
+    let fees = JobFeeFacts {
+        visit_tier: VisitTier::DEFAULT,
+        fee_free: false,
+        one_time: false,
+    };
+    let by_size = "You pay one fixed fee when you confirm a pick: $25, $75 or $199 by job size. \
+                   It's not a share of the job.";
+    for format in [Format::Firm, Format::Range, Format::Tiers] {
+        assert_eq!(fee_rule(format, Some(fees)).as_deref(), Some(by_size));
+    }
+    let monthly = "We count four months of the monthly price. The fee never goes over $75.";
+    let shown = fee_rule(Format::Monthly, Some(fees));
+    assert_eq!(shown.as_deref(), Some(monthly));
+    let visit = fee_rule(Format::DiagnosticVisit, Some(fees)).expect("visit");
+    assert!(visit.contains("$25 (the set fee for a diagnostic visit"));
+    let free = JobFeeFacts {
+        fee_free: true,
+        ..fees
+    };
+    let shown = fee_rule(Format::Firm, Some(free));
+    assert_eq!(shown.as_deref(), Some("No introduction fee for this job."));
+    assert_eq!(fee_rule(Format::Firm, None), None);
 }
 
 fn full_form() -> FactsForm {
@@ -434,10 +478,25 @@ fn td_biz_15_an_email_reply_never_acts() {
 }
 
 #[test]
+fn l0180_an_oversized_email_reply_is_not_tokenized() {
+    let limit = 64 * 1024;
+    assert_eq!(MAX_EMAIL_REPLY_BYTES, limit);
+    let accepted = format!("{} PROBLEM", "a".repeat(limit - 8));
+    assert_eq!(accepted.len(), limit);
+    assert!(email_reply(&accepted).opens_help);
+    let oversized = format!("{} PROBLEM", "a".repeat(limit - 7));
+    assert_eq!(oversized.len(), limit + 1);
+    let reply = email_reply(&oversized);
+    assert!(!reply.opens_help && !reply.charge_details);
+    let oversized_fee = format!("{} $", "a".repeat(limit));
+    assert!(!email_reply(&oversized_fee).charge_details);
+}
+
+#[test]
 fn td_sec_09_action_emails_carry_the_open_in_browser_line_and_name_the_job() {
-    let link = "https://askhava.com/b/a/confirm/00000000-0000-0000-0000-000000001042/abc";
+    let link = "https://laftly.com/b/a/confirm/00000000-0000-0000-0000-000000001042/abc";
     let text = action_email_text(ActionKind::Confirm, "1042", link);
-    assert!(text.starts_with("Confirm job 1042: https://askhava.com/"));
+    assert!(text.starts_with("Confirm job 1042: https://laftly.com/"));
     assert!(text.contains(OPEN_IN_BROWSER_LINE), "D-333");
     assert!(!text.to_lowercase().contains("click here"));
     assert!(text.len() < 100 * 1024);
@@ -455,9 +514,9 @@ fn td_sec_09_action_emails_carry_the_open_in_browser_line_and_name_the_job() {
 
 #[test]
 fn td_biz_15_ask_about_a_charge_answers_with_the_charge_details() {
-    let answer = charge_answer("1042", Tier::Medium, "https://askhava.com/b/why/fake");
+    let answer = charge_answer("1042", Tier::Medium, "https://laftly.com/b/why/fake");
     assert!(answer.contains("$75 for job 1042, the introduction fee for a medium job."));
-    assert!(answer.contains("https://askhava.com/b/why/fake"));
+    assert!(answer.contains("https://laftly.com/b/why/fake"));
     assert!(answer.ends_with(
         &brand()
             .fill("The {brand} owner gets charge questions right away and usually replies within 2 days.", false)
@@ -473,7 +532,7 @@ fn td_biz_15_ask_about_a_charge_answers_with_the_charge_details() {
     );
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_15_ask_about_a_charge_enqueues_ids_only(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let asked = ChargeAsked {
@@ -493,7 +552,7 @@ async fn td_biz_15_ask_about_a_charge_enqueues_ids_only(pool: PgPool) {
     assert_eq!(keys, ["business", "charge", "job"], "IDs only");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_37_minutes_this_quote_took_is_stored_for_the_scorecard(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (job, business) = (Uuid::from_u128(0x1042), Uuid::from_u128(0xb1));

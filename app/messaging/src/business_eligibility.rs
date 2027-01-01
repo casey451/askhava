@@ -1,21 +1,19 @@
-//! The texting provider's written answer on business texting, as Casey files it in the owner
-//! portal (TXT-035, TERMS-014; D-303, D-305, D-3881, T527).
+//! Stores the texting provider's written answer on whether businesses may be texted.
 //!
-//! `messaging.business_eligibility` (migration `0209_messaging_business_eligibility.sql`) is
-//! append-only: [`file_business_eligibility`] adds one row and one `ops` audit row (IDs only,
-//! never the answer or a reference) and the newest row is in force ([`business_eligibility`]).
-//! `mode_state::switch_on` turns the business line on only while that row [`permits`] it: the
-//! answer says allowed and a separate business campaign's registration reference is filed. A
-//! filing that does not permit it also switches the business line off in the same transaction,
-//! under `messaging.mode_state`'s lock, so the switch stays off unless the answer is yes. The
-//! homeowner line never reads this table.
+//! The owner files the answer in their portal ([`file_business_eligibility`]). Rows are only ever
+//! added, and the newest counts. The business line can be turned on only while that row [`permits`]
+//! it: the answer is yes, and a separate campaign for businesses is registered. An answer that is
+//! not yes also turns the line off, in the same transaction. The homeowner line never reads this.
+//! The audit row holds IDs only, never the answer.
 //!
 //! [`permits`]: BusinessEligibility::permits
+//! Requirements: TERMS-014, TXT-035.
 
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
@@ -50,7 +48,9 @@ impl BusinessEligibility {
 
     /// Whether every field is within its limits.
     fn complete(&self) -> bool {
-        let within = |t: &str, max: usize| (1..=max).contains(&t.trim().chars().count());
+        let within = |t: &str, max: usize| {
+            !t.contains('\0') && (1..=max).contains(&t.trim().chars().count())
+        };
         let campaign = self.campaign_reference.trim();
         within(&self.reference, 200)
             && within(&self.answer, 4000)
@@ -126,7 +126,7 @@ pub async fn business_eligibility(
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| ModeStateError::Database)?;
+    .map_err(database_failure(ModeStateError::Database))?;
     let Some(row) = row else {
         return Ok(None);
     };

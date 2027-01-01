@@ -1,11 +1,11 @@
-# Part 1: Every Reason People Reach Out (Ask Hava, Lake Havasu City)
+# Part 1: Every Reason People Reach Out (Laftly, Lake Havasu City)
 
 Purpose: list what homeowners actually text or chat about, grouped by trade, so trade files cover real messages. Also covers emergencies (official safety steps only), "sounds urgent but usually isn't," and what we decline or redirect.
 
 How to read this file
 - [S#] = source in `sources_foundation.md`. **[judgment]** = our experience-based reading with no source behind it.
 - Messages are paraphrased examples. Test IDs use REQ-#### only. No names, addresses, phones, plates or gate codes.
-- Ask Hava never diagnoses, prices, promises results, ranks, or supervises. We ask questions, build an anonymous job card, and send it to opted-in local businesses. Quotes usually come within 24 hours, and the homeowner sees all of them, unranked.
+- Laftly never diagnoses, prices, promises results, ranks, or supervises. We ask questions, build an anonymous job card, and send it to opted-in local businesses. Quotes usually come within 24 hours, and the homeowner sees all of them, unranked.
 
 ## 0. Local context that shapes messages [judgment unless cited]
 - **Extreme summer heat.** AC failure in summer is a health issue, not only comfort (see E4) [S27].
@@ -253,7 +253,7 @@ Format: reason → what we usually need to ask about (no diagnosis) → messy ex
 
 ## 3. Emergency list (official safety steps only)
 
-Rule: when an emergency signal appears, send the official safety step **first**, in plain words, then ask if they'd still like a request sent. Never say Ask Hava will send help or that anyone will arrive. Steps below are quoted or closely paraphrased from the cited source.
+Rule: when an emergency signal appears, send the official safety step **first**, in plain words, then ask if they'd still like a request sent. Never say Laftly will send help or that anyone will arrive. Steps below are quoted or closely paraphrased from the cited source.
 
 **E1. Gas smell, hissing, or suspected gas leak** (natural gas or propane). Source: UES [S23]
 1. "Leave the building immediately and take others with you."
@@ -366,7 +366,7 @@ Rules: be short and kind, give a public contact only if it's official, and never
 | Permit questions | LHC Building Division [number removed, see source] [S17]; Mohave County outside city limits [S14] | "The city building office can answer permit questions: [number removed, see source]." |
 | Legal, insurance claim advice, tenant rights, HOA disputes | Decline | "I can't help with legal or insurance questions, but I can send a repair request if you'd like." |
 | Medical, rides, food, non-home services | Decline | "I only help with home and property service requests." |
-| Commercial, multi-family over 4 units, new home construction | Decline or limited [judgment] | "Ask Hava is set up for homes and small properties." |
+| Commercial, multi-family over 4 units, new home construction | Decline or limited [judgment] | "Laftly is set up for homes and small properties." |
 | Requests to rate, rank or pick a business | Decline | "We show all quotes, unranked. You pick." |
 | Requests to hold payments, escrow, or promises about the work | Decline | "We don't handle payments or make promises about the work. That's between you and the business." |
 | Asking us to diagnose from a photo | Decline politely | "I can't tell what's wrong, but a photo helps businesses quote." |

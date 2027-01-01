@@ -1,31 +1,28 @@
-//! The PICK-048 auto-confirm of a pick whose quote's box was ticked (T209; PICK-048, PICK-056,
-//! FEE-014, FEE-016, D-401, D-480, D-491).
+//! Not connected yet: charges a business that agreed in advance to pay when it is picked.
 //!
-//! [`auto_confirm_plan`] is the pure rule: only a pick proven by the homeowner's Verify code on
-//! the quote page or by her signed-in portal session ([`PickProof`]) may auto-confirm, never a
-//! text pick; only while Stripe's written answer is filed and the box is ticked; and the tick is
-//! void when its author is no longer the owner or a current "Confirm and billing" member, the saved
-//! card changed, or the fee or the authorization version differs from the one shown at the tick.
-//! [`auto_confirm`] reads those facts (the tick and the written answer through `quotes::api`, the
-//! saved card and the fee fixed at the pick through `payments::api`, the members through
-//! `businesses::api`) and either makes the one off-session charge through
-//! `payments::api::charge_off_session`, or voids the tick and queues the
-//! [`AUTO_CONFIRM_VOID_KIND`] event the business's notice is built from (D-2785). Anything but a
-//! charge leaves the pick waiting for the normal Confirm step and window (PICK-019) with the pick
-//! notice `place` already queued; a success is released, as for a press, only from Stripe's
-//! verified event (PICK-022).
+//! Nothing calls [`auto_confirm`] today, so every pick waits for the business to press Confirm (see
+//! `docs/status.md`). [`auto_confirm_plan`] is the pure rule. It needs a pick proven by a Verify
+//! code or a portal session ([`PickProof`]), never a text pick, and Stripe's written answer on
+//! file. The tick is void when its author lost the right to confirm, or when the saved card, the
+//! fee or the authorization text changed since.
+//! [`auto_confirm`] makes the one off-session charge or voids the tick and queues
+//! [`AUTO_CONFIRM_VOID_KIND`]. Any other result leaves the pick to the normal Confirm step, as does
+//! a pick with no fee due. A success releases nothing here: only Stripe's verified event does.
+//!
+//! Requirements: FEE-010, FEE-013, FEE-014, FEE-016, PICK-019, PICK-022, PICK-048, PICK-056.
 
-use askhava_businesses::api::members;
-use askhava_core::api::{NewTask, enqueue};
-use askhava_payments::api::{
-    BusinessId, OffSessionCharge, OffSessionOutcome, OffSessionStripe, charge_off_session,
-    pick_fee, saved_card_of,
+use jiff::Timestamp;
+use laftly_businesses::api::members;
+use laftly_core::api::database_failure;
+use laftly_core::api::{NewTask, enqueue};
+use laftly_payments::api::{
+    BusinessId, JoinDates, OffSessionCharge, OffSessionOutcome, OffSessionStripe, Standing,
+    charge_off_session, fee_due, pick_fee, prior_auto_outcome, saved_card_of,
 };
-use askhava_quotes::api::{
+use laftly_quotes::api::{
     AUTO_CONFIRM_VERSION, AutoConfirmTick, Untick, auto_confirm_of, stripe_answer_filed,
     untick_auto_confirm,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;
@@ -35,7 +32,7 @@ use crate::models::PicksError;
 use crate::status::PickStatus;
 
 /// The `core.task` kind of the event that a tick was voided at a pick (IDs and the reason only);
-/// the business's notice is built from it once its template exists (D-2785).
+/// the business's notice is built from it once its template exists.
 pub const AUTO_CONFIRM_VOID_KIND: &str = "picks.auto_confirm_voided";
 
 /// How the homeowner proved the pick (PICK-056).
@@ -85,6 +82,39 @@ pub enum Skip {
     NotTicked,
     /// The pick's fee is $0, or none is stored, or the pick no longer waits.
     NothingToCharge,
+    /// The fee would be waived: a free first win or repeat work (FEE-010, FEE-013).
+    NoFeeDue,
+}
+
+/// What decides whether the pick's fee is waived; `picks` cannot read it (`catalog`, `intake`), so
+/// the caller builds it as the Confirm step does and may not leave it out: an empty job list or a
+/// late join date would charge a business for a free introduction.
+#[derive(Debug, Clone, Copy)]
+pub struct WaiverFacts<'a> {
+    /// The dates FEE-010 judges the business by (`portals::confirm_waiver::join_dates`).
+    pub dates: &'a JoinDates,
+    /// The homeowner's other jobs still on record (FEE-013).
+    pub same_customer_jobs: &'a [Uuid],
+}
+
+impl WaiverFacts<'_> {
+    /// Whether `business` would be charged for `job` at a Confirm now ([`fee_due`]); a failed read
+    /// is an error, so nothing is charged on it.
+    async fn fee_due(
+        &self,
+        db: &mut PgConnection,
+        (business, job): (Uuid, Uuid),
+    ) -> Result<bool, PicksError> {
+        let standing = Standing {
+            business: BusinessId(business),
+            job,
+            dates: self.dates,
+            same_customer_jobs: self.same_customer_jobs,
+        };
+        fee_due(db, standing)
+            .await
+            .map_err(|_| PicksError::Database)
+    }
 }
 
 /// Why a tick is void (PICK-056).
@@ -124,8 +154,14 @@ pub enum AutoPlan {
     Void(Void),
 }
 
-/// PICK-048, PICK-056, FEE-014, D-401, D-480: the pure auto-confirm rule, in this order: the
+/// PICK-048, PICK-056, FEE-014: the pure auto-confirm rule, in this order: the
 /// proof, the filed answer, the tick, a fee to charge, then each void condition.
+///
+/// A text pick never qualifies, because a text proves less than a code or a signed-in session. The
+/// tick is void once the person who made it is no longer the owner or a "Confirm and billing"
+/// member, once the saved card changed, or once the fee or the authorization text differs from what
+/// they saw. A pick with no fee due is skipped and its tick kept: the business's own Confirm
+/// records it at $0.
 #[must_use]
 pub const fn auto_confirm_plan(f: AutoFacts) -> AutoPlan {
     if matches!(f.proof, PickProof::Text) {
@@ -156,7 +192,7 @@ pub enum AutoConfirmed {
     Skipped(Skip),
     /// The tick was voided and the business told; the normal Confirm step runs.
     Voided(Void),
-    /// The one off-session charge was tried; `payments` says how it went (PICK-048).
+    /// The outcome of an automatic charge or a previously recorded press (PICK-048).
     Tried(OffSessionOutcome),
 }
 
@@ -178,7 +214,7 @@ async fn waiting(db: &mut PgConnection, pick: Uuid) -> Result<Option<Waiting>, P
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok(row.map(|r| Waiting {
         job: r.job_id,
         business: r.business_id,
@@ -234,12 +270,13 @@ async fn facts(
     Ok((facts, fee))
 }
 
-/// PICK-048, PICK-056, FEE-014, FEE-016, D-401, D-480: runs the auto-confirm for `pick` right
-/// after the pick that `proof` proved committed: the one off-session charge when
-/// [`auto_confirm_plan`] says so, the void and its notice when the tick is void, else nothing.
-/// `emergency` is the job's emergency flag (PICK-044). A text pick never charges: a pick stored
-/// with channel `text` is read as [`PickProof::Text`] whatever `proof` says. Only a tick placed at
-/// or before the pick's `picked_at` counts (a tick after the pick never fires for it).
+/// Not connected yet (see `docs/status.md`). Runs the auto-confirm for `pick` right after the pick
+/// that `proof` proved committed: the one off-session charge when [`auto_confirm_plan`] says so,
+/// the void and its notice when the tick is void, else nothing. `emergency` is the job's emergency
+/// flag (PICK-044). A text pick never charges: a pick stored with channel `text` is read as
+/// [`PickProof::Text`] whatever `proof` says. Only a tick placed at or before the pick's
+/// `picked_at` counts. A pick whose fee `waiver` says would be waived is [`Skip::NoFeeDue`]:
+/// nothing charged, the tick kept (PICK-048, PICK-056, FEE-014, FEE-016).
 ///
 /// # Errors
 /// [`PicksError::Database`], [`PicksError::Quotes`] or [`PicksError::Outbox`]; a failed charge
@@ -249,9 +286,19 @@ pub async fn auto_confirm(
     stripe: &(impl OffSessionStripe + Sync),
     secret: &SecretString,
     (pick, proof, emergency): (Uuid, PickProof, bool),
+    waiver: WaiverFacts<'_>,
     at: Timestamp,
 ) -> Result<AutoConfirmed, PicksError> {
-    let mut db = pool.acquire().await.map_err(|_| PicksError::Database)?;
+    if let Some(outcome) = prior_auto_outcome(pool, stripe, pick, at)
+        .await
+        .map_err(|_| PicksError::Database)?
+    {
+        return Ok(AutoConfirmed::Tried(outcome));
+    }
+    let mut db = pool
+        .acquire()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
     let Some(stored) = waiting(&mut db, pick).await? else {
         return Ok(AutoConfirmed::Skipped(Skip::NothingToCharge));
     };
@@ -261,9 +308,12 @@ pub async fn auto_confirm(
         .await
         .map_err(|_| PicksError::Quotes)?;
     let (facts, fee) = facts(&mut db, (pick, business, proof), tick.as_ref()).await?;
+    let plan = auto_confirm_plan(facts);
+    let due = plan == AutoPlan::Charge && waiver.fee_due(&mut db, (business, job)).await?;
     drop(db);
-    let tick = match (auto_confirm_plan(facts), tick) {
-        (AutoPlan::Charge, Some(tick)) => tick,
+    let tick = match (plan, tick) {
+        (AutoPlan::Charge, Some(tick)) if due => tick,
+        (AutoPlan::Charge, Some(_)) => return Ok(AutoConfirmed::Skipped(Skip::NoFeeDue)),
         (AutoPlan::Void(why), _) => return void(pool, (pick, job, business), why, at).await,
         (AutoPlan::Skip(why), _) => return Ok(AutoConfirmed::Skipped(why)),
         (AutoPlan::Charge, None) => return Ok(AutoConfirmed::Skipped(Skip::NotTicked)),
@@ -286,16 +336,19 @@ pub async fn auto_confirm(
     Ok(AutoConfirmed::Tried(outcome))
 }
 
-/// PICK-056, D-2785: voids the business's tick on `job` and queues one [`AUTO_CONFIRM_VOID_KIND`]
+/// PICK-056: voids the business's tick on `job` and queues one [`AUTO_CONFIRM_VOID_KIND`]
 /// event (IDs and the reason only), in one transaction, once per pick: the business is told from it
-/// once a notice template exists (D-2785).
+/// once a notice template exists.
 async fn void(
     pool: &PgPool,
     (pick, job, business): (Uuid, Uuid, Uuid),
     why: Void,
     at: Timestamp,
 ) -> Result<AutoConfirmed, PicksError> {
-    let mut tx = pool.begin().await.map_err(|_| PicksError::Database)?;
+    let mut tx = pool
+        .begin()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
     untick_auto_confirm(&mut tx, (job, business), Untick::Void, at)
         .await
         .map_err(|_| PicksError::Quotes)?;
@@ -305,6 +358,8 @@ async fn void(
     enqueue(&mut tx, &event)
         .await
         .map_err(|_| PicksError::Outbox)?;
-    tx.commit().await.map_err(|_| PicksError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
     Ok(AutoConfirmed::Voided(why))
 }

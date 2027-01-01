@@ -5,18 +5,21 @@
 //! the business's preview equals the homeowner's card character for character, and only a
 //! business that ticked after-hours emergencies gets "Gets emergency requests at night".
 
-use askhava_businesses::api::{Ticks, create as create_business, set_ticks};
-use askhava_core::api::Guarded;
-use askhava_jobs::api::{JobStatus, create, move_to};
-use askhava_licensing::api::{CardLanguage, CardLine, LicenseKind};
-use askhava_ops::api::Actor;
-use askhava_quotes::api::{
-    CardSource, DayPart, Format, Parts, Permit, Price, QuoteFacts, QuoteForm, QuoteRules, Spanish,
-    Submitted, TripFee, parse_quote, quote_card, submit_quote,
-};
 use jiff::Timestamp;
 use jiff::civil::date;
 use jiff_sqlx::ToSqlx;
+use laftly_businesses::api::{
+    Acting, EMERGENCY_YES_LIFE, add_owner, create as create_business, record_alert_answer,
+    send_emergency_test, set_after_hours, set_emergency_emails,
+};
+use laftly_core::api::Guarded;
+use laftly_jobs::api::{JobStatus, create, move_to};
+use laftly_licensing::api::{CardLanguage, CardLine, LicenseKind};
+use laftly_ops::api::Actor;
+use laftly_quotes::api::{
+    CardSource, DayPart, Format, Parts, Permit, Price, QuoteFacts, QuoteForm, QuoteRules, Spanish,
+    Submitted, TripFee, parse_quote, quote_card, submit_quote,
+};
 use sqlx::types::Uuid;
 
 type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;
@@ -50,15 +53,24 @@ async fn quoted(db: &mut Db, job: Uuid, after_hours: bool) -> Uuid {
     let id = create_business(db, false, at("02T09:00:00"))
         .await
         .expect("business");
-    let ticks = Ticks {
-        overflow_on: false,
-        speaks_spanish: false,
-        insurance: None,
-        after_hours,
-    };
-    set_ticks(db, id, ticks, Actor::System)
-        .await
-        .expect("ticks");
+    if after_hours {
+        let now = at("02T09:01:00");
+        let member = add_owner(db, id, id, now).await.expect("owner");
+        let owner = Acting {
+            business: id,
+            member,
+        };
+        set_emergency_emails(db, owner, true, now)
+            .await
+            .expect("on");
+        send_emergency_test(db, owner, now).await.expect("test");
+        record_alert_answer(db, owner, true, now)
+            .await
+            .expect("yes");
+        set_after_hours(db, id, true, (now, EMERGENCY_YES_LIFE))
+            .await
+            .expect("tick");
+    }
     sqlx::query("INSERT INTO quotes.job_card (job_id, business_id, handyman, sent_at) VALUES ($1, $2, false, $3)")
         .bind(job)
         .bind(id)
@@ -90,7 +102,7 @@ async fn quoted(db: &mut Db, job: Uuid, after_hours: bool) -> Uuid {
 /// business preview equals the homeowner card; only the ticked business gets the night line.
 /// PICK-005 rests on `QuoteCard::lines` taking no viewer argument, so there is no business-only
 /// path to differ; this test only shows two reads of the stored quote give the same lines.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_44_card_from_the_stored_quote(mut db: Db) {
     let job = create(&mut db, at("02T21:00:00"), false, Actor::System)
         .await

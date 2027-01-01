@@ -20,7 +20,7 @@ ADDRESS = {
 LETTER = {
     "description": "identity letter",
     "to": ADDRESS,
-    "from": {**ADDRESS, "name": "Ask Hava"},
+    "from": {**ADDRESS, "name": "Laftly"},
     "file": "<html>Code 000000</html>",
     "color": False,
 }

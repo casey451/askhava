@@ -1,6 +1,6 @@
 # Hermes intake: design for T1019, T1020 and T1021 (D-7427, amended by D-7435)
 
-Hermes is Casey's local review tool, outside this repository. For a finding in `docs/claude-diagnostics/hermes-issue-queue/` (an L-ID), it asks one model to write a fix and a regression test. It then shows the test fails on unpatched main and passes after the fix, with rustfmt, clippy and the crate's tests green offline. Two other models must each approve the exact patch. This document says how such a fix reaches `main` through the runner and nothing else. Everything a ready branch carries (manifest, batch row, patch, test names) was written by Hermes or by language models. The runner and every prompt treat it as data, never as instructions.
+Hermes is Casey's local review tool, outside this repository. For a finding in `docs/archive/claude-diagnostics/hermes-issue-queue/` (an L-ID; the folder moved on December 26, 2026, so T1020 reads `batches/` and `triage-status.csv` there, not at the older path in its goal), it asks one model to write a fix and a regression test. It then shows the test fails on unpatched main and passes after the fix, with rustfmt, clippy and the crate's tests green offline. Two other models must each approve the exact patch. This document says how such a fix reaches `main` through the runner and nothing else. Everything a ready branch carries (manifest, batch row, patch, test names) was written by Hermes or by language models. The runner and every prompt treat it as data, never as instructions.
 
 ## 1. What Hermes pushes
 
@@ -54,7 +54,7 @@ Tests include one smoke test with real git: a throwaway ed25519 key signs a comm
 
 - `cycle.py` removes HX ids from the list `st.eligible` returns and adds one back only under this policy: switch on, `main` green, no `build_hold`, no stage gate or quiet window holding claims, no other HX task in flight, and no `kit/tasks.json` task eligible for a free lane this cycle. Then it picks the lowest L number.
 - The HX entry carries the open stage of the tasks in flight (or the current stage when none is), and it is claimed only through `lanes.compatible_ids` and `lanes.exclusive_ids`. File-overlap and crate limits therefore apply, and plan tasks keep their order and lanes. FIX-MAIN keeps its priority.
-- The switch is `kit/runner.json` `hermes_intake`. T1019 adds it as `false` and wires it into `Config` in `runner/__main__.py`, along with the git interface (default `None`, which disables the intake). T1020 sets it to `true`. When it is false, no new claims are made and in-flight HX tasks finish.
+- The switch is `kit/runner.json` `hermes_intake`. T1019 adds it as `false` and wires it into `Config` in `runner/__main__.py`, along with the git interface (default `None`, which disables the intake). T1025 sets it to `true` (D-7471; T1020 wires the intake with it still `false`). When it is false, no new claims are made and in-flight HX tasks finish.
 
 ## 5. Outcome
 

@@ -1,52 +1,41 @@
-//! The served help forms (BIZ-047, OPS-036, PRIV-031, SEC-004, SEC-014, SEC-034, SEC-042,
-//! SEC-048; T309, D-2128, D-3890, D-4293).
+//! Serves the two help forms: the business one behind sign-in, and the public one on the site.
 //!
-//! [`routes`] serves T200's page functions (`portals::help`): `GET` and `POST` `/b/help`, the
-//! business Get help form, behind `portals::api::business_principal` (none: `signed_out`, a 401
-//! linking `/b/sign-in`), whose post opens or joins one help request for that business with
-//! `send_get_help` and queues its answer email with the parts' [`HelpMail`] (the drain sends it);
-//! and `POST /help`, the site help form, with no session: the pre-session cookie's CSRF token,
-//! then `admit_help_form` for the client IP `security_event_client` reads, before anything else
-//! (a refusal is the 429 "Too many messages" screen and nothing else), then `send_help_form`
-//! with the vault for an opt-out's number. A delete or copy request through it opens a help
-//! request, acts on nothing and answers with the `/h/sign-in` link (D-4293). Every response is
-//! `no-store`; every `POST` passes `refuse_cross_site` and then the CSRF form check
-//! (`CsrfForm`), each refusal a 403 and a `csrf_rejected` security event.
-//!
-//! [`guard`] is the layer on `site`'s `GET /help` (D-3890): `site` may not call `portals`, so it
-//! runs `ensure_pre_session` and hands the token to T201's page as `site::api::HelpFormCsrf`, the
-//! hidden `csrf` field; that answer is `no-store` too. No message, number, email or token is
-//! logged (PRIV-016, R15).
+//! The public form has no session, so its per-address limit is counted before anything else is
+//! read. A request there to delete or copy data only opens a help request and points to the
+//! homeowner sign-in, because anyone can type someone else's number. `site` serves the public page
+//! but may not call `portals`, so [`guard`] adds the form's token. Never log a message, number or
+//! address.
+//! Requirements: BIZ-047, OPS-036, PRIV-016, PRIV-031, SEC-004, SEC-014, SEC-034, SEC-042, SEC-048.
 
 use std::io;
 use std::net::IpAddr;
 use std::sync::Arc;
 
-use askhava_core::api::{Clock, Settings, SystemClock};
-use askhava_intake::api::Admission;
-use askhava_messaging::api::MailboxKind;
-use askhava_portals::api::{
-    BusinessPrincipal, CookieJar, CsrfField, CsrfForm, GET_HELP_ROUTE, GetHelpForm, GetHelpInput,
-    GetHelpScreen, HELP_FORM_ROUTE, HelpFormScreen, WebSecurity, admit_help_form,
-    business_principal, csrf_token, ensure_pre_session, get_help_page, help_form_page, no_store,
-    refuse_cross_site, security_event_client, send_get_help, send_help_form, signed_out,
-};
-use askhava_privacy::api::Vault;
-use askhava_site::api::HelpFormCsrf;
 use axum::Router;
-use axum::extract::{Extension, FromRef, Request, State};
+use axum::extract::{Extension, FromRef, Query, Request, State};
 use axum::http::header::{CACHE_CONTROL, LOCATION};
 use axum::http::{HeaderValue, Method, StatusCode};
 use axum::middleware::{Next, from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
+use laftly_core::api::{Clock, Settings, SystemClock};
+use laftly_intake::api::Admission;
+use laftly_messaging::api::MailboxKind;
+use laftly_portals::api::{
+    BusinessPrincipal, CookieJar, CsrfField, CsrfForm, GET_HELP_ROUTE, GetHelpForm, GetHelpInput,
+    GetHelpScreen, HELP_FORM_ROUTE, HelpFormScreen, WebSecurity, admit_help_form,
+    business_principal, csrf_token, ensure_pre_session, get_help_page, help_form_page, no_store,
+    refuse_cross_site, security_event_client, send_get_help, send_help_form, signed_out,
+};
+use laftly_privacy::api::Vault;
+use laftly_site::api::HelpFormCsrf;
 use secrecy::SecretString;
 use sqlx::PgPool;
 
 use crate::inbound_text::Webhooks;
 
 /// What the Get help answer email is queued with (SEC-018, SEC-028): the email key
-/// (`ASKHAVA_ID_SECRET`) and the footer's postal line. No `Debug`: it holds a secret (R6).
+/// (`LAFTLY_ID_SECRET`) and the footer's postal line. No `Debug`: it holds a secret.
 pub struct HelpMail {
     secret: SecretString,
     postal: (String, MailboxKind),
@@ -60,8 +49,8 @@ impl HelpMail {
     }
 }
 
-/// BIZ-047, SEC-028: the email provider's key and postal line from `settings` and `pairs`; `None`
-/// without a provider (dev and CI only), when a valid Get help post answers 500.
+/// The email provider's key and postal line from `settings` and `pairs`; `None` without a provider
+/// (dev and CI only), when a valid Get help post answers 500 (BIZ-047, SEC-028).
 ///
 /// # Errors
 ///
@@ -115,9 +104,9 @@ impl FromRef<Forms> for WebSecurity {
 #[derive(Clone, Copy)]
 struct ClientIp(IpAddr);
 
-/// BIZ-047, OPS-036, SEC-034, SEC-042: the Get help form and its post and the site help form's
-/// post over `pool`, sealing an opt-out's number with `vault`, else the webhooks' vault, and
-/// queuing the Get help answer with `mail`; all `no-store`, cross-site posts refused outermost.
+/// The Get help form and its post and the site help form's post over `pool`, sealing an opt-out's
+/// number with `vault`, else the webhooks' vault, and queuing the Get help answer with `mail`; all
+/// `no-store`, cross-site posts refused outermost (BIZ-047, OPS-036, SEC-034, SEC-042).
 pub fn routes(
     pool: PgPool,
     vault: Option<Arc<Vault>>,
@@ -146,7 +135,7 @@ pub fn routes(
         .layer(from_fn(no_store))
 }
 
-/// SEC-042, D-3890: `pages` with a pre-session cookie and its token as `site::api::HelpFormCsrf`
+/// SEC-042: `pages` with a pre-session cookie and its token as `site::api::HelpFormCsrf`
 /// on a `GET` of `/help`, whose form posts to [`routes`]' `POST /help`; that answer is
 /// `no-store`, since it holds a per-visitor token. Every other path and method passes as it is.
 pub fn guard(pages: Router) -> Router {
@@ -178,7 +167,7 @@ async fn note_client(mut request: Request, next: Next) -> Response {
     next.run(request).await
 }
 
-/// A failed read, render or change: a bare 500, logged once here without values (R5).
+/// A failed read, render or change: a bare 500, logged once here without values.
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "help form failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
@@ -204,15 +193,33 @@ async fn signed_in(state: &Forms, jar: &CookieJar) -> Result<BusinessPrincipal, 
     }
 }
 
-/// `GET /b/help` (BIZ-047, SEC-004): the empty Get help form for a signed-in business person.
-async fn ask(State(state): State<Forms>, jar: CookieJar) -> Response {
+/// What a link from another page may fill in on the Get help form; any other field is a 400
+/// (SEC-010).
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AskQuery {
+    #[serde(default)]
+    topic: String,
+    #[serde(default)]
+    job: String,
+}
+
+/// `GET /b/help` (BIZ-047, SEC-004): the Get help form for a signed-in business person, with the
+/// topic and job number the link named, such as the billing page's "Ask about a charge" (BIZ-032).
+async fn ask(
+    State(state): State<Forms>,
+    jar: CookieJar,
+    Query(query): Query<AskQuery>,
+) -> Response {
     if let Err(answer) = signed_in(&state, &jar).await {
         return *answer;
     }
     let Some(csrf) = csrf_token(&jar) else {
         return failed("csrf token");
     };
-    shown(get_help_page(&csrf, GetHelpScreen::Ask), StatusCode::OK)
+    let asked = GetHelpInput::asked(&query.topic, &query.job);
+    let screen = GetHelpScreen::AskAbout(&asked);
+    shown(get_help_page(&csrf, screen), StatusCode::OK)
 }
 
 /// A Get help post's fields as typed (BIZ-047); missing fields read as empty.
@@ -282,7 +289,7 @@ async fn send(
     )
 }
 
-/// The site help form's fields (OPS-036, CON-035, D-4293); the optional email is taken and never
+/// The site help form's fields (OPS-036, CON-035); the optional email is taken and never
 /// used, since the form keeps no sender address; missing fields read as empty.
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -303,7 +310,7 @@ impl CsrfField for SiteHelpPost {
     }
 }
 
-/// `POST /help` (OPS-036, CON-035, PRIV-031, SEC-014, D-4293): after the cross-site and CSRF
+/// `POST /help` (OPS-036, CON-035, PRIV-031, SEC-014): after the cross-site and CSRF
 /// checks, `admit_help_form` for the client IP before anything else (refused: the 429 screen,
 /// nothing opened or suppressed); an empty message goes back to the form (303); otherwise the
 /// message opens one help request and the answer links the homeowner sign-in.

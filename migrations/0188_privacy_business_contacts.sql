@@ -38,6 +38,6 @@ CREATE TABLE privacy.staff_phone (
 );
 CREATE INDEX staff_phone_key_version_idx ON privacy.staff_phone (key_version);
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON privacy.business_mailbox TO askhava_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON privacy.business_mailbox_index TO askhava_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON privacy.staff_phone TO askhava_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON privacy.business_mailbox TO laftly_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON privacy.business_mailbox_index TO laftly_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON privacy.staff_phone TO laftly_app;

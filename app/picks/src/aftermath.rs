@@ -1,33 +1,22 @@
-//! After the pick: the loss notice to every other quoter, "This job is no longer active." once,
-//! and the reply to a business asking about its live pick (PICK-026, PICK-027, PICK-038, D-044,
-//! D-150, D-193, D-263, D-308, D-406).
+//! Tells the other businesses how a pick ended, and answers one asking about its live pick.
 //!
-//! [`lost_notices`] runs when the picked business's payment or $0 fee decision is recorded (the
-//! pick is `paid` or `free`): each other business with a quote on the job gets one
-//! [`BUSINESS_NOTICE_KIND`] task, by its chosen channels through `messaging` (BIZ-019), to its
-//! "Cards and quotes" recipients, deduped per pick and business. The pure [`compare`] and
-//! [`loss_template`] choose the words: the first sentence only below [`LossSettings::min_quotes`]
-//! quotes, else the lower / about the same / higher line, "Several businesses quoted" when the card
-//! went to [`LossSettings::several_at_most`] businesses or fewer, or the different-type line. The
-//! payload holds the job number and the quote count only: never an amount or a business name.
-//! When the picked quote or the receiving business's own does not read back, the text is the first
-//! sentence only. [`no_longer_active`] runs when the job reaches a final status and
-//! [`refused_after_confirm`] when a quote is refused after Confirm (D-043); both share one dedupe
-//! key per job and business and skip a business whose pick is `paid` or `free`, so each quoter but
-//! the connected one hears it once (D-1576). [`live_pick_reply`] answers PICK-027.
+//! [`lost_notices`] runs in the transaction that records the pick `paid` or `free`: every other
+//! business that quoted gets one notice by its chosen channels. [`compare`] and [`loss_template`]
+//! pick the words, which say lower, about the same or higher only when enough businesses quoted.
+//! [`no_longer_active`] (the job is final) and [`refused_after_confirm`] (a quote is refused after
+//! Confirm) share one dedupe key, so a business hears "This job is no longer active." once.
+//! Never put an amount or another business's name in a payload: it holds the job number and the
+//! quote count only.
 //!
-//! Callers (D-1575, D-4361): `settle` calls [`lost_notices`] in the transaction that records the
-//! pick `paid` or `free`; `jobs` queues one `jobs.final_status` task with every move into a final
-//! status, whose handler [`run_final_status`] expires the job's held texts (QH-007), ends its
-//! waiting picks (`final_status_end`, FEE-021) and calls [`no_longer_active`]; `refused_at_confirm` and
-//! `end_pending` with `ineligible` call [`refused_after_confirm`] in their transaction.
+//! Requirements: BIZ-019, FEE-021, PICK-026, PICK-027, PICK-038, QH-007.
 
-use askhava_businesses::api::{NoticePurpose, notice_addresses};
-use askhava_core::api::{Claimed, HandlerError, NewTask, enqueue};
-use askhava_jobs::api::{current, job_number};
-use askhava_messaging::api::expire_job_rows;
-use askhava_quotes::api::{Period, Price, QuotedPrice, card_holders, quoted_prices};
 use jiff::Timestamp;
+use laftly_businesses::api::{NoticePurpose, notice_addresses};
+use laftly_core::api::database_failure;
+use laftly_core::api::{Claimed, HandlerError, NewTask, enqueue};
+use laftly_jobs::api::{current, job_number};
+use laftly_messaging::api::expire_job_rows;
+use laftly_quotes::api::{Period, Price, QuotedPrice, card_holders, quoted_prices};
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -45,20 +34,20 @@ pub const LOST_LOWER_TEMPLATE: &str = "pick_lost_lower";
 pub const LOST_SAME_TEMPLATE: &str = "pick_lost_same";
 /// PICK-026: "<k> businesses quoted; the picked quote was higher than yours."
 pub const LOST_HIGHER_TEMPLATE: &str = "pick_lost_higher";
-/// PICK-026, D-263: "Several businesses quoted; the picked quote was lower than yours."
+/// PICK-026: "Several businesses quoted; the picked quote was lower than yours."
 pub const LOST_SEVERAL_LOWER_TEMPLATE: &str = "pick_lost_several_lower";
-/// PICK-026, D-263: "Several businesses quoted; the picked quote was about the same as yours."
+/// PICK-026: "Several businesses quoted; the picked quote was about the same as yours."
 pub const LOST_SEVERAL_SAME_TEMPLATE: &str = "pick_lost_several_same";
-/// PICK-026, D-263: "Several businesses quoted; the picked quote was higher than yours."
+/// PICK-026: "Several businesses quoted; the picked quote was higher than yours."
 pub const LOST_SEVERAL_HIGHER_TEMPLATE: &str = "pick_lost_several_higher";
 /// PICK-038: "The picked quote was a different type of quote from yours."
 pub const LOST_OTHER_TYPE_TEMPLATE: &str = "pick_lost_other_type";
-/// PICK-026, D-044, D-150: "This job is no longer active."
+/// PICK-026: "This job is no longer active."
 pub const INACTIVE_TEMPLATE: &str = "job_no_longer_active";
 /// PICK-027: the Confirm link and what happens next.
 pub const LIVE_PICK_TEMPLATE: &str = "pick_live_reply";
 
-/// The PICK-026 and PICK-038 settings (D-193, D-263).
+/// The PICK-026 and PICK-038 settings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LossSettings {
     /// Quotes received before the second sentence is added (default 3).
@@ -92,7 +81,7 @@ pub enum Comparison {
     OtherType,
 }
 
-/// The one figure a quote compares on (PICK-038, D-1572).
+/// The one figure a quote compares on (PICK-038).
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Figure {
     OneTime(u64),
@@ -100,12 +89,12 @@ enum Figure {
     Visit(u64),
 }
 
-/// FEE-003, D-033: a range's midpoint, a half cent rounded down; never overflows.
+/// FEE-003: a range's midpoint, a half cent rounded down; never overflows.
 const fn midpoint(low: u64, high: u64) -> u64 {
     low / 2 + high / 2 + (low % 2 + high % 2) / 2
 }
 
-/// PICK-038, D-1572: a firm amount, a range's (or an hourly quote's) midpoint, tier `tier` of a
+/// PICK-038: a firm amount, a range's (or an hourly quote's) midpoint, tier `tier` of a
 /// tiers quote, a recurring figure with its period or a visit fee; none for an hourly quote with no
 /// hours, or a tiers quote without that tier.
 fn figure(price: &Price, tier: Option<usize>) -> Option<Figure> {
@@ -129,7 +118,7 @@ fn figure(price: &Price, tier: Option<usize>) -> Option<Figure> {
     }
 }
 
-/// PICK-038, D-193: "about the same" when `picked` is within `pct` percent of `yours`, edges in.
+/// PICK-038: "about the same" when `picked` is within `pct` percent of `yours`, edges in.
 fn near(picked: u64, yours: u64, pct: u32) -> Comparison {
     let (picked, yours) = (u128::from(picked) * 100, u128::from(yours));
     if picked < yours * u128::from(100_u32.saturating_sub(pct)) {
@@ -141,7 +130,7 @@ fn near(picked: u64, yours: u64, pct: u32) -> Comparison {
     }
 }
 
-/// PICK-038, D-193, D-1572: compares the `picked` quote (on `tier`, the tier the homeowner picked,
+/// PICK-038: compares the `picked` quote (on `tier`, the tier the homeowner picked,
 /// for a tiers quote) with `yours`. One-time prices (firm, range midpoint, hourly with hours, the
 /// tier picked) compare with each other, a recurring figure with one of the same period, a visit
 /// fee with a visit fee; a tiers quote of yours compares on its tier in the picked tier's place when
@@ -164,7 +153,7 @@ pub fn compare(
     }
 }
 
-/// PICK-026, PICK-038, D-263: the loss text's template for `quoted` quotes received on a card sent
+/// PICK-026, PICK-038: the loss text's template for `quoted` quotes received on a card sent
 /// to `sent` businesses: the first sentence only below `min_quotes`, else the comparison's line,
 /// with "Several businesses quoted" when `sent` is at most `several_at_most`.
 #[must_use]
@@ -187,7 +176,7 @@ pub const fn loss_template(
     }
 }
 
-/// PICK-026, PICK-038, D-1576: the template for `yours` against the `picked` price; the first
+/// PICK-026, PICK-038: the template for `yours` against the `picked` price; the first
 /// sentence only when either does not read back (no comparison is made up).
 fn template_for(
     (picked, tier): (Option<&Price>, Option<usize>),
@@ -205,7 +194,7 @@ fn template_for(
     }
 }
 
-/// BIZ-019, BIZ-037, D-308: queues one notice to `business`'s "Cards and quotes" recipients under
+/// BIZ-019, BIZ-037: queues one notice to `business`'s "Cards and quotes" recipients under
 /// `key`; false when it was queued before or the business has no recipient.
 async fn queue_notice(
     conn: &mut PgConnection,
@@ -230,11 +219,23 @@ async fn queue_notice(
     Ok(queued.is_some())
 }
 
-/// PICK-026, PICK-038, D-150, D-193, D-1576: once the pick's payment or $0 fee decision is
+/// PICK-026, PICK-038: once the pick's payment or $0 fee decision is
 /// recorded (status `paid` or `free`), queues the loss notice to every other business with an
 /// unwithdrawn quote on the job, once per pick and business; `tier` is the tier the homeowner
 /// picked of a tiers quote. Every unwithdrawn quote counts, one whose price does not read back
 /// included. Returns how many were queued now; a pick in any other status queues none.
+///
+/// The words depend on what can be compared. With fewer than [`LossSettings::min_quotes`] quotes,
+/// or when either price can't be read back, only the first sentence goes. Otherwise a second line
+/// says lower, about the same or higher, or that the work was of a different type. When the job
+/// card went to [`LossSettings::several_at_most`] businesses or fewer, the line opens with "Several
+/// businesses quoted" and gives no count.
+///
+/// The notice goes to the people who get job cards, not the ones who get picks.
+///
+/// `settle` calls this in the transaction that records the pick `paid` or `free`. The final-status
+/// and refused-after-Confirm notices take their own path below, and both skip a business whose own
+/// pick is `paid` or `free`: it was connected, so "no longer active" would be wrong.
 ///
 /// # Errors
 ///
@@ -253,7 +254,7 @@ pub async fn lost_notices(
     )
     .fetch_optional(&mut *conn)
     .await
-    .map_err(|_| PicksError::Database)?
+    .map_err(database_failure(PicksError::Database))?
     else {
         return Ok(0);
     };
@@ -286,7 +287,7 @@ pub async fn lost_notices(
     Ok(queued)
 }
 
-/// D-150, D-1576: the businesses whose pick on `job` is `paid` or `free` now (connected); a pick
+/// The businesses whose pick on `job` is `paid` or `free` now (connected); a pick
 /// moved on to no-show or fraud-refunded is not.
 async fn connected(conn: &mut PgConnection, job: Uuid) -> Result<Vec<Uuid>, PicksError> {
     let decided = [PickStatus::Paid.code(), PickStatus::Free.code()];
@@ -297,10 +298,10 @@ async fn connected(conn: &mut PgConnection, job: Uuid) -> Result<Vec<Uuid>, Pick
     )
     .fetch_all(&mut *conn)
     .await
-    .map_err(|_| PicksError::Database)
+    .map_err(database_failure(PicksError::Database))
 }
 
-/// PICK-026, D-044, D-150: "This job is no longer active." to `business`, once per job.
+/// PICK-026: "This job is no longer active." to `business`, once per job.
 async fn inactive_to(
     conn: &mut PgConnection,
     (job, number): (Uuid, i64),
@@ -316,7 +317,7 @@ async fn inactive_to(
     .await
 }
 
-/// PICK-026, D-044, D-150, D-1576: when `job` is in a final status (Done, Closed, Cancelled and the
+/// PICK-026: when `job` is in a final status (Done, Closed, Cancelled and the
 /// other final ones), queues "This job is no longer active." once to every business that quoted on
 /// it, one sent after the pick and one withdrawn since included, except a business whose pick is
 /// connected (`paid` or `free`). Returns how many were queued now; a job not yet final queues none.
@@ -341,7 +342,7 @@ pub async fn no_longer_active(conn: &mut PgConnection, job: Uuid) -> Result<usiz
     Ok(queued)
 }
 
-/// PICK-026, D-043, D-044, D-1576: a business whose quote is refused after Confirm gets "This job is
+/// PICK-026: a business whose quote is refused after Confirm gets "This job is
 /// no longer active." at once; under the same key as [`no_longer_active`], so never twice. False
 /// when it already had it, or when its pick on the job is connected (`paid` or `free`).
 ///
@@ -360,24 +361,24 @@ pub async fn refused_after_confirm(
     inactive_to(conn, (job, number), business).await
 }
 
-/// The fixed sentences of the [`run_final_status`] handler (D-491).
+/// The fixed sentences of the [`run_final_status`] handler.
 const BAD_FINAL: HandlerError = HandlerError("bad jobs final status payload");
 const FINAL_FAILED: HandlerError = HandlerError("no longer active notices failed");
 
-/// The close time a final-status payload carries (`jobs`' `at`, RFC 3339; D-5664): `None` when it
-/// is absent (queued before T744) or unreadable, never the handler's own clock.
+/// The close time a final-status payload carries (`jobs`' `at`, RFC 3339): `None` when it is absent
+/// (in a task queued by an older version) or unreadable, never the handler's own clock.
 fn closed_at(payload: &Value) -> Option<Timestamp> {
     payload["at"].as_str().and_then(|s| s.parse().ok())
 }
 
-/// The `jobs.final_status` handler (`jobs::api::FINAL_STATUS_KIND`; PICK-026, FEE-021, QH-007,
-/// D-044, D-1575, D-4361, D-4748, D-5664), in one transaction: first
+/// The `jobs.final_status` handler (`jobs::api::FINAL_STATUS_KIND`; PICK-026, FEE-021, QH-007),
+/// in one transaction: first
 /// `messaging::api::expire_job_rows` with the payload's close time (none when the payload has no
 /// readable `at`), then `final_status_end::end_for_final` on the job's waiting picks, ended at the
 /// close time (the clock only for a payload without one), then
 /// [`no_longer_active`]. It re-reads the job's status, a replay finds no waiting pick, rows the
 /// first delivery queued are newer than the close, and every send has its own key, so it is safe
-/// to run twice (JOB-006, R12, D-1576).
+/// to run twice (JOB-006, R12).
 ///
 /// # Errors
 ///
@@ -408,7 +409,7 @@ pub async fn run_final_status(pool: PgPool, task: Claimed) -> Result<(), Handler
 }
 
 /// The PICK-027 reply: [`LIVE_PICK_TEMPLATE`] with the job number; `pick` is the Confirm link's
-/// subject, which `messaging` signs (D-1565).
+/// subject, which `messaging` signs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LiveReply {
     /// The template ID.
@@ -419,8 +420,9 @@ pub struct LiveReply {
     pub pick: Uuid,
 }
 
-/// PICK-027: `business` asking about `job` gets the Confirm link and what happens next while its
-/// pick waits for Confirm; none for another business, or once the pick no longer waits.
+/// Not connected yet: a business's text gets no such answer (see `docs/status.md`). `business`
+/// asking about `job` gets the Confirm link and what happens next while its pick waits for Confirm;
+/// none for another business, or once the pick no longer waits (PICK-027).
 ///
 /// # Errors
 ///

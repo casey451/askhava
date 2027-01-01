@@ -1,20 +1,18 @@
-//! `privacy.message_body`: the scrubbed words of an inbound text kept for a reason, today a day-3
-//! check-in PROBLEM (JOB-016, TXT-020, PRIV-006; D-801, D-1840, T277).
+//! Keeps the scrubbed words of the few messages the owner must read, and deletes them later.
 //!
-//! [`keep_problem_words`] stores one row per `messaging.inbox` row, bound to the job, in the
-//! caller's transaction (the delivery's, so Twilio is answered only after the words are stored). It
-//! takes only a [`ScrubbedText`], which only `scrub` makes, so raw words cannot be stored. The one
-//! read is [`problem_words`], for Casey's [`OwnerSessionProof`] only (the weekly digest, T204, and
-//! the owner portal); there is no business or homeowner read. Rows go 30 days after they are made
-//! ([`CUT_WORDS_KIND`], the daily step, TXT-020), with the job's PRIV-008 text stage
-//! ([`run_words_purge`]) and with "Delete my data" for each of her jobs and help requests
-//! ([`delete_job_words`], PRIV-011, D-4765).
+//! These are a check-in that reported a problem and a request for help. It takes only
+//! [`ScrubbedText`], so raw words can't be stored. Only the signed-in owner can read them. They go
+//! after 30 days, with the job's text, or when the homeowner deletes their data.
+//!
+//! Requirements: JOB-016, PRIV-006, PRIV-008, PRIV-011, TXT-020.
 
+use std::collections::HashMap;
 use std::fmt;
 
-use askhava_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
+use laftly_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue};
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -31,15 +29,15 @@ pub const WORDS_KEPT_FOR: SignedDuration = SignedDuration::from_hours(30 * 24);
 const DAY: SignedDuration = SignedDuration::from_hours(24);
 const FAILED: HandlerError = HandlerError("problem words database call failed");
 
-/// A PROBLEM reply's kept words, as Casey's owner session reads them (JOB-016). `Debug` leaves the
-/// words out (PRIV-016).
+/// A PROBLEM reply's kept words, as the owner's owner session reads them (JOB-016). `Debug` leaves
+/// the words out (PRIV-016).
 #[derive(Clone, PartialEq, Eq)]
 pub struct ProblemWords {
     /// The job the reply answered.
     pub job: Uuid,
     /// The scrubbed words.
     pub words: String,
-    /// True when the words hold a safety word (OPS-005, D-222).
+    /// True when the words hold a safety word (OPS-005).
     pub safety: bool,
 }
 
@@ -52,7 +50,7 @@ impl fmt::Debug for ProblemWords {
     }
 }
 
-/// JOB-016, PRIV-006, D-1840: keeps a PROBLEM reply's scrubbed `words` for inbox row `inbox` on
+/// JOB-016, PRIV-006: keeps a PROBLEM reply's scrubbed `words` for inbox row `inbox` on
 /// job `job`, with its safety flag, in the caller's transaction; a resend of the same inbox row
 /// keeps the first row. `true` when a row was added.
 ///
@@ -75,32 +73,38 @@ pub async fn keep_problem_words(
     )
     .execute(db)
     .await
-    .map_err(|_| VaultError::Database)?;
+    .map_err(database_failure(VaultError::Database))?;
     Ok(added.rows_affected() == 1)
 }
 
-/// JOB-016, PRIV-006: the kept words of inbox row `inbox` (the subject of the PROBLEM alert), for
-/// Casey's owner session only; `None` when none are kept (never kept, or already deleted).
+/// JOB-016, PRIV-006, OPS-036: the kept words of each of `inboxes` (the subjects of PROBLEM
+/// alerts, or a help thread's messages), by inbox row, read in one statement for the owner's owner
+/// session only; a row with none kept (never kept, or already deleted) is absent.
 ///
 /// # Errors
 /// [`VaultError::Database`].
 pub async fn problem_words(
     db: &mut PgConnection,
     _owner: &OwnerSessionProof,
-    inbox: Uuid,
-) -> Result<Option<ProblemWords>, VaultError> {
-    let row = sqlx::query!(
-        "SELECT job_id, words, safety FROM privacy.message_body WHERE inbox_id = $1",
-        inbox
+    inboxes: &[Uuid],
+) -> Result<HashMap<Uuid, ProblemWords>, VaultError> {
+    let rows = sqlx::query!(
+        "SELECT inbox_id, job_id, words, safety FROM privacy.message_body \
+         WHERE inbox_id = ANY($1)",
+        inboxes
     )
-    .fetch_optional(db)
+    .fetch_all(db)
     .await
-    .map_err(|_| VaultError::Database)?;
-    Ok(row.map(|r| ProblemWords {
-        job: r.job_id,
-        words: r.words,
-        safety: r.safety,
-    }))
+    .map_err(database_failure(VaultError::Database))?;
+    let kept = rows.into_iter().map(|r| {
+        let words = ProblemWords {
+            job: r.job_id,
+            words: r.words,
+            safety: r.safety,
+        };
+        (r.inbox_id, words)
+    });
+    Ok(kept.collect())
 }
 
 /// TXT-020: deletes every kept word row made more than 30 days before `now`; the count deleted.
@@ -116,7 +120,7 @@ pub async fn cut_problem_words(db: &mut PgConnection, now: Timestamp) -> Result<
     .execute(db)
     .await
     .map(|done| done.rows_affected())
-    .map_err(|_| VaultError::Database)
+    .map_err(database_failure(VaultError::Database))
 }
 
 /// Queues the next daily [`CUT_WORDS_KIND`] task, one per day (TXT-020).
@@ -148,7 +152,7 @@ pub async fn run_words_cut_at(
         .map_err(|_| FAILED)
 }
 
-/// PRIV-008, D-1801: on the job's `text` purge stage, deletes the job's kept words; any other stage
+/// PRIV-008: on the job's `text` purge stage, deletes the job's kept words; any other stage
 /// does nothing. Safe to run twice.
 ///
 /// # Errors
@@ -165,7 +169,7 @@ pub async fn run_words_purge(pool: PgPool, task: Claimed) -> Result<(), HandlerE
         .map_err(|_| FAILED)
 }
 
-/// PRIV-011, PRIV-006, PRIV-008, D-4765: deletes every kept word row stored under `key`, a job's
+/// PRIV-011, PRIV-006, PRIV-008: deletes every kept word row stored under `key`, a job's
 /// ID or, for a help request with no job, the request's own ID, in the caller's transaction (so
 /// "Delete my data" and the under-13 purge clear words with the rest); the count deleted. Safe to
 /// run twice.
@@ -173,9 +177,20 @@ pub async fn run_words_purge(pool: PgPool, task: Claimed) -> Result<(), HandlerE
 /// # Errors
 /// [`VaultError::Database`].
 pub async fn delete_job_words(db: &mut PgConnection, key: Uuid) -> Result<u64, VaultError> {
-    sqlx::query!("DELETE FROM privacy.message_body WHERE job_id = $1", key)
-        .execute(db)
-        .await
-        .map(|done| done.rows_affected())
-        .map_err(|_| VaultError::Database)
+    delete_words_for_keys(db, std::slice::from_ref(&key)).await
+}
+
+/// PRIV-011: delete words under all supplied job and help-request IDs in one statement.
+pub(crate) async fn delete_words_for_keys(
+    db: &mut PgConnection,
+    keys: &[Uuid],
+) -> Result<u64, VaultError> {
+    sqlx::query!(
+        "DELETE FROM privacy.message_body WHERE job_id = ANY($1)",
+        keys
+    )
+    .execute(db)
+    .await
+    .map(|done| done.rows_affected())
+    .map_err(database_failure(VaultError::Database))
 }

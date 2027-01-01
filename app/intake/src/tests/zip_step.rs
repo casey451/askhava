@@ -7,9 +7,9 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use askhava_jobs::api::current;
-use askhava_messaging::api::Language;
 use jiff::{SignedDuration, Timestamp};
+use laftly_jobs::api::current;
+use laftly_messaging::api::Language;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 
@@ -18,7 +18,9 @@ use crate::api::{
     ZipPlace, ZipStep, answer_zip, ask_zip, begin_job, conversation, place_zip, read_zip,
     receive_text, zip_body,
 };
+use crate::order::without_zip;
 use crate::rules::{Inbound, Settings};
+use crate::zip_step::strip_zip;
 
 type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;
 
@@ -116,12 +118,81 @@ fn td_int_38_one_zip_is_read_from_a_reply() {
     }
 }
 
+/// TD-INT-22, TD-INT-38 (INT-049, AI-028, D-7601): the word holding a ZIP is cut whole, however the
+/// ZIP is spaced or typed; other numbers and words stay, and nothing left reads as a ZIP.
+#[test]
+fn td_int_22_no_zip_is_left_in_words_for_the_ai() {
+    for (words, left) in [
+        ("86403 bees in the wall", "bees in the wall"),
+        ("bees in the wall, 86403.", "bees in the wall,"),
+        ("86403-1234 x", "x"),
+        ("86403-123 x", "x"),
+        ("AZ86403 and  zip86404,\nplease", "and please"),
+        ("washer WDT75012X leaks", "washer leaks"),
+        ("about 12500 total", "about total"),
+        ("8 6 4 0 3 bees", "bees"),
+        ("bees at (86 403), help", "bees at help"),
+        ("８６４０３ bees ８６ ４０３", "bees"),
+        ("$12500 86 403 bees", "$12500 bees"),
+        ("928-555-0142", "928-555-0142"),
+        ("928 555 0142", "928 555 0142"),
+        ("864031 or 8640 - 2 outlets", "864031 or 8640 - 2 outlets"),
+        ("86, 403 and 8 640 31", "86, 403 and 8 640 31"),
+        ("techo dañado 86403", "techo dañado"),
+        ("[removed] 86403 [removed] x", "[removed] [removed] x"),
+        ("", ""),
+    ] {
+        assert_eq!(strip_zip(words), left, "{words}");
+    }
+    for (words, zip) in [
+        ("８６４０３", None),
+        ("86 403", None),
+        ("AZ86403", Some("86403")),
+    ] {
+        assert_eq!(read_zip(words), zip, "read_zip is unchanged: {words}");
+    }
+}
+
+/// TD-INT-22 (D-7601): a price with a dollar sign keeps its value.
+#[test]
+fn td_int_22_a_dollar_price_is_kept_whole() {
+    for words in [
+        "up to $12500",
+        "$12500.50 max",
+        "$ 12500 max",
+        "US$12500,",
+        "$ 12 500",
+    ] {
+        assert_eq!(strip_zip(words), words);
+    }
+}
+
+/// TD-INT-22 (AI-002, INT-049, PRIV-008, D-7601): scrubbed before the cut, a street with a
+/// five-digit house number and an oddly spaced phone go whole; scrubbing the result again adds
+/// nothing back and keeps the scrubber's marks.
+#[test]
+fn td_int_22_the_scrub_runs_before_the_zip_cut() {
+    for (words, left) in [
+        (
+            "bees in the wall at 12345 Mesquite",
+            "bees in the wall at [removed]",
+        ),
+        ("bees, call 928 55501 42 86403x", "bees, call [removed]"),
+        ("bees at 12345 Mesquite 86 403", "bees at [removed]"),
+        ("86403 bees in the wall", "bees in the wall"),
+    ] {
+        let once = without_zip(words);
+        assert_eq!(once, left, "{words}");
+        assert_eq!(without_zip(&once), once, "{words}");
+    }
+}
+
 /// TD-INT-38 (INT-049, WORD-008, TXT-039): each ZIP text opens with the brand's short name in its
 /// language, says what to send, fits one English segment, and is English while Spanish is off.
 #[test]
 fn td_int_38_the_zip_texts_in_english_and_spanish() {
     let opening = |es: bool| {
-        let b = askhava_core::api::brand();
+        let b = laftly_core::api::brand();
         format!(
             "{}: ",
             if es {
@@ -177,7 +248,7 @@ fn td_int_38_zips_are_placed_by_the_market_data() {
 
 /// TD-INT-38 (INT-049, PRIV-028): a service-area ZIP stores exactly the contact, the town and the
 /// ZIP, and the step moves on; the PO-box ZIP stores the town with no location.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_38_a_town_zip_is_stored_on_the_property(mut db: Db) {
     for (zip, located) in [("86404", true), ("86405", false)] {
         let (contact, id, _) = asked(&mut db, "my sink is leaking", Settings::default()).await;
@@ -197,7 +268,7 @@ async fn td_int_38_a_town_zip_is_stored_on_the_property(mut db: Db) {
 
 /// TD-INT-38 (INT-022): an Arizona ZIP in no service-area town closes the request early with the
 /// out-of-area reply and stores no property.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_38_an_arizona_zip_outside_the_area_closes_early(mut db: Db) {
     let (contact, id, job) = asked(&mut db, "my sink is leaking", Settings::default()).await;
     let step = reply(&mut db, (contact, id), 3, "86401").await;
@@ -214,7 +285,7 @@ async fn td_int_38_an_arizona_zip_outside_the_area_closes_early(mut db: Db) {
 
 /// TD-INT-38 (INT-049, INT-019): no ZIP, two ZIPs or an unknown well-formed ZIP is asked once
 /// more; a further unusable reply closes nothing and asks nothing again; a usable one still counts.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_38_an_unusable_reply_is_asked_once_more_then_waited_on(mut db: Db) {
     for words in ["I'm not sure", "86403 or 86404", "99999"] {
         let (contact, id, _) = asked(&mut db, "my sink is leaking", Settings::default()).await;
@@ -242,7 +313,7 @@ async fn td_int_38_an_unusable_reply_is_asked_once_more_then_waited_on(mut db: D
 
 /// TD-INT-38 (INT-049, PRIV-016): the stored ZIP is in no answer row and the step's file writes no
 /// log line (the audit, outbox and task cases are in `tests/integration/tests/cards_out.rs`).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_38_the_zip_goes_nowhere_but_the_property(mut db: Db) {
     let (contact, id, _) = asked(&mut db, "my sink is leaking", Settings::default()).await;
     reply(&mut db, (contact, id), 3, "86404").await;
@@ -268,7 +339,7 @@ async fn td_int_38_the_zip_goes_nowhere_but_the_property(mut db: Db) {
 
 /// TD-PRIV-13 (PRIV-028, D-1519): `intake.property` has only its ID, the homeowner, the vault
 /// contact ID, the town, the 5-digit ZIP and the time; no address column.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_priv_13_the_property_holds_only_contact_town_and_zip(mut db: Db) {
     let columns = sqlx::query_scalar!(
         r#"SELECT column_name::text AS "name!" FROM information_schema.columns
@@ -293,4 +364,22 @@ async fn td_priv_13_the_property_holds_only_contact_town_and_zip(mut db: Db) {
     .execute(&mut *db)
     .await;
     assert!(bad.is_err(), "only five digits");
+}
+
+/// TD-INT-38 (INT-049, L-1944): a delayed reply received before the minute-2
+/// question still uses the request's one retry when processed after the ask.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_38_out_of_order_zip_replies_get_only_one_retry(mut db: Db) {
+    let (contact, id, _) = asked(&mut db, "my sink is leaking", Settings::default()).await;
+    let request = (contact, id);
+    let first = reply(&mut db, request, 1, "not sure").await;
+    let ZipStep::AskedAgain(again) = first else {
+        panic!("{first:?}");
+    };
+    assert_eq!(again.template, ZIP_AGAIN_TEMPLATE);
+    assert_eq!(reply(&mut db, request, 3, "99999").await, ZipStep::Waiting);
+    assert!(matches!(
+        reply(&mut db, request, 4, "86403").await,
+        ZipStep::Stored(_)
+    ));
 }

@@ -1,21 +1,20 @@
-//! The owner flags' pick inputs (OPS-027, OPS-034, PICK-019; D-284, D-464, D-4280, D-4311),
-//! read-only, from `picks.pick` only.
+//! Reads the pick counts behind the owner's flags.
 //!
-//! Every window is half-open on the pick's `picked_at` (`from` counted, `to` not), as BIZ-025's
-//! lapsed-pick count. [`lapsed_businesses`] lists the businesses with `min` or more lapsed
-//! (`expired`) picks; [`wins`] counts the paid or free picks on given jobs, for T524's quotes per
-//! win; [`picked_jobs`] says which given jobs have any pick row at all, for `intake`'s repeat
-//! requests. Business and job IDs and counts only; no contact field (PRIV-028).
+//! [`lapsed_businesses`] lists businesses that let picks run out, [`wins`] counts paid or free
+//! picks on given jobs, and [`picked_jobs`] says which jobs have any pick. Windows are half-open on
+//! `picked_at`. Read-only, from `picks.pick` alone: IDs and counts, never a contact field.
+//! Requirements: BIZ-025, OPS-027, OPS-034, PICK-019, PRIV-028.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
 use crate::models::PicksError;
 use crate::status::PickStatus;
 
-/// OPS-034, PICK-019, D-284: each business with `min` or more picks made in `[from, to)` that
+/// OPS-034, PICK-019: each business with `min` or more picks made in `[from, to)` that
 /// lapsed (`expired`), with its count, by business ID.
 ///
 /// # Errors
@@ -37,11 +36,11 @@ pub async fn lapsed_businesses(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok(rows.into_iter().map(|r| (r.business_id, r.n)).collect())
 }
 
-/// OPS-027, D-464: the wins on `jobs`: their picks made in `[from, to)` now `paid` or `free`.
+/// OPS-027: the wins on `jobs`: their picks made in `[from, to)` now `paid` or `free`.
 ///
 /// # Errors
 ///
@@ -62,10 +61,10 @@ pub async fn wins(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| PicksError::Database)
+    .map_err(database_failure(PicksError::Database))
 }
 
-/// OPS-034, D-284: the IDs of `jobs` with any `picks.pick` row, whatever its status or time, in
+/// OPS-034: the IDs of `jobs` with any `picks.pick` row, whatever its status or time, in
 /// ID order.
 ///
 /// # Errors
@@ -78,5 +77,5 @@ pub async fn picked_jobs(db: &mut PgConnection, jobs: &[Uuid]) -> Result<Vec<Uui
     )
     .fetch_all(db)
     .await
-    .map_err(|_| PicksError::Database)
+    .map_err(database_failure(PicksError::Database))
 }

@@ -1,5 +1,5 @@
-# The Ask Hava Cargo workspace (docs/architecture.md sections 2 and 11; SEC-029, D-453, D-481, D-488).
-# One crate per module under app/, each named askhava-<module> (D-484). T175 adds tests/integration and
+# The Laftly Cargo workspace (docs/architecture.md sections 2 and 11; SEC-029, D-453, D-481, D-488).
+# One crate per module under app/, each named laftly-<module> (D-484). T175 adds tests/integration and
 # T168 and T010 their test crates to `members`; a `tests/*` glob is never used (that folder holds Python).
 # Every approved crate is pinned here at its exact section 11 version; members name them with
 # `workspace = true` and every member sets `[lints] workspace = true`.
@@ -10,36 +10,35 @@ members = ["app/*", "tests/integration", "tests/security", "tests/recovery", "te
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.99"
+rust-version = "1.100"
 publish = false
 
 [workspace.dependencies]
-askhava-core = { path = "app/core" }
-askhava-ops = { path = "app/ops" }
-askhava-catalog = { path = "app/catalog" }
-askhava-adapters = { path = "app/adapters" }
-askhava-privacy = { path = "app/privacy" }
-askhava-jobs = { path = "app/jobs" }
-askhava-ai = { path = "app/ai" }
-askhava-messaging = { path = "app/messaging" }
-askhava-licensing = { path = "app/licensing" }
-askhava-intake = { path = "app/intake" }
-askhava-portals = { path = "app/portals" }
-askhava-businesses = { path = "app/businesses" }
-askhava-quotes = { path = "app/quotes" }
-askhava-picks = { path = "app/picks" }
-askhava-calls = { path = "app/calls" }
-askhava-payments = { path = "app/payments" }
-askhava-site = { path = "app/site" }
-askhava-recovery = { path = "app/recovery" }
-askhava-fixtures = { path = "tests/fixtures" }
+laftly-core = { path = "app/core" }
+laftly-ops = { path = "app/ops" }
+laftly-catalog = { path = "app/catalog" }
+laftly-adapters = { path = "app/adapters" }
+laftly-privacy = { path = "app/privacy" }
+laftly-jobs = { path = "app/jobs" }
+laftly-ai = { path = "app/ai" }
+laftly-messaging = { path = "app/messaging" }
+laftly-licensing = { path = "app/licensing" }
+laftly-intake = { path = "app/intake" }
+laftly-portals = { path = "app/portals" }
+laftly-businesses = { path = "app/businesses" }
+laftly-quotes = { path = "app/quotes" }
+laftly-picks = { path = "app/picks" }
+laftly-calls = { path = "app/calls" }
+laftly-payments = { path = "app/payments" }
+laftly-site = { path = "app/site" }
+laftly-recovery = { path = "app/recovery" }
+laftly-fixtures = { path = "tests/fixtures" }
 axum = { version = "=0.8.9", features = ["multipart"] }
 axum-extra = { version = "=0.12.6", features = ["cookie"] }
 tokio = { version = "=1.53.3", features = ["macros", "rt-multi-thread", "signal", "net", "time", "sync"] }
 tower = "=0.5.3"
 tower-http = { version = "=0.7.1", features = ["set-header", "limit", "fs", "trace", "request-id", "timeout", "catch-panic", "sensitive-headers", "compression-gzip", "compression-br"] }
 askama = "=0.16.1"
-askama_web = { version = "=0.16.0", features = ["axum-0.8"] }
 pulldown-cmark = "=0.13.6"
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
@@ -71,7 +70,7 @@ base64 = "=0.23.1"
 proptest = "=1.12.0"
 trybuild = "=1.0.122"
 toml = "=1.1.8"
-age = { version = "=0.11.5", default-features = false }
+age = { version = "=0.13.0", default-features = false, features = ["legacy"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

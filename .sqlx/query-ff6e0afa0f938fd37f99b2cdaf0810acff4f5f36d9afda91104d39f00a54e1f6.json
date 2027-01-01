@@ -1,0 +1,44 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM intake.consent_record WHERE conversation_id = c.id) AS \"consented!\",\n             EXISTS (SELECT 1 FROM intake.emergency_event WHERE conversation_id = c.id\n               AND text_queued_at IS NOT NULL AND safe_at IS NULL) AS \"waiting_safe!\",\n             COALESCE((SELECT choice = 'emergency' FROM intake.intake_answer WHERE conversation_id = c.id\n               AND question_id = 'emergency_choice' ORDER BY answered_at DESC, id DESC LIMIT 1), false) AS \"emergency!\",\n             (SELECT p.id FROM intake.property p WHERE p.homeowner_id = c.homeowner_id\n               AND (p.id = z.property_id OR (z.property_id IS NULL AND p.created_at >= c.opened_at\n                 AND (c.closed_at IS NULL OR p.created_at <= c.closed_at)\n                 AND (p.zip IS NULL OR NOT EXISTS (SELECT 1 FROM intake.intake_answer a\n                   WHERE a.conversation_id <> c.id AND a.question_id = 'zip_property'\n                     AND a.choice = replace(p.id::text, '-', '')))))\n               ORDER BY p.created_at DESC, p.id DESC LIMIT 1) AS \"property?\"\n           FROM intake.conversation c LEFT JOIN LATERAL (SELECT choice::uuid AS property_id\n             FROM intake.intake_answer WHERE conversation_id = c.id AND question_id = 'zip_property'\n             ORDER BY answered_at DESC, id DESC LIMIT 1) z ON true WHERE c.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "consented!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "waiting_safe!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "emergency!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "property?",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "ff6e0afa0f938fd37f99b2cdaf0810acff4f5f36d9afda91104d39f00a54e1f6"
+}

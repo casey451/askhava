@@ -11,9 +11,9 @@
 -- never update, delete or truncate (D-092).
 
 CREATE SCHEMA IF NOT EXISTS payments;
-GRANT USAGE ON SCHEMA payments TO askhava_app;
+GRANT USAGE ON SCHEMA payments TO laftly_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA payments
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO askhava_app;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO laftly_app;
 
 CREATE TABLE payments.ledger_entry (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -41,5 +41,5 @@ CREATE TABLE payments.ledger_entry (
 CREATE INDEX ledger_entry_business_idx ON payments.ledger_entry (business_id, seq);
 CREATE INDEX ledger_entry_job_idx ON payments.ledger_entry (job_id) WHERE job_id IS NOT NULL;
 
-GRANT SELECT, INSERT ON payments.ledger_entry TO askhava_app;
-REVOKE UPDATE, DELETE, TRUNCATE ON payments.ledger_entry FROM askhava_app;
+GRANT SELECT, INSERT ON payments.ledger_entry TO laftly_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON payments.ledger_entry FROM laftly_app;

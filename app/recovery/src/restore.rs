@@ -1,19 +1,14 @@
-//! The monthly test restore into a throwaway database (OPS-013, OPS-051; D-232, D-492, D-4293,
-//! D-4835; TD-OPS-22, TD-OPS-26).
+//! Restores a fresh dump into a throwaway database once a month, to prove that it works.
 //!
-//! Each [`RESTORE_KIND`] run pipes a fresh `pg_dump -Fc` of the app database (the read-only
-//! `askhava_backup` role, before any encryption) into a database it creates on the separate
-//! throwaway PostgreSQL 16 service behind `ASKHAVA_RESTORE_ADMIN_URL`, never the live database:
-//! `scripts/bootstrap_roles.sql` first (embedded, piped into `psql`, no role password in its
-//! environment, so every role stays `NOLOGIN`), then `pg_restore --single-transaction`, then the
-//! ownership and append-only grant check, and the database is dropped whatever happened. It then
-//! checks the newest nightly export's `recovery.backup_check` row (the object itself is
-//! write-only, PRIV-029). Each result is one `recovery.backup_check` row of kind `restore` and one
-//! audit entry; a failure also raises one High [`RESTORE_FAILED_ALERT`], a kind that never starts
-//! safe mode. Every tool is found by [`pg_tool`] and gets only `PATH`, `PGPASSWORD` and
-//! `PGCONNECT_TIMEOUT`; no URL, password or database message reaches an error or a log (SEC-052).
-//! The whole run shares one [`RESTORE_DEADLINE`], so a throwaway service that hangs is still
-//! recorded and alerted before the worker's handler timeout.
+//! It never touches the live database: it creates one on a separate server, restores into it,
+//! checks who owns the tables and that the append-only ones still are, and drops it whatever
+//! happened. It also checks that the last nightly backup was recorded; the stored file itself can't
+//! be read back. A failure raises one High alert. The tools get only the variables they need, and
+//! no address, password or database message reaches a log. [`RESTORE_DEADLINE`] ends a run that
+//! hangs, and records it.
+//!
+//! Test design: TD-OPS-22, TD-OPS-26.
+//! Requirements: OPS-013, OPS-051, PRIV-029, SEC-052.
 
 use std::io::Write;
 use std::process::{Child, Command, Stdio};
@@ -21,10 +16,11 @@ use std::str::FromStr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use askhava_core::api::{Clock, Environment, HandlerError, NewTask, Registry, Settings, enqueue};
-use askhava_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
+use laftly_core::api::{Clock, Environment, HandlerError, NewTask, Registry, Settings, enqueue};
+use laftly_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::json;
 use sqlx::postgres::PgConnectOptions;
@@ -35,7 +31,7 @@ use crate::backup::{percent_decode, pg_tool};
 
 /// The `core.task` kind of the monthly test restore (OPS-013).
 pub const RESTORE_KIND: &str = "recovery.test_restore";
-/// The High alert a failed test restore raises (OPS-013, D-232); not a safe-mode kind.
+/// The High alert a failed test restore raises (OPS-013); not a safe-mode kind.
 pub const RESTORE_FAILED_ALERT: &str = "recovery.test_restore_failed";
 /// The audit action of a test restore that passed; its subject is the `recovery.backup_check`
 /// row. The weekly digest reads the newest through `ops::api::latest_audit` (OPS-013).
@@ -50,9 +46,14 @@ pub const RESTORE_FAILED_ACTION: &str = "recovery.restore_failed";
 pub const RESTORE_DEADLINE: Duration = Duration::from_secs(100);
 /// OPS-013: seconds a tool or the check may wait for a connection (libpq's `connect_timeout`),
 /// so an unreachable service fails fast as `throwaway` rather than at the deadline.
+///
+/// The names of failures are short codes, because no address, password or database message may
+/// reach a log or an alert (SEC-052).
 const CONNECT_TIMEOUT_SECS: u64 = 10;
 
-/// OPS-051: `scripts/bootstrap_roles.sql`, embedded because the runtime image holds no `scripts/`.
+/// The roles the restored tables belong to: `scripts/bootstrap_roles.sql`, embedded because the
+/// runtime image holds no `scripts/`. It runs with no role passwords set, so every role it makes
+/// stays unable to sign in (OPS-051).
 const BOOTSTRAP_ROLES: &str = include_str!("../../../scripts/bootstrap_roles.sql");
 /// OPS-051, OPS-010, CON-022: the append-only tables the app role may never `UPDATE` or `DELETE`.
 const APPEND_ONLY: [&str; 5] = [
@@ -62,7 +63,7 @@ const APPEND_ONLY: [&str; 5] = [
     "quotes.job_card",
     "recovery.backup_check",
 ];
-/// D-4835: the newest nightly export must have finished within this long, in seconds (26 hours).
+/// The newest nightly export must have finished within this long, in seconds (26 hours).
 const EXPORT_MAX_AGE_SECS: i64 = 26 * 3_600;
 /// OPS-013: the restore's hour in UTC, [`AFTER_EXPORT_SECS`] after the nightly export's (10:00).
 const RESTORE_HOUR_UTC: i64 = 12;
@@ -72,7 +73,7 @@ const DAY_SECS: i64 = 86_400;
 /// Why a test restore failed. No variant carries a URL, a password or a database message.
 #[derive(Debug, Clone, Copy, Error, PartialEq, Eq)]
 pub enum RestoreError {
-    /// `ASKHAVA_BACKUP_DATABASE_URL` or `ASKHAVA_RESTORE_ADMIN_URL` is missing or invalid.
+    /// `LAFTLY_BACKUP_DATABASE_URL` or `LAFTLY_RESTORE_ADMIN_URL` is missing or invalid.
     #[error("restore settings missing or invalid")]
     Settings,
     /// No PostgreSQL 16 `pg_dump`, `psql` or `pg_restore` on `PATH`, or one did not start.
@@ -87,13 +88,13 @@ pub enum RestoreError {
     /// `pg_dump` or `pg_restore --single-transaction` failed; nothing was left behind (OPS-051).
     #[error("pg_restore failed")]
     Restore,
-    /// A restored object is owned by a role other than `askhava_migrator` (OPS-051).
+    /// A restored object is owned by a role other than `laftly_migrator` (OPS-051).
     #[error("a restored object is not owned by the migration role")]
     Owner,
-    /// `askhava_app` holds `UPDATE` or `DELETE` on an append-only table (OPS-051).
+    /// `laftly_app` holds `UPDATE` or `DELETE` on an append-only table (OPS-051).
     #[error("the app role can change an append-only table")]
     Grant,
-    /// The newest nightly export row is missing, failed, stale or incomplete (D-4835).
+    /// The newest nightly export row is missing, failed, stale or incomplete.
     #[error("the latest nightly export is missing, failed, stale or incomplete")]
     Export,
     /// A database read or write failed.
@@ -123,7 +124,7 @@ impl RestoreError {
     }
 }
 
-/// The test restore's two databases: the app database as the read-only `askhava_backup` role, and
+/// The test restore's two databases: the app database as the read-only `laftly_backup` role, and
 /// the throwaway service's admin role (OPS-051, SEC-052). Both are secrets and never logged.
 #[derive(Debug, Clone)]
 pub struct RestoreSettings {
@@ -154,8 +155,8 @@ impl RestoreSettings {
         }
     }
 
-    /// OPS-051, SEC-052, D-4293: from `ASKHAVA_BACKUP_DATABASE_URL` and
-    /// `ASKHAVA_RESTORE_ADMIN_URL`, both set on the `worker` service only.
+    /// OPS-051, SEC-052: from `LAFTLY_BACKUP_DATABASE_URL` and
+    /// `LAFTLY_RESTORE_ADMIN_URL`, both set on the `worker` service only.
     ///
     /// # Errors
     ///
@@ -289,8 +290,8 @@ pub async fn load_dump(urls: &RestoreSettings, database: &str) -> Result<(), Res
     blocking(move || load(&urls, &database, until)).await
 }
 
-/// OPS-051, D-492: fails when any restored object (a relation, routine, type or schema outside
-/// the system schemas) is owned by a role other than `askhava_migrator`, or when `askhava_app`
+/// OPS-051: fails when any restored object (a relation, routine, type or schema outside
+/// the system schemas) is owned by a role other than `laftly_migrator`, or when `laftly_app`
 /// holds `UPDATE` or `DELETE` on an [`APPEND_ONLY`] table (a missing one fails too). The
 /// connection has [`CONNECT_TIMEOUT_SECS`]; the caller bounds the whole check (OPS-013).
 async fn check_restored(urls: &RestoreSettings, database: &str) -> Result<(), RestoreError> {
@@ -312,11 +313,11 @@ async fn check_restored(urls: &RestoreSettings, database: &str) -> Result<(), Re
                JOIN pg_namespace n ON n.oid = t.typnamespace
              UNION ALL SELECT nspowner, nspname FROM pg_namespace WHERE nspname <> 'public') o
            WHERE o.nspname !~ '^(pg_|information_schema$)'
-             AND o.owner <> 'askhava_migrator'::regrole"#
+             AND o.owner <> 'laftly_migrator'::regrole"#
     )
     .fetch_one(&mut conn)
     .await
-    .map_err(|_| RestoreError::Database)?;
+    .map_err(database_failure(RestoreError::Database))?;
     if strays > 0 {
         return Err(RestoreError::Owner);
     }
@@ -324,20 +325,20 @@ async fn check_restored(urls: &RestoreSettings, database: &str) -> Result<(), Re
     let open = sqlx::query_scalar!(
         r#"SELECT count(*) AS "n!" FROM unnest($1::text[]) AS t(name)
            WHERE to_regclass(t.name) IS NULL
-              OR has_table_privilege('askhava_app', to_regclass(t.name), 'UPDATE')
-              OR has_table_privilege('askhava_app', to_regclass(t.name), 'DELETE')"#,
+              OR has_table_privilege('laftly_app', to_regclass(t.name), 'UPDATE')
+              OR has_table_privilege('laftly_app', to_regclass(t.name), 'DELETE')"#,
         &tables,
     )
     .fetch_one(&mut conn)
     .await
-    .map_err(|_| RestoreError::Database)?;
+    .map_err(database_failure(RestoreError::Database))?;
     if open > 0 {
         return Err(RestoreError::Grant);
     }
     Ok(())
 }
 
-/// OPS-013, OPS-051, D-492: one test restore on the throwaway service: a database under a name
+/// OPS-013, OPS-051: one test restore on the throwaway service: a database under a name
 /// made here, the role bootstrap, the restore, the ownership and grant check, and the database
 /// dropped whatever happened. Never touches the app database beyond the read-only dump. The
 /// steps share the run's one deadline: everything before the drop stops at [`work_share`] (tools
@@ -356,7 +357,7 @@ pub async fn test_restore(urls: &RestoreSettings) -> Result<(), RestoreError> {
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos());
-    let name = format!("askhava_restore_{stamp}");
+    let name = format!("laftly_restore_{stamp}");
     let (u, n) = (urls.clone(), name.clone());
     let made = blocking(move || {
         let run = (until, RestoreError::Throwaway);
@@ -386,7 +387,7 @@ pub async fn test_restore(urls: &RestoreSettings) -> Result<(), RestoreError> {
     result.and(dropped)
 }
 
-/// D-4835: the newest nightly export's record is `ok`, finished within 26 hours of `now` and has
+/// The newest nightly export's record is `ok`, finished within 26 hours of `now` and has
 /// its size and hash; the object itself is write-only (PRIV-029), so only its record is checked.
 async fn export_recorded(pool: &PgPool, now: Timestamp) -> Result<(), RestoreError> {
     let oldest = Timestamp::from_second(now.as_second() - EXPORT_MAX_AGE_SECS)
@@ -399,7 +400,7 @@ async fn export_recorded(pool: &PgPool, now: Timestamp) -> Result<(), RestoreErr
     )
     .fetch_one(pool)
     .await
-    .map_err(|_| RestoreError::Database)?;
+    .map_err(database_failure(RestoreError::Database))?;
     if fresh {
         Ok(())
     } else {
@@ -407,16 +408,18 @@ async fn export_recorded(pool: &PgPool, now: Timestamp) -> Result<(), RestoreErr
     }
 }
 
-/// OPS-013, D-232, PRIV-028: one `recovery.backup_check` row of kind `restore`, its audit entry
+/// OPS-013, PRIV-028: one `recovery.backup_check` row of kind `restore`, its audit entry
 /// and, for a failure, one High [`RESTORE_FAILED_ALERT`] about that row, in one transaction.
 async fn record(
     pool: &PgPool,
     (started, finished): (Timestamp, Timestamp),
     result: Result<(), RestoreError>,
 ) -> Result<(), RestoreError> {
-    let db = |_| RestoreError::Database;
     let failure = result.err().map(RestoreError::code);
-    let mut tx = pool.begin().await.map_err(db)?;
+    let mut tx = pool
+        .begin()
+        .await
+        .map_err(database_failure(RestoreError::Database))?;
     let id = sqlx::query_scalar!(
         "INSERT INTO recovery.backup_check (kind, ok, failure, started_at, finished_at) \
          VALUES ('restore', $1, $2, $3, $4) RETURNING id",
@@ -427,7 +430,7 @@ async fn record(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(db)?;
+    .map_err(database_failure(RestoreError::Database))?;
     let entry = AuditEntry {
         actor: Actor::System,
         action: failure.map_or(RESTORE_PASSED_ACTION, |_| RESTORE_FAILED_ACTION),
@@ -448,7 +451,9 @@ async fn record(
             .await
             .map_err(|_| RestoreError::Database)?;
     }
-    tx.commit().await.map_err(db)
+    tx.commit()
+        .await
+        .map_err(database_failure(RestoreError::Database))
 }
 
 /// Queues one [`RESTORE_KIND`] at `run_at`, at most one per calendar month (its dedupe key).
@@ -491,7 +496,7 @@ fn month_on(at: Timestamp) -> Timestamp {
         .map_or(Timestamp::MAX, |z| z.timestamp())
 }
 
-/// OPS-013, D-232: one monthly run: queue the next a month on, restore, check the export record,
+/// OPS-013: one monthly run: queue the next a month on, restore, check the export record,
 /// record the result. Restore and export check together are cut off at the run's deadline
 /// ([`RESTORE_DEADLINE`]) as a `timeout` failure, so the record and its alert are written before
 /// the worker's handler timeout whatever the throwaway service does. A failure is recorded and
@@ -522,12 +527,12 @@ async fn run_restore(
         .map_err(|e| HandlerError(e.code()))
 }
 
-/// OPS-013, SEC-052, D-4293: registers [`RESTORE_KIND`] (always), timed by `clock`.
+/// OPS-013, SEC-052: registers [`RESTORE_KIND`] (always), timed by `clock`.
 ///
 /// # Errors
 ///
-/// In test and live, [`RestoreError::Settings`] when `ASKHAVA_BACKUP_DATABASE_URL` or
-/// `ASKHAVA_RESTORE_ADMIN_URL` is missing, which stops the worker's start-up; in dev and CI the
+/// In test and live, [`RestoreError::Settings`] when `LAFTLY_BACKUP_DATABASE_URL` or
+/// `LAFTLY_RESTORE_ADMIN_URL` is missing, which stops the worker's start-up; in dev and CI the
 /// handler is registered and each run fails closed (recorded and alerted) instead.
 pub fn register_restore(
     registry: &mut Registry,
@@ -553,12 +558,12 @@ pub fn register_restore(
 mod tests {
     //! The scheduler, the export-record check and the failure path (TD-OPS-22). Fake data only.
 
-    use askhava_core::api::{ManualClock, due_or_running};
-    use askhava_ops::api::{
+    use jiff::SignedDuration;
+    use laftly_core::api::{ManualClock, due_or_running};
+    use laftly_ops::api::{
         SAFE_MODE_ON_ACTION, alert_subject, digest_alerts, latest_audit, record_push,
         run_safe_mode_check,
     };
-    use jiff::SignedDuration;
 
     use super::*;
 
@@ -615,8 +620,8 @@ mod tests {
         .unwrap();
     }
 
-    /// D-4835: a missing, stale, failed or incomplete newest export row fails the check.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    /// A missing, stale, failed or incomplete newest export row fails the check.
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn the_latest_export_record_must_be_ok_fresh_and_complete(pool: PgPool) {
         let now = at("2026-05-02T12:00:00Z");
         let failed = Err(RestoreError::Export);
@@ -635,10 +640,10 @@ mod tests {
         assert_eq!(export_recorded(&pool, now).await, failed, "not ok, sized");
     }
 
-    /// OPS-013, D-232: a throwaway service that accepts a connection and never answers cannot
+    /// OPS-013: a throwaway service that accepts a connection and never answers cannot
     /// hang the run past its deadline: create and drop are each killed at their share, and the
     /// run is still one `restore` row with the `timeout` failure and one High alert.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn a_hung_throwaway_service_is_recorded_as_a_timeout_and_alerted(pool: PgPool) {
         let silent = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = silent.local_addr().unwrap().port();
@@ -659,10 +664,10 @@ mod tests {
         assert_eq!(alerts.unwrap().len(), 1, "one High alert");
     }
 
-    /// TD-OPS-22 (OPS-013, D-232): a failed test restore (here: no settings, as in dev) is one
+    /// TD-OPS-22 (OPS-013): a failed test restore (here: no settings, as in dev) is one
     /// `restore` row, one audit entry and one High alert, queues next month's run, and its
     /// alert, even pushed and unacknowledged for 48 hours, starts no safe mode.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_ops_22_a_failed_restore_raises_one_high_alert_and_no_safe_mode(pool: PgPool) {
         let started = Timestamp::now() - SignedDuration::from_hours(49);
         let clock = ManualClock::new(started);

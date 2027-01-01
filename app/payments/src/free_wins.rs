@@ -1,46 +1,46 @@
-//! Free first wins and repeat customers: the $0 introductions (FEE-010 to FEE-013, D-019, D-069,
-//! D-151, D-152, D-195).
+//! Decides which introductions are free: fee-free jobs, repeat customers and a first win.
 //!
-//! `payments` cannot read `licensing`, `businesses` or `catalog`, so the callers hand it what it
-//! judges by (D-491): T081's sign-up (and the card-save step, for the card fingerprint) records
-//! a business's [`EntityKey`]s with [`record_entity_keys`]; T224's Confirm page calls
-//! [`waive_at_confirm`] before any Stripe charge, with the pick's business, its [`JoinDates`] and
-//! the other jobs of the same customer still on record. That call decides, in this order:
-//!
-//! 1. a fee-free job type ($0 fixed at the pick) is not waived, but when its stored
-//!    `payments.pick_fee` row says fee-free, its $0 `fee-free-job-type` entry is written here, with
-//!    no card and no `may_confirm` proof, so `no_fee_release` clears it (FEE-036, FEE-045, D-2623);
-//! 2. a (business, job) already in the ledger keeps the answer it got then, writing nothing
-//!    (D-1422);
-//! 3. repeat work: the business already had a confirmed introduction on one of those jobs, so a
-//!    $0 `repeat-customer` entry, and the free first win is not touched (FEE-013); a charge whose
-//!    pick was refunded with nothing released (a `late-success`, `fraud-warning` or
-//!    `charged-after-cancel` refund) was no introduction and does not count;
-//! 4. a free first win: the business joined inside the 90-day window ([`in_free_win_window`]) and
-//!    neither it nor any business sharing one of its entity keys has used one, checked now, at
-//!    use (FEE-011); a $0 `free-first-win` entry plus a `payments.free_win` row holding the
-//!    waived amount (FEE-012), and every key of the business claimed;
-//! 5. otherwise [`Waiver::NotWaived`]: the caller charges the fee.
-//!
-//! Everything runs on the caller's connection, inside its Confirm transaction, never across a
-//! Stripe call (R11). Ledger keys come from the job and business IDs only (SEC-018, JOB-006).
-//!
-//! T929 (D-6225, CR-MONEY M01): the Confirm card save hands Stripe's card fingerprint to
-//! [`record_card_fingerprint`], which stores it as a `card-fingerprint` key (digest only), so
-//! [`waive_at_confirm`]'s `win_blocked` refuses a second business's win on the same card; a card
-//! saved after this business's win that another winner also saved raises one
-//! [`SHARED_CARD_ALERT`] for owner review, and nothing is charged.
+//! [`waive_at_confirm`] runs before any Stripe charge and writes the $0 ledger entry. A pick
+//! already in the ledger keeps its first answer. A repeat customer is free and does not use up the
+//! free first win. That win needs a business that joined inside the 90-day window, and no business
+//! that shares one of its [`EntityKey`]s may have used one. [`Waiver::NotWaived`] means the caller
+//! charges.
+//! [`record_entity_keys`] stores those keys at sign-up, and [`record_card_fingerprint`] adds the
+//! saved card's, so one card can't earn two free wins. A shared card found too late raises
+//! [`SHARED_CARD_ALERT`] and charges nothing.
+//! Never call Stripe here: all of it runs inside the caller's Confirm transaction.
+//! Requirements: FEE-010, FEE-011, FEE-012, FEE-013, FEE-036, FEE-045, JOB-006, SEC-018.
 
-use askhava_adapters::api::IdempotencyKey;
-use askhava_ops::api::{Severity, raise_alert_once};
+// The order `waive_at_confirm` decides in, and why:
+// 1. A job type with no fee gets its $0 entry here, with no card and no
+//    authorization.
+// 2. A business and job already in the ledger keep the answer they got, and
+//    nothing is written.
+// 3. Repeat work is free when this business already had a confirmed
+//    introduction on one of the same customer's jobs. A charge that was
+//    refunded before anything was released was no introduction, so it doesn't
+//    count.
+// 4. The free first win comes last, so repeat work never uses it up. It is
+//    checked now, not at sign-up, because another business with the same key
+//    may have used one since. The waived amount is stored, and every key the
+//    business holds is claimed.
+// 5. Anything else is charged.
+//
+// `payments` can't read licenses, businesses or the catalog, so the callers
+// bring the facts. Keys are stored as keyed digests, never as the license
+// number or card they came from. Ledger keys are made from job and business
+// IDs only.
+
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::IdempotencyKey;
+use laftly_core::api::database_failure;
+use laftly_ops::api::{Severity, raise_alert_once};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
 use crate::ledger::{Appended, EntryKind, LedgerEntry, LedgerError, NewEntry, ledger_append};
 use crate::models::{BusinessId, EntityKey, EntityKind, FreeWinError, JoinDates};
-use crate::rules::PickedFee;
 use crate::service::CONFIRM_FEE_ACTION;
 
 /// The free-first-win window: 90 days after launch or after a category is switched on (FEE-010).
@@ -49,13 +49,13 @@ pub const FREE_WIN_WINDOW_DAYS: i64 = 90;
 pub const FREE_WIN_ACTION: &str = "payments.free_first_win";
 /// The idempotency action of a repeat-customer ledger entry (SEC-018, JOB-006).
 pub const REPEAT_ACTION: &str = "payments.repeat_customer";
-/// FEE-011, D-6225: the owner-review alert raised when a business that used its free first win
+/// FEE-011: the owner-review alert raised when a business that used its free first win
 /// saves a card another business that used its win also saved (subject: the saving business).
 pub const SHARED_CARD_ALERT: &str = "payments.shared_card_free_win";
 /// The alert subject kind of [`SHARED_CARD_ALERT`]: the business that saved the card.
 const BUSINESS_SUBJECT: &str = "businesses.business";
 
-/// FEE-010, D-152, D-195: true when the sign-up form was submitted strictly before 90 days after
+/// FEE-010: true when the sign-up form was submitted strictly before 90 days after
 /// launch, or strictly before 90 days after any of the business's categories was switched on
 /// (a business that joined earlier, waitlisted, counts). Exactly 90 days is outside.
 #[must_use]
@@ -70,7 +70,7 @@ pub fn in_free_win_window(dates: &JoinDates) -> bool {
         })
 }
 
-/// FEE-011, D-151, D-1422: records the business's entity keys (digests only); a key already
+/// FEE-011: records the business's entity keys (digests only); a key already
 /// recorded is kept as it is. Keys are never removed, so a later change of ROC number or card
 /// still counts the old one. When the business already used its win, its keys are claimed too, so
 /// a key recorded after the win still blocks another business's win.
@@ -92,7 +92,7 @@ pub async fn record_entity_keys(
         )
         .execute(&mut *conn)
         .await
-        .map_err(|_| FreeWinError::Database)?;
+        .map_err(database_failure(FreeWinError::Database))?;
     }
     sqlx::query!(
         "INSERT INTO payments.free_win_claim (kind, digest, business_id)
@@ -104,16 +104,16 @@ pub async fn record_entity_keys(
     )
     .execute(&mut *conn)
     .await
-    .map_err(|_| FreeWinError::Database)?;
+    .map_err(database_failure(FreeWinError::Database))?;
     Ok(())
 }
 
-/// FEE-011, FEE-014, D-151, D-6225 (T929, CR-MONEY M01): records a saved card's Stripe
-/// `fingerprint` as the business's `card-fingerprint` entity key (its keyed digest only; the value
-/// is never stored or logged), through [`record_entity_keys`], in one transaction. When this
-/// business already used its free first win and another business that used its own has the same
-/// key, one [`SHARED_CARD_ALERT`] about this business is raised for owner review (no card data,
-/// no charge, nothing undone); answers whether it was raised (or was already open).
+/// Records a saved card's Stripe `fingerprint` as the business's `card-fingerprint` entity key (its
+/// keyed digest only; the value is never stored or logged), through [`record_entity_keys`], in one
+/// transaction. When this business already used its free first win and another business that used
+/// its own has the same key, one [`SHARED_CARD_ALERT`] about this business is raised for owner
+/// review (no card data, no charge, nothing undone); answers whether it was raised (or was already
+/// open) (FEE-011, FEE-014).
 ///
 /// # Errors
 /// [`FreeWinError::EmptyKey`] for a blank fingerprint (nothing written);
@@ -129,7 +129,10 @@ pub async fn record_card_fingerprint(
         EntityKind::CardFingerprint,
         fingerprint.expose_secret(),
     )?;
-    let mut tx = conn.begin().await.map_err(|_| FreeWinError::Database)?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(database_failure(FreeWinError::Database))?;
     record_entity_keys(&mut tx, business, std::slice::from_ref(&key)).await?;
     let shared = sqlx::query_scalar!(
         r#"SELECT (EXISTS (SELECT 1 FROM payments.free_win WHERE business_id = $1)
@@ -143,14 +146,16 @@ pub async fn record_card_fingerprint(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| FreeWinError::Database)?;
+    .map_err(database_failure(FreeWinError::Database))?;
     if shared {
         let subject = (BUSINESS_SUBJECT, business.0);
         raise_alert_once(&mut tx, SHARED_CARD_ALERT, Severity::Normal, subject)
             .await
             .map_err(|_| FreeWinError::Database)?;
     }
-    tx.commit().await.map_err(|_| FreeWinError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(FreeWinError::Database))?;
     Ok(shared)
 }
 
@@ -161,12 +166,48 @@ pub struct WinCheck<'a> {
     pub business: BusinessId,
     /// The job picked.
     pub job: Uuid,
-    /// The fee fixed at the pick (FEE-005).
-    pub picked: &'a PickedFee,
+    /// The fee fixed at the pick, in cents; 0 for a fee-free job type (FEE-005, FEE-045).
+    pub fee_cents: u64,
     /// The dates FEE-010 judges the business by.
     pub dates: &'a JoinDates,
     /// The customer's other jobs still on record (none after the 180-day contact purge, PRIV-007).
     pub same_customer_jobs: &'a [Uuid],
+}
+
+/// Who a waiver is judged for: [`WinCheck`] without the fee (FEE-010, FEE-013).
+#[derive(Clone, Copy, Debug)]
+pub struct Standing<'a> {
+    /// The picked business.
+    pub business: BusinessId,
+    /// The job picked.
+    pub job: Uuid,
+    /// The dates FEE-010 judges the business by.
+    pub dates: &'a JoinDates,
+    /// The customer's other jobs still on record, as [`WinCheck::same_customer_jobs`].
+    pub same_customer_jobs: &'a [Uuid],
+}
+
+impl<'a> WinCheck<'a> {
+    const fn standing(&self) -> Standing<'a> {
+        Standing {
+            business: self.business,
+            job: self.job,
+            dates: self.dates,
+            same_customer_jobs: self.same_customer_jobs,
+        }
+    }
+}
+
+/// What a charged pick's Confirm would come to now, nothing written yet.
+enum Ahead {
+    /// The ledger already holds this job's answer.
+    Decided(Waiver),
+    /// Repeat work: $0 (FEE-013).
+    Repeat,
+    /// The free first win: $0 (FEE-010).
+    FreeWin,
+    /// The fee is due.
+    Fee,
 }
 
 /// What [`waive_at_confirm`] decided.
@@ -185,12 +226,12 @@ pub enum Waiver {
     },
 }
 
-/// FEE-010 to FEE-013, FEE-045, D-069, D-151: decides at Confirm, before any charge, whether the
+/// FEE-010 to FEE-013, FEE-045: decides at Confirm, before any charge, whether the
 /// pick is a repeat customer or the business's free first win, and writes the $0 entry (see the
 /// module docs for the order); a fee-free job type answers [`Waiver::NotWaived`] after writing
 /// its own $0 entry when its stored fee row says fee-free. A repeated call for the same job
 /// returns the answer the ledger already holds for it and writes nothing new, whatever else
-/// changed meanwhile (D-1422).
+/// changed meanwhile.
 ///
 /// # Errors
 /// [`FreeWinError::Race`] when a shared key or this business's win was used by another Confirm
@@ -202,28 +243,57 @@ pub async fn waive_at_confirm(
     secret: &SecretString,
     check: WinCheck<'_>,
 ) -> Result<Waiver, FreeWinError> {
-    if check.picked.cents() == 0 {
+    if check.fee_cents == 0 {
         fee_free_entry(conn, secret, &check).await?;
         return Ok(Waiver::NotWaived);
     }
-    if let Some(decided) = decided(conn, &check).await? {
-        return Ok(decided);
+    match ahead(conn, &check.standing()).await? {
+        Ahead::Decided(waiver) => Ok(waiver),
+        Ahead::Repeat => {
+            let entry = append_zero(conn, secret, EntryKind::RepeatCustomer, &check).await?;
+            Ok(Waiver::Repeat(entry))
+        }
+        Ahead::FreeWin => use_win(conn, secret, &check).await,
+        Ahead::Fee => Ok(Waiver::NotWaived),
     }
-    if is_repeat(conn, &check).await? {
-        let entry = append_zero(conn, secret, EntryKind::RepeatCustomer, &check).await?;
-        return Ok(Waiver::Repeat(entry));
-    }
-    if !in_free_win_window(check.dates) || win_blocked(conn, check.business).await? {
-        return Ok(Waiver::NotWaived);
-    }
-    use_win(conn, secret, &check).await
 }
 
-/// D-1422, JOB-006: the answer already in the ledger for this business and job, if any: its
+/// FEE-010 to FEE-013, PICK-048: whether a pick whose fixed fee is above $0 would be charged at a
+/// Confirm now, by the same rule as [`waive_at_confirm`] and writing nothing: false for a free
+/// first win or repeat work. The auto-confirm asks it before it charges.
+///
+/// # Errors
+/// [`FreeWinError::Database`]: charge nothing.
+pub async fn fee_due(
+    conn: &mut PgConnection,
+    standing: Standing<'_>,
+) -> Result<bool, FreeWinError> {
+    Ok(matches!(
+        ahead(conn, &standing).await?,
+        Ahead::Fee | Ahead::Decided(Waiver::NotWaived)
+    ))
+}
+
+/// The one order both callers judge a charged pick in: the ledger's own answer, repeat work, then
+/// the free first win (see the module docs).
+async fn ahead(conn: &mut PgConnection, standing: &Standing<'_>) -> Result<Ahead, FreeWinError> {
+    if let Some(waiver) = decided(conn, standing).await? {
+        return Ok(Ahead::Decided(waiver));
+    }
+    if is_repeat(conn, standing).await? {
+        return Ok(Ahead::Repeat);
+    }
+    if !in_free_win_window(standing.dates) || win_blocked(conn, standing.business).await? {
+        return Ok(Ahead::Fee);
+    }
+    Ok(Ahead::FreeWin)
+}
+
+/// JOB-006: the answer already in the ledger for this business and job, if any: its
 /// free first win or repeat entry, or `NotWaived` for a charge or fee-free entry.
 async fn decided(
     conn: &mut PgConnection,
-    check: &WinCheck<'_>,
+    check: &Standing<'_>,
 ) -> Result<Option<Waiver>, FreeWinError> {
     let row = sqlx::query!(
         "SELECT e.id, e.kind, w.waived_cents AS \"waived_cents?\" FROM payments.ledger_entry e
@@ -236,7 +306,7 @@ async fn decided(
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| FreeWinError::Database)?;
+    .map_err(database_failure(FreeWinError::Database))?;
     Ok(row.map(|r| match (r.kind.as_str(), r.waived_cents) {
         ("free-first-win", Some(waived_cents)) => Waiver::FreeFirstWin {
             entry: Appended::Already(r.id),
@@ -247,7 +317,7 @@ async fn decided(
     }))
 }
 
-/// FEE-045, D-1419, D-2623: writes the $0 `fee-free-job-type` entry of the check's business and
+/// FEE-045: writes the $0 `fee-free-job-type` entry of the check's business and
 /// job when a stored `payments.pick_fee` row of theirs says fee-free, under the
 /// `CONFIRM_FEE_ACTION` key of the job and business, which the test-only `record_fee_at_confirm`
 /// shares, so either appends it once; else nothing.
@@ -264,19 +334,19 @@ async fn fee_free_entry(
     )
     .fetch_one(&mut *conn)
     .await
-    .map_err(|_| FreeWinError::Database)?;
+    .map_err(database_failure(FreeWinError::Database))?;
     if fee_free {
         append_zero(conn, secret, EntryKind::FeeFreeJobType, check).await?;
     }
     Ok(())
 }
 
-/// FEE-013, D-069: the business already had a confirmed introduction (charged, free first win,
+/// FEE-013: the business already had a confirmed introduction (charged, free first win,
 /// repeat or fee-free) on another of the customer's jobs. A charge whose pick was refunded with
 /// nothing released, a `late-success`, `fraud-warning` or `charged-after-cancel` refund, was no
 /// introduction and is not counted; one refunded after a release (unreachable, cancelled before
-/// talking) still is (D-2623, D-3656).
-async fn is_repeat(conn: &mut PgConnection, check: &WinCheck<'_>) -> Result<bool, FreeWinError> {
+/// talking) still is.
+async fn is_repeat(conn: &mut PgConnection, check: &Standing<'_>) -> Result<bool, FreeWinError> {
     if check.same_customer_jobs.is_empty() {
         return Ok(false);
     }
@@ -294,11 +364,11 @@ async fn is_repeat(conn: &mut PgConnection, check: &WinCheck<'_>) -> Result<bool
     )
     .fetch_one(conn)
     .await
-    .map_err(|_| FreeWinError::Database)?;
+    .map_err(database_failure(FreeWinError::Database))?;
     Ok(found.unwrap_or(false))
 }
 
-/// FEE-011, D-1422: the business already used its win, or one of its entity keys is claimed, or
+/// FEE-011: the business already used its win, or one of its entity keys is claimed, or
 /// is shared with another business that used its win (a key recorded after that win).
 async fn win_blocked(conn: &mut PgConnection, business: BusinessId) -> Result<bool, FreeWinError> {
     let taken = sqlx::query_scalar!(
@@ -314,11 +384,11 @@ async fn win_blocked(conn: &mut PgConnection, business: BusinessId) -> Result<bo
     )
     .fetch_one(conn)
     .await
-    .map_err(|_| FreeWinError::Database)?;
+    .map_err(database_failure(FreeWinError::Database))?;
     Ok(taken.unwrap_or(false))
 }
 
-/// D-1422: a deadlock (40P01) or serialization failure (40001) is a lost race, not a fault.
+/// A deadlock (40P01) or serialization failure (40001) is a lost race, not a fault.
 fn claim_error(err: &sqlx::Error) -> FreeWinError {
     let code = err.as_database_error().and_then(|e| e.code());
     if matches!(code.as_deref(), Some("40P01" | "40001")) {
@@ -335,8 +405,11 @@ async fn use_win(
     secret: &SecretString,
     check: &WinCheck<'_>,
 ) -> Result<Waiver, FreeWinError> {
-    let waived_cents = i64::try_from(check.picked.cents()).map_err(|_| LedgerError::Amount)?;
-    let mut tx = conn.begin().await.map_err(|_| FreeWinError::Database)?;
+    let waived_cents = i64::try_from(check.fee_cents).map_err(|_| LedgerError::Amount)?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(database_failure(FreeWinError::Database))?;
     let entry = append_zero(&mut tx, secret, EntryKind::FreeFirstWin, check).await?;
     let (Appended::New(entry_id) | Appended::Already(entry_id)) = entry;
     let won = sqlx::query!(
@@ -362,10 +435,14 @@ async fn use_win(
     .await
     .map_err(|e| claim_error(&e))?;
     if won.rows_affected() != 1 || claims.keys != claims.added {
-        tx.rollback().await.map_err(|_| FreeWinError::Database)?;
+        tx.rollback()
+            .await
+            .map_err(database_failure(FreeWinError::Database))?;
         return Err(FreeWinError::Race);
     }
-    tx.commit().await.map_err(|_| FreeWinError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(FreeWinError::Database))?;
     Ok(Waiver::FreeFirstWin {
         entry,
         waived_cents,

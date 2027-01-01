@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT wanted.id AS \"business!\", latest.license_number AS \"number!\"\n           FROM unnest($1::uuid[]) WITH ORDINALITY AS wanted (id, position)\n           CROSS JOIN LATERAL (\n               SELECT license_number FROM licensing.license_check WHERE business_id = wanted.id\n               ORDER BY checked_at DESC, id DESC LIMIT 1\n           ) latest\n           ORDER BY wanted.position",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "business!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "number!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "licensing.license_check",
+            "name": "license_number"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null,
+      false
+    ]
+  },
+  "hash": "5ffaa06d243de8939b199fbf0825a62c8afdd66e91abe0e4ea68d779062448a4"
+}

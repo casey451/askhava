@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.code AS \"code!\", count(DISTINCT b.id) AS \"n!\" FROM businesses.business b JOIN businesses.signup s ON s.business_id = b.id CROSS JOIN LATERAL unnest(s.trades) AS t (code) WHERE b.status = 'waitlist' AND t.code = ANY ($1) GROUP BY t.code",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "code!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "d10234e450e5e8bb88887053d52b3a83035c15b64b28054cba5eb8d1eb3d511f"
+}

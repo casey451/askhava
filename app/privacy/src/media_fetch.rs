@@ -1,33 +1,30 @@
-//! Photos into storage from a picture text or the upload page, and the concept image (INT-044,
-//! INT-046, SEC-041, PRIV-014, PRIV-025; D-432, D-433, D-491, D-492).
+//! Takes a homeowner's photo from an upload or a picture text, checks it and stores it.
 //!
-//! [`take_upload`] is the one way a homeowner photo is kept: [`clean`] checks the format and size,
-//! strips metadata and re-encodes on Ask Hava's own server (no outside AI); a file that will not
-//! decode, or whose shorter side is under the setting (default [`DEFAULT_MIN_SHORT_SIDE`]), is
-//! [`Taken::ReAsk`]; a HEIC file is [`Taken::Heic`] (the PRIV-025 reply); only then is it sealed
-//! and stored. [`take_picture_text`] first fetches the media through a [`PictureTextMedia`] whose
-//! fetch is [`fetch_twilio_media`] (SEC-041: Twilio's hosts only, re-checked redirects, public
-//! addresses, size cap, timeout), then takes it like an upload and deletes it at the texting
-//! provider. [`make_concept`] asks a [`ConceptImageAdapter`] for one concept image from the written
-//! [`ProjectFile`] only (its type holds scrubbed words, never a photo), while the "Concept images"
-//! switch is on, for the first image and at most [`CONCEPT_CHANGES`] change rounds; the image is
-//! cleaned and stored like a photo and carries [`CONCEPT_LABEL`].
+//! Every photo passes [`clean`] on this server, with no outside AI: format, size, and a fresh copy
+//! with no hidden data. A file that won't decode or is too small gets one re-ask, and a HEIC file
+//! its own reply. A picture text is fetched only from Twilio's own addresses. Not connected yet:
+//! [`make_concept`], which asks an AI for an example picture from the written project file. It
+//! never gets a photo.
+//!
+//! Requirements: INT-044, INT-046, PRIV-014, PRIV-025, SEC-041.
 
 use std::future::Future;
 use std::io::Cursor;
 
-use askhava_adapters::api::{
-    AdapterError, FetchError, FetchPolicy, IdempotencyKey, StorageAdapter, fetch_untrusted,
-};
 use image::{ImageFormat, ImageReader};
 use jiff::Timestamp;
+use laftly_adapters::api::{
+    AdapterError, FetchError, FetchPolicy, IdempotencyKey, StorageAdapter, fetch_untrusted,
+};
+use laftly_core::api::database_failure;
 use secrecy::SecretString;
 use serde_json::json;
-use sqlx::PgConnection;
 use sqlx::types::Uuid;
+use sqlx::{PgConnection, PgPool};
 
 use crate::models::PhotoError;
-use crate::photos::{CleanPhoto, PhotoSeal, clean, store_photo};
+use crate::photo_generation::{PhotoAdmission, admit_photo, snapshot};
+use crate::photos::{CleanPhoto, PhotoSeal, clean, store_admitted};
 use crate::scrub::ScrubbedText;
 
 /// The shorter side, in pixels, under which a photo gets the one re-ask; a setting (INT-044).
@@ -66,7 +63,7 @@ pub struct PictureText {
     pub media: MediaState,
 }
 
-/// The provider's copy of a picture text's media after [`take_picture_text`] (INT-044, D-491).
+/// The provider's copy of a picture text's media after [`take_picture_text`] (INT-044).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MediaState {
     /// The fetch was refused before any request (a bad URL, a non-Twilio host, a private address
@@ -96,7 +93,12 @@ impl MediaState {
     }
 }
 
-/// A picture text's media at the texting provider (INT-044, SEC-041, SEC-018, D-491).
+/// A picture text's media at the texting provider (INT-044, SEC-041, SEC-018).
+///
+/// It is a trait so that tests can play the provider. `server` gives the real one, which fetches
+/// from Twilio through [`fetch_twilio_media`] and deletes the media there once the photo is stored
+/// or refused, so no copy of a homeowner's picture stays with the provider. A delete that fails is
+/// tried again later.
 pub trait PictureTextMedia {
     /// The media bytes at `url`; the live and stand-in fetch is [`fetch_twilio_media`].
     fn fetch_media(&self, url: &str) -> impl Future<Output = Result<Vec<u8>, FetchError>> + Send;
@@ -140,12 +142,9 @@ pub async fn take_upload<S: StorageAdapter>(
     min_side: u32,
     at: Timestamp,
 ) -> Result<Taken, PhotoError> {
-    match prepare_photo(upload, min_side).await? {
-        Ok(photo) => store_photo(db, keys, job, &photo, at)
-            .await
-            .map(Taken::Stored),
-        Err(taken) => Ok(taken),
-    }
+    let admission = snapshot(db, job).await?;
+    let prepared = prepare_upload(upload, min_side).await?.admitted(admission);
+    store_prepared_picture(db, keys, job, prepared, at).await
 }
 
 /// INT-044, PRIV-014, PRIV-025: one cleaning and classification path for both upload sources.
@@ -170,16 +169,25 @@ async fn prepare_photo(
 /// INT-044, SEC-041, PRIV-014: a bounded, cleaned picture or its refusal, not yet stored.
 /// Only privacy can construct the cleaned-photo variant; no raw carrier bytes escape.
 pub struct PreparedPicture {
+    admission: Option<PhotoAdmission>,
     photo: Result<CleanPhoto, Taken>,
     media: MediaState,
     fetched: bool,
 }
 
 impl PreparedPicture {
+    /// Bind the snapshot taken before the fetch to the bytes that will be attached.
+    #[must_use]
+    pub fn admitted(mut self, admission: PhotoAdmission) -> Self {
+        self.admission = Some(admission);
+        self
+    }
+
     /// SEC-041: a malformed carrier tail, with no network request or deletion.
     #[must_use]
     pub fn declined() -> Self {
         Self {
+            admission: None,
             photo: Err(Taken::Refused),
             media: MediaState::NothingToDelete,
             fetched: false,
@@ -210,6 +218,7 @@ pub async fn prepare_picture_text<M: PictureTextMedia>(
 ) -> Result<PreparedPicture, PhotoError> {
     match media.fetch_media(url).await {
         Ok(bytes) => Ok(PreparedPicture {
+            admission: None,
             photo: prepare_photo(bytes, min_side).await?,
             media: MediaState::DeletePending,
             fetched: true,
@@ -221,11 +230,39 @@ pub async fn prepare_picture_text<M: PictureTextMedia>(
     }
 }
 
+/// INT-044, PRIV-014, PRIV-025: clean a portal upload without borrowing a connection.
+/// Use [`store_prepared_picture`] after the job and card have been checked again.
+///
+/// # Errors
+/// [`PhotoError::Busy`] when the cleaner cannot finish in time.
+pub async fn prepare_upload(upload: Vec<u8>, min_side: u32) -> Result<PreparedPicture, PhotoError> {
+    Ok(PreparedPicture {
+        admission: None,
+        photo: prepare_photo(upload, min_side).await?,
+        media: MediaState::NothingToDelete,
+        fetched: false,
+    })
+}
+
+/// Capture the job counter before decoding an upload outside a checkout (PRIV-009).
+///
+/// # Errors
+/// Returns a database or photo preparation error.
+pub async fn prepare_job_upload(
+    pool: &PgPool,
+    job: Uuid,
+    upload: Vec<u8>,
+    min_side: u32,
+) -> Result<PreparedPicture, PhotoError> {
+    let admission = admit_photo(pool, job).await?;
+    Ok(prepare_upload(upload, min_side).await?.admitted(admission))
+}
+
 /// INT-044, PRIV-014: attach only after the caller has revalidated the request under its lock.
 /// Does not delete carrier media; the caller commits its transaction before cleanup.
 ///
 /// # Errors
-/// The storage and database errors of [`store_photo`].
+/// The storage and database errors of [`crate::photos::store_photo`].
 pub async fn store_prepared_picture<S: StorageAdapter>(
     db: &mut PgConnection,
     keys: PhotoKeys<'_, S>,
@@ -234,9 +271,13 @@ pub async fn store_prepared_picture<S: StorageAdapter>(
     at: Timestamp,
 ) -> Result<Taken, PhotoError> {
     match prepared.photo {
-        Ok(photo) => store_photo(db, keys, job, &photo, at)
-            .await
-            .map(Taken::Stored),
+        Ok(photo) => {
+            let Some(admission) = prepared.admission.filter(|a| a.job == job) else {
+                return Ok(Taken::Refused);
+            };
+            let id = store_admitted(db, keys, admission, &photo, at).await?;
+            Ok(id.map_or(Taken::Refused, Taken::Stored))
+        }
         Err(taken) => Ok(taken),
     }
 }
@@ -256,8 +297,8 @@ pub async fn delete_picture_text<M: PictureTextMedia>(
     }
 }
 
-/// INT-044, SEC-041, D-491: fetches a picture text's media at `url`, takes it as [`take_upload`]
-/// does, then deletes it at the provider, so no copy stays there once it is stored or refused. A
+/// Fetches a picture text's media at `url`, takes it as [`take_upload`] does, then deletes it at
+/// the provider, so no copy stays there once it is stored or refused (INT-044, SEC-041). A
 /// refused fetch keeps nothing and deletes nothing ([`MediaState::NothingToDelete`]); a fetch
 /// that reached or tried the Twilio host and failed, or a failed delete, is
 /// [`MediaState::DeletePending`] for the caller's retry.
@@ -272,6 +313,7 @@ pub async fn take_picture_text<S: StorageAdapter, M: PictureTextMedia>(
     (job, url): (Uuid, &str),
     (min_side, at): (u32, Timestamp),
 ) -> Result<PictureText, PhotoError> {
+    let admission = snapshot(db, job).await?;
     let bytes = match media.fetch_media(url).await {
         Ok(bytes) => bytes,
         Err(error) => {
@@ -280,7 +322,8 @@ pub async fn take_picture_text<S: StorageAdapter, M: PictureTextMedia>(
             return Ok(PictureText { taken, media });
         }
     };
-    let taken = take_upload(db, keys, (job, bytes), min_side, at).await?;
+    let prepared = prepare_upload(bytes, min_side).await?.admitted(admission);
+    let taken = store_prepared_picture(db, keys, job, prepared, at).await?;
     let media = delete_picture_text(media, keys.2, (job, url)).await;
     Ok(PictureText { taken, media })
 }
@@ -319,7 +362,7 @@ impl ProjectFile {
 }
 
 /// The image maker behind the "Concept images" switch: the stand-in until the account checkpoint
-/// chooses a provider (INT-046, D-492).
+/// chooses a provider (INT-046).
 pub trait ConceptImageAdapter {
     /// Makes one image from `request` (the project file and the label) under `idempotency`.
     fn make_image(
@@ -332,48 +375,77 @@ pub trait ConceptImageAdapter {
 /// What [`make_concept`] did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Concept {
-    /// The switch is off: no call was made.
+    /// The switch was off before generation or turned off before storage.
     Off,
-    /// The rounds are used up: no call was made.
+    /// The change rounds were exhausted before generation or storage.
     RoundsUsed,
     /// Made and stored under this photo ID, labeled [`CONCEPT_LABEL`].
     Made(Uuid),
-    /// The call failed or the image did not pass the photo checks: no image this round.
+    /// Generation or cleaning failed, or a later round superseded the image.
     Failed,
 }
 
-/// INT-046, D-492: one concept image for `job` from `project` only, while `switch_on`, for
-/// `changes` change rounds so far (0 for the first image, at most [`CONCEPT_CHANGES`]). The
-/// request carries the project file and the label to draw on the image, never a photo.
+/// Not connected yet: nothing calls this. Has an AI draw an example picture from the written
+/// project file alone (INT-046).
+///
+/// `current` reads (change round, switch on) before the picture is made and again just before it is
+/// stored; round zero is the first picture. If the switch went off or a newer round started in the
+/// meantime, the result is not stored.
 ///
 /// # Errors
 ///
 /// [`PhotoError::Sealed`], [`PhotoError::Storage`] or [`PhotoError::Database`].
 pub async fn make_concept<S: StorageAdapter, A: ConceptImageAdapter>(
-    db: &mut PgConnection,
+    pool: &PgPool,
     (keys, adapter): (PhotoKeys<'_, S>, &A),
-    (job, changes, switch_on): (Uuid, u8, bool),
+    (job, current): (Uuid, impl Fn() -> (u8, bool)),
     project: &ProjectFile,
     at: Timestamp,
 ) -> Result<Concept, PhotoError> {
+    let changes = match concept_round(current()) {
+        Ok(round) => round,
+        Err(skip) => return Ok(skip),
+    };
+    let admission = admit_photo(pool, job).await?;
+    let Some(image) = prepare_concept(keys.2, adapter, (job, changes), project).await else {
+        return Ok(Concept::Failed);
+    };
+    let mut db = pool
+        .acquire()
+        .await
+        .map_err(database_failure(PhotoError::Database))?;
+    match concept_round(current()) {
+        Err(skip) => Ok(skip),
+        Ok(round) if round != changes => Ok(Concept::Failed),
+        Ok(_) => {
+            let id = store_admitted(&mut db, keys, admission, &image, at).await?;
+            Ok(id.map_or(Concept::Failed, Concept::Made))
+        }
+    }
+}
+
+fn concept_round((changes, switch_on): (u8, bool)) -> Result<u8, Concept> {
     if !switch_on {
-        return Ok(Concept::Off);
+        Err(Concept::Off)
+    } else if changes > CONCEPT_CHANGES {
+        Err(Concept::RoundsUsed)
+    } else {
+        Ok(changes)
     }
-    if changes > CONCEPT_CHANGES {
-        return Ok(Concept::RoundsUsed);
-    }
+}
+
+/// INT-046: generating and cleaning the labeled image need no database connection.
+async fn prepare_concept(
+    secret: &SecretString,
+    adapter: &impl ConceptImageAdapter,
+    (job, changes): (Uuid, u8),
+    project: &ProjectFile,
+) -> Option<CleanPhoto> {
     let request = json!({ "project_file": project.as_str(), "label": CONCEPT_LABEL });
     let ids = [job.simple().to_string(), changes.to_string()];
-    let key = IdempotencyKey::derive(keys.2, "concept.image", &[&ids[0], &ids[1]]);
-    let Ok(bytes) = adapter.make_image(&key, &request).await else {
-        return Ok(Concept::Failed);
-    };
-    let Ok(image) = clean(bytes).await else {
-        return Ok(Concept::Failed);
-    };
-    store_photo(db, keys, job, &image, at)
-        .await
-        .map(Concept::Made)
+    let key = IdempotencyKey::derive(secret, "concept.image", &[&ids[0], &ids[1]]);
+    let bytes = adapter.make_image(&key, &request).await.ok()?;
+    clean(bytes).await.ok()
 }
 
 #[cfg(test)]
@@ -388,7 +460,7 @@ mod tests {
         shorter_side(&clean(png).await.expect("clean"))
     }
 
-    /// TD-INT-27, D-491: a refused URL leaves nothing to delete; a Twilio host tried and failed
+    /// TD-INT-27: a refused URL leaves nothing to delete; a Twilio host tried and failed
     /// leaves the media pending for the delete retry.
     #[test]
     fn td_int_27_a_failed_fetch_names_the_media_state() {

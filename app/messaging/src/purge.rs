@@ -1,26 +1,26 @@
-//! The day-31 message body delete at Twilio (PRIV-027, TXT-020; D-1803, D-1841).
+//! Deletes message bodies at Twilio 31 days after they were sent or received.
 //!
-//! Twilio keeps every text's body until it is redacted through its API. The daily [`SCAN_KIND`]
-//! task finds every inbound (`messaging.inbox`) and outbound (`messaging.outbox`) message whose
-//! provider SID is [`BODY_DELETE_AFTER`] (31 days) or more old and queues one [`DELETE_KIND`] task
-//! per SID under the dedupe key `messaging.body_delete:<sid>`. That `core.task` row is the SID's
-//! record: a later scan queues nothing for it again, so each body is deleted once, and a provider
-//! error fails the task, which the queue retries. Nothing is queued before day 31. The local
-//! 30-day cut of bodies stays `retention::cut_bodies` (T093, TXT-020); no row here is changed.
-//! An under-13 purge (INT-038, D-5639) queues the same tasks for one contact's SIDs at once
-//! ([`queue_contact_body_deletes_now`]).
+//! Twilio keeps every body until it is asked to remove it. A daily scan queues one [`DELETE_KIND`]
+//! task per message, and that task's own key means each body is deleted once and a failure is
+//! retried. Our own copy is cut separately, by `retention::cut_bodies`.
+//! When someone under 13 is found, [`queue_contact_body_deletes_now`] queues all their messages at
+//! once.
+//! Requirements: INT-038, PRIV-027, TXT-020.
 
 use std::sync::Arc;
 
-use askhava_adapters::api::{AdapterError, IdempotencyKey, SmsBodyDelete};
-use askhava_core::api::{Claimed, Clock, HandlerError, NewTask, Registry, TaskError, enqueue};
-use askhava_ops::api::{NewAlert, Severity, raise_alert};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{AdapterError, IdempotencyKey, SmsBodyDelete};
+use laftly_core::api::database_failure;
+use laftly_core::api::{
+    Claimed, Clock, HandlerError, NewTask, Registry, TaskError, enqueue, without_task,
+};
+use laftly_ops::api::DeleteAlert;
 use secrecy::SecretString;
 use serde_json::json;
+use sqlx::PgConnection;
 use sqlx::types::Uuid;
-use sqlx::{PgConnection, PgPool};
 
 use crate::models::OutboxError;
 
@@ -40,12 +40,20 @@ const VENDOR_FAILED: HandlerError = HandlerError("message body delete at the pro
 const BAD_SID: HandlerError = HandlerError("body delete task payload has no message SID");
 const ALERT_FAILED: HandlerError =
     HandlerError("message body delete failed and its alert was not stored");
-/// The High alert a body delete's last failed attempt raises (PRIV-027, D-2162).
+/// The High alert a body delete's last failed attempt raises (PRIV-027).
 pub const DELETE_FAILED_ALERT: &str = "messaging.body_delete_failed";
+const DELETE_ALERT: DeleteAlert = DeleteAlert {
+    task_kind: DELETE_KIND,
+    alert_kind: DELETE_FAILED_ALERT,
+    attempts: DELETE_ATTEMPTS,
+    failure: ALERT_FAILED,
+};
 
 /// PRIV-027, TXT-020: queues one [`DELETE_KIND`] task for every inbound and outbound SID at least
-/// [`BODY_DELETE_AFTER`] old at `now` that has none yet; returns how many it newly queued. Safe to
-/// run twice: each SID's dedupe key makes a second queue a no-op.
+/// [`BODY_DELETE_AFTER`] old at `now` that has none yet; returns how many it newly queued. It looks
+/// back over every text, so a missed day catches up, but the SIDs already queued are left out in one
+/// read and only new ones are inserted. Safe to run twice: each SID's dedupe key makes a
+/// second queue a no-op.
 ///
 /// # Errors
 ///
@@ -60,11 +68,14 @@ pub async fn queue_body_deletes(db: &mut PgConnection, now: Timestamp) -> Result
     )
     .fetch_all(&mut *db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
+    let sids = without_task(db, DELETE_KIND, &sids)
+        .await
+        .map_err(|_| OutboxError::Database)?;
     queue_sids(db, sids, now).await
 }
 
-/// INT-038, PRIV-027, D-5639: queues one [`DELETE_KIND`] task due at `now` for the `message_sid`
+/// INT-038, PRIV-027: queues one [`DELETE_KIND`] task due at `now` for the `message_sid`
 /// of every inbound text from vault contact `contact` (`messaging.inbox_contact`) and the
 /// `provider_sid` of every outbound text to it that has one, without waiting for day 31, so an
 /// under-13 purge leaves no body of hers at the provider; returns how many it newly queued. Same
@@ -87,7 +98,7 @@ pub async fn queue_contact_body_deletes_now(
     )
     .fetch_all(&mut *db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     queue_sids(db, sids, now).await
 }
 
@@ -151,10 +162,10 @@ pub async fn schedule_body_scan(db: &mut PgConnection, now: Timestamp) -> Result
     enqueue(db, &task).await.map(|_| ())
 }
 
-/// PRIV-027, D-1841, D-2641: registers [`SCAN_KIND`] (at `clock`'s now: the next day's scan first,
+/// PRIV-027: registers [`SCAN_KIND`] (at `clock`'s now: the next day's scan first,
 /// so a run that fails for good still leaves it, then the deletes due) and
 /// [`DELETE_KIND`] over the texting client `sms`, deriving each delete's key from `secret`. A
-/// delete's last failed attempt raises a High alert (D-2162).
+/// delete's last failed attempt raises a High alert.
 pub fn register_body_deletes<S>(
     registry: &mut Registry,
     sms: Arc<S>,
@@ -166,8 +177,9 @@ pub fn register_body_deletes<S>(
     registry.register(DELETE_KIND, move |pool, task| {
         let (sms, secret) = (Arc::clone(&sms), secret.clone());
         async move {
-            let outcome = run_body_delete(&*sms, &secret, task.clone()).await;
-            alert_if_last(&pool, &task, outcome).await
+            let attempt = (task.id, task.attempts);
+            let outcome = run_body_delete(&*sms, &secret, task).await;
+            DELETE_ALERT.finish(&pool, attempt, outcome).await
         }
     });
     registry.register(SCAN_KIND, move |pool, _task| {
@@ -185,28 +197,11 @@ pub fn register_body_deletes<S>(
     });
 }
 
-/// PRIV-027, OPS-001, D-2162: a delete task that failed on its last attempt is dead-lettered and,
-/// its dedupe key kept, never queued again, so it raises one High [`DELETE_FAILED_ALERT`] (no
-/// subject: the payload names no job); `outcome` is returned unchanged.
+/// PRIV-027, OPS-004: recover a batch of failed body-delete alerts, independent of
+/// the provider retry limit. No SID is read and no provider operation is repeated.
 ///
 /// # Errors
-/// `outcome`'s own error, or `ALERT_FAILED` when the alert could not be stored.
-async fn alert_if_last(
-    pool: &PgPool,
-    task: &Claimed,
-    outcome: Result<(), HandlerError>,
-) -> Result<(), HandlerError> {
-    if outcome.is_ok() || task.attempts < DELETE_ATTEMPTS {
-        return outcome;
-    }
-    let alert = NewAlert {
-        kind: DELETE_FAILED_ALERT,
-        severity: Severity::High,
-        subject: None,
-    };
-    let mut conn = pool.acquire().await.map_err(|_| ALERT_FAILED)?;
-    raise_alert(&mut conn, &alert)
-        .await
-        .map_err(|_| ALERT_FAILED)?;
-    outcome
+/// A fixed [`HandlerError`] when the queue or alert store is unavailable.
+pub async fn recover_body_delete_alerts(db: &mut PgConnection) -> Result<(), HandlerError> {
+    DELETE_ALERT.recover(db).await
 }

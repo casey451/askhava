@@ -1,32 +1,29 @@
-//! The sign-up read of a business's own public record: its names for BIZ-016's name check and
-//! its contacts for the identity code (T385, D-2954; BIZ-002, BIZ-016, LIC-008, LIC-010, LIC-011,
-//! LIC-048).
+//! Reads a business's own public record once, at sign-up.
 //!
-//! [`read_own_record`] makes one `adapters::api::LicenseRecords::lookup_record` call for one
-//! license number, never retried, and reads one row of [`RECORD_HEADER`] into an [`OwnRecord`]
-//! (no `Debug`; every contact a `SecretString`). Nothing from the record is written anywhere: no
-//! table, audit row, log line or error holds a name, number or contact (LIC-010, PRIV-016,
-//! D-1699); the only write is the subject-less `licensing.record_unreadable` alert, at most one per
-//! Arizona day, when a read fails or misreads (a misread never counts, LIC-008).
-//! [`city_match_number`] finds the city license number a no-license or pest business's record is
-//! read under, and [`bound_roc_number`] the ROC number `check_license` bound at the license match.
-//! LIC-011's comparison is copied here from `rules.rs` (T347's), never edited there (D-3094).
+//! The names are for the name check and the contacts for the identity code. Nothing from the record
+//! is written anywhere: no table, audit row, log line or error holds a name, number or contact. A
+//! failed read raises at most one alert a day and names no business. [`city_match_number`] and
+//! [`bound_roc_number`] give the number the record is read under.
+//!
+//! Requirements: BIZ-002, BIZ-016, LIC-008, LIC-010, LIC-011, LIC-048, PRIV-016.
 
-use askhava_adapters::api::{AdapterError, LicenseRecords};
-use askhava_ops::api::{Severity, raise_alert_once_a_day};
+use laftly_adapters::api::{AdapterError, LicenseRecords};
+use laftly_core::api::database_failure;
+use laftly_ops::api::{Severity, raise_alert_once_a_day};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
+use crate::city_list::{candidates, names_of};
 use crate::imports::{ImportError, normalise_license_number, split};
-use crate::rules::compared;
+use crate::rules::{city_number_key, compared};
 
-/// The one-row record format a record read answers in (D-2954). `phone_kind` is `mobile`,
+/// The one-row record format a record read answers in. `phone_kind` is `mobile`,
 /// `landline` or empty; any field but the number and the business name may be empty.
 pub const RECORD_HEADER: &str =
     "license_number,business_name,trade_name,phone,phone_kind,email,address,town,zip";
 
-/// The `ops` alert kind of an unreadable own-record read (LIC-008, D-2954): Normal, no subject.
+/// The `ops` alert kind of an unreadable own-record read (LIC-008): Normal, no subject.
 pub const RECORD_UNREADABLE_ALERT: &str = "licensing.record_unreadable";
 
 /// Which public list a record is read from.
@@ -83,14 +80,14 @@ impl OwnRecord {
         self.trade_name.as_deref()
     }
 
-    /// BIZ-002, D-366: the record phone when it can get texts; a phone marked `landline` is left
+    /// BIZ-002: the record phone when it can get texts; a phone marked `landline` is left
     /// out, and a phone of unknown kind is tried by text first.
     #[must_use]
     pub fn texting_phone(&self) -> Option<&SecretString> {
         self.phone.as_ref().filter(|_| !self.landline)
     }
 
-    /// BIZ-026, D-366: the record phone when it is marked `landline`, for the masked line only;
+    /// BIZ-026: the record phone when it is marked `landline`, for the masked line only;
     /// never texted or called.
     #[must_use]
     pub fn landline(&self) -> Option<&SecretString> {
@@ -103,13 +100,16 @@ impl OwnRecord {
         self.email.as_ref()
     }
 
-    /// The full mailing address (street, town and ZIP) when the record has a street address;
-    /// without one there is no letter step (BIZ-002).
+    /// The full mailing address when the record has a street, a town and a ZIP; with any of them
+    /// missing a letter could not arrive, so there is no letter step (BIZ-002).
     #[must_use]
     pub fn mailing_address(&self) -> Option<SecretString> {
         let street = self.street.as_ref()?.expose_secret();
+        if self.town.is_empty() || self.zip.is_empty() {
+            return None;
+        }
         let line = format!("{street}, {} {}", self.town, self.zip);
-        Some(SecretString::from(line.trim().to_owned()))
+        Some(SecretString::from(line))
     }
 
     /// The record's town, possibly empty.
@@ -149,15 +149,15 @@ pub async fn read_own_record(
     list: RecordList,
     number: &str,
 ) -> Result<RecordRead, ImportError> {
-    let number = list.normalise(number);
-    let read = match source.lookup_record(list.code(), &number).await {
-        Ok(answer) => parse_record(list, &number, &answer).map(RecordRead::Found),
-        Err(AdapterError::Vendor { status: 404, .. }) => Some(RecordRead::NotFound),
-        Err(_) => None,
-    };
-    if let Some(read) = read {
-        return Ok(read);
+    match lookup(source, list, number).await {
+        Some(read) => Ok(read),
+        None => unreadable(conn, list).await,
     }
+}
+
+/// LIC-008: even a failed read writes only a daily subjectless alert.
+/// The provider's response must never appear in the log or the alert.
+async fn unreadable(conn: &mut PgConnection, list: RecordList) -> Result<RecordRead, ImportError> {
     tracing::warn!(list = list.code(), "own record unreadable");
     raise_alert_once_a_day(conn, RECORD_UNREADABLE_ALERT, Severity::Normal)
         .await
@@ -188,13 +188,20 @@ fn parse_record(list: RecordList, number: &str, answer: &[u8]) -> Option<OwnReco
     (list.normalise(own) == number).then(|| OwnRecord {
         business_name: name,
         trade_name: given(trade),
-        phone: given(phone).map(SecretString::from),
+        phone: given(phone).filter(|p| is_phone(p)).map(SecretString::from),
         landline,
         email: given(email).map(SecretString::from),
         street: given(street).map(SecretString::from),
         town: town.trim().to_owned(),
         zip: zip.trim().to_owned(),
     })
+}
+
+/// BIZ-002, BIZ-026: whether a record phone is a number a code could reach, ten
+/// digits or eleven from a leading 1; "N/A" or a number with an extension reads as no phone.
+fn is_phone(text: &str) -> bool {
+    let digits: String = text.chars().filter(char::is_ascii_digit).collect();
+    digits.len() == 10 || (digits.len() == 11 && digits.starts_with('1'))
 }
 
 /// `text` trimmed, or none when blank.
@@ -236,33 +243,15 @@ pub async fn city_match_number(
     names: (&str, Option<&str>),
     entered: Option<&str>,
 ) -> Result<Option<String>, ImportError> {
-    let own: Vec<String> = [Some(names.0), names.1]
-        .into_iter()
-        .flatten()
-        .map(compared)
+    let given = [Some(names.0), names.1].into_iter().flatten();
+    let own: Vec<String> = (given.clone().map(compared))
         .filter(|n| !n.is_empty())
         .collect();
-    let rows = sqlx::query!(
-        "SELECT e.business_name, e.trade_name, e.owner_name, e.license_number \
-         FROM licensing.city_license_entry e WHERE e.import_id = (SELECT id FROM \
-         licensing.list_import WHERE source = 'city' ORDER BY list_date DESC LIMIT 1)"
-    )
-    .fetch_all(&mut *conn)
-    .await
-    .map_err(|_| ImportError::Database)?;
-    let matching: Vec<Option<String>> = rows
+    let matching: Vec<Option<String>> = candidates(conn, given)
+        .await?
         .into_iter()
-        .filter(|r| {
-            [
-                Some(&r.business_name),
-                r.trade_name.as_ref(),
-                r.owner_name.as_ref(),
-            ]
-            .into_iter()
-            .flatten()
-            .any(|n| own.contains(&compared(n)))
-        })
-        .map(|r| r.license_number.filter(|n| !n.trim().is_empty()))
+        .filter(|row| names_of(&row.record).any(|n| own.contains(&compared(n))))
+        .map(|row| row.record.license_number)
         .collect();
     Ok(pick_number(&matching, entered))
 }
@@ -270,27 +259,26 @@ pub async fn city_match_number(
 /// The number [`city_match_number`] gives from the matching rows' numbers.
 fn pick_number(matching: &[Option<String>], entered: Option<&str>) -> Option<String> {
     if let Some(entered) = entered {
-        let want = compared(entered);
+        let want = city_number_key(entered)?;
         return matching
             .iter()
             .flatten()
             .find(|n| compared(n) == want)
             .cloned();
     }
-    let mut numbers: Vec<&String> = Vec::new();
-    for number in matching {
-        let number = number.as_ref()?;
-        if !numbers.iter().any(|n| compared(n) == compared(number)) {
-            numbers.push(number);
+    // Without an entered number every matching row must supply the same usable key.
+    let (first, rest) = matching.split_first()?;
+    let number = first.as_ref()?;
+    let key = city_number_key(number)?;
+    for other in rest {
+        if compared(other.as_ref()?) != key {
+            return None;
         }
     }
-    match numbers.as_slice() {
-        [one] => Some((*one).clone()),
-        _ => None,
-    }
+    Some(number.clone())
 }
 
-/// BIZ-016, D-2954: the ROC number bound at the license match: the number of `business`'s latest
+/// BIZ-016: the ROC number bound at the license match: the number of `business`'s latest
 /// `licensing.license_check` row (written by `check_license`), or none before any check.
 ///
 /// # Errors
@@ -307,5 +295,65 @@ pub async fn bound_roc_number(
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| ImportError::Database)
+    .map_err(database_failure(ImportError::Database))
+}
+
+/// The worker's version of [`read_own_record`]. Only a failed or
+/// misread lookup needs a checkout here, after the provider call.
+///
+/// # Errors
+/// [`ImportError::Database`] when the alert cannot be written.
+pub async fn read_own_record_pooled(
+    pool: &sqlx::PgPool,
+    source: &impl LicenseRecords,
+    list: RecordList,
+    number: &str,
+) -> Result<RecordRead, ImportError> {
+    if let Some(read) = lookup(source, list, number).await {
+        return Ok(read);
+    }
+    let mut conn = pool
+        .acquire()
+        .await
+        .map_err(database_failure(ImportError::Database))?;
+    unreadable(&mut conn, list).await
+}
+
+/// One provider read, without database access. None requires the LIC-008 alert.
+async fn lookup(
+    source: &impl LicenseRecords,
+    list: RecordList,
+    number: &str,
+) -> Option<RecordRead> {
+    let number = list.normalise(number);
+    match source.lookup_record(list.code(), &number).await {
+        Ok(answer) => parse_record(list, &number, &answer).map(RecordRead::Found),
+        Err(AdapterError::Vendor { status: 404, .. }) => Some(RecordRead::NotFound),
+        Err(_) => None,
+    }
+}
+
+/// LIC-039: one page of [`bound_roc_number`] results in request order.
+/// Skip businesses without a recorded check, irrespective of page position.
+///
+/// # Errors
+/// [`ImportError::Database`] when the check history cannot be read.
+pub async fn bound_roc_numbers(
+    conn: &mut PgConnection,
+    businesses: &[Uuid],
+) -> Result<Vec<(Uuid, String)>, ImportError> {
+    let rows = sqlx::query!(
+        r#"SELECT wanted.id AS "business!", latest.license_number AS "number!"
+           FROM unnest($1::uuid[]) WITH ORDINALITY AS wanted (id, position)
+           CROSS JOIN LATERAL (
+               SELECT license_number FROM licensing.license_check WHERE business_id = wanted.id
+               ORDER BY checked_at DESC, id DESC LIMIT 1
+           ) latest
+           ORDER BY wanted.position"#,
+        businesses
+    )
+    .fetch_all(conn)
+    .await
+    .map_err(database_failure(ImportError::Database))?;
+    Ok(rows.into_iter().map(|r| (r.business, r.number)).collect())
 }

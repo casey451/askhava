@@ -5,18 +5,18 @@
 //! transaction of the job's return, rolling all of it back when the pick no longer matches.
 //! Stripe is a fake; every ID, name and number is fake.
 
-use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
-use askhava_calls::api::{AnsweredBy, Caller as CallCaller, LoggedCall};
-use askhava_core::api::Guarded;
-use askhava_jobs::api::{JobStatus, current, move_to};
-use askhava_messaging::api::Language;
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
+use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use laftly_calls::api::{AnsweredBy, Caller as CallCaller, LoggedCall};
+use laftly_core::api::Guarded;
+use laftly_jobs::api::{JobStatus, current, move_to};
+use laftly_messaging::api::Language;
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
     CallRecord, Contact, EmailCheck, MoneyEventError, PickRefundState, RefundDecision,
     RefundReason, RefundStatus, RefundTrigger, UnreachableFacts, refund_state, request_refund,
     run_refund_retry,
 };
-use askhava_picks::api::{
+use laftly_picks::api::{
     AtNinetySix, PicksError, ReleasedPick, call_record, decide_at_96_hours, fraud_warning,
     no_call_at_72_hours,
 };
@@ -156,7 +156,7 @@ const CHARGE_ROWS: [&str; 3] = [
 
 /// A job moved along its arrows to `status`.
 async fn job_at(db: &mut PgConnection, status: JobStatus, at: Timestamp) -> Uuid {
-    let job = askhava_jobs::api::create(db, at, false, Actor::System)
+    let job = laftly_jobs::api::create(db, at, false, Actor::System)
         .await
         .expect("job");
     let path = [
@@ -199,7 +199,7 @@ async fn seeded(pool: &PgPool, status: JobStatus, intro: Intro) -> ReleasedPick<
         sqlx::query("INSERT INTO payments.ledger_entry (kind, business_id, job_id, amount_cents, idempotency_key) VALUES ($1, $2, $3, 0, 'fake.t270.' || $3::text)")
             .bind(kind).bind(BUSINESS).bind(job).execute(&mut *db).await.expect("ledger");
     }
-    let job_number = askhava_jobs::api::job_number(&mut db, job)
+    let job_number = laftly_jobs::api::job_number(&mut db, job)
         .await
         .expect("number");
     ReleasedPick {
@@ -243,7 +243,7 @@ async fn state(pool: &PgPool, pick: Uuid) -> PickRefundState {
 /// leaves the job Connected with its line open and answers `RefundInFlight`; the held request
 /// fails, the FEE-026 retry succeeds, and the next runs close the job and the line and send one
 /// decision email.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_47_an_in_flight_refund_closes_nothing(pool: PgPool) {
     let case = seeded(&pool, JobStatus::Connected, paid("pi_FakeT270a")).await;
     let calls = unanswered();
@@ -299,7 +299,7 @@ async fn set_refund(pool: &PgPool, pick: Uuid, status: Option<&str>, disputed: b
 /// TD-FEE-47: `refund_state` answers `NoRefund`, `InFlight` (`sending`, `pending`), `Succeeded`,
 /// `Failed` (`failed`, `canceled`) and `Blocked` (a `blocked` row, or a dispute on a refund that
 /// would still send) from the stored rows; a status this build cannot read is `Failed`, and a failed read is `Database`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_47_refund_state_answers_each_state(pool: PgPool) {
     use PickRefundState::{Blocked, Failed, InFlight, NoRefund, Succeeded};
     let cases = [
@@ -347,7 +347,7 @@ async fn td_fee_47_refund_state_answers_each_state(pool: PgPool) {
 /// TD-FEE-47 (D-5888): an early fraud warning while the pick's refund is in flight ends nothing;
 /// once Stripe answers `succeeded` the next warning run ends the charged pick (waiting in Payment
 /// pending) and returns the job.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_47_a_fraud_warning_during_an_in_flight_refund_ends_nothing(pool: PgPool) {
     let charged = Intro {
         status: "awaiting_confirm",
@@ -382,7 +382,7 @@ async fn td_fee_47_a_fraud_warning_during_an_in_flight_refund_ends_nothing(pool:
 /// TD-FEE-47 (D-5888): the fraud warning ends a charged pick, never a free one: a refunded charge
 /// whose pick is `free` (its job Connected, as the settle leaves it) changes nothing and answers
 /// `MovedOn`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_47_the_fraud_warning_ends_only_a_paid_pick(pool: PgPool) {
     let odd = Intro {
         status: "free",
@@ -405,7 +405,7 @@ async fn td_fee_47_the_fraud_warning_ends_only_a_paid_pick(pool: PgPool) {
 /// paid, a first-win-free, a repeat-free and a fee-free-job-type introduction: the pick becomes
 /// `no_show` with its ended time, the job returns to Quotes ready, the line closes, a second run
 /// changes nothing and a re-pick works.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_47_the_no_show_ends_a_paid_or_free_pick(pool: PgPool) {
     let released = az(2, 9, 0);
     let contacts = [
@@ -444,7 +444,7 @@ async fn td_fee_47_the_no_show_ends_a_paid_or_free_pick(pool: PgPool) {
 
 /// TD-FEE-47: a pick that is no longer `paid` or `free` rolls the whole no-show back (the job
 /// stays Connected, the line open) and answers `MovedOn`, never a silent success.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_47_a_pick_that_no_longer_matches_rolls_back(pool: PgPool) {
     let gone = Intro {
         status: "cancelled",

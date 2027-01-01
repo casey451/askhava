@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{#- The owner home (T108; OPS-001, OPS-003, OPS-035, FEE-007, CON-024, BIZ-027, CON-022; D-1843,
-    D-3744, D-3882, D-3890; T484: OPS-028, D-3753; T712: JOB-016, D-4423, the problem reports link;
-    T779: OPS-029, OPS-052, D-5081, the open alerts that never pushed, with no button). Pushed alerts with the acknowledgement and,
+{#- The owner home (OPS-001, OPS-003, OPS-035, FEE-007, CON-024, BIZ-027, CON-022;
+    OPS-028; JOB-016, the problem reports link;
+    OPS-029, OPS-052, the open alerts that never pushed, with no button). Pushed alerts with the acknowledgement and,
     for a critical alert about a text, the bridge press, the pause switches, the fee
     mode, the homeowner line, the status banner, the weekly opt-out rates, the needs-review
     sign-ups and how long consent records are kept. IDs and code names only, never a contact
@@ -10,14 +10,17 @@
 {% block main %}
 <link rel="stylesheet" href="/static/portals/forms.css">
 <h1>Owner home</h1>
-<p><a href="{{ routes[5] }}">Category settings</a></p>
+{% if method_waiting %}<p id="method-waiting"><strong>A sign-in method was added with recovery codes.</strong> It does not work yet. If this wasn't you, <a href="{{ crate::owner_factors::OWNER_SECURITY_ROUTE }}">remove it</a>, then sign out everywhere.</p>
+{% endif %}{% if one_factor %}<p id="one-factor"><strong>You have only one sign-in method.</strong> If you lose it, you are locked out. Your paper recovery codes will not work until you add a second. <a href="{{ crate::owner_factors::OWNER_SECURITY_ROUTE }}">Add a second sign-in method</a>.</p>
+{% endif %}<p><a href="{{ routes[5] }}">Category settings</a></p>
+<p><a href="{{ crate::owner_factors::OWNER_SECURITY_ROUTE }}">Sign-in methods</a></p>
 <p><a href="{{ crate::owner_complaint::OWNER_PROBLEM_REPORTS_ROUTE }}">Problem reports</a></p>
 <p><a href="{{ crate::owner_ai_switch::OWNER_AI_ROUTE }}">AI switch</a></p>
 <p><a href="{{ crate::digest_flags::OWNER_DIGEST_ROUTE }}">Weekly digest</a></p>
 <h2>Alerts sent to your phone</h2>
 {% if alerts.is_empty() %}<p id="no-alerts">No alert has been sent to your phone.</p>
 {% else %}<ul id="pushed-alerts">
-{% for a in alerts %}<li><p>{{ a.kind }} ({{ a.severity }}){% if let Some(about) = a.subject %}, about {{ about }}{% endif %}. Started {{ a.raised }}. Sent to your phone {{ a.pushed }}.
+{% for a in alerts %}<li><p>{{ a.name }} ({{ a.severity }}){% if let Some(about) = a.subject %}, about {{ about }}{% endif %}. Started {{ a.raised }}. Sent to your phone {{ a.pushed }}.
 {% if let Some(done) = a.acknowledged %}Seen {{ done }}.{% endif %}</p>
 {% if a.acknowledged.is_none() && a.delivery %}<p>This clears by itself once texts are getting through again.</p>
 {% else if a.acknowledged.is_none() %}<form method="post" action="{{ routes[0] }}" novalidate>
@@ -42,7 +45,7 @@
 <ul id="pause-switches">
 {% for p in pauses %}<li><form method="post" action="{{ routes[1] }}" novalidate>
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="change" value="{{ p.change }}"><input type="hidden" name="target" value="{{ p.target }}"><input type="hidden" name="to" value="{% if p.on %}off{% else %}on{% endif %}">
-<p>{% if p.on %}{{ p.label|capitalize }} is paused. <button type="submit">Resume {{ p.label }}</button>{% else %}{{ p.label|capitalize }} is running. <button type="submit">Pause {{ p.label }}</button>{% endif %}</p>
+<p>{% if p.on %}{{ p.title() }} is paused. <button type="submit">Resume {{ p.label }}</button>{% else %}{{ p.title() }} is running. <button type="submit">Pause {{ p.label }}</button>{% endif %}</p>
 </form></li>
 {% endfor %}</ul>
 <h2>Introduction fee</h2>

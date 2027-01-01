@@ -1,21 +1,18 @@
-//! Leaving Ask Hava and the optional reason (BIZ-051, BIZ-054; D-446, D-463, D-491; T228).
+//! Closes a business's account, and asks once why it left.
 //!
-//! [`leave`] moves the business to `removed` (final, BIZ-009) with its audit row, inside the
-//! caller's transaction; `portals::business_left` runs it with the quote withdrawals, the pick
-//! ends, the card removal and the session ends. The ledger and audit rows are never touched.
-//!
-//! BIZ-054: leaving, or a pause longer than [`PAUSE_ASK_AFTER_DAYS`] ([`pause_ask_due`]), asks
-//! once, optionally, why, with the [`LeaveReason::ALL`] choices, "Busy for a while" first. The
-//! answer, or none, is stored once per business ([`record_reason`],
-//! `migrations/0161_businesses_leaving.sql`); a business that already answered is not asked again
-//! ([`reason_asked`]). Nothing here or elsewhere reads the answer for routing or fees; the weekly
-//! digest line (OPS-030) is T204's.
+//! [`leave`] moves the business to `removed`, which is final, inside the caller's transaction;
+//! `portals::business_left` ends its quotes, picks and sessions in the same one. Ledger and audit
+//! rows stay.
+//! The question is optional, and is also asked after a long pause ([`pause_ask_due`]). The answer
+//! is stored once ([`record_reason`]). Never let routing or fees read it: only the owner's weekly
+//! digest does.
+//! Requirements: BIZ-009, BIZ-051, BIZ-054, OPS-030.
 
-use askhava_ops::api::Actor;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
-use sqlx::PgConnection;
+use laftly_ops::api::Actor;
 use sqlx::types::Uuid;
+use sqlx::{Connection, PgConnection};
 
 use crate::models::{self, BusinessesError, db};
 use crate::rules::Event;
@@ -115,7 +112,12 @@ impl ReasonAnswer {
     #[must_use]
     pub fn parse(choice: &str, other: &str) -> Option<Self> {
         let choice = LeaveReason::ALL.into_iter().find(|r| r.code() == choice)?;
-        let words: String = other.trim().chars().take(OTHER_MAX).collect();
+        let words: String = other
+            .chars()
+            .filter(|&c| c != '\0')
+            .skip_while(|c| c.is_whitespace())
+            .take(OTHER_MAX)
+            .collect();
         let words = words.trim_end().to_owned();
         let other = (choice == LeaveReason::Other && !words.is_empty()).then_some(words);
         Some(Self { choice, other })
@@ -146,7 +148,7 @@ pub async fn reason_asked(
     Ok(row.is_some())
 }
 
-/// BIZ-054, D-463: stores the answer (or `None`, skipped) once per business; `false` when the
+/// BIZ-054: stores the answer (or `None`, skipped) once per business; `false` when the
 /// business was already asked, which keeps the first answer. Never changes a status, a pause, a
 /// card match or a fee.
 ///
@@ -213,7 +215,7 @@ pub(crate) async fn answers_between(
         .collect())
 }
 
-/// BIZ-054: the pause question is due when the business paused itself (BIZ-010; not Casey or a
+/// BIZ-054: the pause question is due when the business paused itself (BIZ-010; not the owner or a
 /// rule), has been paused for more than `after_days` days (strictly), and was never asked.
 ///
 /// # Errors
@@ -247,4 +249,25 @@ pub async fn leave(
     now: Timestamp,
 ) -> Result<AccountStatus, BusinessesError> {
     apply(tx, business, Event::Remove, Actor::Business(business), now).await
+}
+
+/// BIZ-054: store an answer or skip only while the business still
+/// qualifies. Resume, rule pauses and departure all update the locked row.
+///
+/// # Errors
+/// [`BusinessesError::UnknownBusiness`] or [`BusinessesError::Database`].
+pub async fn record_pause_reason(
+    conn: &mut PgConnection,
+    business: Uuid,
+    answer: Option<&ReasonAnswer>,
+    now: Timestamp,
+) -> Result<bool, BusinessesError> {
+    let mut tx = db(conn.begin().await)?;
+    models::lock_business(&mut tx, business).await?;
+    if !pause_ask_due(&mut tx, business, PAUSE_ASK_AFTER_DAYS, now).await? {
+        return Ok(false);
+    }
+    let saved = record_reason(&mut tx, business, (AskedBy::Paused, answer), now).await?;
+    db(tx.commit().await)?;
+    Ok(saved)
 }

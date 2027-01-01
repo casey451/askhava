@@ -5,9 +5,9 @@
 -- The table is new and empty.
 
 CREATE SCHEMA IF NOT EXISTS ai;
-GRANT USAGE ON SCHEMA ai TO askhava_app;
+GRANT USAGE ON SCHEMA ai TO laftly_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA ai
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO askhava_app;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO laftly_app;
 
 CREATE TABLE ai.call_stat (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -27,5 +27,5 @@ CREATE TABLE ai.call_stat (
 CREATE INDEX call_stat_at_idx ON ai.call_stat (at);
 CREATE INDEX call_stat_alert_idx ON ai.call_stat (alert, at) WHERE alert IS NOT NULL;
 
-GRANT SELECT, INSERT ON ai.call_stat TO askhava_app;
-REVOKE UPDATE, DELETE, TRUNCATE ON ai.call_stat FROM askhava_app;
+GRANT SELECT, INSERT ON ai.call_stat TO laftly_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON ai.call_stat FROM laftly_app;

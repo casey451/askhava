@@ -26,7 +26,7 @@ def _env(tmp_path: Path, monkeypatch: Any, ancestry: int = 0) -> tuple[Any, list
     """`_warm_env` on HEAD at NOW, every compile worth saving, `smoke_ancestry` set and the fake git's first-parent
     chain HEAD, CHAIN[1] to CHAIN[5]."""
     env, calls, built = _warm_env(tmp_path, monkeypatch)
-    monkeypatch.setattr(ge, "WARM_SAVE_SECONDS", 0)
+    monkeypatch.setattr("runner.github_smoke.WARM_SAVE_SECONDS", 0)
     env.clock, env.smoke_ancestry = (lambda: NOW), ancestry
     _with_chain(env, [HEAD, *CHAIN[1:6]])
     return env, calls, built

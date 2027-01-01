@@ -1,15 +1,15 @@
 //! CR-WEBCHAT W02_TRY_RESERVATION; SEC-055, TD-SEC-60, TD-CON-10; D-2348. Fake data only.
 //! Tests-first against main 3cb8aef; no implementation changes.
 
-use askhava_intake::api::rules::Settings;
-use askhava_intake::api::{
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use jiff::Timestamp;
+use laftly_intake::api::rules::Settings;
+use laftly_intake::api::{
     ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, chat_message, check_code,
     send_code, start_chat,
 };
-use askhava_messaging::api::Language;
-use askhava_privacy::api::Vault;
-use base64::{Engine as _, engine::general_purpose::STANDARD};
-use jiff::Timestamp;
+use laftly_messaging::api::Language;
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use sqlx::{PgConnection, PgPool, types::Uuid};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -26,6 +26,16 @@ struct Verify {
     fail_check: bool,
 }
 impl CodeStep for Verify {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     /// Record a send, optionally failing definitively.
     async fn send(&self, _: &SecretString, _: &str) -> Result<(), ChatError> {
         self.sends.fetch_add(1, Ordering::SeqCst);
@@ -59,7 +69,7 @@ fn vault() -> Vault {
     Vault::new(
         &k(0x31),
         &k(0x32),
-        &SecretString::from("postgres://askhava_app@db.invalid/askhava"),
+        &SecretString::from("postgres://laftly_app@db.invalid/laftly"),
     )
     .expect("vault")
 }
@@ -171,6 +181,16 @@ struct Gate {
     checks: AtomicUsize,
 }
 impl CodeStep for Gate {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     /// No external sends.
     async fn send(&self, _: &SecretString, _: &str) -> Result<(), ChatError> {
         Ok(())
@@ -185,7 +205,7 @@ impl CodeStep for Gate {
 }
 
 /// The fifth serial try may succeed, and a replay must not call Verify or duplicate effects.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w02_correct_final_and_replay(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let f = Verify::default();
@@ -207,7 +227,7 @@ async fn w02_correct_final_and_replay(pool: PgPool) {
     );
 }
 /// Fifth wrong attempt consumes the last slot serially.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w02_serial_cap(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let f = Verify::default();
@@ -225,7 +245,7 @@ async fn w02_serial_cap(pool: PgPool) {
     no_effects(&mut db).await;
 }
 /// Competing checks while the fifth is at Verify cannot spend another slot.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w02_parallel_last_try(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let mut other = pool.acquire().await.expect("other");
@@ -251,7 +271,7 @@ async fn w02_parallel_last_try(pool: PgPool) {
     assert_eq!(tries(&mut other).await, 5);
 }
 /// Provider error does not refund a reserved check.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w02_provider_error_consumes_try(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let f = Verify::default();
@@ -306,12 +326,73 @@ async fn mixed_last_slot(pool: PgPool, first_code: &str, second_code: &str) {
     }
 }
 /// A right check owns the final slot even when the wrong check returns sooner.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w02_right_first_wrong_second(pool: PgPool) {
     mixed_last_slot(pool, RIGHT, "000000").await;
 }
 /// A wrong check owns the final slot; a racing right code must not open anything.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w02_wrong_first_right_second(pool: PgPool) {
     mixed_last_slot(pool, "000000", RIGHT).await;
+}
+
+/// L-2461: the production replay entry point with synthetic pre-code words.
+async fn page_check<C: CodeStep>(
+    pool: &PgPool,
+    code: &C,
+) -> (Checked, Vec<laftly_intake::api::PageReply>) {
+    let said = SecretString::from("my sink leaks");
+    laftly_intake::api::check_code_replay_pooled(
+        pool,
+        (&vault(), code),
+        &key(1),
+        (&SecretString::from(A), RIGHT, Some(&said)),
+        (settings(), at(3)),
+    )
+    .await
+    .expect("page check")
+}
+
+/// L-2461, SEC-055, CON-025: while the fifth check waits, its reservation is
+/// visible on the only connection. A competing check cannot use it again.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn pooled_check_releases_the_only_connection_and_replays_once(pool: PgPool) {
+    let one = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(Duration::from_secs(2))
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("single connection");
+    let mut db = pool.acquire().await.expect("fixture");
+    let other = Verify::default();
+    four(&mut db, &other).await;
+    let gate = Gate::default();
+    let first = page_check(&one, &gate);
+    tokio::pin!(first);
+    tokio::select! {
+        () = gate.entered.notified() => {},
+        _ = &mut first => panic!("did not reach Verify"),
+    }
+    let mut probe = one.acquire().await.expect("available during Verify");
+    assert_eq!(tries(&mut probe).await, 5);
+    no_effects(&mut probe).await;
+    drop(probe);
+    assert_eq!(page_check(&one, &other).await.0, Checked::TooManyTries);
+    gate.release.notify_one();
+    let (checked, replies) = first.await;
+    assert!(matches!(checked, Checked::Verified(..)));
+    assert!(!replies.is_empty());
+    let (again, replay) = page_check(&one, &other).await;
+    assert_eq!(again, checked);
+    assert!(replay.is_empty());
+    assert_eq!(gate.checks.load(Ordering::SeqCst), 1);
+    assert_eq!(other.checks.load(Ordering::SeqCst), 4);
+    assert_eq!(
+        count(&mut db, "SELECT count(*) FROM intake.consent_record").await,
+        1
+    );
+    assert_eq!(
+        count(&mut db, "SELECT count(*) FROM intake.conversation").await,
+        1
+    );
 }

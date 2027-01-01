@@ -1,8 +1,10 @@
-//! Row types and queries of the `businesses` schema (migration `0055_businesses_records.sql`).
+//! Defines the `businesses` rows and their queries.
 //!
-//! Every row holds IDs, codes, ticks and times only, never a name, phone, email or address
-//! (PRIV-001). Each function takes the caller's connection, so `service` can group them in one
-//! transaction with the audit row (JOB-005).
+//! Rows hold IDs, codes, ticks and times, never a homeowner's details. Each function takes the
+//! caller's connection, so a change and its audit row share one transaction.
+//! Requirements: JOB-005, PRIV-001.
+
+use std::collections::HashMap;
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -12,7 +14,7 @@ use sqlx::types::Uuid;
 use crate::rules::{Checks, JobTypeChoice};
 use crate::status::{AccountStatus, PauseReason};
 
-/// Why a businesses call failed. No variant carries a value (rust brain R5, R6).
+/// Why a businesses call failed. No variant carries a value, so none can reach a log.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum BusinessesError {
     /// A database call failed.
@@ -38,12 +40,15 @@ pub enum BusinessesError {
     BadCode,
 }
 
+#[track_caller]
 pub(crate) fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, BusinessesError> {
-    r.map_err(|_| BusinessesError::Database)
+    r.map_err(laftly_core::api::database_failure(
+        BusinessesError::Database,
+    ))
 }
 
 /// The business-reported insurance answer (BIZ-008): never verified, tracked for expiry or used
-/// to pause (D-061).
+/// to pause.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Insurance {
     /// The business says it is insured.
@@ -92,32 +97,54 @@ pub(crate) async fn insert(
 }
 
 pub(crate) async fn read(db: &mut PgConnection, id: Uuid) -> Result<Business, BusinessesError> {
-    let row = self::db(
+    let mut found = businesses(db, &[id]).await?;
+    found.remove(&id).ok_or(BusinessesError::UnknownBusiness)
+}
+
+/// Each of `ids`' stored records ([`crate::api::business`]), by business, read in one statement
+/// (BIZ-005 to BIZ-009).
+///
+/// # Errors
+///
+/// [`BusinessesError::UnknownBusiness`] when any of them is no business, or
+/// [`BusinessesError::Database`].
+pub async fn businesses(
+    db: &mut PgConnection,
+    ids: &[Uuid],
+) -> Result<HashMap<Uuid, Business>, BusinessesError> {
+    let rows = self::db(
         sqlx::query!(
             "SELECT id, status, pause_reason, overflow_on, speaks_spanish, insured, after_hours, \
-             status_changed_at FROM businesses.business WHERE id = $1",
-            id
+             status_changed_at FROM businesses.business WHERE id = ANY($1)",
+            ids
         )
-        .fetch_optional(db)
+        .fetch_all(db)
         .await,
-    )?
-    .ok_or(BusinessesError::UnknownBusiness)?;
-    Ok(Business {
-        id: row.id,
-        status: AccountStatus::from_code(&row.status).ok_or(BusinessesError::Database)?,
-        pause_reason: row
-            .pause_reason
-            .as_deref()
-            .map(|c| PauseReason::from_code(c).ok_or(BusinessesError::Database))
-            .transpose()?,
-        overflow_on: row.overflow_on,
-        speaks_spanish: row.speaks_spanish,
-        insurance: row
-            .insured
-            .map(|y| if y { Insurance::Yes } else { Insurance::No }),
-        after_hours: row.after_hours,
-        status_changed_at: row.status_changed_at.to_jiff(),
-    })
+    )?;
+    let mut found = HashMap::with_capacity(rows.len());
+    for row in rows {
+        let reason = row.pause_reason.as_deref();
+        let business = Business {
+            id: row.id,
+            status: AccountStatus::from_code(&row.status).ok_or(BusinessesError::Database)?,
+            pause_reason: reason
+                .map(|c| PauseReason::from_code(c).ok_or(BusinessesError::Database))
+                .transpose()?,
+            overflow_on: row.overflow_on,
+            speaks_spanish: row.speaks_spanish,
+            insurance: row
+                .insured
+                .map(|y| if y { Insurance::Yes } else { Insurance::No }),
+            after_hours: row.after_hours,
+            status_changed_at: row.status_changed_at.to_jiff(),
+        };
+        found.insert(row.id, business);
+    }
+    if ids.iter().all(|id| found.contains_key(id)) {
+        Ok(found)
+    } else {
+        Err(BusinessesError::UnknownBusiness)
+    }
 }
 
 /// Moves the status only if it is still `from` (JOB-004); false when it moved on.
@@ -245,23 +272,23 @@ pub(crate) async fn job_types(
         .collect())
 }
 
-/// The active businesses ticking after-hours that serve `town` and ticked a job type in
-/// `category` (BIZ-007, INT-033, D-491).
+/// INT-033, BIZ-007: use the same live eligibility decision as intake for callers
+/// requesting the current count with the default emergency test lifetime.
 pub(crate) async fn night_count(
     db: &mut PgConnection,
     category: &str,
     town: &str,
-) -> Result<i64, BusinessesError> {
-    let q = sqlx::query_scalar!(
-        "SELECT count(*) AS \"n!\" FROM businesses.business b \
-         WHERE b.status = 'active' AND b.after_hours \
-         AND EXISTS (SELECT 1 FROM businesses.town t WHERE t.business_id = b.id AND t.town = $2) \
-         AND EXISTS (SELECT 1 FROM businesses.job_type_choice c \
-                     WHERE c.business_id = b.id AND c.category = $1)",
-        category,
-        town
-    );
-    self::db(q.fetch_one(db).await)
+) -> Result<u32, BusinessesError> {
+    use crate::emergency_switch;
+
+    // A stored tick can outlive its last Yes or remain set during suspension.
+    emergency_switch::night_count(
+        db,
+        (category, town),
+        (Timestamp::now(), emergency_switch::EMERGENCY_YES_LIFE),
+    )
+    .await
+    .map_err(|_| BusinessesError::Database)
 }
 
 /// One sign-up's identity progress as stored in `businesses.signup` (BIZ-002, BIZ-016).
@@ -322,7 +349,7 @@ pub(crate) async fn signup_state(
     })
 }
 
-/// BIZ-002, D-1756: records `step` only when the stored step is still `tried`, the one this send began
+/// BIZ-002: records `step` only when the stored step is still `tried`, the one this send began
 /// from, so a slower older send never writes over a newer one; returns the step stored after.
 pub(crate) async fn set_step(
     db: &mut PgConnection,
@@ -342,7 +369,7 @@ pub(crate) async fn set_step(
     self::db(q.fetch_one(db).await)
 }
 
-/// BIZ-002, D-1703, D-1756: marks the code done and gives back the try a right code took, only
+/// BIZ-002: marks the code done and gives back the try a right code took, only
 /// while the sign-up is still in the episode and at the step `checked` was made for, not waiting
 /// on a new record and not already done; false when the episode moved on during the check.
 pub(crate) async fn set_code_done(

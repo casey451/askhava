@@ -12,15 +12,15 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex;
 
-use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
-use askhava_payments::api::{
+use jiff::Timestamp;
+use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use laftly_payments::api::{
     EntryKind, LedgerEntry, LedgerError, MoneyEventError, NewEntry, REFUND_CHECK_EVERY,
     REFUND_CHECK_KIND, REFUND_FAILED_ALERT, REFUND_REVERSAL_CODE, RETRY_KIND, ReconcileStripe,
     Refund, RefundOutcome, RefundReason, RefundState, RefundStatus, RefundStep, RefundStripe,
     RefundTrigger, StripeCharge, StripeRefund, money_view, reconcile, refund_canceled,
     refund_failed, refund_succeeded, request_refund, run_refund_check, run_refund_retry,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::PgPool;
@@ -243,7 +243,7 @@ async fn check(pool: &PgPool, fake: &FakeStripe, re: &str, offset: i64) {
 
 /// TD-FEE-42 (FEE-026, FEE-028): `pending` is no refund yet; the 30-minute check asks Stripe again
 /// and its `succeeded` appends the one refund entry; nothing is sent twice meanwhile.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_42_pending_then_succeeded_on_the_check(pool: PgPool) {
     charged(&pool).await;
     let fake = stripe(&[("re_FakeA", "pending")]);
@@ -289,7 +289,7 @@ async fn td_fee_42_pending_then_succeeded_on_the_check(pool: PgPool) {
 /// TD-FEE-42 (FEE-026, FEE-029): `requires_action`, then the webhook's `succeeded`, records one
 /// refund, also when the nightly reconcile already recorded the refund Stripe listed; a repeated or
 /// unknown `succeeded` changes nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_42_pending_then_succeeded_on_the_webhook(pool: PgPool) {
     charged(&pool).await;
     let own = StripeCharge {
@@ -329,7 +329,7 @@ async fn td_fee_42_pending_then_succeeded_on_the_webhook(pool: PgPool) {
 /// TD-FEE-42 (FEE-026, FEE-028, FEE-029, D-2067): the nightly reconcile appends the refund Stripe
 /// lists while the row is still `pending`; Stripe's later `failed` reverses it once, decided from
 /// the ledger alone, so the ledger nets to Stripe's no refund and no row is changed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_42_reconciled_while_pending_then_failed_reverses(pool: PgPool) {
     charged(&pool).await;
     let own = StripeCharge {
@@ -367,7 +367,7 @@ async fn td_fee_42_reconciled_while_pending_then_failed_reverses(pool: PgPool) {
 
 /// TD-FEE-42 (FEE-026): `failed` or `canceled` after acceptance (from `pending`, through the
 /// webhook or the check) is the alert and the hourly retry with no ledger entry.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_42_failed_or_canceled_after_acceptance(pool: PgPool) {
     charged(&pool).await;
     let fake = stripe(&[
@@ -403,7 +403,7 @@ async fn td_fee_42_failed_or_canceled_after_acceptance(pool: PgPool) {
 
 /// TD-FEE-42 (FEE-026): `failed` and `canceled` answered at once are failures: alerted once, sent
 /// again by the hourly retry; a `failed` read on the check fails a pending refund.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_42_failed_or_canceled_at_once(pool: PgPool) {
     charged(&pool).await;
     let fake = stripe(&[
@@ -432,7 +432,7 @@ async fn td_fee_42_failed_or_canceled_at_once(pool: PgPool) {
 /// `refund-reversal` of the same amount; a stale `succeeded` of that refund records nothing; the
 /// retry's later success appends one new `refund`; `canceled` after `succeeded` reverses too. The
 /// ledger nets to what Stripe holds and no row is changed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_42_failed_after_succeeded_reverses(pool: PgPool) {
     charged(&pool).await;
     let fake = stripe(&[
@@ -472,7 +472,7 @@ async fn td_fee_42_failed_after_succeeded_reverses(pool: PgPool) {
 
 /// TD-FEE-42 (FEE-026, D-1545): a lost answer then the retry is one refund, found by replaying
 /// the first try's key.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_42_lost_answer_then_retry_refunds_once(pool: PgPool) {
     charged(&pool).await;
     let fake = FakeStripe {
@@ -496,7 +496,7 @@ async fn td_fee_42_lost_answer_then_retry_refunds_once(pool: PgPool) {
 
 /// TD-FEE-42 (FEE-026, D-1753): an unknown state string, a refund of another PaymentIntent or
 /// another refund's read is an adapter error, never a success.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_42_unknown_state_is_an_error(pool: PgPool) {
     charged(&pool).await;
     let fake = stripe(&[("re_FakeA", "refunded"), ("re_FakeB", "pending")]);
@@ -580,7 +580,7 @@ fn second_charge() -> StripeCharge {
 
 /// TD-FEE-42 (FEE-029, FEE-026, D-1753): the reconcile's own refund of a second charge appends
 /// its `refund` entry only on `succeeded`: `pending` counts neither way, `failed` is alerted.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_42_reconcile_own_refund_follows_the_rule(pool: PgPool) {
     charged(&pool).await;
     let other = "pi_FakeT258b";
@@ -619,13 +619,13 @@ async fn td_fee_42_reconcile_own_refund_follows_the_rule(pool: PgPool) {
 
 /// TD-FEE-42 (FEE-028, D-1545): the app role can never update or delete a ledger row, and the
 /// webhook's event record is append-only too; a nothing-charged pick is never refunded.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_42_ledger_and_events_are_append_only(pool: PgPool) {
     let fake = stripe(&[]);
     let none = request_refund(&pool, &fake, &secret(), trigger(), at(0)).await;
     assert_eq!(none, Err(MoneyEventError::NothingCharged));
     let mut tx = pool.begin().await.expect("tx");
-    sqlx::query("SET LOCAL ROLE askhava_app")
+    sqlx::query("SET LOCAL ROLE laftly_app")
         .execute(&mut *tx)
         .await
         .expect("role");
@@ -705,7 +705,7 @@ fn td_fee_42_states_and_reversals() {
 
 /// L-0743 (FEE-026, D-2349, D-3041): the refund check holds no pooled connection across Stripe or
 /// while a step takes its own, so on a pool of one connection a `succeeded` read is recorded.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_refund_check_finishes_on_a_pool_of_one(pool: PgPool) {
     charged(&pool).await;
     let fake = stripe(&[("re_FakeOne", "pending")]);
@@ -723,4 +723,106 @@ async fn the_refund_check_finishes_on_a_pool_of_one(pool: PgPool) {
     let ran = tokio::time::timeout(std::time::Duration::from_secs(20), ran).await;
     assert!(matches!(ran, Ok(Ok(()))), "the check ran on one connection");
     assert_eq!(status(&pool).await, "succeeded");
+}
+
+/// The fake forgot the first request at 24 hours, or lost the replay answer too.
+/// Stripe still has the first refund. Use the real adapter against a loopback-only fixture.
+async fn replay_lost_answer(pool: PgPool, expire: bool, amount: i64) {
+    use axum::{Router, routing::post};
+    use laftly_payments::api::loopback_refund_client;
+    use std::sync::Arc;
+
+    charged(&pool).await;
+    let state = Arc::new(RefundServer {
+        keys: Mutex::new(Vec::new()),
+        expire,
+        amount,
+    });
+    let app = Router::new()
+        .route("/stripe/v1/refunds", post(refuse_again).get(list_first))
+        .with_state(Arc::clone(&state));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind");
+    let port = listener.local_addr().expect("address").port();
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.expect("serve") });
+    let stripe = loopback_refund_client(port).expect("client");
+    let first = request_refund(&pool, &stripe, &secret(), trigger(), at(0)).await;
+    assert_eq!(first, Ok(RefundOutcome::Failed));
+    let task = json!({"pick": PICK, "try": 1});
+    let offset = if expire { DAY + 3600 } else { 3600 };
+    for _ in 0..2 {
+        run_refund_retry(&pool, &stripe, &secret(), &task, at(offset))
+            .await
+            .expect("retry");
+    }
+    server.abort();
+    let keys = state.keys.lock().expect("keys").clone();
+    assert_eq!(keys.len(), if expire { 2 } else { 3 });
+    assert_eq!(keys[0], keys[1]);
+    if !expire {
+        assert_ne!(keys[0], keys[2]);
+    }
+    assert_eq!(alerts(&pool).await, 1);
+    assert_eq!(ledger(&pool, "refund").await, i64::from(amount == 7500));
+    assert_eq!(
+        status(&pool).await,
+        if amount == 7500 {
+            "succeeded"
+        } else {
+            "failed"
+        }
+    );
+}
+
+struct RefundServer {
+    keys: Mutex<Vec<String>>,
+    expire: bool,
+    amount: i64,
+}
+
+async fn refuse_again(
+    axum::extract::State(state): axum::extract::State<std::sync::Arc<RefundServer>>,
+    headers: axum::http::HeaderMap,
+    axum::Form(form): axum::Form<HashMap<String, String>>,
+) -> (axum::http::StatusCode, axum::Json<serde_json::Value>) {
+    use axum::http::StatusCode;
+
+    assert_eq!(form["payment_intent"], INTENT);
+    assert_eq!(form["metadata[pick_id]"], PICK.to_string());
+    let mut keys = state.keys.lock().expect("keys");
+    keys.push(headers["idempotency-key"].to_str().expect("key").to_owned());
+    if keys.len() == 1 || (!state.expire && keys.len() == 2) {
+        return (StatusCode::BAD_GATEWAY, axum::Json(json!({})));
+    }
+    (
+        StatusCode::BAD_REQUEST,
+        axum::Json(json!({"error":{"code":"charge_already_refunded"}})),
+    )
+}
+
+async fn list_first(
+    axum::extract::State(state): axum::extract::State<std::sync::Arc<RefundServer>>,
+    axum::extract::Query(query): axum::extract::Query<HashMap<String, String>>,
+) -> axum::Json<serde_json::Value> {
+    assert_eq!(query["payment_intent"], INTENT);
+    axum::Json(json!({"object":"list","has_more":false,"data":[{
+        "id":"re_FakeRecovered","payment_intent":INTENT,"amount":state.amount,"currency":"usd",
+        "status":"succeeded","metadata":{"pick_id":PICK}
+    }]}))
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn forgotten_refund_key_recovers_the_original_refund_once(pool: PgPool) {
+    replay_lost_answer(pool, true, 7500).await;
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn lost_replay_answer_recovers_after_the_new_key_is_refused(pool: PgPool) {
+    replay_lost_answer(pool, false, 7500).await;
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_partial_refund_cannot_prove_the_full_refund(pool: PgPool) {
+    replay_lost_answer(pool, true, 2000).await;
 }

@@ -1,10 +1,10 @@
-//! The license-source adapter: the agencies' daily lists and the one live
-//! lookup behind one trait (SEC-032).
+//! Reads the agencies' daily license lists and does the one live license lookup.
 //!
-//! Every call only reads, so they take no idempotency key (`fetch_`, `lookup_`
-//! prefixes, D-596); the throttle on live lookups is `licensing`'s. The base
-//! URL is a setting: `file://` reads the fixture lists from a directory (the
-//! Phase 1 stand-in), `http(s)` reads the public lists (verification only).
+//! Every call only reads, so none takes an idempotency key. `licensing` limits how often the live
+//! lookup runs. The base URL is a setting: `file://` reads test lists from a folder, `http(s)`
+//! reads the public ones.
+//!
+//! Requirements: SEC-032.
 
 use std::future::Future;
 use std::path::PathBuf;
@@ -12,6 +12,7 @@ use std::path::PathBuf;
 use reqwest::Method;
 
 use crate::base::{AdapterError, Auth, VendorHttp, is_safe_name};
+use crate::storage::read_error;
 
 /// Reading license records (read-only).
 pub trait LicenseSource {
@@ -28,7 +29,7 @@ pub trait LicenseSource {
     ) -> impl Future<Output = Result<Vec<u8>, AdapterError>> + Send;
 }
 
-/// Reading one business's own public record at sign-up (read-only, D-2954).
+/// Reading one business's own public record at sign-up (read-only).
 ///
 /// A second trait so that [`LicenseSource`] and its test fakes stay as they
 /// are; the caller is `licensing::api::read_own_record` (BIZ-002, BIZ-016).
@@ -43,7 +44,8 @@ pub trait LicenseRecords {
 
 /// The license-source client: `file://` fixtures (`<dir>/<list>`,
 /// `<dir>/lookup/<number>`, `<dir>/record/<list>/<number>`; a missing file
-/// is a 404) or the public lists under one base URL, same paths.
+/// is a 404, and any other file error `OutcomeUnknown`, never "no such license",
+/// LIC-008) or the public lists under one base URL, same paths.
 #[derive(Debug, Clone)]
 pub struct LicenseLists(Lists);
 
@@ -78,12 +80,8 @@ impl LicenseLists {
                     .iter()
                     .fold(dir.clone(), |path, name| path.join(name));
                 let read = tokio::task::spawn_blocking(move || std::fs::read(path)).await;
-                let missing = AdapterError::Vendor {
-                    status: 404,
-                    code: None,
-                };
                 read.map_err(|_| AdapterError::OutcomeUnknown)?
-                    .map_err(|_| missing)
+                    .map_err(read_error)
             }
             Lists::Http(http) => http.send(http.request(Method::GET, segments, None)).await,
         }
@@ -106,7 +104,7 @@ impl LicenseRecords for LicenseLists {
     }
 }
 
-/// No license source configured (`ASKHAVA_LICENSE_BASE_URL` absent in `ci` or `dev`, D-2954):
+/// No license source configured (`LAFTLY_LICENSE_BASE_URL` absent in `ci` or `dev`):
 /// every record read fails with [`AdapterError::BadConfig`], which `licensing` reads as
 /// unreadable, so nothing ever counts as found.
 impl<T: LicenseRecords + Sync> LicenseRecords for Option<T> {

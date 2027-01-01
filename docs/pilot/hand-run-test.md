@@ -1,4 +1,4 @@
-# Hand-run test: prove it by hand before the build (D-455, D-468)
+# Historical, October 2026: the hand-run test, once planned before the build (D-455, D-468). No longer a condition for building (D-495). For where the product stands now, read [status.md](../status.md)
 
 **For:** Casey. **When:** now, before you reply `approved to build` at Gate P. **How long:** 6 weeks (8 if the paid weeks start late). **Cost:** about $300 to $450 before week 4: the Lake Havasu City business license ($196 new, $140 a year to renew), the LLC filing ($50, or $85 expedited) and a Maricopa or Pima County statutory agent (about $50 to $150 a year), plus a mailbox if the agent's address can't go in email footers; then Stripe's card fees on real introduction fees (section 9). **Your time:** about 6 to 8 hours a week at first, which should fall as setup and recruiting settle.
 
@@ -67,7 +67,7 @@ Write these into the sheet's first tab before the first post, and don't change t
 1. **An inbox.** Make a free Gmail address for the test, for example askhava.quotes@gmail.com. Use it for everything below. Turn on 2-step verification, and turn off Gmail's smart features and Gemini in Settings, since this inbox will hold homeowners' details.
 2. **The request form (homeowners).** A free Google Form named "Ask Hava: get quotes". Questions:
    - What do you need done? (paragraph)
-   - Which kind of work is it? (dropdown of the enabled trades in `docs/catalog/categories.yaml`, which leaves out junk removal and garage doors, plus "Not sure")
+   - Which kind of work is it? (dropdown of the enabled trades in `docs/catalog/categories.yaml`, which leaves out junk removal, plus "Not sure")
    - How soon? (Today, it's urgent / This week / This month / Just getting prices)
    - Is the job in Lake Havasu City? (Yes / Another town)
    - How did you hear about Ask Hava? (required: I know Casey, or someone asked me to try it / A property manager, host or realtor / A Facebook post or group / A friend who used it / Other)

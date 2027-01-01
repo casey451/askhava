@@ -6,7 +6,7 @@
 // tests/e2e/keyed.ts, with `keyedSecrets()` for the token and the public base URL), not a binary of
 // this file's own: the suite's worker, which writes the cards and the first-quote text, shares its ID
 // secret and vault keys (D-5657). Inbound texts are posted signed as Twilio signs them (SEC-016).
-// This harness sets no homeowner number (`ASKHAVA_HOMEOWNER_NUMBER`), so no homeowner text is ever
+// This harness sets no homeowner number (`LAFTLY_HOMEOWNER_NUMBER`), so no homeowner text is ever
 // sent today: each reply's texts are the rows the app queued in `messaging.outbox`, read
 // per reply, the body from the row or, once the sender has cleared it, from the fake carrier by the
 // row's derived MessageKey (D-2764, D-5895), so the worker sending or idle changes nothing; the
@@ -30,6 +30,7 @@ import { join } from "node:path";
 import { test, expect, type Control } from "./fixtures";
 import type { Page } from "@playwright/test";
 import { keyedUrl } from "./keyed";
+import { daytime } from "./j1_full";
 import { TWILIO_SMS_PATH, twilioSignature } from "./twilio_signature";
 
 const ROOT = join(import.meta.dirname, "..", "..");
@@ -136,8 +137,10 @@ async function arizonaDay(control: Control): Promise<string> {
 function seedHvacBusinesses(day: string, at: string): void {
   rows(`UPDATE businesses.business SET status = 'removed', status_changed_at = now()
     WHERE status <> 'removed' AND id IN (SELECT business_id FROM businesses.business_name WHERE business_name LIKE 'Sample E2E Cooling %')`);
+  // D-6981: the daily list run may insert the same (source, list_date) first; the seed then yields to it.
   rows(`INSERT INTO licensing.list_import (source, list_date, rows_recorded, rows_skipped)
-    SELECT 'roc', '${day}'::date, 0, 0 WHERE NOT EXISTS (SELECT 1 FROM licensing.list_import WHERE source = 'roc')`);
+    SELECT 'roc', '${day}'::date, 0, 0 WHERE NOT EXISTS (SELECT 1 FROM licensing.list_import WHERE source = 'roc')
+    ON CONFLICT (source, list_date) DO NOTHING`);
   for (const n of [1, 2]) {
     const license = `ROC${String(100_000 + Math.floor(Math.random() * 899_999))}`;
     rows(`WITH b AS (INSERT INTO businesses.business (id, status, created_at, status_changed_at)
@@ -200,7 +203,7 @@ async function quotePath(control: Control, chat: Chat): Promise<string> {
 /**
  * The first-quote text is no reply, so quiet hours (8 p.m. to 8 a.m. in Arizona, QH-001) hold it:
  * outside them the worker queues it within seconds; inside them the shared app clock moves once to
- * 8:30 a.m., the one forward move this file makes (a later spec that seeds a short-lived link
+ * 8:30 a.m. if step 1 did not already advance it (a later spec that seeds a short-lived link
  * after it at night is the hazard; D-5717, D-5720). The path is read once no newer text names her page.
  */
 async function quoteTextQueued(control: Control, chat: Chat): Promise<string> {
@@ -247,6 +250,9 @@ async function verifyStarts(phone: string): Promise<string[]> {
 const state = { since: "", conversation: "", contact: "", path: "", job: "", chat: { from: HOMEOWNER, contact: "", seen: new Set<string>() } satisfies Chat };
 
 test("J1 step 1 CON-005 CON-031 INT-002 D-419: the first text is the consent; the consent text is queued once, no 911 text, no reply asked", async ({ control }) => {
+  // PICK-055: the voice code in step 6 needs daytime. An immediate quote link
+  // can arrive without the first-quote wait ever advancing the shared clock.
+  await daytime(control);
   seedHvacBusinesses(await arizonaDay(control), await control.now());
   state.since = now();
   const sid = `SM${randomBytes(16).toString("hex")}`;

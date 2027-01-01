@@ -1,30 +1,13 @@
-//! The served owner reports: the pilot scorecard with its weekly minutes form, the monthly intake
-//! report, and the money view with its expense entry and monthly CSV (OPS-039, OPS-040, FEE-046,
-//! FEE-028, SEC-005, SEC-034, SEC-042, SEC-048; T305, D-2128, D-3890, D-4897, D-5318).
+//! Serves the owner's reports: the weekly scorecard, the monthly intake report and the money view.
 //!
-//! [`routes`] serves `portals`' pages: `GET` [`OWNER_SCORECARD_ROUTE`], [`OWNER_INTAKE_REPORT_ROUTE`],
-//! [`OWNER_MONEY_ROUTE`] and [`OWNER_MONEY_CSV_ROUTE`] (reads only; CSV requires a fresh factor; the month a
-//! `?month=YYYY-MM` query value, this Arizona month when absent or unreadable) and the `POST`s
-//! [`OWNER_SCORECARD_MINUTES_ROUTE`] and [`OWNER_EXPENSE_ROUTE`]. The layers are `owner_ai_routes`':
-//! every response is `no-store`; every `POST` passes `refuse_cross_site` and the CSRF form check
-//! (each refusal a 403 and a security event) before the owner-session check; no owner session, or
-//! another realm's, gets `owner_signed_out` (a 401 linking to `/owner/sign-in`) and changes
-//! nothing. The values the pages take from `Settings` travel in [`ReportSettings`], which `main`
-//! passes through `RouterParts::with_report_settings`; without it the defaults hold. The owner help
-//! page is `portals`' `owner_help_routes`, merged in `owner_pages`, not here (D-5318).
+//! The pages only read, apart from two forms: the weekly minutes and an expense. The monthly CSV
+//! needs a fresh code, because it takes the money records out of the portal. A month is a month in
+//! Arizona time, this one when none is given. The checks on each request, and their order, are
+//! those of `owner_portal`.
+//! Requirements: FEE-028, FEE-046, OPS-039, OPS-040, SEC-005, SEC-034, SEC-042, SEC-048.
 
 use std::sync::Arc;
 
-use askhava_core::api::{Clock, Settings, SystemClock, arizona_time};
-use askhava_portals::api::{
-    CookieJar, CsrfField, CsrfForm, ExpenseAnswer, ExpenseForm, LinesError, MinutesForm,
-    MinutesNotice, OWNER_EXPENSE_ROUTE, OWNER_INTAKE_REPORT_ROUTE, OWNER_MONEY_CSV_ROUTE,
-    OWNER_MONEY_ROUTE, OWNER_SCORECARD_MINUTES_ROUTE, OWNER_SCORECARD_ROUTE, OwnerAction,
-    OwnerAuthError, OwnerToolError, ScorecardInputs, ScorecardLines, StepUpScreen, WebSecurity,
-    csrf_token, intake_report_page, money_view_csv_file, money_view_page, month_start, no_store,
-    owner_record_minutes, owner_scorecard_page, owner_step_up_page, post_expense,
-    refuse_cross_site, require_owner_step_up,
-};
 use axum::Router;
 use axum::extract::{Extension, FromRef, Query, State};
 use axum::http::{StatusCode, header};
@@ -33,14 +16,24 @@ use axum::response::{Html, IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{Clock, Settings, SystemClock, arizona_time};
+use laftly_portals::api::{
+    CookieJar, CsrfField, CsrfForm, ExpenseAnswer, ExpenseForm, LinesError, MinutesForm,
+    MinutesNotice, OWNER_EXPENSE_ROUTE, OWNER_INTAKE_REPORT_ROUTE, OWNER_MONEY_CSV_ROUTE,
+    OWNER_MONEY_ROUTE, OWNER_SCORECARD_MINUTES_ROUTE, OWNER_SCORECARD_ROUTE, OwnerAction,
+    OwnerAuthError, OwnerToolError, ScorecardInputs, ScorecardLines, WebSecurity, csrf_token,
+    intake_report_page, money_view_csv_file, money_view_page, month_start, no_store,
+    owner_record_minutes, owner_scorecard_page, post_expense, refuse_cross_site,
+    require_owner_step_up,
+};
 use serde::Deserialize;
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 
-use crate::owner_signin::{OwnerSite, note_owner_site, require_owner};
+use crate::owner_signin::{OwnerSite, note_owner_site, require_owner, stale_factor};
 
-/// What the owner reports take from `Settings` (OPS-039, OPS-040, OPS-047, FEE-046; D-3890 (2),
-/// D-5318 (2)): the set-aside basis points, the golden-set target, the scorecard's lines, the
-/// Gate C launch instant the pilot starts at (D-019) and the pushed trades.
+/// What the owner reports take from `Settings` (OPS-039, OPS-040, OPS-047, FEE-046):
+/// the set-aside basis points, the golden-set target, the scorecard's lines, the
+/// Gate C launch instant the pilot starts at and the pushed trades.
 #[derive(Clone, Debug)]
 pub struct ReportSettings {
     set_aside: u16,
@@ -55,7 +48,8 @@ impl ReportSettings {
     ///
     /// # Errors
     ///
-    /// [`LinesError`] when the `ASKHAVA_SCORECARD_*` lines do not parse (a swapped pair).
+    /// [`LinesError`] when the `LAFTLY_SCORECARD_*` lines do not parse (a swapped pair or a
+    /// falling ladder).
     pub fn from_settings(settings: &Settings) -> Result<Self, LinesError> {
         Ok(Self {
             set_aside: settings.sales_tax_set_aside_basis_points(),
@@ -66,8 +60,8 @@ impl ReportSettings {
         })
     }
 
-    /// OPS-039, D-019: the scorecard's inputs at `now`; with no launch date set (dev, CI) the
-    /// pilot starts at the start of the current Arizona week (Monday, D-5318).
+    /// OPS-039: the scorecard's inputs at `now`; with no launch date set (dev, CI) the
+    /// pilot starts at the start of the current Arizona week (Monday).
     fn inputs(&self, now: Timestamp) -> Result<ScorecardInputs, OwnerToolError> {
         let pilot_start = match self.launch {
             Some(launch) => launch,
@@ -87,7 +81,7 @@ impl Default for ReportSettings {
     fn default() -> Self {
         Self {
             set_aside: Settings::DEFAULT_SET_ASIDE_BASIS_POINTS,
-            golden_target: askhava_core::api::DEFAULT_GOLDEN_TARGET_PERCENT,
+            golden_target: laftly_core::api::DEFAULT_GOLDEN_TARGET_PERCENT,
             lines: ScorecardLines::from_pairs(Settings::default_scorecard_lines()).unwrap_or_else(
                 |_| unreachable!("the default lines parse (scorecard_lines tests)"),
             ),
@@ -119,7 +113,7 @@ impl FromRef<Reports> for WebSecurity {
     }
 }
 
-/// The `?month=YYYY-MM` query of the money view, the CSV and the intake report (D-3890).
+/// The `?month=YYYY-MM` query of the money view, the CSV and the intake report.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct MonthBody {
@@ -139,21 +133,21 @@ struct MinutesBody {
     other: String,
 }
 
-/// The expense entry form with its CSRF token (FEE-046).
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+/// Parse missing fields as empty strings so the existing owner and CSRF checks precede all expense
+/// validation. The owner ID comes only from the session. A missing submission ID cannot create a
+/// new form (FEE-046, A11Y-031).
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 struct ExpenseBody {
-    #[serde(default)]
     csrf: String,
-    #[serde(default)]
+    viewed_month: Option<String>,
+    /// One ID per form, shared by concurrent requests and lost-response retries.
+    submission_id: String,
+    /// Arizona purchase date. The portal parses the remaining fields together.
     spent_on: String,
-    #[serde(default)]
     vendor: String,
-    #[serde(default)]
     amount: String,
-    #[serde(default)]
     category: String,
-    #[serde(default)]
     note: String,
 }
 
@@ -192,7 +186,7 @@ pub fn routes(pool: PgPool, settings: ReportSettings) -> Router {
         .layer(from_fn(no_store))
 }
 
-/// A failed read or render: a bare 500, logged once here without values (R5).
+/// A failed read or render: a bare 500, logged once here without values.
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "owner report failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
@@ -207,7 +201,7 @@ fn page_answer(status: StatusCode, page: Result<String, OwnerToolError>) -> Resp
     }
 }
 
-/// The asked month's first day, this Arizona month when absent or unreadable (D-3890).
+/// The asked month's first day, this Arizona month when absent or unreadable.
 fn month_of(query: &MonthBody, now: Timestamp) -> Option<Date> {
     month_start(query.month.as_deref(), now).or_else(|| month_start(None, now))
 }
@@ -230,6 +224,23 @@ async fn scorecard_answer(
     page_answer(status, page)
 }
 
+/// OPS-039: the scorecard rendered on `db`, the connection the caller already holds,
+/// so a minutes `POST` renders the page on that same checkout. Reads only.
+async fn scorecard_on(
+    db: &mut PgConnection,
+    reports: &Reports,
+    jar: &CookieJar,
+    notice: Option<&MinutesNotice>,
+    status: StatusCode,
+) -> Response {
+    let now = reports.clock.now();
+    let (Some(csrf), Ok(inputs)) = (csrf_token(jar), reports.settings.inputs(now)) else {
+        return failed("scorecard inputs");
+    };
+    let page = owner_scorecard_page(db, &inputs, (&csrf, notice), now).await;
+    page_answer(status, page)
+}
+
 /// `GET` [`OWNER_SCORECARD_ROUTE`]: the pilot scorecard, for the owner only (OPS-039, SEC-034).
 async fn scorecard(
     State(reports): State<Reports>,
@@ -243,8 +254,9 @@ async fn scorecard(
     scorecard_answer(&reports, &jar, None, StatusCode::OK).await
 }
 
-/// `POST` [`OWNER_SCORECARD_MINUTES_ROUTE`]: saves the week's minutes (OPS-039, SEC-042, D-4897);
+/// `POST` [`OWNER_SCORECARD_MINUTES_ROUTE`]: saves the week's minutes (OPS-039, SEC-042);
 /// saved is the page with its saved line, refused the page with the values kept, as a 400.
+/// The page is rendered on the same connection that recorded or refused the form.
 async fn minutes(
     State(reports): State<Reports>,
     Extension(site): Extension<OwnerSite>,
@@ -268,12 +280,11 @@ async fn minutes(
         Err(OwnerToolError::Refused) => (MinutesNotice::Refused(form), StatusCode::BAD_REQUEST),
         Err(_) => return failed("owner minutes"),
     };
-    drop(db);
-    scorecard_answer(&reports, &jar, Some(&notice), status).await
+    scorecard_on(&mut db, &reports, &jar, Some(&notice), status).await
 }
 
 /// `GET` [`OWNER_INTAKE_REPORT_ROUTE`]: the month's intake report against the golden-set target
-/// (OPS-040, D-3155, SEC-034). Reads only.
+/// (OPS-040, SEC-034). Reads only.
 async fn intake_report(
     State(reports): State<Reports>,
     Extension(site): Extension<OwnerSite>,
@@ -340,7 +351,9 @@ async fn money_csv(
     drop(db);
     match gate {
         Ok(()) => {}
-        Err(OwnerAuthError::NeedsFreshFactor) => return csv_step_up(&jar),
+        Err(OwnerAuthError::NeedsFreshFactor) => {
+            return stale_factor(&reports.pool, &jar, now).await;
+        }
         Err(_) => return failed("money csv authorization"),
     }
     let Some(first) = month_of(&query, now) else {
@@ -360,17 +373,6 @@ async fn money_csv(
     }
 }
 
-/// SEC-043: the standard fresh-factor form, never CSV or an attachment.
-fn csv_step_up(jar: &CookieJar) -> Response {
-    let Some(csrf) = csrf_token(jar) else {
-        return failed("csrf token");
-    };
-    match owner_step_up_page(&csrf, StepUpScreen::Ask) {
-        Ok(html) => (StatusCode::UNAUTHORIZED, Html(html)).into_response(),
-        Err(_) => failed("step-up render"),
-    }
-}
-
 /// `POST` [`OWNER_EXPENSE_ROUTE`]: stores one expense, never a ledger row, and answers 303 to its
 /// month's page, or the page again with the field's error and the values kept, as a 400
 /// (FEE-046, FEE-028, SEC-042).
@@ -381,13 +383,16 @@ async fn expense(
     CsrfForm(body): CsrfForm<ExpenseBody>,
 ) -> Response {
     let now = reports.clock.now();
-    if let Err(refused) = require_owner(&reports.pool, &jar, &site, now).await {
-        return *refused;
-    }
+    let principal = match require_owner(&reports.pool, &jar, &site, now).await {
+        Ok(principal) => principal,
+        Err(refused) => return *refused,
+    };
     let Some(csrf) = csrf_token(&jar) else {
         return failed("csrf token");
     };
     let form = ExpenseForm {
+        viewed_month: body.viewed_month,
+        submission_id: body.submission_id,
         spent_on: body.spent_on,
         vendor: body.vendor,
         amount: body.amount,
@@ -395,9 +400,13 @@ async fn expense(
         note: body.note,
     };
     let basis = (reports.settings.set_aside, csrf.as_str());
-    match post_expense(&reports.pool, &form, basis, now).await {
+    match post_expense(&reports.pool, principal.owner(), &form, basis, now).await {
         Ok(ExpenseAnswer::Added(to)) => Redirect::to(&to).into_response(),
         Ok(ExpenseAnswer::Refused(html)) => (StatusCode::BAD_REQUEST, Html(html)).into_response(),
+        Err(OwnerToolError::Refused) => (
+            StatusCode::BAD_REQUEST,
+            "Check the expense list before opening a new form. This form cannot save another expense.",
+        ).into_response(),
         Err(_) => failed("owner expense"),
     }
 }

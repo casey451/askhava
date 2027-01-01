@@ -1,0 +1,99 @@
+# Laftly trade knowledge file: dryer_vent_cleaning
+# Schema: foundation/schema.yaml (v2), cut to job types, questions and photo asks (D-7587).
+# Taken from PR #55 (AI research, not verified facts). Laftly never diagnoses, prices, recommends or supervises work.
+trade: dryer_vent_cleaning
+display_name: Dryer-vent cleaning
+job_types:
+- id: standard_vent_cleaning
+  label: Standard dryer vent cleaning (wall exit, short run)
+  site_visit_usually_needed: 'no'
+- id: long_or_roof_vent
+  label: Long run or roof-exit vent cleaning
+  site_visit_usually_needed: sometimes
+- id: blockage_bird_nest
+  label: Bird nest or blockage removal at the vent
+  site_visit_usually_needed: sometimes
+- id: dryer_not_drying
+  label: Dryer slow to dry, vent check and cleaning only (no appliance repair)
+  site_visit_usually_needed: sometimes
+- id: reroute_or_replace
+  label: Move, reroute or replace the vent (goes to handyman "dryer vent reroute")
+  site_visit_usually_needed: sometimes
+questions:
+- id: q1_vent_exit
+  text: Where does the vent come out?
+  options:
+  - Side wall
+  - Roof
+  - Under the home or through the floor
+  - Not sure where
+  ask_if: job_type != reroute_or_replace
+  changes_price: 'yes'
+- id: q2_stories
+  text: How many stories?
+  options:
+  - '1'
+  - 2 or more
+  ask_if: job_type != reroute_or_replace
+  changes_price: 'yes'
+- id: q3_run_length
+  text: About how far is the dryer from where the vent comes out?
+  options:
+  - Under 10 feet
+  - 10 to 25 feet
+  - Over 25 feet
+  - Not sure
+  ask_if: job_type != reroute_or_replace
+  changes_price: 'yes'
+- id: q4_seen_at_vent
+  text: What do you see at the outside vent?
+  options:
+  - Birds or a nest
+  - Lint around the cover
+  - Flap stuck or cover broken
+  - Nothing unusual
+  - Not sure
+  ask_if: job_type != reroute_or_replace
+  changes_price: 'yes'
+- id: q5_fuel
+  text: Is the dryer gas or electric?
+  options:
+  - Electric
+  - Gas
+  - Not sure
+  ask_if: job_type != reroute_or_replace
+  changes_price: 'yes'
+- id: q6_symptom
+  text: Is the dryer taking longer than usual?
+  options:
+  - 'Yes'
+  - 'No'
+  - Not sure
+  ask_if: job_type not in [dryer_not_drying, reroute_or_replace]
+  changes_price: 'no'
+photos_to_request:
+- id: p1_outside_vent
+  ask: A photo of the outside vent cover if you can see it from the ground. Please do not climb.
+  for_job_types:
+  - standard_vent_cleaning
+  - long_or_roof_vent
+  - blockage_bird_nest
+  - dryer_not_drying
+- id: p2_behind_dryer
+  ask: A photo of the duct behind the dryer, only if you can see it without moving anything.
+  for_job_types:
+  - standard_vent_cleaning
+  - long_or_roof_vent
+  - dryer_not_drying
+  - reroute_or_replace
+- id: p3_roof_vent
+  ask: If the vent is on the roof, a photo taken from the ground only. Please do not climb.
+  for_job_types:
+  - long_or_roof_vent
+  - blockage_bird_nest
+- id: p4_laundry_wide
+  ask: A wide photo of the laundry area showing the dryer and the wall behind it.
+  for_job_types:
+  - long_or_roof_vent
+  - dryer_not_drying
+  - reroute_or_replace

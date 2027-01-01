@@ -1,11 +1,11 @@
-//! Derived IDs and link tokens (CARD-017, PICK-028, SEC-037; `docs/architecture.md` section 5).
+//! Makes IDs and link tokens that can't be guessed but can be made again.
 //!
-//! A card, quote or pick ID is HMAC-SHA256 under the versioned `ID_SECRET` over a kind label and
-//! the record IDs it identifies, cut to 128 bits: it cannot be guessed without the secret, and a
-//! replay recreates it exactly. A link token that reaches a person (quote page, action and photo
-//! links) adds a per-record 128-bit random salt stored with the record, so one link can be
-//! re-issued (new salt) or revoked (row state), and the secret plus the record ID alone never
-//! reproduce it. Only a token's SHA256 hash is stored; the token itself is never logged.
+//! A card, quote or pick ID is a keyed hash of the records it belongs to, so a repeat gives the
+//! same ID and nobody without the secret can work it out. A token in a link also mixes in a random
+//! salt stored with the record, so one link can be replaced or shut off. Only a token's hash is
+//! stored; the token itself is never logged.
+//!
+//! Requirements: CARD-017, PICK-028, SEC-037.
 
 use std::fmt;
 
@@ -20,7 +20,8 @@ use thiserror::Error;
 /// Why an ID secret, salt or token was refused. No variant carries the value (PRIV-016).
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum IdError {
-    /// The secret is shorter than [`IdSecret::MIN_LEN`] bytes or its version is 0 (SEC-037).
+    /// The secret is shorter than [`IdSecret::MIN_LEN`] bytes, or its version is 0
+    /// or over [`IdSecret::MAX_VERSION`] (SEC-037).
     #[error("the ID secret is too short or has no version")]
     WeakSecret,
     /// A stored salt is not 16 bytes.
@@ -45,13 +46,18 @@ impl IdSecret {
     /// The shortest secret accepted, in bytes (256 bits of key).
     pub const MIN_LEN: usize = 32;
 
+    /// The highest version: the tables keep it as `smallint`.
+    pub const MAX_VERSION: u16 = i16::MAX.unsigned_abs();
+
     /// Wraps `key` as version `version` of `ID_SECRET` (SEC-037).
     ///
     /// # Errors
     ///
-    /// [`IdError::WeakSecret`] for a key under [`Self::MIN_LEN`] bytes or version 0.
+    /// [`IdError::WeakSecret`] for a key under [`Self::MIN_LEN`] bytes, version 0 or one over
+    /// [`Self::MAX_VERSION`].
     pub fn new(version: u16, key: SecretString) -> Result<Self, IdError> {
-        if version == 0 || key.expose_secret().len() < Self::MIN_LEN {
+        let version_ok = (1..=Self::MAX_VERSION).contains(&version);
+        if !version_ok || key.expose_secret().len() < Self::MIN_LEN {
             return Err(IdError::WeakSecret);
         }
         Ok(Self { version, key })
@@ -257,11 +263,14 @@ pub fn link_token(secret: &IdSecret, kind: LinkKind, record: Uuid, salt: &LinkSa
 }
 
 /// The SHA256 of `text` as 64 lower-case hex digits: the one hex digest `intake`'s consent version
-/// (CON-005) and `messaging`'s Spanish template version (D-3844) both build on (T971).
+/// (CON-005) and `messaging`'s Spanish template version both build on.
 #[must_use]
 pub fn sha256_hex(text: &str) -> String {
-    Sha256::digest(text.as_bytes())
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(64);
+    for byte in Sha256::digest(text.as_bytes()) {
+        out.push(char::from(HEX[usize::from(byte >> 4)]));
+        out.push(char::from(HEX[usize::from(byte & 0x0f)]));
+    }
+    out
 }

@@ -1,24 +1,18 @@
-//! The owner's AI page: what the "AI on scrubbed text" switch still needs, the two account
-//! checklist forms and the switch itself (AI-008, AI-018, SEC-006, SEC-043, A11Y-030; T737,
-//! D-412, D-418, D-492, D-4727, D-5534).
+//! The owner's page for the AI switch and the records it needs first.
 //!
-//! [`owner_ai_page`] renders `templates/owner_ai_switch.html` from `ai::api::missing_records`:
-//! each missing record in plain words, the provider-terms form, the policy-version form and the
-//! on and off buttons. [`owner_ai_change`] runs one [`AiChange`] after `OwnerAction::AiSwitch`'s
-//! fresh factor (a stale one is [`OwnerToolError::NeedsFreshFactor`] and records nothing): a form
-//! is parsed here once (R1) and recorded through `ai::api::record_provider_terms` or
-//! `record_policy_version`; the switch goes through `ai::api::set_ai_switch`, whose refusal names
-//! the first missing record. A bad field, a repeated version name or a refused on comes back as
-//! [`AiShown::errors`], shown A11Y-030's way with every typed value kept. No AI call is made here.
-//! `server`'s `owner_ai_routes` serves the routes behind the owner session.
+//! It says in plain words which records are missing, takes the two checklist forms and has the on
+//! and off buttons. The rule for turning it on is `ai::api::set_ai_switch`'s, not this page's.
+//! Never break: every change needs a second factor from the last 5 minutes; without one nothing is
+//! recorded. A refused form keeps what was typed. No AI call is made here.
+//! Requirements: AI-008, AI-018, SEC-006, SEC-043, A11Y-030.
 
 use askama::Template;
-use askhava_ai::api::{
-    ChecklistError, Missing, PolicyVersion, ProviderTerms, SwitchError, missing_records,
-    record_policy_version, record_provider_terms, set_ai_switch, zero_retention_in_force,
-};
 use jiff::Timestamp;
 use jiff::civil::Date;
+use laftly_ai::api::{
+    ChecklistError, Missing, PolicyVersion, ProviderTerms, SwitchError, missing_records,
+    record_policy_version, record_terms_submission, set_ai_switch, zero_retention_in_force,
+};
 use serde::Deserialize;
 use sqlx::PgConnection;
 
@@ -38,6 +32,8 @@ pub const OWNER_AI_SWITCH_ROUTE: &str = "/owner/ai/switch";
 /// The provider-terms form as typed; `training` is `yes` when ticked. Money is in dollars.
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct TermsForm {
+    /// Stable across a browser retry, fresh for an independent review.
+    pub submission: Option<sqlx::types::Uuid>,
     /// The terms page's link.
     pub url: String,
     /// The day they were read, `YYYY-MM-DD`.
@@ -96,7 +92,7 @@ impl AiShown {
     }
 }
 
-/// The plain words for a missing record and the field it links to (AI-008, D-492).
+/// The plain words for a missing record and the field it links to (AI-008).
 fn missing_words(missing: Missing) -> (&'static str, &'static str) {
     match missing {
         Missing::Terms => (
@@ -146,10 +142,7 @@ fn cents(typed: &str) -> Option<i64> {
     Some(whole.parse::<i64>().ok()? * 100 + part).filter(|c| *c > 0)
 }
 
-fn url_ok(typed: &str) -> bool {
-    let rest = typed.strip_prefix("https://").unwrap_or_default();
-    !rest.is_empty() && typed.len() <= 300 && !typed.chars().any(char::is_whitespace)
-}
+const URL_ERROR: &str = "Enter the terms page link, starting https://";
 
 fn version_ok(typed: &str) -> bool {
     let ok = |b: u8| b.is_ascii_digit() || b.is_ascii_lowercase();
@@ -176,8 +169,12 @@ fn need<T>(
 fn parse_terms(form: &TermsForm) -> Result<ProviderTerms, Vec<(&'static str, String)>> {
     let mut e = Vec::new();
     let url = form.url.trim();
-    let url_why = "Enter the terms page link, starting https://";
-    let url = need(&mut e, "url", url_ok(url).then(|| url.to_owned()), url_why);
+    let url = need(
+        &mut e,
+        "url",
+        ProviderTerms::valid_url(url).then(|| url.to_owned()),
+        URL_ERROR,
+    );
     let checked_on = need(&mut e, "checked_on", date(&form.checked_on), DATE_ERROR);
     let retention = need(
         &mut e,
@@ -237,7 +234,7 @@ fn parse_policy(form: &PolicyForm) -> Result<PolicyVersion, Vec<(&'static str, S
     }
 }
 
-/// AI-008, AI-018, SEC-006, SEC-043, A11Y-030, D-4727: `change` for `principal` at `now`, after
+/// AI-008, AI-018, SEC-006, SEC-043, A11Y-030: `change` for `principal` at `now`, after
 /// `OwnerAction::AiSwitch`'s fresh factor; see the module docs. Each record or switch change
 /// writes its own IDs-only audit row in `ai`'s transaction.
 ///
@@ -282,7 +279,7 @@ pub async fn owner_ai_change(
     Ok(shown)
 }
 
-/// AI-008, D-841, D-5690: the answer to "off" while a zero-retention date keeps the AI on in live.
+/// AI-008: the answer to "off" while a zero-retention date keeps the AI on in live.
 const STILL_ON: &str = "The switch is off, but the AI still runs on scrubbed text. A signed \
     zero-retention deal is on record. To stop it, record the terms again. Leave the signing date \
     empty.";
@@ -294,13 +291,17 @@ async fn terms(conn: &mut PgConnection, form: &TermsForm, owner: sqlx::types::Uu
         Ok(terms) => terms,
         Err(errors) => return Ok(Err(errors)),
     };
-    match record_provider_terms(conn, &terms, owner).await {
+    let submission = form.submission.unwrap_or_else(sqlx::types::Uuid::new_v4);
+    match record_terms_submission(conn, &terms, owner, submission).await {
         Ok(()) => Ok(Ok("The provider's terms are recorded.")),
+        Err(ChecklistError::InvalidUrl) => Ok(Err(vec![("url", URL_ERROR.to_owned())])),
         Err(ChecklistError::FutureCheckedOn) => Ok(Err(vec![(
             "checked_on",
             "Enter today's date or an earlier date.".to_owned(),
         )])),
-        Err(ChecklistError::Database | ChecklistError::Duplicate) => Err(OwnerToolError::Database),
+        Err(
+            ChecklistError::CommitUnknown | ChecklistError::Database | ChecklistError::Duplicate,
+        ) => Err(OwnerToolError::Database),
     }
 }
 
@@ -315,20 +316,29 @@ async fn policy(conn: &mut PgConnection, form: &PolicyForm, owner: sqlx::types::
             let why = "That version name is already recorded. Use a new one.";
             Ok(Err(vec![("version", why.to_owned())]))
         }
-        Err(ChecklistError::Database | ChecklistError::FutureCheckedOn) => {
-            Err(OwnerToolError::Database)
-        }
+        Err(
+            ChecklistError::CommitUnknown
+            | ChecklistError::Database
+            | ChecklistError::FutureCheckedOn
+            | ChecklistError::InvalidUrl,
+        ) => Err(OwnerToolError::Database),
     }
 }
 
+/// AI-008: the press on the switch. What "off" has to say is read before it is stored, so
+/// a read that fails changes nothing and the failure the owner sees is true.
 async fn switch(conn: &mut PgConnection, on: bool, owner: sqlx::types::Uuid) -> Made {
+    let done = if on {
+        "AI on scrubbed text is now on."
+    } else {
+        match zero_retention_in_force(conn).await {
+            Ok(true) => STILL_ON,
+            Ok(false) => "AI on scrubbed text is now off.",
+            Err(_) => return Err(OwnerToolError::Database),
+        }
+    };
     match set_ai_switch(conn, on, owner).await {
-        Ok(()) if on => Ok(Ok("AI on scrubbed text is now on.")),
-        Ok(()) => match zero_retention_in_force(conn).await {
-            Ok(true) => Ok(Ok(STILL_ON)),
-            Ok(false) => Ok(Ok("AI on scrubbed text is now off.")),
-            Err(_) => Err(OwnerToolError::Database),
-        },
+        Ok(()) => Ok(Ok(done)),
         Err(SwitchError::Refused(missing)) => {
             let (field, words) = missing_words(missing);
             let why = format!("AI can't be turned on yet. {words}");
@@ -341,6 +351,7 @@ async fn switch(conn: &mut PgConnection, on: bool, owner: sqlx::types::Uuid) -> 
 #[derive(Template)]
 #[template(path = "owner_ai_switch.html")]
 struct AiView<'a> {
+    submission: sqlx::types::Uuid,
     csrf: &'a str,
     routes: [&'static str; 4],
     missing: Vec<(&'static str, &'static str)>,
@@ -359,7 +370,7 @@ impl AiView<'_> {
 
 /// AI-008, AI-018, A11Y-030: the AI page for `csrf` showing `shown`: every missing record in plain
 /// words, the switch's state, whether a zero-retention date keeps the AI on whatever the switch
-/// says (D-841, D-5690), the two forms and the buttons. Reads only.
+/// says, the two forms and the buttons. Reads only.
 ///
 /// # Errors
 ///
@@ -376,6 +387,7 @@ pub async fn owner_ai_page(
         .await
         .map_err(|_| OwnerToolError::Database)?;
     AiView {
+        submission: sqlx::types::Uuid::new_v4(),
         csrf,
         routes: [
             OWNER_AI_TERMS_ROUTE,

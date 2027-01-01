@@ -16,13 +16,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use askhava_core::api::{Settings, SettingsError};
+use laftly_core::api::{Settings, SettingsError};
 
 /// `try_from` structs whose conversion refuses an unknown name (D-5574): `file struct | refusal`.
 const REFUSING_TRY_FROM: &str = r#"
 try_from server/src/business_portal.rs TimesForm | _ => return Err(format!("unknown field `{name}`")),
-try_from server/src/business_portal.rs JobTypesForm | _ => return Err(format!("unknown field `{name}`")),
-try_from server/src/business_signup.rs CapabilityForm | Err("an unknown or repeated capability field")
+try_from server/src/business_portal/job_types.rs JobTypesForm | _ => return Err(format!("unknown field `{name}`")),
+try_from server/src/business_signup/inbox.rs CapabilityForm | Err("an unknown or repeated capability field")
 try_from server/src/business_step_up.rs StepUpForm | _ => return Err(format!("unknown field `{name}`")),
 try_from server/src/address_changes.rs Posted | return Err(format!("unknown field `{name}`"));
 try_from server/src/business_guarded_changes.rs Posted | return Err(format!("unknown field `{name}`"));
@@ -33,7 +33,7 @@ try_from server/src/business_guarded_changes.rs Posted | return Err(format!("unk
 const CLASSIFIED: &str = "
 provider-webhook payments/src/routes.rs receive checked
 provider-webhook payments/src/release_proof.rs from_webhook
-provider-webhook messaging/src/email.rs parse_event
+provider-webhook messaging/src/email/webhooks.rs parse_event
 provider-webhook privacy/src/reader.rs read_inbound_email
 provider-webhook adapters/src/signatures.rs json_id form_pairs
 provider-webhook server/src/call_status.rs status
@@ -42,36 +42,45 @@ provider-webhook server/src/inbound_voice.rs voice
 provider-webhook server/src/voice_status.rs status key key_query
 own-query calls/src/voice.rs from_query
 own-query server/src/inbound_voice.rs parse
-webauthn portals/src/owner_auth.rs passkey_ok finish_passkey_registration
-raw-query portals/src/business_auth.rs signin_page signin_open signin_post from_raw
+webauthn portals/src/owner_auth.rs passkey_ok
+webauthn portals/src/owner_auth/passkeys.rs passkey_made
+raw-query portals/src/business_auth/signin.rs signin_page signin_open signin_post
+raw-query portals/src/notice_query.rs from_raw
 raw-query portals/src/quote_page.rs show page_query
-raw-query server/src/business_signup.rs from_query
+raw-query server/src/business_signup/inbox.rs from_query
 raw-query portals/src/update_channel.rs confirm_query
-csrf-peek server/src/chat_codes.rs posted_csrf check_token
+csrf-peek server/src/chat_codes.rs posted_csrf
+csrf-peek server/src/chat_codes/photos.rs check_token
 csrf-peek server/src/business_signin.rs has_code note_client
-names-refused server/src/business_signup.rs same_site
-names-refused server/src/homeowner_portal.rs upload_fields
+names-refused server/src/business_signup/registration.rs same_site
+names-refused server/src/homeowner_portal/uploads.rs upload_fields
 outbound-response adapters/src/base.rs post_form json twilio_answer vendor_error
+outbound-response adapters/src/payments/refund_recovery.rs send
 outbound-response adapters/src/sms.rs fetch_message_from error_answer read_answer
-stored portals/src/owner_auth.rs owner_passkeys passkey_registration_options
+stored portals/src/owner_auth/passkeys.rs readable passkey_registration_options
+stored portals/src/owner_factors.rs made_totp
 stored server/src/offdb_stream.rs verify_audit_chain
+stored intake/src/purge.rs recheck_delete
 stored messaging/src/help_requests.rs run_help_notice
 stored messaging/src/spanish_switch.rs latest
+stored payments/src/reconcile.rs run_reconcile
+stored payments/src/reconcile/progress.rs advance
 cli server/src/bin/rules_bridge.rs answer
 ai-output ai/src/schemas.rs parse_reading
 ai-output ai/src/writing.rs text_from_reply
 embedded adapters/src/signatures.rs STRIPE_IPS
+embedded businesses/src/confirm_terms.rs resolve
 embedded ai/src/output_checks.rs is_opener word_022
 embedded ai/src/schemas.rs intake_schema
 embedded ai/src/writing.rs writing_schema
 embedded catalog/src/loader.rs parse
 embedded catalog/src/markets.rs parse_markets
 embedded catalog/src/question_bank.rs parse_bank
-embedded catalog/src/photo_asks.rs load
+embedded catalog/src/photo_asks.rs load asks_of
 embedded core/src/brand.rs parse
 embedded intake/src/design.rs is_design_category
 embedded intake/src/golden_run.rs golden_rows
-embedded licensing/src/class_map.rs load read_categories
+embedded licensing/src/class_map.rs load read_categories shipped_scoped_includes_only_name_in_scope_jobs
 embedded licensing/src/handyman.rs parse_gas
 embedded licensing/src/lines.rs parse_templates
 embedded messaging/src/rules.rs parse
@@ -81,8 +90,8 @@ embedded messaging/src/templates.rs parse_with
 /// `names-refused` bodies: `file fn list | refusal`, the closed list the body names and the
 /// refusal it gives for a name outside it or repeated.
 const NAMES_REFUSED: &str = "
-server/src/business_signup.rs same_site names | BAD_REQUEST
-server/src/homeowner_portal.rs upload_fields UPLOAD_PARTS | known = false
+server/src/business_signup/registration.rs same_site names | BAD_REQUEST
+server/src/homeowner_portal/uploads.rs upload_fields UPLOAD_PARTS | known = false
 ";
 
 const EXTRACTORS: [&str; 5] = ["Json", "Form", "Query", "CsrfForm", "Path"];
@@ -874,7 +883,7 @@ fn td_sec_05_planted_loose_inputs_fail_the_scan() {
     );
     let peek = "async fn same_site(r: Request) { axum::Form::<Vec<(String, String)>>::from_request(r, &()) }";
     assert_eq!(
-        planted(&[("server/src/business_signup.rs", peek)]).len(),
+        planted(&[("server/src/business_signup/registration.rs", peek)]).len(),
         1,
         "no closed list"
     );
@@ -896,21 +905,21 @@ fn td_sec_05_planted_strict_inputs_pass_the_scan() {
 }
 
 const TEST_LIST: &str =
-    "twilio:ACtestfake01,stripe:acct_testfake,resend:test.example.com,bucket:askhava-test";
+    "twilio:ACtestfake01,stripe:acct_testfake,resend:test.example.com,bucket:laftly-test";
 const LIVE_LIST: &str =
-    "twilio:AClivefake01,stripe:acct_livefake,resend:mail.example.com,bucket:askhava-live";
-const LIVE_IDS: &str = "ASKHAVA_TWILIO_ACCOUNT_SID=AClivefake01 ASKHAVA_STRIPE_ACCOUNT_ID=acct_livefake \
-    ASKHAVA_RESEND_DOMAIN=mail.example.com ASKHAVA_STORAGE_BUCKET=askhava-live";
+    "twilio:AClivefake01,stripe:acct_livefake,resend:mail.example.com,bucket:laftly-live";
+const LIVE_IDS: &str = "LAFTLY_TWILIO_ACCOUNT_SID=AClivefake01 LAFTLY_STRIPE_ACCOUNT_ID=acct_livefake \
+    LAFTLY_RESEND_DOMAIN=mail.example.com LAFTLY_STORAGE_BUCKET=laftly-live";
 
 /// Startup with fake settings for `env`, `extra` replacing a default (R16: pairs, never `set_var`).
 fn start(env: &str, extra: &[(&str, &str)]) -> Result<Settings, SettingsError> {
     let mut pairs = vec![
-        ("ASKHAVA_APP_ENV", env),
-        ("ASKHAVA_ALLOW_LIST_TEST", TEST_LIST),
+        ("LAFTLY_APP_ENV", env),
+        ("LAFTLY_ALLOW_LIST_TEST", TEST_LIST),
     ];
-    pairs.push(("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"));
+    pairs.push(("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"));
     if env == "live" {
-        pairs.push(("ASKHAVA_ALLOW_LIST_LIVE", LIVE_LIST));
+        pairs.push(("LAFTLY_ALLOW_LIST_LIVE", LIVE_LIST));
         pairs.extend(
             LIVE_IDS
                 .split_whitespace()
@@ -932,7 +941,7 @@ fn td_sec_05_wrong_keys_and_accounts_stop_startup() {
         format!("sk_{}_FAKE0", "live"),
         format!("sk_{}_FAKE0", "test"),
     );
-    let (key, sid) = ("ASKHAVA_STRIPE_SECRET_KEY", "ASKHAVA_TWILIO_ACCOUNT_SID");
+    let (key, sid) = ("LAFTLY_STRIPE_SECRET_KEY", "LAFTLY_TWILIO_ACCOUNT_SID");
     let refused = |env, extra: &[(&str, &str)]| start(env, extra).err();
     assert_eq!(
         refused("test", &[(key, &live)]),
@@ -946,7 +955,7 @@ fn td_sec_05_wrong_keys_and_accounts_stop_startup() {
         refused("live", &[(sid, "ACtestfake01")]),
         Some(SettingsError::ForeignAccount(sid))
     );
-    assert!(refused("live", &[("ASKHAVA_STORAGE_BUCKET", "askhava-elsewhere")]).is_some());
+    assert!(refused("live", &[("LAFTLY_STORAGE_BUCKET", "laftly-elsewhere")]).is_some());
     assert!(refused("live", &[(key, &live)]).is_none());
 }
 

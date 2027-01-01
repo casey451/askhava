@@ -16,17 +16,17 @@
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
-use askhava_adapters::api::{
+use hmac::{Hmac, KeyInit, Mac};
+use jiff::Timestamp;
+use laftly_adapters::api::{
     AdapterError, Charge, Delivery, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
     WebhookVendor, verify_webhook,
 };
-use askhava_payments::api::{
+use laftly_payments::api::{
     LATE_KIND, LATE_SUCCESS_ALERT, LATE_TRIGGER, RefundTrigger, ReleaseError, StripeAccount,
     VerifiedStripeEvent, paid_release, run_charge_check, run_late_refund, run_pay_timer,
 };
-use askhava_privacy::api::ReleaseBasis;
-use hmac::{Hmac, KeyInit, Mac};
-use jiff::Timestamp;
+use laftly_privacy::api::ReleaseBasis;
 use secrecy::SecretString;
 use serde_json::json;
 use sha2::Sha256;
@@ -253,32 +253,32 @@ async fn run(pool: &PgPool, end: End, paths: &[Path]) {
 }
 
 /// TD-FEE-56 (FEE-018, FEE-021): the four-hour end, then the webhook (twice, as Stripe resends).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_56_four_hour_end_then_webhook(pool: PgPool) {
     run(&pool, End::FourHours, &[Path::Webhook, Path::Webhook]).await;
 }
 
 /// TD-FEE-56 (FEE-018, FEE-019, FEE-021): the four-hour end, then the charge check round.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_56_four_hour_end_then_check(pool: PgPool) {
     run(&pool, End::FourHours, &[Path::Check]).await;
 }
 
 /// TD-FEE-56 (FEE-018, FEE-021, FEE-026): the four-hour end, then the check, then the webhook.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_56_four_hour_end_check_then_webhook(pool: PgPool) {
     run(&pool, End::FourHours, &[Path::Check, Path::Webhook]).await;
 }
 
 /// TD-FEE-56 (FEE-018, FEE-021, FEE-026): the four-hour end, then the webhook, then the check.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_56_four_hour_end_webhook_then_check(pool: PgPool) {
     run(&pool, End::FourHours, &[Path::Webhook, Path::Check]).await;
 }
 
 /// TD-FEE-56 (FEE-020, FEE-021): the card-fix window ends a declined pick, whose later success
 /// comes by the webhook (twice); a check round finds nothing undecided and adds nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_56_card_fix_end_then_webhook(pool: PgPool) {
     run(&pool, End::CardFix, &[Path::Webhook, Path::Webhook]).await;
     let check = json!({"pick": PICK, "try": 1, "round": 0});
@@ -290,7 +290,7 @@ async fn td_fee_56_card_fix_end_then_webhook(pool: PgPool) {
 
 /// TD-FEE-56 (FEE-020, FEE-021): a check round before the success finds the declined attempt
 /// decided and calls nothing; the webhook then stores the success and queues the one refund.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_56_card_fix_end_check_then_webhook(pool: PgPool) {
     ended(&pool, End::CardFix).await;
     let check = json!({"pick": PICK, "try": 1, "round": 0});
@@ -337,21 +337,21 @@ async fn run_current(pool: &PgPool, paths: &[Path]) {
 
 /// TD-FEE-56 (FEE-021, FEE-042): a success on a current pick by the webhook is cleared for
 /// release and refunds nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_56_current_pick_webhook_refunds_nothing(pool: PgPool) {
     run_current(&pool, &[Path::Webhook]).await;
 }
 
 /// TD-FEE-56 (FEE-019, FEE-021, FEE-042): a success on a current pick recorded by the check round
 /// refunds nothing, and the webhook after it still clears the pick.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_56_current_pick_check_refunds_nothing(pool: PgPool) {
     run_current(&pool, &[Path::Check, Path::Webhook]).await;
 }
 
 /// TD-FEE-56 (FEE-021, FEE-026; D-2290): the queued task refunds once under `late-success`
 /// (`LATE_TRIGGER`), never `charged-after-cancel`, however often it runs.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_56_late_success_refund_has_its_own_trigger(pool: PgPool) {
     run(&pool, End::FourHours, &[Path::Webhook]).await;
     assert_eq!(LATE_TRIGGER, RefundTrigger::LateSuccess);
@@ -374,7 +374,7 @@ async fn td_fee_56_late_success_refund_has_its_own_trigger(pool: PgPool) {
 
 /// TD-FEE-56 (FEE-026; D-2290): every trigger's code reads back to it and the table's check
 /// allows it; a code no trigger has is neither read nor stored.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_56_every_trigger_code_is_allowed_and_read_back(pool: PgPool) {
     run(&pool, End::FourHours, &[Path::Check]).await;
     assert_eq!(RefundTrigger::from_code("late-success-ish"), None);

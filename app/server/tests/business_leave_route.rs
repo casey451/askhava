@@ -16,49 +16,49 @@ use std::collections::BTreeSet;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{
-    AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter, StripeCardDetach,
-};
-use askhava_businesses::api::{
-    AccountStatus, Acting, Business, Checks, Event, JobTypeChoice, PAUSE_ASK_AFTER_DAYS, Roles,
-    add_member, add_owner, apply, business, create, job_types, pause_ask_due, pause_self,
-    reason_asked, record_session_step_up, towns,
-};
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{MIGRATOR, SystemClock, unfinished};
-use askhava_jobs::api::{JobStatus, TEXT_KIND, create as create_job, move_to, record_job_facts};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_ops::api::Actor;
-use askhava_payments::api::{
-    BusinessId, EntryKind, LedgerEntry, LedgerTotals, NewEntry, SavedCard, ensure_customer,
-    ledger_append, ledger_totals, save_card, saved_card_of,
-};
-use askhava_picks::api::{
-    PICK_LAPSED_TEMPLATE, PICK_MOVED_TEMPLATE, PagePick, bind_backup, choose_backup, page_pick,
-    waiting_picks_of,
-};
-use askhava_portals::api::{
-    CookieJar, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail,
-    csrf_token, current_session, ensure_pre_session, signin_post, signin_request,
-};
-use askhava_quotes::api::{
-    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, page_quotes,
-    parse_quote, send_cards, submit_quote,
-};
-use askhava_server::business_leave_routes::ServedDetach;
-use askhava_server::{Hooks, RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Method, Request, header};
 use axum::routing::post;
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{
+    AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter, StripeCardDetach,
+};
+use laftly_businesses::api::{
+    AccountStatus, Acting, Business, Checks, Event, JobTypeChoice, PAUSE_ASK_AFTER_DAYS, Roles,
+    add_member, add_owner, apply, business, create, job_types, pause_ask_due, pause_self,
+    reason_asked, record_session_step_up, towns,
+};
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{MIGRATOR, SystemClock, unfinished};
+use laftly_jobs::api::{JobStatus, TEXT_KIND, create as create_job, move_to, record_job_facts};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_ops::api::Actor;
+use laftly_payments::api::{
+    BusinessId, EntryKind, LedgerEntry, LedgerTotals, NewEntry, SavedCard, ensure_customer,
+    ledger_append, ledger_totals, save_card, saved_card_of,
+};
+use laftly_picks::api::{
+    PICK_LAPSED_TEMPLATE, PICK_MOVED_TEMPLATE, PagePick, bind_backup, choose_backup, page_pick,
+    waiting_picks_of,
+};
+use laftly_portals::api::{
+    CookieJar, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail,
+    csrf_token, current_session, ensure_pre_session, signin_post, signin_request,
+};
+use laftly_quotes::api::{
+    CardBusiness, CardJob, Format, OfferTown, Price, QuoteForm, QuoteRules, page_quotes,
+    parse_quote, send_cards, submit_quote,
+};
+use laftly_server::business_leave_routes::ServedDetach;
+use laftly_server::{Hooks, RouterParts, build_router};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 const BROWSER: [u8; 32] = [7; 32];
 const CARDS: [&str; 2] = ["pm_FakeT734a", "pm_FakeT734b"];
 const LEAVE: &str = "/b/leave";
@@ -185,7 +185,8 @@ async fn signed_in(pool: &PgPool, to: SignInAddress) -> (CookieJar, Uuid) {
         .route(SIGNIN_ROUTE, post(signin_request::<OneMail>))
         .route(SIGNIN_LINK_ROUTE, post(signin_post::<OneMail>));
     let app =
-        SignIn::new(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail)).into_router(routes);
+        SignIn::new_link_only_for_tests(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail))
+            .into_router(routes);
     let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
     let asked = request(
         &Method::POST,
@@ -503,7 +504,7 @@ async fn td_biz_62_the_owner_leaves_with_a_reason(pool: PgPool) {
     assert_eq!((left.status, left.no_store), (200, true), "{}", left.text);
     assert!(left.text.contains("You've left"), "{}", left.text);
     let cleared = left.set_cookies.iter().any(|c| {
-        c.starts_with("__Host-askhava-session=;") && c.contains("Max-Age=0") && c.contains("Secure")
+        c.starts_with("__Host-laftly-session=;") && c.contains("Max-Age=0") && c.contains("Secure")
     });
     assert!(cleared, "{:?}", left.set_cookies);
     let detached = seen.lock().unwrap_or_else(PoisonError::into_inner).clone();
@@ -766,4 +767,116 @@ async fn td_biz_62_the_adapter_detaches_at_a_local_fake_server(pool: PgPool) {
     assert!(!format!("{error:?} {error}").contains(FAKE_KEY));
     let logged = lines.all();
     assert!(!logged.iter().any(|l| l.contains(FAKE_KEY)), "{logged:?}");
+}
+
+/// L-0212, SEC-038, SEC-048: a failed refusal write must surface a service
+/// error. The owner can still use the original session after recovery.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn leave_step_up_event_failure_does_not_redirect(pool: PgPool) {
+    let (who, jar, _) = owner(&pool).await;
+    cards(&pool, who).await;
+    let (detach, seen) = fake_detach(true);
+    let options = pool.connect_options().as_ref().clone();
+    let read_only = sqlx::postgres::PgPoolOptions::new()
+        .connect_with(options.options([("default_transaction_read_only", "on")]))
+        .await
+        .expect("read-only pool");
+    let impaired = app(&read_only, detach.clone());
+    let page = answer(&impaired, request(&Method::GET, LEAVE, &jar, "")).await;
+    assert_eq!(page.status, 200, "the session and business remain readable");
+    let press = answer(
+        &impaired,
+        request(&Method::POST, LEAVE, &jar, "&reason=fee"),
+    )
+    .await;
+    read_only.close().await;
+    let mut db = pool.acquire().await.expect("db");
+    assert_eq!((press.status, press.no_store), (500, true));
+    assert!(press.location.is_none());
+    assert!(press.set_cookies.is_empty());
+    assert!(!reason_asked(&mut db, who.business).await.expect("read"));
+    assert!(has_card(&mut db, who.business).await);
+    assert!(
+        seen.lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_empty()
+    );
+    let app = app(&pool, detach);
+    let retried = answer(&app, request(&Method::POST, LEAVE, &jar, "&reason=fee")).await;
+    assert_eq!(retried.status, 303);
+    assert_eq!(
+        retried.location.as_deref(),
+        Some("/b/step-up?return=%2Fb%2Fleave")
+    );
+}
+
+/// L-0080. Count only these handlers, without the full router's request log.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn leave_and_pause_use_the_session_checkout(pool: PgPool) {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let (who, jar, _) = owner(&pool).await;
+    let (_, member_jar, _) = member(&pool, who, Roles::BOTH).await;
+    let mut db = pool.acquire().await.expect("fixture");
+    pause_self(&mut db, who.business, ago(14 * 24 * 60 + 5))
+        .await
+        .expect("pause");
+    let count = Arc::new(AtomicUsize::new(0));
+    let used = Arc::clone(&count);
+    let single = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .before_acquire(move |_, _| {
+            used.fetch_add(1, Ordering::SeqCst);
+            Box::pin(async { Ok(true) })
+        })
+        .connect_with(pool.connect_options().as_ref().clone())
+        .await
+        .expect("one connection");
+    let app = laftly_server::business_leave_routes::routes(single, fake_detach(true).0);
+    for (method, path, cookies, status) in [
+        (Method::GET, LEAVE, &jar, 200),
+        (Method::GET, LEAVE, &member_jar, 303),
+        (Method::POST, LEAVE, &member_jar, 403),
+        (Method::GET, PAUSE, &jar, 200),
+        (Method::POST, PAUSE, &jar, 303),
+        (Method::POST, LEAVE, &jar, 303),
+    ] {
+        let before = count.load(Ordering::SeqCst);
+        let reply = answer(&app, request(&method, path, cookies, "&reason=busy")).await;
+        assert_eq!(reply.status, status, "{method} {path}");
+        assert_eq!(count.load(Ordering::SeqCst) - before, 1, "{method} {path}");
+    }
+}
+
+/// L-0080. Stripe must be able to borrow the route's only connection
+/// during each detach, including after the previous confirmation write.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn detach_does_not_hold_the_session_connection(pool: PgPool) {
+    let (who, jar, session) = owner(&pool).await;
+    cards(&pool, who).await;
+    let mut db = pool.acquire().await.expect("fixture");
+    record_session_step_up(&mut db, who, session, ago(1))
+        .await
+        .expect("code");
+    let single = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .connect_with(pool.connect_options().as_ref().clone())
+        .await
+        .expect("one connection");
+    let provider = single.clone();
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let calls = Arc::clone(&seen);
+    let detach = ServedDetach::from_fn(move |card| {
+        let provider = provider.clone();
+        let calls = Arc::clone(&calls);
+        async move {
+            let _available = provider.acquire().await.expect("free during detach");
+            calls.lock().expect("calls").push(card);
+            Ok(())
+        }
+    });
+    let app = laftly_server::business_leave_routes::routes(single, detach);
+    let reply = answer(&app, request(&Method::POST, LEAVE, &jar, "&reason=fee")).await;
+    assert_eq!(reply.status, 200);
+    assert_eq!(seen.lock().expect("detaches").len(), CARDS.len());
 }

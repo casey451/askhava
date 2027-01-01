@@ -1,30 +1,24 @@
-//! Business record changes, each in one transaction with its audit row (BIZ-004 to BIZ-009,
-//! JOB-005, R11).
+//! Changes a business's record, each change in one transaction with its audit row.
 //!
-//! A status moves only by [`crate::status::next`] and only if still in the status it was read in
-//! (JOB-004). Audit rows hold IDs, status codes and field names only, never a value (PRIV-028).
-//! The after-hours tick is stored as given; T150 adds the BIZ-007 conditions on it (D-491).
-//! T182 added the self-pause and self-resume and the business's own quiet times (BIZ-010, D-085,
-//! D-968, D-969).
-//! T105 reports coverage to `ops` (OPS-006, D-493): a status move into or out of active, and a
-//! towns or job-type edit on an active business, count the active businesses of each town and
-//! trade it touched (before and after an edit) under `ops`' one coverage lock, taken before the
-//! count, so two changes at once never report a stale count and two reports in one transaction
-//! cannot deadlock on key order ([`report_coverage`]). A license change that drops job types
-//! through `capability.rs` reports through [`report_edit`] too (T585, D-4052).
-//! T677 (CARD-018, D-4360, D-5075): a move into a status that `receives_cards` from one that does
-//! not, and, on a business that receives cards, a towns or job-type edit that adds one or a tick
-//! turned on (overflow, after hours), queue one [`BECAME_ELIGIBLE_KIND`] task in the same
-//! transaction ([`queue_eligible`]); `quotes` sends the late cards.
+//! [`crate::status::next`] is the only way a status moves, and only from the status that was read.
+//! After-hours work can be turned on only while someone covers it.
+//! A change that affects coverage recounts the active businesses in each town and trade it touched,
+//! under one lock taken before the count, so two changes at once can't report a stale number
+//! ([`report_coverage`]). A business that starts to receive cards, or widens what it takes, queues
+//! one [`BECAME_ELIGIBLE_KIND`] task, and `quotes` sends it the cards it missed.
+//! Audit rows hold IDs, codes and field names, never a value.
+//!
+//! Requirements: BIZ-004 to BIZ-007, BIZ-008, BIZ-009, BIZ-010, CARD-018, JOB-004, JOB-005,
+//! OPS-006, PRIV-028.
 
 use std::collections::BTreeSet;
 
-use askhava_core::api::{NewTask, enqueue};
-use askhava_ops::api::{
+use jiff::Timestamp;
+use laftly_core::api::{NewTask, enqueue};
+use laftly_ops::api::{
     Actor, AuditEntry, Change, CoverageCount, CoverageScope, audit, lock_coverage,
     record_business_counts,
 };
-use jiff::Timestamp;
 use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
@@ -35,14 +29,17 @@ use crate::status::{AccountStatus, PauseReason, next, replaces_self_pause};
 
 const SUBJECT: &str = "businesses.business";
 
-/// The `core.task` kind queued when a business may newly get job cards (CARD-018, D-4360): its
+/// The `core.task` kind queued when a business may newly get job cards (CARD-018): its
 /// payload is `{"business": <id>}` only, never a homeowner detail; `quotes` handles it.
+///
+/// It is queued when a status starts to allow job cards, and when a business that already gets them
+/// adds a town, a job type, overflow or after-hours work. The task and the change commit together.
 pub const BECAME_ELIGIBLE_KIND: &str = "businesses.became_eligible";
 
-/// CARD-018, D-4360, D-5075: queues one [`BECAME_ELIGIBLE_KIND`] task for business `id` in the
+/// CARD-018: queues one [`BECAME_ELIGIBLE_KIND`] task for business `id` in the
 /// caller's transaction, one per business and minute of `now` (the dedupe key); it is due at the
 /// start of the next minute, so a later change in the same minute is committed before it runs.
-/// `quotes` calls it too, to look again once the welcome email has gone (D-5076).
+/// `quotes` calls it too, to look again once the welcome email has gone.
 ///
 /// # Errors
 ///
@@ -131,7 +128,10 @@ pub async fn create(
 
 /// Applies `event` to the business's status by the BIZ-009 rules (BIZ-003, BIZ-016), recording a
 /// pause's reason, and returns the new status. A pause on a paused business is refused here;
-/// a rule's pause goes through [`pause_for_rule`] (D-970).
+/// a rule's pause goes through [`pause_for_rule`].
+///
+/// The coverage lock is taken before the count, and one lock covers every town and trade, so two
+/// reports in one transaction can't block each other.
 ///
 /// # Errors
 ///
@@ -202,7 +202,7 @@ pub(crate) async fn coverage_keys(
     Ok((row.towns, row.trades))
 }
 
-/// OPS-006, D-493: under `ops`' coverage lock (taken before counting), counts the active
+/// OPS-006: under `ops`' coverage lock (taken before counting), counts the active
 /// businesses of each town and trade in `keys` and reports them to `ops` at `now`.
 async fn report_coverage(
     tx: &mut PgConnection,
@@ -258,7 +258,7 @@ pub(crate) async fn report_edit(
 }
 
 /// Replaces a `self` pause reason with a rule's, only if the row still holds the `self` reason,
-/// with one audit row naming the field (BIZ-009, PRIV-028, D-970).
+/// with one audit row naming the field (BIZ-009, PRIV-028).
 async fn replace_self_pause(
     tx: &mut PgConnection,
     id: Uuid,
@@ -287,7 +287,7 @@ async fn replace_self_pause(
 }
 
 /// Locks the business row and returns its pause reason, so no other pause or resume slips in
-/// before the caller's move (BIZ-009, D-969, D-970).
+/// before the caller's move (BIZ-009).
 async fn lock_reason(
     tx: &mut PgConnection,
     id: Uuid,
@@ -303,9 +303,9 @@ async fn lock_reason(
 }
 
 /// Pauses the business for a rule's `reason` (complaints, the license, no covered job type or
-/// Casey; BIZ-009): an active business becomes paused as by [`apply`]; a business paused only by
-/// itself stays paused and the rule's reason replaces `self`, with one audit row naming the field,
-/// so a self-resume can no longer reactivate it (D-969, D-970). Every rule pause must come here,
+/// the owner; BIZ-009): an active business becomes paused as by [`apply`]; a business paused only
+/// by itself stays paused and the rule's reason replaces `self`, with one audit row naming the
+/// field, so a self-resume can no longer reactivate it. Every rule pause must come here,
 /// not through [`apply`], which refuses a pause on a paused business.
 ///
 /// # Errors
@@ -352,7 +352,7 @@ pub async fn pause_self(
 }
 
 /// The business resumes itself (BIZ-010), only from its own pause: the row is locked first, so a
-/// pause for another reason can't slip in between the check and the move (BIZ-009, D-969).
+/// pause for another reason can't slip in between the check and the move (BIZ-009).
 ///
 /// # Errors
 ///
@@ -372,9 +372,10 @@ pub async fn resume_self(
     Ok(to)
 }
 
-/// Sets or, with `None`, clears the business's own quiet times; [`OwnHours`] already holds them
-/// inside the app-wide window, and the table's check refuses anything wider (BIZ-010, D-085). A
-/// removed business's times are never changed (removed is final, BIZ-009).
+/// Not connected yet: no page sets them (see `docs/status.md`). Sets or, with `None`, clears the
+/// business's own quiet times; [`OwnHours`] already holds them inside the app-wide window, and the
+/// table's check refuses anything wider (BIZ-010). A removed business's times are never changed
+/// (removed is final, BIZ-009).
 ///
 /// # Errors
 ///
@@ -404,8 +405,8 @@ pub async fn set_own_hours(
     db(tx.commit().await)
 }
 
-/// The business's own quiet times, `None` when it set none, for the notice senders to pass to
-/// [`crate::rules::may_notify`] (BIZ-010, D-085).
+/// Not connected yet: no sender reads them (see `docs/status.md`). The business's own quiet times,
+/// or `None`, for the notice senders to pass to [`crate::rules::may_notify`] (BIZ-010).
 ///
 /// # Errors
 ///
@@ -431,11 +432,12 @@ pub async fn own_hours(
 }
 
 /// Sets the overflow switch, the Spanish tick, the insurance answer and the after-hours tick
-/// (BIZ-005, BIZ-006, BIZ-007, BIZ-008). Insurance never changes the status (D-061).
+/// (BIZ-005, BIZ-006, BIZ-007, BIZ-008). Insurance never changes the status.
 ///
 /// # Errors
 ///
-/// [`BusinessesError::UnknownBusiness`], `Database` or `Audit`.
+/// [`BusinessesError::Refused`] when turning on after-hours without current cover,
+/// `UnknownBusiness`, `Database` or `Audit`.
 pub async fn set_ticks(
     conn: &mut PgConnection,
     id: Uuid,
@@ -443,14 +445,28 @@ pub async fn set_ticks(
     actor: Actor,
 ) -> Result<(), BusinessesError> {
     let mut tx = db(conn.begin().await)?;
+    models::lock_business(&mut tx, id).await?;
     let mut b = models::read(&mut tx, id).await?;
+    let now = Timestamp::now();
+    let enabling = ticks.after_hours && !b.after_hours;
+    if enabling
+        && !crate::emergency_switch::covered(
+            &mut tx,
+            id,
+            (now, crate::emergency_switch::EMERGENCY_YES_LIFE),
+        )
+        .await
+        .map_err(|_| BusinessesError::Database)?
+    {
+        return Err(BusinessesError::Refused);
+    }
     let changed = [
         ("overflow_on", b.overflow_on != ticks.overflow_on),
         ("speaks_spanish", b.speaks_spanish != ticks.speaks_spanish),
         ("insured", b.insurance != ticks.insurance),
         ("after_hours", b.after_hours != ticks.after_hours),
     ];
-    let ticked_on = (ticks.overflow_on && !b.overflow_on) || (ticks.after_hours && !b.after_hours);
+    let ticked_on = (ticks.overflow_on && !b.overflow_on) || enabling;
     (b.overflow_on, b.speaks_spanish) = (ticks.overflow_on, ticks.speaks_spanish);
     (b.insurance, b.after_hours) = (ticks.insurance, ticks.after_hours);
     models::update_ticks(&mut tx, &b).await?;
@@ -465,7 +481,7 @@ pub async fn set_ticks(
         .await?;
     }
     if ticked_on && b.status.receives_cards() {
-        queue_eligible(&mut tx, id, Timestamp::now()).await?;
+        queue_eligible(&mut tx, id, now).await?;
     }
     db(tx.commit().await)
 }
@@ -543,9 +559,9 @@ pub async fn set_job_types(
     db(tx.commit().await)
 }
 
-/// How many active businesses with the after-hours tick serve `town` and ticked a job type in the
-/// trade (catalog category) `category`, for the INT-033 count (BIZ-007, D-491). A paused business
-/// is not active, so it never counts. T150 narrows this with the per-person switch.
+/// INT-033, BIZ-007: current active, unsuspended after-hours businesses in this town and
+/// category with a covering member and a current Yes. For an explicit evaluation time and
+/// test lifetime use [`crate::api::covered_night_count`].
 ///
 /// # Errors
 ///
@@ -555,6 +571,5 @@ pub async fn night_count(
     category: &str,
     town: &str,
 ) -> Result<u32, BusinessesError> {
-    let n = models::night_count(conn, category, town).await?;
-    u32::try_from(n).map_err(|_| BusinessesError::Database)
+    models::night_count(conn, category, town).await
 }

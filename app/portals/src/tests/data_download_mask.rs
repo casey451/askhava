@@ -1,7 +1,8 @@
-//! TD-PRIV-23 (PRIV-031; T315, T448, D-2205, D-3265, D-3592): the "Download my data" masking
-//! catches a bare domain and a phone number split across lines or any named separator, and keeps
-//! decimals, money and abbreviations.
-//! The existing download cases are `data_download::tests` (TD-PRIV-15), unchanged. Fake data only.
+//! Checks what "Download my data" masks and what it leaves alone.
+//!
+//! It masks a bare domain and a phone number split across lines or by any separator, and keeps
+//! decimals, money and abbreviations. Fake data only.
+//! Requirements: PRIV-031.
 
 use sqlx::types::Uuid;
 
@@ -148,7 +149,7 @@ fn money_and_durations_are_never_joined() {
     }
 }
 
-/// PRIV-031 (D-7425; Hermes L-0265, L-0266, L-0268): an email with a fullwidth or small at sign,
+/// PRIV-031 (three reported misses): an email with a fullwidth or small at sign,
 /// a domain with an ideographic full stop, a phone in Arabic-Indic or Bengali digits, an
 /// internationalized domain and a punycode one are masked; her other words stay as written.
 #[test]
@@ -173,9 +174,138 @@ fn unicode_spellings_of_a_contact_are_masked() {
 #[test]
 fn every_disguise_of_a_contact_is_masked() {
     for plain in ["928-555-0142", "bob@acme.example", "www.acme.example"] {
-        for words in askhava_core::api::text_disguises(plain) {
+        for words in laftly_core::api::text_disguises(plain) {
             let masked = mask_contact_details(&format!("see {words}"));
             assert_eq!(masked, "see [removed]", "{words:?}");
         }
+    }
+}
+
+/// PRIV-031: no free-text exception for currency-like numbers.
+#[test]
+fn structured_range_survives_without_releasing_contact_digits() {
+    let contact = Uuid::from_u128(7);
+    let her = OnFile::new(contact, "+19285550100");
+    let at = jiff::Timestamp::UNIX_EPOCH;
+    let raw = "$1500 - 2000, call 928-555-0142";
+    let quote = HeldItem {
+        contact,
+        at,
+        section: Section::Quotes,
+        words: HeldItem::quote_words(raw.to_owned(), Some((150_000, 200_050))),
+    };
+    let message = HeldItem {
+        contact,
+        at,
+        section: Section::Messages,
+        words: "Call $555-0142, 2026-12-09".to_owned(),
+    };
+    let file = download_file(&her, &[quote, message]);
+    assert!(file.contains("Price range: $1,500.00 to $2,000.50."));
+    assert!(!file.contains("0142") && !file.contains("2026-12-09"));
+    assert_eq!(mask_contact_details("$1500-2000"), "$[removed]");
+}
+
+/// PRIV-031: sentences a full-width stop joins with no space (Chinese, Japanese) are her
+/// own words, kept as written; a domain among them, or one ending in a Chinese top label, is
+/// still masked.
+#[test]
+fn l3215_sentences_joined_by_an_ideographic_stop_are_kept() {
+    for words in [
+        "水漏れしています。すぐ来てください。",
+        "厨房漏水。请尽快来。谢谢",
+        "漏水\u{FF61}すぐ来て",
+        "(水が出ません。助けてください。)",
+    ] {
+        assert_eq!(mask_contact_details(words), words);
+    }
+    for words in [
+        "見て。acme.example。ありがとう",
+        "見て。acme\u{3002}example。ありがとう",
+        "見て。みなさん.com",
+        "水管。中国",
+        "acme.公司",
+        "пример\u{3002}рф",
+    ] {
+        assert_eq!(mask_contact_details(words), "[removed]", "{words}");
+    }
+}
+
+/// PRIV-031: a fake number in circled or superscript digits is masked, a circled
+/// ten counting as its two digits; a unit, a footnote mark and a fraction stay.
+#[test]
+fn l3216_circled_and_superscript_numbers_are_masked() {
+    for number in [
+        "\u{2464}\u{2464}\u{2464}\u{24ea}\u{2460}\u{2463}\u{2461}",
+        "\u{2075}\u{2075}\u{2075}-\u{2070}\u{b9}\u{2074}\u{b2}",
+        "555 \u{2469}\u{2463}2",
+    ] {
+        let said = format!("Call {number} now");
+        assert_eq!(
+            mask_contact_details(&said),
+            "Call [removed] now",
+            "{number}"
+        );
+    }
+    for kept in [
+        "About 30 m\u{b2} of tile",
+        "Done\u{b9} in 2\u{bd} hours",
+        "\u{2460} Shut the valve",
+    ] {
+        assert_eq!(mask_contact_details(kept), kept);
+    }
+}
+
+/// PRIV-031: a fake domain joined to a word by any mark a host name can't hold is
+/// masked with it; prices, decimals and abbreviations joined the same way stay.
+#[test]
+fn l0264_a_domain_joined_by_any_mark_is_masked() {
+    for mark in [
+        ",", ";", "!", "&", "|", "=", "*", "~", "_", "-", "...", "\u{2014}", "\u{2026}", "\u{ab}",
+        "\u{2022}",
+    ] {
+        for said in [
+            format!("details{mark}acme-roofing.example"),
+            format!("acme-roofing.example{mark}details"),
+        ] {
+            assert_eq!(mask_contact_details(&said), "[removed]", "{said}");
+        }
+    }
+    for kept in [
+        "$1,250.00;$3.50",
+        "labor=3.5,parts=2",
+        "e.g.,a leak",
+        "5 p.m.;6 p.m.",
+        "supply&return",
+        "Wait...then a 3.5-inch pipe",
+        "5 p.m.-6 p.m.",
+    ] {
+        assert_eq!(mask_contact_details(kept), kept);
+    }
+}
+
+/// TD-PRIV-15: every section that can hold a business's or free words is masked, the
+/// job, answer and feedback ones too; her own request and consent words are left as they are.
+#[test]
+fn each_section_with_free_words_is_masked() {
+    let words = "Sample: 928-555-0145, office@plumbing.example, https://plumbing.example";
+    let contact = Uuid::from_u128(7);
+    let items = Section::ALL.map(|section| HeldItem {
+        contact,
+        section,
+        at: jiff::Timestamp::UNIX_EPOCH,
+        words: words.to_owned(),
+    });
+    let file = download_file(&OnFile::new(contact, "+19285550100"), &items);
+    let file: serde_json::Value = serde_json::from_str(&file).expect("json");
+    for key in ["quotes", "messages", "jobs", "answers", "feedback"] {
+        let shown = file[key][0]["words"].as_str().expect(key);
+        assert!(shown.contains("Sample: [removed]"), "{key}: {shown}");
+        for gone in ["555", "@", "http"] {
+            assert!(!shown.contains(gone), "{key}: {shown}");
+        }
+    }
+    for key in ["requests", "consent"] {
+        assert_eq!(file[key][0]["words"], words, "{key}");
     }
 }

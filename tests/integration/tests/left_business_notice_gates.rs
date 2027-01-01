@@ -1,12 +1,12 @@
 //! T930 — TD-BIZ-14, TD-PRIV-29; C05/C07; D-6225, D-6104, D-3045, D-4673. Fake data only.
-use askhava_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
-use askhava_businesses::api::{Acting, Roles, add_member, add_owner, create, set_roles};
-use askhava_core::api::{Claimed, MIGRATOR, ManualClock};
-use askhava_messaging::api::{DailyLimit, EMAIL_DUE_KIND, EmailDrain, run_email_due};
-use askhava_privacy::api::{Vault, mailbox_for};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
+use laftly_businesses::api::{Acting, Roles, add_member, add_owner, create, set_roles};
+use laftly_core::api::{Claimed, MIGRATOR, ManualClock};
+use laftly_messaging::api::{DailyLimit, EMAIL_DUE_KIND, EmailDrain, run_email_due};
+use laftly_privacy::api::{Vault, mailbox_for};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -29,7 +29,7 @@ fn at() -> Timestamp {
 /// Test-only vault with the same keys for queue and drain.
 fn vault() -> Arc<Vault> {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Arc::new(Vault::new(&key(0x51), &key(0x61), &url).expect("vault"))
 }
 
@@ -91,7 +91,7 @@ async fn queue(
 async fn drain(pool: &PgPool, vault: Arc<Vault>) -> Mail {
     let mail = Mail::default();
     let resolver = NoticeAddresses::new(Arc::clone(&vault), None);
-    let clock: Arc<dyn askhava_core::api::Clock> =
+    let clock: Arc<dyn laftly_core::api::Clock> =
         Arc::new(ManualClock::new(at() + SignedDuration::from_secs(1)));
     let keys = (
         SecretString::from("fake-id-secret-for-tests".to_owned()),
@@ -270,17 +270,17 @@ async fn c05_account_notice_never_uses_backup(pool: PgPool) {
 mod sms {
     use std::sync::{Arc, Mutex};
 
-    use askhava_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
-    use askhava_businesses::api::{ConsentChannel, add_owner, create, may_text, record_consent};
-    use askhava_core::api::{Clock, ManualClock, WorkerId, claim};
-    use askhava_messaging::api::{
-        EmailError, LinePhones, NewText, OutboxSender, PhoneUnread, Relation, SendChecks,
-        SendingNumber, enqueue, run_send_due, schedule_send_due, sender_add,
-    };
-    use askhava_privacy::api::{BusinessPurpose, Vault, read_staff_phone, store_staff_phone};
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
     use jiff::{SignedDuration, Timestamp};
+    use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
+    use laftly_businesses::api::{ConsentChannel, add_owner, create, may_text, record_consent};
+    use laftly_core::api::{Clock, ManualClock, WorkerId, claim};
+    use laftly_messaging::api::{
+        EmailError, LinePhones, NewText, OutboxSender, PhoneUnread, Relation, SendChecks,
+        SendingNumber, enqueue, run_send_due, schedule_send_due, sender_add,
+    };
+    use laftly_privacy::api::{BusinessPurpose, Vault, read_staff_phone, store_staff_phone};
     use secrecy::SecretString;
     use sqlx::types::Uuid;
     use sqlx::{PgConnection, PgPool};
@@ -326,10 +326,10 @@ mod sms {
             conn: &mut PgConnection,
             business: Uuid,
             phone: Uuid,
-        ) -> Result<bool, askhava_messaging::api::EmailError> {
+        ) -> Result<bool, laftly_messaging::api::EmailError> {
             may_text(conn, business, phone)
                 .await
-                .map_err(|_| askhava_messaging::api::EmailError::Database)
+                .map_err(|_| laftly_messaging::api::EmailError::Database)
         }
 
         /// No acceptance deadline for these rows.
@@ -369,7 +369,7 @@ mod sms {
     /// Fake vault.
     fn vault() -> Vault {
         let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-        let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+        let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
         Vault::new(&key(0x51), &key(0x61), &url).expect("vault")
     }
 
@@ -509,7 +509,7 @@ mod sms {
     }
 
     /// TD-PRIV-29, C07: a paused business (any status but `removed`) still passes the text gate.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn c07_paused_business_still_may_text(pool: PgPool) {
         let mut db = pool.acquire().await.expect("db");
         let line = linked(&mut db, SHOP, true).await;
@@ -525,7 +525,7 @@ mod sms {
     }
 
     /// TD-PRIV-29, C07: the leave happens after queueing and before the sender runs, without the purge.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+    #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn c07_left_business_text_expires_before_purge(pool: PgPool) {
         let mut db = pool.acquire().await.expect("db");
         let gone = linked(&mut db, SHOP, true).await;
@@ -556,7 +556,7 @@ mod sms {
                 .await
                 .expect("before leave")
         );
-        askhava_businesses::api::leave(&mut db, business, at(NOON))
+        laftly_businesses::api::leave(&mut db, business, at(NOON))
             .await
             .expect("leave");
         drop(db);

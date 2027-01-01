@@ -1,18 +1,22 @@
-//! In-crate tests for `askhava-intake`.
+//! In-crate tests for `laftly-intake`.
 
 mod age_stop_forms;
 mod age_stop_review_false_stops;
 mod age_stop_review_missed;
 mod age_stop_school;
+mod ai_pick;
 mod close_cancel;
 mod consent;
 mod conversation;
 mod emergency;
 mod emergency_screen_shapes;
 mod emergency_streets;
+mod garage_doors;
+mod golden_run;
 mod intake_timeouts;
 mod job_texts;
 mod page_timing_safety;
+mod person_hurt;
 mod prop_consent_first;
 mod prop_keyword_boundary;
 mod prop_optout_no_close;
@@ -22,9 +26,13 @@ mod recipient_guard;
 mod replies;
 mod reply_readers;
 mod routing_outcomes;
+mod safe_replies;
 mod safety_text;
 mod summary_step;
 mod trade_question;
+mod trade_recognition;
 mod twin_warnings_regression;
+mod uncounted_limits;
 mod verify_number;
+mod web_chat_limits;
 mod zip_step;

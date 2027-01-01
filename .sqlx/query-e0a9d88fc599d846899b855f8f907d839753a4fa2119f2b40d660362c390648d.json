@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT j.status AS \"status?\"\n           FROM unnest($1::uuid[]) WITH ORDINALITY AS wanted (id, ord)\n           LEFT JOIN jobs.job j ON j.id = wanted.id\n           ORDER BY wanted.ord",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "jobs.job",
+            "name": "status"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e0a9d88fc599d846899b855f8f907d839753a4fa2119f2b40d660362c390648d"
+}

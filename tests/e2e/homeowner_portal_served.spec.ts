@@ -85,10 +85,11 @@ test("TD-PRIV-21: she signs in with the texted code, sees her own record and tur
 });
 
 test("TD-PRIV-21: a wrong code does not sign her in", async ({ page }) => {
-  seedHer(HER.wrongCodePhone);
+  const contact = seedHer(HER.wrongCodePhone);
   await page.goto(`${keyedUrl()}/h/sign-in`);
   await page.getByLabel("Your mobile number").fill(HER.wrongCodePhone);
   await page.getByRole("button", { name: "Text me a code" }).click();
+  await expect.poll(() => challenged(contact), { message: "her code was sent" }).toBe(true);
   const wrong = String((Number(verifyCode(HER.wrongCodePhone)) + 1) % 1_000_000).padStart(6, "0");
   await page.getByLabel("6-digit code").fill(wrong);
   await page.getByRole("button", { name: "Sign in" }).click();

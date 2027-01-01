@@ -1,17 +1,14 @@
-//! The rules a quote is checked against, read from the stored job, catalog and card (PICK-053,
-//! LIC-019, LIC-025; D-3675).
+//! Reads the rules one quote must meet from the stored job, catalog and card.
 //!
-//! [`quote_rules`] builds the [`QuoteRules`] that `intake::parse_quote` takes, so the served quote
-//! form checks a quote against its job: the job type and category come from the job's latest
-//! `jobs::api::job_facts` row (as `quote_facts` reads the job type), the format, construction flag
-//! and license rule from `catalog::api::category`, the handyman flag from the business's own
-//! `quotes.job_card` row (the card it was sent) and the certification tick from the caller. It
-//! never guesses: a job with no facts, a category or job type not in the catalog, or a business
-//! that was sent no card reads none.
+//! The price form, whether it is construction, and whether the business got its card as a handyman.
+//! It never guesses: with no stored facts, an unknown category or no card, there are no rules to
+//! give.
+//! Requirements: LIC-019, LIC-025, PICK-053.
 
-use askhava_catalog::api::category;
-use askhava_jobs::api::job_facts;
-use askhava_licensing::api::LicenseKind;
+use laftly_catalog::api::category;
+use laftly_core::api::database_failure;
+use laftly_jobs::api::job_facts;
+use laftly_licensing::api::LicenseKind;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -19,7 +16,7 @@ use crate::formats::format_for;
 use crate::intake::QuoteRules;
 use crate::models::QuotesError;
 
-/// PICK-053, LIC-019, LIC-025, D-3675: the rules `business`'s quote on `job` is checked against.
+/// PICK-053, LIC-019, LIC-025: the rules `business`'s quote on `job` is checked against.
 /// The job type is the first candidate of the job's latest facts row and the category that row's;
 /// `format` is `format_for` of the stored category and job type (PICK-053); `construction_type`
 /// and `license` are the category's; `handyman` is the business's card's flag (LIC-019); and
@@ -78,5 +75,5 @@ async fn card_handyman(
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| QuotesError::Database)
+    .map_err(database_failure(QuotesError::Database))
 }

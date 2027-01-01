@@ -1,7 +1,9 @@
-//! Property tests of the fee rules (TD-FEE-01, TD-FEE-02, TD-FEE-27, TD-FEE-28; FEE-001 to
-//! FEE-004, FEE-008, FEE-043, FEE-045; rust brain R17): the fee is always exactly $25, $75 or
-//! $199, never falls as the basis rises, a range's basis lies between its ends, an hourly quote
-//! is its rate-times-hours range, a visit fee never moves the fee and a fee-free job pays $0.
+//! Property tests: the fee is always exactly $25, $75 or $199, or $0 for a fee-free job.
+//!
+//! It never falls as the price rises, a range counts as something between its ends, and a visit fee
+//! never moves it.
+//! Requirements: FEE-001 to FEE-004, FEE-008, FEE-043, FEE-045, TD-FEE-01, TD-FEE-02, TD-FEE-27,
+//! TD-FEE-28.
 
 use proptest::prelude::*;
 

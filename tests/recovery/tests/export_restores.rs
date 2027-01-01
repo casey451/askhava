@@ -6,20 +6,20 @@
 //! PostgreSQL 16 only) in a temporary folder on a free local port, as an unprivileged user (one it
 //! creates and reaches through `runuser` when the test runs as root, which `initdb` refuses),
 //! points the restore's admin URL at it, and stops and removes it at the end. The source database
-//! is the test's own, migrated as `askhava_migrator` the way `server migrate` does on the host.
+//! is the test's own, migrated as `laftly_migrator` the way `server migrate` does on the host.
 //! Missing binaries fail the test with a message, never skip it. All data is fake.
 
 use std::path::PathBuf;
 use std::process::Command;
 
-use askhava_jobs::api::{create, job_number};
-use askhava_ops::api::Actor;
-use askhava_recovery::api::{RestoreError, RestoreSettings, load_dump, pg_tool, test_restore};
 use jiff::Timestamp;
+use laftly_jobs::api::{create, job_number};
+use laftly_ops::api::Actor;
+use laftly_recovery::api::{RestoreError, RestoreSettings, load_dump, pg_tool, test_restore};
 use sqlx::{AssertSqlSafe, Connection, PgConnection, PgPool};
 
 /// The unprivileged user a root test run creates for `initdb` and `pg_ctl`.
-const PG_USER: &str = "askhava_pgtest";
+const PG_USER: &str = "laftly_pgtest";
 
 /// A throwaway PostgreSQL 16 cluster, stopped and removed when dropped.
 struct Cluster {
@@ -31,8 +31,7 @@ struct Cluster {
 impl Cluster {
     /// Runs `initdb` and starts the server on a free port of 127.0.0.1 (no socket, trust logins).
     fn start(tag: &str) -> Self {
-        let dir =
-            std::env::temp_dir().join(format!("askhava_restore_{}_{tag}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("laftly_restore_{}_{tag}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("temporary cluster folder");
         let port = std::net::TcpListener::bind("127.0.0.1:0")
             .and_then(|l| l.local_addr())
@@ -103,7 +102,7 @@ impl Cluster {
 
     /// The databases the restore made and has not dropped.
     async fn leftovers(&self) -> i64 {
-        let sql = "SELECT count(*) FROM pg_database WHERE datname LIKE 'askhava_restore_%'";
+        let sql = "SELECT count(*) FROM pg_database WHERE datname LIKE 'laftly_restore_%'";
         let mut conn = self.connect("postgres").await;
         sqlx::query_scalar(sql)
             .fetch_one(&mut conn)
@@ -127,7 +126,7 @@ async fn exec(pool: &PgPool, sql: String) {
         .expect("statement");
 }
 
-/// Migrates the test's empty database as `askhava_migrator`, as on the host (D-092), and returns
+/// Migrates the test's empty database as `laftly_migrator`, as on the host (D-092), and returns
 /// the restore settings: this database as the dump's source, `cluster` as the throwaway service.
 async fn source(pool: &PgPool, cluster: &Cluster) -> RestoreSettings {
     let db: String = sqlx::query_scalar("SELECT current_database()")
@@ -136,20 +135,20 @@ async fn source(pool: &PgPool, cluster: &Cluster) -> RestoreSettings {
         .expect("name");
     exec(
         pool,
-        format!("GRANT CREATE ON DATABASE \"{db}\" TO askhava_migrator"),
+        format!("GRANT CREATE ON DATABASE \"{db}\" TO laftly_migrator"),
     )
     .await;
     exec(
         pool,
-        "GRANT USAGE, CREATE ON SCHEMA public TO askhava_migrator".to_owned(),
+        "GRANT USAGE, CREATE ON SCHEMA public TO laftly_migrator".to_owned(),
     )
     .await;
     let mut conn = pool.acquire().await.expect("connection");
-    sqlx::raw_sql("SET ROLE askhava_migrator")
+    sqlx::raw_sql("SET ROLE laftly_migrator")
         .execute(&mut *conn)
         .await
         .expect("SET ROLE");
-    askhava_core::api::MIGRATOR
+    laftly_core::api::MIGRATOR
         .run(&mut *conn)
         .await
         .expect("migrations as the migrator");
@@ -193,7 +192,7 @@ async fn td_ops_26_a_restore_needs_the_roles_first_and_checks_owners_and_grants(
 
     assert_eq!(test_restore(&urls).await, Ok(()), "bootstrap first");
     let roles = "SELECT count(*), count(*) FILTER (WHERE rolcanlogin) FROM pg_roles \
-                 WHERE rolname IN ('askhava_migrator', 'askhava_app', 'askhava_backup')";
+                 WHERE rolname IN ('laftly_migrator', 'laftly_app', 'laftly_backup')";
     let roles: (i64, i64) = sqlx::query_as(roles)
         .fetch_one(&mut admin)
         .await
@@ -205,13 +204,13 @@ async fn td_ops_26_a_restore_needs_the_roles_first_and_checks_owners_and_grants(
     );
 
     let plant = "CREATE TABLE recovery.planted_fake (id int); \
-                 ALTER TABLE recovery.planted_fake OWNER TO askhava_app";
+                 ALTER TABLE recovery.planted_fake OWNER TO laftly_app";
     exec(&pool, plant.to_owned()).await;
     assert_eq!(test_restore(&urls).await, Err(RestoreError::Owner));
     exec(&pool, "DROP TABLE recovery.planted_fake".to_owned()).await;
     exec(
         &pool,
-        "GRANT UPDATE ON ops.audit_log TO askhava_app".to_owned(),
+        "GRANT UPDATE ON ops.audit_log TO laftly_app".to_owned(),
     )
     .await;
     assert_eq!(test_restore(&urls).await, Err(RestoreError::Grant));

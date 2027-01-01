@@ -195,7 +195,7 @@ def test_the_smoke_builds_into_its_own_folder_of_the_cached_target(monkeypatch: 
     monkeypatch.setenv("RUNNER_TEMP", "/work/_temp")
     monkeypatch.delenv("CARGO_TARGET_DIR", raising=False)
     assert ge.smoke_target_dir() == Path("/work/fake/target/smoke"), "inside `target`, which the Rust cache saves"
-    assert ge.smoke_tree_dir() == Path("/work/_temp/askhava-smoke"), "the same path every run"
+    assert ge.smoke_tree_dir() == Path("/work/_temp/laftly-smoke"), "the same path every run"
     seen: list[dict[str, str] | None] = []
     monkeypatch.setattr(ge, "_run", lambda a, i, c, e, timeout=600: (seen.append(e), subprocess.CompletedProcess(a, 0, "", ""))[1])
     ge.run_command(["bash", "scripts/smoke.sh"], None, Path("."))
@@ -363,9 +363,9 @@ def test_a_query_data_change_makes_everything_new_and_times_only_move_forward(tm
 def _debug(root: Path) -> Path:
     """A fake worker `target/debug`: one dependency and one member in each seeded folder."""
     debug = root / "target" / "debug"
-    for name in ("deps/libserde-0123456789abcdef.rlib", "deps/askhava_core-0123456789abcdef.d",
-                 "deps/libaskhava_core-0123456789abcdef.rlib", "deps/message_log-0123456789abcdef",
-                 "build/serde-0123456789abcdef/output", ".fingerprint/askhava-core-0123456789abcdef/lib",
+    for name in ("deps/libserde-0123456789abcdef.rlib", "deps/laftly_core-0123456789abcdef.d",
+                 "deps/liblaftly_core-0123456789abcdef.rlib", "deps/message_log-0123456789abcdef",
+                 "build/serde-0123456789abcdef/output", ".fingerprint/laftly-core-0123456789abcdef/lib",
                  ".fingerprint/serde-fedcba9876543210/lib", "incremental/serde-0123456789abcdef/x", "server"):
         (debug / name).parent.mkdir(parents=True, exist_ok=True)
         (debug / name).write_text(name)
@@ -376,7 +376,7 @@ def test_the_seed_copies_only_dependency_artifacts_as_real_copies(tmp_path: Path
     from runner import github_env as ge
 
     debug = _debug(tmp_path)
-    entries = ge.seed_files(debug, {"askhava-core", "message_log"})
+    entries = ge.seed_files(debug, {"laftly-core", "message_log"})
     assert [e.relative_to(debug).as_posix() for e in entries] == [
         "deps/libserde-0123456789abcdef.rlib", "build/serde-0123456789abcdef", ".fingerprint/serde-fedcba9876543210"]
     into = tmp_path / "smoke" / "debug"
@@ -394,7 +394,7 @@ def test_the_smoke_target_is_seeded_once_and_only_with_room(monkeypatch: Any, tm
 
     monkeypatch.setenv("CARGO_TARGET_DIR", str(tmp_path / "target"))
     _debug(tmp_path)
-    meta = json.dumps({"packages": [{"name": "askhava-core", "targets": [{"name": "askhava_core"}, {"name": "message_log"}]}]})
+    meta = json.dumps({"packages": [{"name": "laftly-core", "targets": [{"name": "laftly_core"}, {"name": "message_log"}]}]})
     env = ge.GitHubEnv(tmp_path, [], tmp_path, repo="o/r", starter="actions", runner_sha="x",
                        run=lambda a, i, c: (0, meta, "") if a[:2] == ["cargo", "metadata"] else (0, "", ""))
     usage = shutil.disk_usage(tmp_path)
@@ -459,7 +459,7 @@ def test_keeper_armed_writes_through_update_state(monkeypatch: Any) -> None:
             seen.append(transform(state()))
             return seen[-1]
 
-    monkeypatch.setattr(entry, "now_utc", lambda: NOW)
+    monkeypatch.setattr("runner.cli_operations.now_utc", lambda: NOW)
     assert entry.keeper_armed(65, Env()) == "keeper_armed: 65 minutes"  # type: ignore[arg-type]  # reason: a fake env
     assert seen[0]["keeper"]["next_wake_at"] == at(65)
     assert entry.parse_args(["--keeper-armed", "20"]).keeper_armed == 20
@@ -544,7 +544,7 @@ def test_the_warm_up_prepares_the_smoke_tree_as_the_smoke_does_and_only_compiles
     assert env.warm_smoke().endswith(", nothing new to cache"), "an instant build (a head already built) is not saved"
     assert not (tmp_path / "target" / ge.SMOKE_RAN).exists(), "no fresh multi-GB entry from an idle job (D-2007 review)"
     calls.clear(), built.clear(), env.log.clear()
-    monkeypatch.setattr(ge, "WARM_SAVE_SECONDS", 0)
+    monkeypatch.setattr("runner.github_smoke.WARM_SAVE_SECONDS", 0)
     line = env.warm_smoke()
     assert line.endswith(", cache marked for saving")
     assert line.startswith(f"smoke warm-up on {'e' * 12}: toolchain exit 0, clippy exit 1, build exit 0, test exit 0; ")
@@ -564,7 +564,7 @@ def test_a_warm_up_whose_cargo_commands_all_fail_leaves_no_marker(monkeypatch: A
     from runner import github_env as ge
 
     env, _, built = _warm_env(tmp_path, monkeypatch, red=("clippy", "build", "test"))
-    monkeypatch.setattr(ge, "WARM_SAVE_SECONDS", 0)
+    monkeypatch.setattr("runner.github_smoke.WARM_SAVE_SECONDS", 0)
     assert env.warm_smoke().endswith(", nothing new to cache") and len(built) == 4
     assert not (tmp_path / "target" / ge.SMOKE_RAN).exists()
 
@@ -573,7 +573,7 @@ def test_a_warm_up_that_outruns_its_budget_stops_and_still_cleans_up(monkeypatch
     from runner import github_env as ge
 
     env, _, built = _warm_env(tmp_path, monkeypatch, fail_at="build", red=("clippy", "test"))
-    monkeypatch.setattr(ge, "WARM_SAVE_SECONDS", 0)
+    monkeypatch.setattr("runner.github_smoke.WARM_SAVE_SECONDS", 0)
     line = env.warm_smoke()
     assert f"clippy exit 1, build timed out (budget {ge.WARM_TIMEOUT} s);" in line
     assert [b[0][1] for b in built] == ["toolchain", "clippy", "build"], "no command after the one that timed out"

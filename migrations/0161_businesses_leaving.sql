@@ -15,5 +15,5 @@ CREATE TABLE businesses.leave_reason (
     OR (choice = 'other' AND btrim(other_words) <> '' AND char_length(other_words) <= 500)),
   answered_at timestamptz NOT NULL
 );
-GRANT SELECT, INSERT ON businesses.leave_reason TO askhava_app;
-REVOKE UPDATE, DELETE, TRUNCATE ON businesses.leave_reason FROM askhava_app;
+GRANT SELECT, INSERT ON businesses.leave_reason TO laftly_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON businesses.leave_reason FROM laftly_app;

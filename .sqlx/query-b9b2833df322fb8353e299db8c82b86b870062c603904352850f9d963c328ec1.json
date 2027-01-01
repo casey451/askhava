@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM intake.consent_phone_wait WHERE contact_id = $1 AND $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b9b2833df322fb8353e299db8c82b86b870062c603904352850f9d963c328ec1"
+}

@@ -1,21 +1,17 @@
-//! Help requests: one row per request, its message references and the HELP keyword times
-//! (OPS-036, CON-034, PRIV-030; T151, D-348, D-3753, D-3881, D-3883, D-4044).
+//! Stores help requests, their messages and the times someone sent HELP.
 //!
-//! This module is the only writer of `ops.help_request`, `ops.help_message` and
-//! `ops.help_keyword` (`migrations/0194_help_requests.sql`) and their reader, beside
-//! `help_request_keys.rs`, which reads one homeowner's request IDs for "Delete my data" (T757). A message on an open request of the
-//! same asker within [`HelpLimits::join_within`] of its opening joins it with no new notification;
-//! any other opens a new request, notified at once unless [`HelpLimits::daily`] requests were
-//! already notified that Arizona day. Each request also gets one OPS-032 push item of
-//! [`HELP_PUSH_ITEM`], listed from its due time less 24 hours, or at once when the daily limit
-//! held its notification back, so it reaches the next 9 a.m. or 3 p.m. push. A message is kept as
-//! its `privacy.message_body` inbox ID (`body_ref`), never its words (PRIV-001). The caller keeps
-//! the words and sends the notification (`intake`, `messaging`): `ops` sends nothing.
+//! This is the only file that writes those tables. A message soon after an open request joins it
+//! with no new alert; any other opens a new one and tells the owner at once, up to
+//! [`HelpLimits::daily`] a day. Past that it waits for the next daytime push. A message is kept as
+//! an ID in `privacy`, never as words, and `ops` sends nothing: the caller does.
+//!
+//! Requirements: CON-034, OPS-032, OPS-036, PRIV-001, PRIV-030.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
-use sqlx::PgConnection;
+use laftly_core::api::database_failure;
 use sqlx::types::Uuid;
+use sqlx::{Connection, PgConnection};
 
 use crate::alerts::add_push_item;
 use crate::models::OpsError;
@@ -25,7 +21,12 @@ pub const HELP_PUSH_ITEM: &str = "ops.help_request";
 /// CON-034: a HELP keyword counts for the next message within this long.
 pub const HELP_ANSWERED_WITHIN: SignedDuration = SignedDuration::from_hours(24);
 
-/// OPS-036's two limits (settings): the join window and the notifications a day.
+/// The two limits on help requests, both settings (OPS-036).
+///
+/// They keep one worried person from filling the owner's phone: several messages in a row become
+/// one request, and after a number of requests in a day the rest wait for the 9 a.m. or 3 p.m.
+/// push instead of buzzing at once.
+/// No request is ever dropped.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HelpLimits {
     /// A message within this long of an open request's opening joins it (1 hour).
@@ -116,7 +117,7 @@ pub async fn record_help_keyword(
     .execute(db)
     .await
     .map(drop)
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }
 
 /// CON-034: whether `contact` texted HELP within [`HELP_ANSWERED_WITHIN`] before `at`.
@@ -139,14 +140,14 @@ pub async fn help_keyword_recent(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }
 
-/// OPS-036, D-4044, JOB-006: one help message from `asker`, its words kept under `body_ref`, at
+/// OPS-036, JOB-006: one help message from `asker`, its words kept under `body_ref`, at
 /// `at`, answered by `due`: joins an open request opened within the join window, or opens one,
 /// notified now within the daily limit, with its OPS-032 push item. A `body_ref` already kept (a
 /// rerun) returns its request as joined, with nothing written; the whole check-then-insert runs
-/// under one transaction lock, so two requests at once cannot beat either limit (D-4278).
+/// under one transaction lock, so two requests at once cannot beat either limit.
 ///
 /// # Errors
 ///
@@ -176,7 +177,7 @@ pub async fn open_help_request(
     )
     .fetch_one(&mut *db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     add_message(db, request, body_ref, (false, at)).await?;
     let show_from = if notify {
         due - SignedDuration::from_hours(24)
@@ -188,21 +189,21 @@ pub async fn open_help_request(
 }
 
 /// Takes the help-request transaction lock (held to commit), then finds the request that already
-/// holds the asker's message `body_ref`, open or closed (JOB-006, D-4278).
+/// holds the asker's message `body_ref`, open or closed (JOB-006).
 async fn already_kept(db: &mut PgConnection, body_ref: Uuid) -> Result<Option<Uuid>, OpsError> {
     sqlx::query!(
         r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(hashtextextended('ops.help_request', 151))) AS lock"#
     )
     .fetch_one(&mut *db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     sqlx::query_scalar!(
         "SELECT request_id FROM ops.help_message WHERE body_ref = $1 AND NOT from_owner LIMIT 1",
         body_ref,
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }
 
 /// The asker's newest open request opened within the join window before `at`.
@@ -227,7 +228,7 @@ async fn joinable(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }
 
 /// The requests notified in `at`'s Arizona day, up to `at`.
@@ -240,7 +241,7 @@ async fn notified_today(db: &mut PgConnection, at: Timestamp) -> Result<i64, Ops
     )
     .fetch_one(db)
     .await
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }
 
 async fn add_message(
@@ -260,10 +261,10 @@ async fn add_message(
     .execute(db)
     .await
     .map(drop)
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }
 
-/// OPS-036, D-3883: the owner's reply on `request`, its words kept under `body_ref` by the caller.
+/// OPS-036: the owner's reply on `request`, its words kept under `body_ref` by the caller.
 ///
 /// # Errors
 ///
@@ -277,7 +278,7 @@ pub async fn add_owner_reply(
     add_message(db, request, body_ref, (true, at)).await
 }
 
-/// OPS-036, D-3883: closes `request` at `at` (its open push item marked done) or, with `open`,
+/// OPS-036: closes `request` at `at` (its open push item marked done) or, with `open`,
 /// reopens it (listed again from `at`); false when it was already in that state or is unknown.
 ///
 /// # Errors
@@ -288,6 +289,11 @@ pub async fn set_help_closed(
     request: Uuid,
     (closed, at): (bool, Timestamp),
 ) -> Result<bool, OpsError> {
+    // Keep both writes together even for the owner portal's bare connection.
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     let moved = sqlx::query_scalar!(
         "UPDATE ops.help_request SET closed_at = CASE WHEN $2 THEN $3::timestamptz END \
          WHERE id = $1 AND (closed_at IS NULL) = $2 RETURNING id",
@@ -295,30 +301,32 @@ pub async fn set_help_closed(
         closed,
         at.to_sqlx() as _,
     )
-    .fetch_optional(&mut *db)
+    .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
-    if moved.is_none() {
-        return Ok(false);
+    .map_err(database_failure(OpsError::Database))?;
+    if moved.is_some() {
+        if closed {
+            sqlx::query!(
+                "UPDATE ops.push_item SET done_at = $3 WHERE kind = $1 AND subject_kind = $1 \
+                 AND subject_id = $2 AND done_at IS NULL",
+                HELP_PUSH_ITEM,
+                request,
+                at.to_sqlx() as _,
+            )
+            .execute(&mut *tx)
+            .await
+            .map_err(database_failure(OpsError::Database))?;
+        } else {
+            add_push_item(&mut tx, HELP_PUSH_ITEM, (HELP_PUSH_ITEM, request), at).await?;
+        }
     }
-    if closed {
-        sqlx::query!(
-            "UPDATE ops.push_item SET done_at = $3 WHERE kind = $1 AND subject_kind = $1 \
-             AND subject_id = $2 AND done_at IS NULL",
-            HELP_PUSH_ITEM,
-            request,
-            at.to_sqlx() as _,
-        )
-        .execute(db)
+    tx.commit()
         .await
-        .map_err(|_| OpsError::Database)?;
-    } else {
-        add_push_item(db, HELP_PUSH_ITEM, (HELP_PUSH_ITEM, request), at).await?;
-    }
-    Ok(true)
+        .map_err(database_failure(OpsError::Database))?;
+    Ok(moved.is_some())
 }
 
-/// One help request with its messages, oldest first (D-3883).
+/// One help request with its messages, oldest first.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HelpRequest {
     /// The request.
@@ -339,7 +347,7 @@ pub struct HelpRequest {
     pub messages: Vec<(Uuid, bool, Timestamp)>,
 }
 
-/// D-491, D-3883: the open requests and their due times, soonest due first (T524's digest, T530).
+/// The open requests and their due times, soonest due first (the digest).
 ///
 /// # Errors
 ///
@@ -350,14 +358,14 @@ pub async fn open_help_requests(db: &mut PgConnection) -> Result<Vec<(Uuid, Time
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| (r.id, r.due_at.to_jiff()))
         .collect())
 }
 
-/// D-3883: one request with its message references; `None` for an unknown ID.
+/// One request with its message references; `None` for an unknown ID.
 ///
 /// # Errors
 ///
@@ -373,7 +381,7 @@ pub async fn help_request(
     )
     .fetch_optional(&mut *db)
     .await
-    .map_err(|_| OpsError::Database)?
+    .map_err(database_failure(OpsError::Database))?
     else {
         return Ok(None);
     };
@@ -384,7 +392,7 @@ pub async fn help_request(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(Some(HelpRequest {
         id: r.id,
         asker: r.asker,

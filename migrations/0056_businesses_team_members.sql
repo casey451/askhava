@@ -41,7 +41,7 @@ CREATE UNIQUE INDEX staff_phone_one_main_idx ON businesses.staff_phone (business
 CREATE INDEX staff_phone_linked_by_idx ON businesses.staff_phone (linked_by);
 
 -- A member is removed by removed_at, never by deleting the row; an unlinked phone is deleted.
-GRANT SELECT, INSERT, UPDATE ON businesses.team_member TO askhava_app;
-REVOKE DELETE, TRUNCATE ON businesses.team_member FROM askhava_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON businesses.staff_phone TO askhava_app;
-REVOKE TRUNCATE ON businesses.staff_phone FROM askhava_app;
+GRANT SELECT, INSERT, UPDATE ON businesses.team_member TO laftly_app;
+REVOKE DELETE, TRUNCATE ON businesses.team_member FROM laftly_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON businesses.staff_phone TO laftly_app;
+REVOKE TRUNCATE ON businesses.staff_phone FROM laftly_app;

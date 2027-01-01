@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE messaging.outbox SET recovery_hold = $2 WHERE id = $1 AND recovery_hold <> $2 AND status = ANY($3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f1c612c28d06b102d64e4c7fb5d3ab12d6194e79b04e3802e6d79aa5101d6df3"
+}

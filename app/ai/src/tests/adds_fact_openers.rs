@@ -1,10 +1,12 @@
-//! TD-AI-26 (AI-019, T323, D-2209, D-3083): a capitalized word that starts a sentence, or a label
-//! ending in a colon, is an added fact when her words never named it, unless it is an ordinary
-//! opener of `data/sentence_openers.json`; the bank's and the card's fixed texts never trip it.
-//! Fake data only.
+//! Tests that a capitalized word the homeowner never wrote counts as an added fact.
+//!
+//! Ordinary sentence openers in `data/sentence_openers.json` are allowed, and the fixed wording
+//! never trips the check. Fake data only.
+//! Test design: TD-AI-26.
+//! Requirements: AI-019.
 
-use askhava_catalog::api::{question_bank, service_area_towns};
-use askhava_core::api::brand;
+use laftly_catalog::api::{question_bank, service_area_towns};
+use laftly_core::api::brand;
 
 use super::schemas::scrubbed;
 use crate::output_checks::{CheckHit, is_opener};
@@ -127,5 +129,22 @@ fn openers_hold_no_brand_or_market_name() {
         for word in words.filter(|w| w.chars().count() > 3) {
             assert!(!is_opener(word), "{word}");
         }
+    }
+}
+
+/// TD-AI-26 (AI-019, L-2589): a closing quote or bracket after the mark still ends the sentence, so
+/// an ordinary opener passes and a new name does not.
+#[test]
+fn a_closing_quote_or_bracket_ends_a_sentence() {
+    for end in [".\"", ".\u{201d}", ".)", "?\u{bb}"] {
+        let pass = format!("it broke{end} This water heater drips.");
+        assert!(is_opener("This") && !WITHOUT.contains("this"));
+        assert_eq!(hits(&pass, WITHOUT), [None; 2], "{pass}");
+        let added = format!("it broke{end} Rheem water heater drips.");
+        assert_eq!(
+            hits(&added, WITHOUT),
+            [Some(CheckHit::AddedFact); 2],
+            "{added}"
+        );
     }
 }

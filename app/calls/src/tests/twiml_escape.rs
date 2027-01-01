@@ -1,10 +1,11 @@
-//! D-4052 B19 (CALL-005, CALL-013, CALL-014, CALL-020, CALL-022, OPS-028): every value put into
-//! TwiML goes through the one `xml_escape` helper, so a `&`, `<` or quote in a word, line or URL is
-//! escaped, and the TwiML for today's brand (whose words need no escaping) is byte for byte what it
-//! was. Fake numbers (555-01xx and the 500-555 test range) and fake paths only.
+//! Tests that every value put into a call script is escaped.
+//!
+//! A `&`, `<` or quote in a word, line or URL is escaped, and today's scripts stay byte for byte
+//! the same. Fake numbers and paths only.
+//! Requirements: CALL-005, CALL-013, CALL-014, CALL-020, CALL-022, OPS-028.
 
-use askhava_adapters::api::{MaskedPool, PoolNumber, TwilioConfig};
-use askhava_core::api::{Settings, brand};
+use laftly_adapters::api::{MaskedPool, PoolNumber, TwilioConfig};
+use laftly_core::api::{Settings, brand};
 use secrecy::{ExposeSecret, SecretString};
 
 use crate::api::{
@@ -22,19 +23,19 @@ const ESCAPED: &str = "/v?a=1&amp;b=&lt;2&gt;&quot;&apos;";
 /// A pool of one fake number.
 fn pool() -> MaskedPool {
     let pairs: Vec<(String, String)> = [
-        ("ASKHAVA_APP_ENV", "dev"),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_APP_ENV", "dev"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
         (
-            "ASKHAVA_TWILIO_ACCOUNT_SID",
+            "LAFTLY_TWILIO_ACCOUNT_SID",
             "AC00000000000000000000000000000000",
         ),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
         (
-            "ASKHAVA_TWILIO_VERIFY_SERVICE_SID",
+            "LAFTLY_TWILIO_VERIFY_SERVICE_SID",
             "VA00000000000000000000000000000001",
         ),
-        ("ASKHAVA_MASKED_POOL_SIZE", "1"),
-        ("ASKHAVA_MASKED_NUMBERS", NUMBER),
+        ("LAFTLY_MASKED_POOL_SIZE", "1"),
+        ("LAFTLY_MASKED_NUMBERS", NUMBER),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_owned(), v.to_owned()))
@@ -138,4 +139,29 @@ fn the_safety_and_code_call_twiml_are_byte_for_byte_unchanged() {
     );
     let twiml = code_call_twiml(&from(&pool), MAIN, &secret("1234"), "/again").expect("code");
     assert_eq!(twiml.expose_secret(), code);
+}
+
+/// L-2407: XML 1.0 excludes these scalar values even in escaped text.
+#[test]
+fn xml_character_replacement_keeps_words_separate() {
+    let forbidden = ('\0'..='\u{8}')
+        .chain(['\u{b}', '\u{c}'])
+        .chain('\u{e}'..='\u{1f}')
+        .chain(['\u{fffe}', '\u{ffff}']);
+    for c in forbidden {
+        assert_eq!(xml_escape(&format!("one{c}two")), "one\u{fffd}two", "{c:?}");
+    }
+    let legal = "\t\n\r ¡sí! \u{7f}\u{85}\u{d7ff}\u{e000}\u{fffd} 🏡 \u{10ffff}";
+    assert_eq!(xml_escape(legal), legal);
+}
+
+#[test]
+fn xml_character_replacement_preserves_escaped_speech_in_the_bridge() {
+    let words = "Call\0now & say <sí>\u{ffff}please";
+    let bridge = owner_bridge_twiml(&from(&pool()), &secret(HER), words).expect("bridge");
+    assert!(
+        bridge
+            .expose_secret()
+            .contains("<Say>Call\u{fffd}now &amp; say &lt;sí&gt;\u{fffd}please</Say>")
+    );
 }

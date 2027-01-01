@@ -7,7 +7,7 @@
 use crate::emergency::{Check, Hazard, check};
 use crate::replies::reads_as_address;
 
-/// Hazards sent while the name-and-address question is open, a name and a short number first
+/// Hazards sent while the name-and-address question is open, a name and a number first
 /// (L-1847): each is screened and opens the 911 text.
 const SHORT_HAZARDS: &[(&str, Hazard)] = &[
     ("Ana 2 gas leak", Hazard::Gas),
@@ -15,6 +15,13 @@ const SHORT_HAZARDS: &[(&str, Hazard)] = &[
     ("Joe 4 smoke everywhere", Hazard::SmokeFire),
     ("garage 2 fires", Hazard::SmokeFire),
     ("Sam 2 lines down", Hazard::PowerLine),
+    ("Joe 400 smoke everywhere", Hazard::SmokeFire),
+    ("Joe 400 smoke", Hazard::SmokeFire),
+    ("Ana 400 smoke kitchen dr", Hazard::SmokeFire),
+    ("Ana 2150 smoky kitchen", Hazard::SmokeFire),
+    ("Ana 1200 flame upstairs", Hazard::SmokeFire),
+    ("Joe 400 smoke tree burning", Hazard::SmokeFire),
+    ("Joe 400 smoketree smoke everywhere", Hazard::SmokeFire),
 ];
 
 /// A count before a hazard, then a street suffix (L-1656): the address strip keeps the hazard.
@@ -24,6 +31,15 @@ const COUNTED_HAZARDS: &[(&str, Hazard)] = &[
     ("2 outlets sparking main st", Hazard::Electrical),
     ("3 houses burning oak rd", Hazard::SmokeFire),
     ("2 fires elm st", Hazard::SmokeFire),
+    ("2 smokin main st", Hazard::SmokeFire),
+    ("stove smokin' road 5", Hazard::SmokeFire),
+    ("2 smokn outlets elm st", Hazard::Electrical),
+    ("the dryer smokeing 12 smokeing oak rd", Hazard::SmokeFire),
+    ("3 flamez oak rd", Hazard::SmokeFire),
+    ("400 smoke kitchen dr", Hazard::SmokeFire),
+    ("212 garage smoke road", Hazard::SmokeFire),
+    ("340 smoke cocina ave", Hazard::SmokeFire),
+    ("400 smoke everywhere elm st", Hazard::SmokeFire),
 ];
 
 /// Real answers to the question, street names made of smoke or flame words included (D-165,
@@ -31,6 +47,8 @@ const COUNTED_HAZARDS: &[(&str, Hazard)] = &[
 const ADDRESS_ANSWERS: &[&str] = &[
     "Testa 12 Sample Ave",
     "Testa 210 smoke tree",
+    "Testa 210 Smoketree",
+    "Testa, 210 Smoke Tree, Apt 4",
     "Testa 12 Smoke Sample Ln Apt 4",
     "Testa 100 flame tree dr",
     "Testa 12 burnt store rd",
@@ -47,6 +65,9 @@ const ADDRESS_MESSAGES: &[&str] = &[
     "outlet dead at 12 burnt store rd",
     "cord frayed 9 smoky hill rd",
     "faucet drips at 12 smoke sample ln",
+    "faucet drips at 12 smokehouse test ln",
+    "faucet drips at 12 smokerise test dr",
+    "faucet drips at 12 flamenco test dr",
 ];
 
 /// The class guard's hazards, each a 911-list match by itself, with the entry it names.
@@ -76,6 +97,8 @@ const HAZARD_PHRASES: &[(&str, Hazard)] = &[
     ("fires", Hazard::SmokeFire),
     ("flames", Hazard::SmokeFire),
     ("smoking", Hazard::SmokeFire),
+    ("smokin", Hazard::SmokeFire),
+    ("smoke everywhere", Hazard::SmokeFire),
     ("houses burning", Hazard::SmokeFire),
     ("something burning", Hazard::SmokeFire),
     ("burning smell", Hazard::SmokeFire),
@@ -103,7 +126,7 @@ fn shapes(number: &str, hazard: &str) -> Vec<String> {
     bare.into_iter().chain(named).collect()
 }
 
-/// TD-INT-42 (D-7400, L-1847): a name, a short number and a hazard is not her answer; it is
+/// TD-INT-42 (D-7400, L-1847): a name, a number of any length and a hazard is not her answer; it is
 /// screened as any reply and opens the 911 text.
 #[test]
 fn td_int_42_a_short_hazard_after_a_name_and_number_is_screened() {

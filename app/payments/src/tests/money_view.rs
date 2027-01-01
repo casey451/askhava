@@ -1,13 +1,12 @@
-//! TD-FEE-29 (FEE-046, D-444): the set-aside is 8.6% (a setting) of fees collected, to the cent;
-//! Casey's expenses show separately and never become ledger entries; collected, set aside,
-//! expenses and left add up; the monthly CSV has those columns. TD-FEE-16's and TD-FEE-33's
-//! money-view cases: the ledger lines, the processing fee line among them, come only from the
-//! ledger, and the app role can neither change nor delete an expense. The Stripe reconcile
-//! (FEE-030) is untouched by this task: `reconcile.rs` and its tests are unchanged.
+//! Checks the owner's money page: tax share, expenses and what is left always add up.
+//!
+//! Expenses never become ledger entries, the ledger lines come only from the ledger, and the app's
+//! role can't change or delete an expense. The monthly file has the same columns.
+//! Requirements: FEE-030, FEE-046, TD-FEE-16, TD-FEE-29, TD-FEE-33.
 
-use askhava_core::api::arizona;
 use jiff::Timestamp;
 use jiff::civil::{Date, date};
+use laftly_core::api::arizona;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 
@@ -81,7 +80,7 @@ fn td_fee_29_collected_set_aside_expenses_and_left_add_up() {
         ..MoneyView::default()
     };
     let spent = vec![];
-    let v = assemble(Month::new(2026, 10).unwrap(), ledger, spent, RATE);
+    let v = assemble(Month::new(2026, 10).unwrap(), ledger, spent, RATE).expect("owner totals");
     assert_eq!(
         (v.collected, v.set_aside, v.expenses_total),
         (19_900, 1_712, 0)
@@ -92,7 +91,7 @@ fn td_fee_29_collected_set_aside_expenses_and_left_add_up() {
 
 /// TD-FEE-29, TD-FEE-16, TD-FEE-33 (FEE-046, FEE-028, FEE-051): an expense is stored outside the
 /// ledger and listed by month; the ledger lines (processing fee included) come from the ledger.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_29_expenses_show_separately_and_never_enter_the_ledger(pool: PgPool) {
     append(&pool, EntryKind::Charge, 7_500, "ch_FakeT210a").await;
     append(&pool, EntryKind::Charge, 19_900, "ch_FakeT210b").await;
@@ -144,12 +143,9 @@ fn td_fee_29_the_monthly_csv_has_the_columns() {
         charges: 7_500,
         ..MoneyView::default()
     };
-    let csv = csv_of(&assemble(
-        Month::new(2026, 10).unwrap(),
-        ledger,
-        spent,
-        RATE,
-    ));
+    let csv = csv_of(
+        &assemble(Month::new(2026, 10).unwrap(), ledger, spent, RATE).expect("owner totals"),
+    );
     let lines: Vec<&str> = csv.split("\r\n").collect();
     assert_eq!(lines[0], CSV_HEADER);
     assert_eq!(
@@ -161,7 +157,7 @@ fn td_fee_29_the_monthly_csv_has_the_columns() {
 }
 
 /// TD-FEE-29 (FEE-046, R1, R2): each field is checked once, and a future date is refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_29_bad_expenses_are_refused(pool: PgPool) {
     let day = date(2026, 10, 3);
     let bad = |d, v: &str, c, k: &str, n: &str| NewExpense::new(d, v, c, k, n).unwrap_err();
@@ -186,7 +182,7 @@ async fn td_fee_29_bad_expenses_are_refused(pool: PgPool) {
 }
 
 /// TD-FEE-16 (FEE-046, D-1495, R9): the app role can neither change nor delete an expense.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_16_the_app_role_cannot_change_an_expense(pool: PgPool) {
     let now: Timestamp = "2026-10-03T19:00:00Z".parse().unwrap();
     add_expense(&pool, &expense(date(2026, 10, 3), "Fake", 100), now)
@@ -205,10 +201,10 @@ async fn td_fee_16_the_app_role_cannot_change_an_expense(pool: PgPool) {
     assert!(denied(&delete), "DELETE was allowed");
 }
 
-/// Opens a transaction running as `askhava_app` until it ends (`SET LOCAL ROLE`, R9).
+/// Opens a transaction running as `laftly_app` until it ends (`SET LOCAL ROLE`, R9).
 async fn as_app(pool: &PgPool) -> sqlx::Transaction<'static, sqlx::Postgres> {
     let mut tx = pool.begin().await.unwrap();
-    sqlx::query!("SET LOCAL ROLE askhava_app")
+    sqlx::query!("SET LOCAL ROLE laftly_app")
         .execute(&mut *tx)
         .await
         .unwrap();
@@ -218,4 +214,43 @@ async fn as_app(pool: &PgPool) -> sqlx::Transaction<'static, sqlx::Postgres> {
 /// True when `outcome` failed with `insufficient_privilege` (SQLSTATE 42501).
 fn denied<T>(outcome: &sqlx::Result<T>) -> bool {
     matches!(outcome, Err(sqlx::Error::Database(e)) if e.code().as_deref() == Some("42501"))
+}
+
+/// L-0676, FEE-046: a reversal from a previous month may temporarily raise collected
+/// beyond signed cents. Expenses cannot bring an unrepresentable collected back into range.
+#[test]
+fn owner_reports_check_final_collected_and_left() {
+    let month = Month::new(2026, 10).expect("month");
+    let ledger = MoneyView {
+        charges: i64::MAX,
+        refunds: -1,
+        credits: 1,
+        ..MoneyView::default()
+    };
+    let view = assemble(month, ledger, vec![], 0).expect("offset reversal");
+    assert_eq!(view.collected, i64::MAX);
+    let extra = MoneyView {
+        credits: 0,
+        processing_fees: 1,
+        ..ledger
+    };
+    assert_eq!(extra.net(), Ok(i64::MAX));
+    assert_eq!(assemble(month, extra, vec![], 0), Err(ExpenseError::Amount));
+    let min = MoneyView {
+        credits: 1,
+        refunds: i64::MAX,
+        ..MoneyView::default()
+    };
+    let expense = crate::api::Expense {
+        id: 1,
+        spent_on: date(2026, 10, 3),
+        vendor: "Fake".to_owned(),
+        amount_cents: 1,
+        category: "ads".to_owned(),
+        note: String::new(),
+    };
+    assert_eq!(
+        assemble(month, min, vec![expense], 0),
+        Err(ExpenseError::Amount)
+    );
 }

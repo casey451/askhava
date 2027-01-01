@@ -1,21 +1,12 @@
-//! The voice adapter: standard programmable voice behind one trait (CALL-017, CALL-021, SEC-018).
+//! The voice adapter: opens a phone call from a masked pool number, and ends it.
 //!
-//! It opens a call with a masked pool number as caller ID and ends it. It has
-//! no method that buys, provisions or releases a number: the pool is the fixed
-//! list from settings (CALL-017, D-160), and the adapter takes a
-//! [`PoolNumber`], which only that list can produce. Never Twilio Proxy
-//! (CALL-021).
+//! It has no way to buy or release a number: it takes a [`PoolNumber`], and only the fixed list in
+//! settings can make one. It uses plain programmable voice, never Twilio Proxy. Every call carries
+//! a [`CallPlan`]: the script, sent inline so that no phone number sits in a web address, where
+//! Twilio reports progress, and whether to detect an answering machine. Twilio refuses a call with
+//! no script, so none leaves without one.
 //!
-//! Every call it opens carries a [`CallPlan`] (CALL-022, OPS-028, SEC-016; D-2762, D-2771,
-//! D-3112): the call's script sent inline as Twilio's `Twiml` parameter (at most
-//! [`MAX_TWIML`] characters; never a `Url`, so a script holding a number never sits in a URL),
-//! a `StatusCallback` URL with its `StatusCallbackEvent` list, and, when who answered matters,
-//! answering-machine detection (`MachineDetection=DetectMessageEnd`, `AsyncAmd=true`,
-//! `AsyncAmdStatusCallback` on the same URL). Twilio's Calls API refuses a create without one of
-//! `Url`, `Twiml` or `ApplicationSid`
-//! (<https://www.twilio.com/docs/voice/api/call-resource#create-a-call-resource>,
-//! <https://www.twilio.com/docs/voice/answering-machine-detection>), so no create leaves without
-//! a script.
+//! Requirements: CALL-017, CALL-021, CALL-022, OPS-028, SEC-016, SEC-018.
 
 use std::fmt;
 use std::future::Future;
@@ -40,7 +31,7 @@ pub const MAX_TWIML: usize = 4_000;
 /// The call progress events every call asks Twilio to post (`StatusCallbackEvent`).
 pub const CALL_EVENTS: [&str; 4] = ["initiated", "ringing", "answered", "completed"];
 
-/// What Twilio runs on a call and where it posts the call's progress (CALL-022, OPS-028, D-2762).
+/// What Twilio runs on a call and where it posts the call's progress (CALL-022, OPS-028).
 /// The fields are private: [`CallPlan::new`] checks the script's length and the callback URL. Its
 /// `Debug` shows neither the script (it can hold a number) nor the URL.
 #[derive(Clone)]
@@ -53,12 +44,20 @@ pub struct CallPlan {
 impl CallPlan {
     /// A plan running `twiml` (sent inline) and posting its progress to `status_callback`;
     /// `None` when the script is empty or over [`MAX_TWIML`] characters, or the URL is not
-    /// `http(s)://`.
+    /// an HTTP(S) URL with a host.
     #[must_use]
     pub fn new(twiml: SecretString, status_callback: String) -> Option<Self> {
         let length = twiml.expose_secret().chars().count();
-        let web = status_callback.starts_with("https://") || status_callback.starts_with("http://");
-        ((1..=MAX_TWIML).contains(&length) && web).then_some(Self {
+        // Reject a missing authority before the URL parser can turn a path into a host.
+        let rest = status_callback
+            .strip_prefix("https://")
+            .or_else(|| status_callback.strip_prefix("http://"))?;
+        let authority = rest.split(['/', '\\', '?', '#']).next()?;
+        if authority.trim().is_empty() || !(1..=MAX_TWIML).contains(&length) {
+            return None;
+        }
+        let url = reqwest::Url::parse(&status_callback).ok()?;
+        url.has_host().then_some(Self {
             twiml,
             status_callback,
             detect_machine: false,
@@ -66,7 +65,7 @@ impl CallPlan {
     }
 
     /// The same plan asking for Twilio's asynchronous answering-machine detection, its result
-    /// posted to the status callback URL (OPS-028, D-2771).
+    /// posted to the status callback URL (OPS-028).
     #[must_use]
     pub fn detecting_machine(self) -> Self {
         Self {
@@ -93,7 +92,7 @@ impl CallPlan {
         self.detect_machine
     }
 
-    /// The create request's form after `To` and `From` (D-2762, D-2771).
+    /// The create request's form after `To` and `From`.
     fn form(&self) -> Vec<(&'static str, &str)> {
         let mut form = vec![
             ("Twiml", self.twiml.expose_secret()),
@@ -121,10 +120,12 @@ impl fmt::Debug for CallPlan {
     }
 }
 
-/// Placing and ending calls (SEC-018: each takes its derived key).
+/// Placing and ending calls (SEC-018: each takes its derived key). Twilio does not deduplicate on the
+/// key: `open_call` made again after [`AdapterError::OutcomeUnknown`] is a second real call,
+/// so the caller counts its dials before it retries.
 pub trait VoiceAdapter {
     /// Dials `to` with the pool number `caller_id` shown (CALL-017), running `plan`'s script and
-    /// posting its progress to `plan`'s callback (D-2762, D-3112).
+    /// posting its progress to `plan`'s callback.
     fn open_call(
         &self,
         idempotency: &IdempotencyKey,
@@ -141,7 +142,7 @@ pub trait VoiceAdapter {
     ) -> impl Future<Output = Result<CallState, AdapterError>> + Send;
 }
 
-/// The one HTTP voice client; stand-in, sandbox or live by its base URL (D-453).
+/// The one HTTP voice client; stand-in, sandbox or live by its base URL.
 #[derive(Debug, Clone)]
 pub struct TwilioVoice {
     pub(crate) http: TwilioHttp,
@@ -172,5 +173,43 @@ impl VoiceAdapter for TwilioVoice {
         let url = format!("{}/Calls/{call_sid}.json", self.http.account_url());
         let form = [("Status", "completed")];
         self.http.post_form(&url, &form, Some(idempotency)).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CallPlan, MAX_TWIML, SecretString};
+
+    fn plan(callback: &str) -> Option<CallPlan> {
+        CallPlan::new(SecretString::from("<Response/>"), callback.to_owned())
+    }
+
+    #[test]
+    fn call_plan_requires_a_callback_host() {
+        for callback in ["https:///path", "http://", "https://", "http://?id=1"] {
+            assert!(plan(callback).is_none(), "{callback}");
+        }
+    }
+
+    #[test]
+    fn call_plan_preserves_web_callbacks() {
+        for callback in [
+            "http://localhost:8080/status",
+            "https://voice.example.test/status?call=a%2Fb",
+        ] {
+            let accepted = plan(callback).expect("web callback");
+            assert_eq!(accepted.status_callback(), callback);
+        }
+        assert!(plan("ftp://voice.example.test/status").is_none());
+    }
+
+    #[test]
+    fn call_plan_bounds_the_script_in_characters() {
+        let callback = "https://voice.example.test/status";
+        for count in [0, 1, MAX_TWIML, MAX_TWIML + 1] {
+            let script = SecretString::from("é".repeat(count));
+            let accepted = CallPlan::new(script, callback.to_owned()).is_some();
+            assert_eq!(accepted, count == 1 || count == MAX_TWIML, "{count}");
+        }
     }
 }

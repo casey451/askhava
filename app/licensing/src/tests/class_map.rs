@@ -1,5 +1,6 @@
-//! The license class map against its golden rows, the matching oracle and small test maps
-//! (TD-LIC-19, TD-LIC-21; LIC-035, LIC-043, LIC-046, CARD-001, D-392, D-459).
+//! Tests the license class map against known rows, worked examples and small maps.
+//! Test design: TD-LIC-19, TD-LIC-21.
+//! Requirements: CARD-001, LIC-035, LIC-043, LIC-046.
 
 use serde::Deserialize;
 
@@ -106,6 +107,37 @@ fn td_lic_19_general_classes_never_get_trade_work() {
     assert!(shipped().class_covers("KA-6", "pool_repair", "gas pool heater"));
 }
 
+/// TD-LIC-01, TD-LIC-19 (LIC-005, LIC-043, LIC-044; D-7629): garage door work goes to R-60, R-7 and
+/// the general classes with their dual classes, and to no unclear, other-trade or commercial class.
+#[test]
+fn garage_door_work_goes_to_the_accepted_arizona_classes_only() {
+    let m = shipped();
+    let jobs = [
+        "spring repair",
+        "cable or track repair",
+        "opener repair",
+        "opener replacement",
+        "door replacement",
+    ];
+    for class in ["R-60", "CR-60", "R-7", "CR-7", "B", "B-3", "KB-1", "KB-2"] {
+        for job in jobs {
+            assert!(m.class_covers(class, "garage_doors", job), "{class} {job}");
+        }
+    }
+    for class in [
+        "R-61", "CR-61", "R-62", "R-11", "R-14", "R-63", "C-60", "C-7",
+    ] {
+        for job in jobs {
+            assert!(!m.class_covers(class, "garage_doors", job), "{class} {job}");
+        }
+    }
+    assert!(!m.class_covers(
+        "R-60",
+        "garage_doors",
+        "new outlet or circuit for an opener"
+    ));
+}
+
 /// TD-LIC-19 (LIC-043): an unclear row is never inherited, even where the included class lists
 /// the job type itself.
 #[test]
@@ -120,6 +152,21 @@ unclear:
     assert!(!m.class_covers("CR-1", "plumbing_repair", "gas line work"));
     assert!(!m.class_covers("R-1", "plumbing_repair", "gas line work"));
     assert!(!shipped().class_covers("CR-6", "pool_repair", "gas pool heater"));
+}
+
+/// TD-LIC-19 (LIC-043), L-1961: an unclear row with a misspelled category or job type is refused.
+#[test]
+fn l1961_an_unclear_row_must_name_a_real_job_type() {
+    let refused = |row: &str| {
+        let rows = format!(
+            "  - {{class: R-1, job_types: {{plumbing_repair: {{all: true}}}}}}\nunclear:\n  - {row}\n"
+        );
+        map(&rows).err()
+    };
+    let category = refused("{class: R-1, category: plumbing, job_type: leak repair}");
+    assert_eq!(category, Some(ClassMapError::UnknownCategory("R-1".into())));
+    let job = refused("{class: R-1, category: plumbing_repair, job_type: leek repair}");
+    assert_eq!(job, Some(ClassMapError::UnknownJobType("R-1".into())));
 }
 
 /// TD-LIC-19 (LIC-035): a subclassification gets only job types whose scope tags it holds; an
@@ -325,4 +372,32 @@ fn td_lic_21_launch_open_flag_and_active_businesses() {
         ClassMap::load("commercial_only: []\nclasses: []\n", bad).err(),
         Some(ClassMapError::LaunchOpenNotEnabled("junk_removal".into()))
     );
+}
+
+/// L-1973, LIC-035: each scope filters its own union, including inherited and refused jobs.
+#[test]
+fn td_lic_19_scope_applies_to_direct_and_transitive_includes() {
+    let rows = "  - {class: Base, job_types: {plumbing_repair: {all: true, also: [gas line work]}, pool_cleaning: {all: true}}}
+  - {class: R-1R Direct, scope: [drain], includes: [Base]}
+  - {class: Middle, includes: [Base]}
+  - {class: R-2R Indirect, scope: [drain], includes: [Middle]}
+  - {class: R-3R Gas, scope: [gas], includes: [Base]}
+  - {class: R-4R Mixed, scope: [plumbing], includes: [R-1R Direct]}
+  - {class: R-5R Empty, scope: [], includes: [Base]}
+  - {class: Unrestricted, includes: [Base]}
+scope_tags:
+  plumbing_repair: {leak repair: [plumbing], drain clearing: [plumbing, drain], gas line work: [gas]}
+";
+    let m = map(rows).expect("scoped includes");
+    for class in ["R-1R Direct", "R-2R Indirect", "R-4R Mixed"] {
+        assert_eq!(m.job_types(&[class]).len(), 1);
+        assert!(m.class_covers(class, "plumbing_repair", "drain clearing"));
+    }
+    assert_eq!(m.job_types(&["R-3R Gas"]).len(), 1);
+    assert!(m.class_covers("R-3R Gas", "plumbing_repair", "gas line work"));
+    assert!(m.job_types(&["R-5R Empty"]).is_empty());
+    for class in ["Base", "Middle", "Unrestricted"] {
+        assert_eq!(m.job_types(&[class]).len(), 4);
+        assert!(m.class_covers(class, "pool_cleaning", "weekly pool service"));
+    }
 }

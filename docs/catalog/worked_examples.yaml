@@ -1,4 +1,4 @@
-# Ask Hava worked fee examples (K2b). Fake data only: no real homeowner or business.
+# Laftly worked fee examples (K2b). Fake data only: no real homeowner or business.
 #
 # Each example is a chosen quote and the introduction fee the business pays when it
 # confirms the pick. scripts/check_catalog.py recomputes every row from the rules below

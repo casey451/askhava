@@ -13,13 +13,13 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use askhava_core::api::{Clock, Environment, ManualClock, SystemClock};
-use askhava_ops::api::VENDOR_ALERT;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use axum::routing::post;
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{Clock, Environment, ManualClock, SystemClock};
+use laftly_ops::api::VENDOR_ALERT;
 use serde_json::Value;
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
@@ -146,7 +146,7 @@ async fn alerts(pool: &PgPool) -> (Vec<String>, i64) {
 
 /// TD-OPS-44, D-4280: two `unreachable` charge attempts 31 minutes apart with nothing between
 /// raise one High alert across two runs; a later run raises no second one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_44_two_unreachable_attempts_31_minutes_apart_raise_one_high_alert(pool: PgPool) {
     seed(&pool, start()).await;
     plant_attempt(&pool, "unreachable", mins(0)).await;
@@ -165,7 +165,7 @@ async fn td_ops_44_two_unreachable_attempts_31_minutes_apart_raise_one_high_aler
 }
 
 /// TD-OPS-44: one unreachable attempt alone raises none, however long the chain runs.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_44_one_unreachable_attempt_raises_none(pool: PgPool) {
     seed(&pool, start()).await;
     plant_attempt(&pool, "unreachable", mins(0)).await;
@@ -175,7 +175,7 @@ async fn td_ops_44_one_unreachable_attempt_raises_none(pool: PgPool) {
 }
 
 /// TD-OPS-44, D-5670: a successful Stripe call between two Stripe errors breaks the run.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_44_a_stripe_success_between_raises_none(pool: PgPool) {
     seed(&pool, start()).await;
     plant_attempt(&pool, "unreachable", mins(0)).await;
@@ -187,7 +187,7 @@ async fn td_ops_44_a_stripe_success_between_raises_none(pool: PgPool) {
 
 /// TD-OPS-44: webhook 5xx answers at 0 and 31 minutes raise one alert even with a successful
 /// Stripe call between (runs are per source), while a 2xx on the same route between raises none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_44_webhook_runs_are_per_route(pool: PgPool) {
     seed(&pool, start()).await;
     plant_hook(&pool, WEBHOOK_ERROR_ACTION, STRIPE_HOOK, mins(0)).await;
@@ -205,7 +205,7 @@ async fn td_ops_44_webhook_runs_are_per_route(pool: PgPool) {
 
 /// TD-OPS-44, OPS-023, D-220: an open alert stays open 1 hour 59 minutes after the last error and
 /// clears after two clean hours.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_44_two_clean_hours_clear_it(pool: PgPool) {
     seed(&pool, start()).await;
     plant_hook(&pool, WEBHOOK_ERROR_ACTION, SMS, mins(0)).await;
@@ -223,7 +223,7 @@ async fn td_ops_44_two_clean_hours_clear_it(pool: PgPool) {
 }
 
 /// TD-OPS-44: the dev environment reads and chains but raises nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_44_dev_raises_none(pool: PgPool) {
     seed(&pool, start()).await;
     plant_attempt(&pool, "unreachable", mins(0)).await;
@@ -257,7 +257,7 @@ fn hooks(pool: PgPool, clock: Arc<dyn Clock>) -> Router {
             post(|| async { StatusCode::INTERNAL_SERVER_ERROR }),
         )
         .route(
-            askhava_payments::api::STRIPE_WEBHOOK_PATH,
+            laftly_payments::api::STRIPE_WEBHOOK_PATH,
             post(|| async { StatusCode::OK }),
         )
         .route(
@@ -309,14 +309,14 @@ fn row(action: &str, route: &str) -> (String, String, Option<String>) {
 /// sender, no field), a refused signature writes nothing, the first 2xx of a window one
 /// `server.webhook_ok` row and a second 2xx in it nothing; a restart (a new layer) between a 5xx
 /// and the next 2xx still records the success, and a new window records again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_44_the_layer_writes_one_row_per_5xx_and_per_window(pool: PgPool) {
     let before = hooks(pool.clone(), Arc::new(ManualClock::new(mins(0))));
     assert_eq!(send(&before, inbound_text::INBOUND_PATH).await, 500);
     assert_eq!(send(&before, inbound_text::STATUS_PATH).await, 403);
     assert_eq!(wait_rows(&pool, 1).await, [row(WEBHOOK_ERROR_ACTION, SMS)]);
     let after = hooks(pool.clone(), Arc::new(ManualClock::new(mins(1))));
-    let stripe = askhava_payments::api::STRIPE_WEBHOOK_PATH;
+    let stripe = laftly_payments::api::STRIPE_WEBHOOK_PATH;
     assert_eq!(send(&after, stripe).await, 200);
     assert_eq!(
         wait_rows(&pool, 2).await.len(),
@@ -338,7 +338,7 @@ async fn td_ops_44_the_layer_writes_one_row_per_5xx_and_per_window(pool: PgPool)
 }
 
 /// TD-OPS-44: when the audit write fails (no database), the answers are unchanged.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_44_a_failed_audit_write_leaves_the_answer_unchanged(pool: PgPool) {
     let nowhere = PgPoolOptions::new()
         .acquire_timeout(Duration::from_secs(1))
@@ -347,7 +347,7 @@ async fn td_ops_44_a_failed_audit_write_leaves_the_answer_unchanged(pool: PgPool
     let app = hooks(nowhere, Arc::new(SystemClock));
     assert_eq!(send(&app, inbound_text::INBOUND_PATH).await, 500);
     assert_eq!(
-        send(&app, askhava_payments::api::STRIPE_WEBHOOK_PATH).await,
+        send(&app, laftly_payments::api::STRIPE_WEBHOOK_PATH).await,
         200
     );
     tokio::time::sleep(Duration::from_millis(1500)).await;
@@ -357,7 +357,7 @@ async fn td_ops_44_a_failed_audit_write_leaves_the_answer_unchanged(pool: PgPool
 /// D-5876: a stalled webhook handler cut by `limit_request` (an outer layer the handler's answer
 /// never reaches) still writes its error row through the drop guard; with a planted error 31
 /// minutes before it, the run raises one alert.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn d_5876_a_stalled_webhook_under_the_time_limit_counts_as_an_error(pool: PgPool) {
     let started = Arc::new(Notify::new());
     let entered = Arc::clone(&started);
@@ -394,4 +394,73 @@ async fn d_5876_a_stalled_webhook_under_the_time_limit_counts_as_an_error(pool: 
     seed(&pool, now - SignedDuration::from_mins(40)).await;
     run_at(&pool, now + SignedDuration::from_mins(2)).await;
     assert_eq!(alerts(&pool).await, (vec!["high".to_owned()], 1));
+}
+
+/// L-1567: the only checkout is held. Repeated successes occupy one slot,
+/// leaving 127 distinct errors in the bounded writer, including its active row.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn blocked_writer_bounds_outcomes_without_delaying_webhooks(pool: PgPool) {
+    let slow = PgPoolOptions::new()
+        .max_connections(1)
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("single connection");
+    let held = slow.acquire().await.expect("stall the writer");
+    let clock = Arc::new(ManualClock::new(start()));
+    let app = hooks(slow.clone(), clock.clone());
+    let stripe = laftly_payments::api::STRIPE_WEBHOOK_PATH;
+    tokio::time::timeout(Duration::from_secs(5), async {
+        for _ in 0..150 {
+            assert_eq!(send(&app, stripe).await, 200);
+        }
+        for _ in 0..150 {
+            assert_eq!(send(&app, inbound_text::INBOUND_PATH).await, 500);
+        }
+        clock.advance(SignedDuration::from_mins(5));
+        assert_eq!(send(&app, stripe).await, 200);
+    })
+    .await
+    .expect("responses must not wait for the database");
+    assert!(hook_rows(&pool).await.is_empty());
+    drop(held);
+
+    let rows = wait_rows(&slow, 128).await;
+    assert_eq!(rows.len(), 128);
+    assert_eq!(rows[0], row(WEBHOOK_OK_ACTION, STRIPE_HOOK));
+    assert_eq!(rows[1..], vec![row(WEBHOOK_ERROR_ACTION, SMS); 127]);
+
+    // A rejected success did not consume the next slot. This row also
+    // fences the FIFO so the final count detects any extra queued errors.
+    assert_eq!(send(&app, stripe).await, 200);
+    let final_rows = wait_rows(&slow, 129).await;
+    assert_eq!(final_rows.len(), 129);
+    assert_eq!(final_rows[128], row(WEBHOOK_OK_ACTION, STRIPE_HOOK));
+}
+
+/// L-1567: coalescing a success never permanently masks a failed audit write.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn failed_success_write_can_retry_in_the_same_slot(pool: PgPool) {
+    let app = hooks(pool.clone(), Arc::new(ManualClock::new(start())));
+    let stripe = laftly_payments::api::STRIPE_WEBHOOK_PATH;
+    sqlx::query(
+        "ALTER TABLE ops.audit_log ADD CONSTRAINT reject_ok CHECK (action <> 'server.webhook_ok')",
+    )
+    .execute(&pool)
+    .await
+    .expect("block success writes");
+    assert_eq!(send(&app, stripe).await, 200);
+    assert_eq!(send(&app, inbound_text::INBOUND_PATH).await, 500);
+    assert_eq!(wait_rows(&pool, 1).await, [row(WEBHOOK_ERROR_ACTION, SMS)]);
+    sqlx::query("ALTER TABLE ops.audit_log DROP CONSTRAINT reject_ok")
+        .execute(&pool)
+        .await
+        .expect("restore writes");
+    assert_eq!(send(&app, stripe).await, 200);
+    assert_eq!(
+        wait_rows(&pool, 2).await,
+        [
+            row(WEBHOOK_ERROR_ACTION, SMS),
+            row(WEBHOOK_OK_ACTION, STRIPE_HOOK)
+        ]
+    );
 }

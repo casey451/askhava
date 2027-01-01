@@ -1,34 +1,18 @@
-//! The job's stored words and cards: the scrubbed description and the card shown, approved and
-//! sent, kept per job for 3 years after close (T411; PRIV-008, PRIV-011, PRIV-006, CARD-007,
-//! CARD-023, INT-041; D-3189).
+//! Keeps a job's words and its card for 3 years after it closes, then deletes them.
 //!
-//! [`keep_description`] stores one inbound text's scrubbed words for a job in
-//! `quotes.job_description`; it takes only `privacy`'s [`ScrubbedText`], so raw words cannot be
-//! stored (D-3118, D-801); [`description`] reads them back in time order. [`keep_card`] stores a
-//! card in `quotes.shown_card` only under its own digest ([`card_digest`], the value
-//! `intake::api::card_digest` gives and approval stores); [`stored_card`], [`unsent_cards`] and
-//! [`sent_card`] give a card only while its stored text still has that digest, so the card sent is
-//! the card approved (CARD-007); [`mark_card_sent`] stamps the one card sent per job. The PRIV-008
-//! text stage ([`run_text_purge`]) and "Delete my data" ([`forget_requests`]) delete the rows.
+//! It stores only text that `privacy` has scrubbed. A card is stored with a digest of its words and
+//! read back only while they still match, so the card sent is the card the homeowner approved.
+//! Every type returned here hides its words from `Debug`; nothing logs them or sends them to an AI.
 //!
-//! Only the card sender (T251), the intake order that builds and shows the card (T162) and the
-//! quote form with the job page's data (T301) read the words and card text. Every returned type's
-//! `Debug` hides them; nothing here logs them or sends them to an AI call.
-//!
-//! `keep_description` refuses plain text at compile time (TD-PRIV-27):
-//!
-//! ```compile_fail
-//! # async fn f(db: &mut sqlx::PgConnection) {
-//! let id = sqlx::types::Uuid::nil();
-//! let at = jiff::Timestamp::UNIX_EPOCH;
-//! let _ = askhava_quotes::api::keep_description(db, (id, id), id, "raw words", at).await;
-//! # }
-//! ```
+//! Test design: TD-PRIV-27.
+//! Requirements: CARD-007, CARD-023, INT-041, PRIV-006, PRIV-008, PRIV-011.
 
-use askhava_core::api::{Claimed, HandlerError};
-use askhava_privacy::api::{PurgeStage, ScrubbedText, purge_target};
+use std::collections::HashMap;
+
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::{Claimed, HandlerError};
+use laftly_privacy::api::{PurgeStage, ScrubbedText, purge_target};
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -38,8 +22,9 @@ use crate::models::QuotesError;
 
 const DB_FAILED: HandlerError = HandlerError("quotes text purge database call failed");
 
+#[track_caller]
 fn db<T>(result: Result<T, sqlx::Error>) -> Result<T, QuotesError> {
-    result.map_err(|_| QuotesError::Database)
+    result.map_err(laftly_core::api::database_failure(QuotesError::Database))
 }
 
 /// CARD-007, INT-041: a card text's digest, the first 32 hex digits of the SHA256 of the text;
@@ -78,8 +63,19 @@ impl std::fmt::Debug for JobDescription {
     }
 }
 
-/// PRIV-008, D-3118: stores `words` of inbound `message` for `job` of `request`; `true` when
-/// stored, `false` for a repeat of the same message and job. Takes only a [`ScrubbedText`].
+/// Stores the scrubbed `words` of one incoming `message` for `job` of `request` (PRIV-008).
+///
+/// Answers `true` when stored, and `false` for a repeat of the same message and job or for no
+/// words at all, as a picture sent alone has. It takes only a [`ScrubbedText`], so raw words do
+/// not even compile:
+///
+/// ```compile_fail
+/// # async fn f(db: &mut sqlx::PgConnection) {
+/// let id = sqlx::types::Uuid::nil();
+/// let at = jiff::Timestamp::UNIX_EPOCH;
+/// let _ = laftly_quotes::api::keep_description(db, (id, id), id, "raw words", at).await;
+/// # }
+/// ```
 ///
 /// # Errors
 /// [`QuotesError::Database`].
@@ -90,6 +86,9 @@ pub async fn keep_description(
     words: &ScrubbedText,
     at: Timestamp,
 ) -> Result<bool, QuotesError> {
+    if words.as_str().is_empty() {
+        return Ok(false);
+    }
     let done = db(sqlx::query!(
         "INSERT INTO quotes.job_description (request_id, job_id, message_id, words, recorded_at)
          VALUES ($1, $2, $3, $4, $5) ON CONFLICT (message_id, job_id) DO NOTHING",
@@ -104,7 +103,13 @@ pub async fn keep_description(
     Ok(done.rows_affected() == 1)
 }
 
-/// PRIV-008, CARD-007: `job`'s stored words in time order, or `None` when none are stored.
+/// The most texts [`description`] reads, half of them the first and half the newest: far more than
+/// a job has, so only a flood is cut.
+pub const MAX_DESCRIPTION_TEXTS: i64 = 200;
+
+/// PRIV-008, CARD-007: `job`'s stored words in time order, or `None` when none are stored. Past
+/// [`MAX_DESCRIPTION_TEXTS`] texts, the middle ones are left out, so how the job began and her
+/// latest change are both read.
 ///
 /// # Errors
 /// [`QuotesError::Database`].
@@ -113,12 +118,44 @@ pub async fn description(
     job: Uuid,
 ) -> Result<Option<JobDescription>, QuotesError> {
     let words = db(sqlx::query_scalar!(
-        "SELECT words FROM quotes.job_description WHERE job_id = $1 ORDER BY recorded_at, id",
+        r#"SELECT words AS "words!" FROM (
+             (SELECT id, recorded_at, words FROM quotes.job_description WHERE job_id = $1
+               ORDER BY recorded_at, id LIMIT $2)
+             UNION
+             (SELECT id, recorded_at, words FROM quotes.job_description WHERE job_id = $1
+               ORDER BY recorded_at DESC, id DESC LIMIT $2)) ends
+           ORDER BY recorded_at, id"#,
         job,
+        MAX_DESCRIPTION_TEXTS / 2,
     )
     .fetch_all(db_conn)
     .await)?;
     Ok((!words.is_empty()).then_some(JobDescription(words)))
+}
+
+/// PRIV-011, PRIV-008: every stored text of each of `jobs`, by job, for her own data
+/// download, which leaves none out, read in one statement; a job with none is absent. Other
+/// readers use [`description`].
+///
+/// # Errors
+/// [`QuotesError::Database`].
+pub async fn whole_descriptions(
+    db_conn: &mut PgConnection,
+    jobs: &[Uuid],
+) -> Result<HashMap<Uuid, JobDescription>, QuotesError> {
+    let rows = db(sqlx::query!(
+        "SELECT job_id, words FROM quotes.job_description WHERE job_id = ANY($1) \
+         ORDER BY recorded_at, id",
+        jobs,
+    )
+    .fetch_all(db_conn)
+    .await)?;
+    let mut told: HashMap<Uuid, JobDescription> = HashMap::new();
+    for r in rows {
+        let job = told.entry(r.job_id).or_insert(JobDescription(Vec::new()));
+        job.0.push(r.words);
+    }
+    Ok(told)
 }
 
 /// What a stored card is for: its category code, the remaining candidate job type codes and the
@@ -252,7 +289,7 @@ pub async fn stored_card(
     Ok(row.and_then(checked))
 }
 
-/// INT-029, T251: for each job of `request` with no card sent, its newest stored card (with its
+/// INT-029: for each job of `request` with no card sent, its newest stored card (with its
 /// emergency mark), oldest job first; a card whose text no longer matches its digest is left out.
 ///
 /// # Errors
@@ -384,4 +421,26 @@ pub async fn forget_requests(
         purge_job_text(db_conn, *job).await?;
     }
     Ok(jobs)
+}
+
+/// JOB-010: the one later message of this job, after the card's final gate.
+/// An expired message or an unrelated job supplies nothing.
+///
+/// # Errors
+/// The scrubbed job description could not be read.
+pub async fn later_description(
+    db_conn: &mut PgConnection,
+    job: Uuid,
+    message: Uuid,
+) -> Result<Option<String>, QuotesError> {
+    let words = db(sqlx::query_scalar!(
+        "SELECT words FROM quotes.job_description WHERE job_id=$1 AND message_id=$2",
+        job,
+        message
+    )
+    .fetch_optional(db_conn)
+    .await)?;
+    Ok(words
+        .map(|text| crate::gate::final_gate(&text))
+        .filter(|text| !text.is_empty()))
 }

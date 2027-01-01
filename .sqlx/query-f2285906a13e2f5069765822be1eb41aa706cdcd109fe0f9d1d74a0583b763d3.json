@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH held AS (\n             SELECT id FROM messaging.outbox WHERE recipient_id = $1 AND status <> 'sending'\n             ORDER BY id FOR UPDATE SKIP LOCKED\n           )\n           SELECT (SELECT count(*) FROM held) =\n                  (SELECT count(*) FROM messaging.outbox WHERE recipient_id = $1) AS \"ready!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ready!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f2285906a13e2f5069765822be1eb41aa706cdcd109fe0f9d1d74a0583b763d3"
+}

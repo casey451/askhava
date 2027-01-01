@@ -1,7 +1,6 @@
-"""Guard for deny.toml's RUSTSEC-2026-0173 ignore (T109, D-4707; SEC-021, PRIV-024).
+"""Guards for age's dependency graph (T109, D-4707; SEC-021, PRIV-024).
 
-An advisory id ignore covers the whole dependency graph, so this test pins the one path it was
-granted for. It parses Cargo.lock (standard library only, no network, no database) and fails when:
+Keep both removed advisory exceptions closed and pin the historical macro dependency path. It parses Cargo.lock (standard library only, no network, no database) and fails when:
 - proc-macro-error2 is in the lock and any crate but i18n-embed-fl depends on it;
 - i18n-embed-fl is in the lock and any crate but age depends on it;
 - crypto-bigint below 0.7.6 is in the lock (RUSTSEC-2026-0387's unpatched range, never ignored);
@@ -78,6 +77,13 @@ AGE_PATH = (
 
 def test_the_workspace_lock_passes() -> None:
     assert problems(LOCK.read_text(encoding="utf-8")) == []
+
+
+def test_the_workspace_does_not_require_the_retired_advisory_exceptions() -> None:
+    locked = packages(LOCK.read_text(encoding="utf-8"))
+    versions = [p["version"] for p in locked if p["name"] == "curve25519-dalek"]
+    assert all(version_tuple(v) >= (5, 1, 0) for v in versions)  # RUSTSEC-2026-0620
+    assert all(p["name"] != "proc-macro-error2" for p in locked)  # RUSTSEC-2026-0173
 
 
 @pytest.mark.parametrize(

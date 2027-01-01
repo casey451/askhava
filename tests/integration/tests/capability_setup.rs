@@ -9,24 +9,24 @@
 
 use std::collections::BTreeMap;
 
-use askhava_businesses::api::{
-    AccountStatus, BusinessesError, Capability, CapabilityAnswers, JobTypeChoice, LargestJob,
-    OfferRow, TradeOffer, capabilities, checklist_offer, create, is_recurring, job_types,
-    pre_ticked, save_capability,
+use jiff::Timestamp;
+use laftly_businesses::api::{
+    AccountStatus, BusinessesError, Capability, CapabilityAnswers, JobTypeChoice, Known,
+    LargestJob, OfferRow, TradeOffer, capabilities, checklist_offer, create, is_recurring,
+    job_types, pre_ticked, save_capability,
 };
-use askhava_catalog::api::{Catalog, parse};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_ops::api::Actor;
-use askhava_portals::api::{
+use laftly_catalog::api::{Catalog, parse};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind, import_roc_list};
+use laftly_ops::api::Actor;
+use laftly_portals::api::{
     CapabilityPage, CapabilityStep, CapabilityValues, FactsForm, QuoteFormFacts, capability_page,
     largest_job_warning, quote_form_page_warned,
 };
-use askhava_quotes::api::rules::match_job;
-use askhava_quotes::api::{
+use laftly_quotes::api::rules::match_job;
+use laftly_quotes::api::{
     CapabilitySkip, CardBusiness, CardJob, JobFit, OfferTown, OwnerPauses, Pool, Pooled, Price,
     band_floor_cents, capability_skip, capable_pool,
 };
-use jiff::Timestamp;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -39,6 +39,22 @@ fn catalog() -> Catalog {
 fn r11_offer() -> Vec<TradeOffer> {
     let map = ClassMap::shipped().expect("license map loads");
     checklist_offer(map, &catalog(), &["R-11"])
+}
+
+/// Stores the catalog and an ROC list with one R-11 license, and answers what its holder is known
+/// by, so a save's own offer is [`r11_offer`]'s.
+async fn r11_known(db: &mut PgConnection) -> Known<'static> {
+    laftly_catalog::api::load(db, &catalog())
+        .await
+        .expect("catalog stored");
+    let list = "license_number,class,status,issued_on\nROC900011,R-11,Active,2014-02-03\n";
+    import_roc_list(db, "2026-11-10".parse().expect("fake date"), list)
+        .await
+        .expect("ROC list");
+    Known {
+        roc_license: Some("ROC900011"),
+        city_names: None,
+    }
 }
 
 fn towns() -> Vec<(String, String)> {
@@ -154,9 +170,10 @@ fn page(step: CapabilityStep, offer: &[TradeOffer], values: &CapabilityValues) -
 
 /// TD-BIZ-29 (BIZ-004, CARD-001, LIC-043): unticking panel upgrade stops those cards; a licensed
 /// job type outside the license is refused with nothing stored; a no-license one is added.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_29_untick_stops_cards_and_only_no_license_extras_add(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
+    let known = r11_known(&mut db).await;
     let id = create(&mut db, false, now()).await.expect("business");
     let offer = r11_offer();
     let mut ticked = pre_ticked(&offer);
@@ -165,7 +182,7 @@ async fn td_biz_29_untick_stops_cards_and_only_no_license_extras_add(pool: sqlx:
     let refused = save_capability(
         &mut db,
         id,
-        &offer,
+        known,
         &answers(plumbing, LargestJob::NoLimit, true),
         (Actor::System, now()),
     )
@@ -174,7 +191,7 @@ async fn td_biz_29_untick_stops_cards_and_only_no_license_extras_add(pool: sqlx:
     assert!(job_types(&mut db, id).await.expect("read").is_empty());
     ticked.push(pick("window_cleaning", "inside and outside windows"));
     let all = answers(ticked, LargestJob::NoLimit, true);
-    save_capability(&mut db, id, &offer, &all, (Actor::System, now()))
+    save_capability(&mut db, id, known, &all, (Actor::System, now()))
         .await
         .expect("saved");
     let stored = job_types(&mut db, id).await.expect("read");
@@ -196,16 +213,17 @@ async fn td_biz_29_untick_stops_cards_and_only_no_license_extras_add(pool: sqlx:
 /// TD-BIZ-29 (BIZ-049, CARD-001): a $1,500 largest job skips a card whose band floor is $5,000,
 /// not one whose floor is $1,500; a recurring "no" removes the recurring job types and skips a
 /// recurring job.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_29_largest_job_and_recurring_answers_skip(pool: sqlx::PgPool) {
     let mut db = pool.acquire().await.expect("db");
+    let known = r11_known(&mut db).await;
     let id = create(&mut db, false, now()).await.expect("business");
     let offer = r11_offer();
     let weekly = pick("pool_cleaning", "weekly pool service");
     let green = pick("pool_cleaning", "green pool cleanup");
     let ticked = [pre_ticked(&offer), vec![weekly.clone(), green.clone()]].concat();
     let a = answers(ticked, LargestJob::Cents(150_000), false);
-    save_capability(&mut db, id, &offer, &a, (Actor::System, now()))
+    save_capability(&mut db, id, known, &a, (Actor::System, now()))
         .await
         .expect("saved");
     let stored = job_types(&mut db, id).await.expect("read");
@@ -295,7 +313,7 @@ fn td_biz_29_guided_flow_gives_the_same_answers() {
     ];
     one_page.extend(rest.iter().map(|(n, v)| ((*n).to_owned(), (*v).to_owned())));
     let expected = CapabilityValues::from_pairs(&one_page)
-        .answers()
+        .answers(&towns())
         .expect("complete");
     let jobs: Vec<(&str, &str)> = one_page[..5]
         .iter()
@@ -311,6 +329,9 @@ fn td_biz_29_guided_flow_gives_the_same_answers() {
     ];
     for (step, own) in screens {
         let html = page(step, &offer, &v);
+        if step == CapabilityStep::AfterHours {
+            assert!(html.contains(r#"action="/b/signup/capability?step=check""#));
+        }
         let questions = ["job-types", "towns", "largest", "recurring", "after_hours"];
         let asked = questions
             .iter()
@@ -319,7 +340,7 @@ fn td_biz_29_guided_flow_gives_the_same_answers() {
         assert_eq!(html.matches("<h1>").count(), 1);
         v = post(step, &v, &own);
     }
-    assert_eq!(v.answers(), Ok(expected));
+    assert_eq!(v.answers(&towns()), Ok(expected));
     assert_eq!(expected_largest(&v), Some(250_000));
     assert_check_screen(&offer, &v);
 }
@@ -327,6 +348,9 @@ fn td_biz_29_guided_flow_gives_the_same_answers() {
 /// The check screen reads the answers back, panel upgrade unticked.
 fn assert_check_screen(offer: &[TradeOffer], v: &CapabilityValues) {
     let check = page(CapabilityStep::Check, offer, v);
+    assert!(check.contains(r#"action="/b/signup/capability?step=save""#));
+    let all = page(CapabilityStep::All, offer, v);
+    assert!(all.contains(r#"action="/b/signup/capability?step=check""#));
     assert!(
         check.contains("Largest job you&#x27;ll quote: $2,500")
             || check.contains("Largest job you&#39;ll quote: $2,500")
@@ -336,7 +360,7 @@ fn assert_check_screen(offer: &[TradeOffer], v: &CapabilityValues) {
 }
 
 fn expected_largest(v: &CapabilityValues) -> Option<u64> {
-    v.answers().ok()?.capability.largest.cents()
+    v.answers(&towns()).ok()?.capability.largest.cents()
 }
 
 /// TD-BIZ-29 (BIZ-049, A11Y-030): missing answers give an "Error: " title and the summary; the
@@ -348,7 +372,7 @@ fn td_biz_29_missing_answers_are_listed() {
         ("largest".into(), "typed".into()),
         ("largest_amount".into(), "lots".into()),
     ]);
-    let problems = v.answers().expect_err("incomplete");
+    let problems = v.answers(&towns()).expect_err("incomplete");
     assert_eq!(problems.len(), 4);
     let towns = towns();
     let p = CapabilityPage {
@@ -377,6 +401,7 @@ fn td_biz_29_incomplete_check_screen_offers_no_save() {
     let offer = r11_offer();
     let v = CapabilityValues::from_pairs(&[("largest".into(), "none".into())]);
     let html = page(CapabilityStep::Check, &offer, &v);
+    assert!(html.contains(r#"action="/b/signup/capability?step=check""#));
     assert!(!html.contains("Save and continue"));
     assert!(!html.contains(r#"id="capability-summary""#));
     assert!(html.contains("<title>Error: ") && html.contains(r#"id="error-summary""#));
@@ -384,6 +409,35 @@ fn td_biz_29_incomplete_check_screen_offers_no_save() {
     assert!(!html.contains(r#"id="largest-error""#));
     assert!(html.contains(r#"<fieldset id="after_hours""#));
     assert!(html.contains("Check your answers</button>"));
+}
+
+/// L-0229: the town list may change between a guided selection and review.
+#[test]
+fn check_rejects_a_removed_town_even_with_an_offered_one() {
+    let offer = r11_offer();
+    for keep in [false, true] {
+        let mut values = CapabilityValues::fresh(&offer);
+        values.towns.insert("former_town".to_owned());
+        if keep {
+            values.towns.insert(TOWN.to_owned());
+        }
+        let rest = [
+            ("largest", "none"),
+            ("recurring", "no"),
+            ("after_hours", "no"),
+        ];
+        let carried = post(CapabilityStep::AfterHours, &values, &rest);
+        let html = page(CapabilityStep::Check, &offer, &carried);
+        assert!(html.contains(r#"id="towns-error""#));
+        assert!(!html.contains("former_town"));
+        assert!(!html.contains("Save and continue"));
+        assert!(!html.contains(r#"id="capability-summary""#));
+        assert_eq!(html.contains(r#"value="lake_havasu_city" checked"#), keep);
+        let fixed = post(CapabilityStep::Towns, &carried, &[("town", TOWN)]);
+        let check = page(CapabilityStep::Check, &offer, &fixed);
+        assert!(check.contains("Towns: Lake Havasu City"));
+        assert!(check.contains("Save and continue"));
+    }
 }
 
 /// TD-BIZ-29 (BIZ-049): "(no license needed)" is on a trade's legend only when no row needs a

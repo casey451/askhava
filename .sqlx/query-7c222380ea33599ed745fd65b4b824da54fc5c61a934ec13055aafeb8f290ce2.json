@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT business_id, license_number,\n                  recorded_at AS \"recorded_at!: jiff_sqlx::Timestamp\"\n           FROM licensing.business_license WHERE business_id = ANY($1) AND agency = $2\n                 AND paused_at IS NULL AND verification <> 'typed_unchecked'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "business_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "licensing.business_license",
+            "name": "business_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "license_number",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "licensing.business_license",
+            "name": "license_number"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "recorded_at!: jiff_sqlx::Timestamp",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "licensing.business_license",
+            "name": "recorded_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "7c222380ea33599ed745fd65b4b824da54fc5c61a934ec13055aafeb8f290ce2"
+}

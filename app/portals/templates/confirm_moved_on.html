@@ -1,0 +1,10 @@
+{% extends "business_layout.html" %}
+{#- The Confirm page once the pick no longer waits (PICK-021, PICK-022): where it stands, in the
+    words the press itself answers, and the way to the job's page. No fee, no form, no Stripe. -#}
+{% block title %}Confirm job {{ job_number }}{% endblock %}
+{% block main %}
+<h1>Confirm job {{ job_number }}</h1>
+<p id="confirm-state">{{ line }}</p>
+<p><a href="/b/jobs/{{ job_number }}">Job {{ job_number }}</a></p>
+<p><a href="/b">Go to your portal</a></p>
+{% endblock %}

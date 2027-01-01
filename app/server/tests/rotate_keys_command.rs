@@ -9,27 +9,28 @@
 //! never reaches 0 stops at its cap while the real batches at size 2 finish within theirs; no
 //! output holds a planted value. Fake 555-01xx numbers, fake keys and a made-up 2 by 2 PNG.
 
-use askhava_adapters::api::LocalStorage;
-use askhava_core::api::Settings;
-use askhava_messaging::api::{
-    RevokeChannel, check_suppression_versions, rekey_suppression_batch, suppress,
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use jiff::Timestamp;
+use laftly_adapters::api::LocalStorage;
+use laftly_core::api::Settings;
+use laftly_messaging::api::{
+    InboundText, Outcome, ProviderKeyword, Relation, RevokeChannel, check_suppression_versions,
+    on_inbound_text, rekey_suppression_batch, sender_add, sender_remove, suppress,
     suppression_backlog,
 };
-use askhava_privacy::api::{
+use laftly_privacy::api::{
     NewContact, PhotoSeal, UpdateAddress, Vault, clean, keep_conversation_address, phone_digests,
     read_conversation_for_send, read_update_address, rotate_batch, rotate_business_batch,
     rotate_photos, rotation_backlog, store_contact, store_photo, store_staff_phone,
     store_update_address,
 };
-use askhava_server::rotate_keys::{BatchStop, run, run_batches};
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
-use jiff::Timestamp;
+use laftly_server::rotate_keys::{BatchStop, run, run_batches};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
-const DB_URL: &str = "postgres://askhava_app@db.invalid:5432/askhava";
+const DB_URL: &str = "postgres://laftly_app@db.invalid:5432/laftly";
 const PHONES: [&str; 5] = [
     "+19285550171",
     "+19285550172",
@@ -77,23 +78,23 @@ fn pairs(versions: &[u16], storage: Option<&str>) -> Vec<(String, String)> {
         pairs.push(("VAULT_INDEX_KEY".to_owned(), index));
     }
     if let Some(base) = storage {
-        pairs.push(("ASKHAVA_STORAGE_BASE_URL".to_owned(), base.to_owned()));
-        pairs.push(("ASKHAVA_ID_SECRET".to_owned(), ID_SECRET.to_owned()));
+        pairs.push(("LAFTLY_STORAGE_BASE_URL".to_owned(), base.to_owned()));
+        pairs.push(("LAFTLY_ID_SECRET".to_owned(), ID_SECRET.to_owned()));
     }
     pairs
 }
 
 fn settings() -> Settings {
-    let pairs = [("ASKHAVA_APP_ENV", "dev"), ("ASKHAVA_DATABASE_URL", DB_URL)];
+    let pairs = [("LAFTLY_APP_ENV", "dev"), ("LAFTLY_DATABASE_URL", DB_URL)];
     Settings::from_pairs(pairs.map(|(k, v)| (k.to_owned(), v.to_owned()))).expect("settings")
 }
 
 async fn app(pool: &PgPool) -> PgConnection {
     let mut conn = pool.acquire().await.expect("connection").detach();
-    sqlx::query!("SET ROLE askhava_app")
+    sqlx::query!("SET ROLE laftly_app")
         .execute(&mut conn)
         .await
-        .expect("SET ROLE askhava_app");
+        .expect("SET ROLE laftly_app");
     conn
 }
 
@@ -108,7 +109,7 @@ impl Drop for Dir {
 
 impl Dir {
     fn new(test: &str) -> Self {
-        let root = std::env::temp_dir().join(format!("askhava-rk-{test}-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("laftly-rk-{test}-{}", std::process::id()));
         let _fresh = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).expect("temporary directory");
         Self(root)
@@ -125,10 +126,20 @@ async fn command(
     pairs: Vec<(String, String)>,
     args: &[&str],
 ) -> (Result<(), String>, String) {
+    command_with(pool, &settings(), pairs, args).await
+}
+
+/// As [`command`], with `settings` (the owner's step reads the migration role's URL from them).
+async fn command_with(
+    pool: &PgPool,
+    settings: &Settings,
+    pairs: Vec<(String, String)>,
+    args: &[&str],
+) -> (Result<(), String>, String) {
     let mut conn = app(pool).await;
     let args: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
     let mut out = Vec::new();
-    let result = run(&settings(), pairs, &mut conn, &args, &mut out).await;
+    let result = run(settings, pairs, &mut conn, &args, &mut out).await;
     (
         result.map_err(|e| e.to_string()),
         String::from_utf8(out).expect("utf-8"),
@@ -227,14 +238,18 @@ fn assert_clean(text: &str, contacts: &[Uuid]) {
     }
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_two_version_rotation_runs_to_the_end_and_retires_v1(pool: PgPool) {
     let dir = Dir::new("full");
     let ids = seed(&pool, &dir.url(), &PHONES[..2]).await;
     let mut said = String::new();
     let (done, out) = command(&pool, pairs(&[2, 1], Some(&dir.url())), &["rotate-keys"]).await;
     assert_eq!(done, Ok(()), "{out}");
-    assert_eq!(out.lines().count(), 4, "{out}");
+    assert_eq!(out.lines().count(), 6, "{out}");
+    assert!(
+        out.starts_with("opt-out events: 2 moved, 0 skipped\n"),
+        "{out}"
+    );
     assert!(out.lines().all(|l| l.ends_with(", 0 skipped")), "{out}");
     said.push_str(&out);
     assert_eq!(backlog(&pool).await, (0, 0, 0, 0), "every row under v2");
@@ -246,6 +261,7 @@ async fn a_two_version_rotation_runs_to_the_end_and_retires_v1(pool: PgPool) {
     for refused in [
         ["retire-index-version", "2"],
         ["retire-index-version", "abc"],
+        ["retire-index-version", "40000"],
     ] {
         let (done, out) = command(&pool, pairs(&[2, 1], None), &refused).await;
         said.push_str(&done.expect_err("refused"));
@@ -266,13 +282,21 @@ async fn a_two_version_rotation_runs_to_the_end_and_retires_v1(pool: PgPool) {
     assert_eq!(done, Ok(()), "{out}");
     said.push_str(&out);
     assert_eq!(digest_versions(&pool, &ids).await, [[2], [2]]);
-    askhava_server::check_index_keys(&pool, Some(&vault(&[2])))
+    // L-1558: with no photo settings and none to move, the photo batch has its count line too.
+    let (done, out) = command(&pool, pairs(&[2], None), &["rotate-keys"]).await;
+    assert_eq!(done, Ok(()), "{out}");
+    assert!(
+        out.lines().any(|l| l == "photos: 0 moved, 0 skipped"),
+        "{out}"
+    );
+    said.push_str(&out);
+    laftly_server::check_index_keys(&pool, Some(&vault(&[2])))
         .await
         .expect("start check");
     assert_clean(&said, &ids);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn no_vault_keys_and_a_stranded_photo_exit_non_zero_changing_nothing(pool: PgPool) {
     let dir = Dir::new("refused");
     let ids = seed(&pool, &dir.url(), &PHONES[..1]).await;
@@ -282,7 +306,7 @@ async fn no_vault_keys_and_a_stranded_photo_exit_non_zero_changing_nothing(pool:
     let (done, out) = command(&pool, pairs(&[2, 1], None), &["rotate-keys"]).await;
     let stranded = done.expect_err("stranded photo");
     assert!(
-        stranded.contains("1 photos") && stranded.contains("ASKHAVA_STORAGE_BASE_URL"),
+        stranded.contains("1 photos") && stranded.contains("LAFTLY_STORAGE_BASE_URL"),
         "{stranded}"
     );
     assert!(out.is_empty());
@@ -292,7 +316,7 @@ async fn no_vault_keys_and_a_stranded_photo_exit_non_zero_changing_nothing(pool:
     assert_clean(&said, &ids);
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_batch_that_never_reaches_zero_stops_at_its_cap(pool: PgPool) {
     let mut conn = app(&pool).await;
     let mut calls = 0;
@@ -307,7 +331,7 @@ async fn a_batch_that_never_reaches_zero_stops_at_its_cap(pool: PgPool) {
     assert_eq!(calls, 4, "5 / 2 + 2 passes");
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_real_batches_at_size_two_finish_within_their_caps(pool: PgPool) {
     let dir = Dir::new("cap");
     seed(&pool, &dir.url(), &PHONES).await;
@@ -402,7 +426,7 @@ async fn email_versions(pool: &PgPool) -> Vec<i32> {
 
 /// PRIV-024 (L-1355): her conversation address and her update address, sealed under v1, are
 /// re-sealed under v2 by `rotate-keys` and open with v2 alone, so retiring v1 loses neither.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_rotation_moves_her_typed_addresses_to_the_new_key(pool: PgPool) {
     let dir = Dir::new("emails");
     let contact = seed(&pool, &dir.url(), &PHONES[..1]).await[0];
@@ -457,7 +481,7 @@ const NOT_SEALED: [&str; 5] = [
 /// rotation moves or one named as holding no seal, and every rotated table has the key version
 /// column the batches and `rotation_backlog` select by; a new sealed column fails here until a
 /// rotation batch covers it and it joins [`ROTATED`].
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn every_sealed_privacy_column_is_rotated(pool: PgPool) {
     let sql = "SELECT table_name || '.' || column_name AS v FROM information_schema.columns \
                WHERE table_schema = 'privacy' AND data_type = 'bytea' ORDER BY 1";
@@ -476,4 +500,248 @@ async fn every_sealed_privacy_column_is_rotated(pool: PgPool) {
             "{table} has no key version for the rotation to select by"
         );
     }
+}
+
+/// [`settings`] with this test database's own URL as the migration role's.
+fn migrator_settings(pool: &PgPool) -> Settings {
+    let options = pool.connect_options();
+    let name = options.get_database().expect("a named database");
+    let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+    let (server, _) = url.rsplit_once('/').expect("a database in the URL");
+    let pairs = [
+        ("LAFTLY_APP_ENV", "dev".to_owned()),
+        ("LAFTLY_DATABASE_URL", DB_URL.to_owned()),
+        ("LAFTLY_MIGRATION_DATABASE_URL", format!("{server}/{name}")),
+    ];
+    Settings::from_pairs(pairs.map(|(k, v)| (k.to_owned(), v))).expect("settings")
+}
+
+/// RFC 6238's 6-digit SHA-1 code for `secret` at `at` (30-second steps).
+fn totp_code(secret: &[u8], at: Timestamp) -> String {
+    use hmac::{Hmac, KeyInit, Mac};
+    let step = u64::try_from(at.as_second() / 30).expect("step");
+    let mut mac = <Hmac<sha1::Sha1> as KeyInit>::new_from_slice(secret).expect("key");
+    mac.update(&step.to_be_bytes());
+    let hash = mac.finalize().into_bytes();
+    let offset = usize::from(hash[19] & 0x0f);
+    let word = u32::from_be_bytes(hash[offset..offset + 4].try_into().expect("four bytes"));
+    format!("{:06}", (word & 0x7fff_ffff) % 1_000_000)
+}
+
+/// L-0393, PRIV-024: the owner's authenticator secret moves to the new key over the migration
+/// role's URL, and he then signs in with the old key gone; with no such URL the command fails, so
+/// the old key is not dropped while the secret still needs it.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn the_rotation_moves_the_owner_authenticator_secret(pool: PgPool) {
+    use laftly_portals::api as portals;
+    let mut db = pool.acquire().await.expect("db");
+    let token = Some("fake-bootstrap-token-0123456789abcdef");
+    let (pass, now) = ("fake owner pass phrase 2026", Timestamp::now());
+    let made = portals::bootstrap_owner(&mut db, (token, &vault(&[1])), pass, now).await;
+    let base32 = made.expect("bootstrap").totp_secret;
+    let secret = totp_rs::Secret::try_from_base32(base32.expose_secret()).expect("base32");
+    let left = async || {
+        let mut conn = app(&pool).await;
+        portals::owner_totp_backlog(&mut conn, &vault(&[2, 1])).await
+    };
+    let (failed, _) = command(&pool, pairs(&[2, 1], None), &["rotate-keys"]).await;
+    assert!(failed.is_err(), "no migration role URL");
+    assert_eq!(left().await, Ok(1), "nothing moved");
+    let settings = migrator_settings(&pool);
+    let args = ["rotate-keys"];
+    let (done, out) = command_with(&pool, &settings, pairs(&[2, 1], None), &args).await;
+    assert_eq!(done, Ok(()), "{out}");
+    let line = "owner authenticator secrets: 1 moved, 0 skipped";
+    assert!(out.contains(line), "{out}");
+    assert_eq!(left().await, Ok(0));
+    let party = portals::OwnerAuth::new("laftly.test", "https://laftly.test").expect("party");
+    let party = party.with_vault(Some(std::sync::Arc::new(vault(&[2]))));
+    let code = totp_code(secret.as_bytes(), now);
+    let factor = (pass, portals::SecondFactor::Totp(&code));
+    let jar = portals::owner_sign_in(&mut db, portals::CookieJar::new(), factor, &party, now).await;
+    assert!(jar.is_ok(), "signed in with v2 alone");
+}
+
+/// How many index key versions the audit log says were retired.
+async fn retired(pool: &PgPool) -> usize {
+    let sql = "SELECT id AS v FROM ops.audit_log WHERE action = 'messaging.index_version_retired'";
+    column(pool, sql).await.len()
+}
+
+/// PRIV-024, CON-035 (L-1560): a number that is no older version the vault knows is refused with
+/// nothing removed or audited and no word of dropping a key: a mistyped one, 0, one already dropped,
+/// and one newer than the active key even while opt-outs are held under it.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l1560_an_unknown_or_newer_version_is_never_retired(pool: PgPool) {
+    let dir = Dir::new("unknown");
+    seed(&pool, &dir.url(), &PHONES[..1]).await;
+    let both = || pairs(&[2, 1], Some(&dir.url()));
+    let (done, out) = command(&pool, both(), &["rotate-keys"]).await;
+    assert_eq!(done, Ok(()), "{out}");
+    for (held, version) in [(&[2, 1][..], "9"), (&[2, 1], "0"), (&[1], "2")] {
+        let settings = pairs(held, Some(&dir.url()));
+        let (done, out) = command(&pool, settings, &["retire-index-version", version]).await;
+        let refused = done.expect_err(version);
+        assert!(out.is_empty() && !refused.contains("drop"), "{refused}");
+        assert_eq!(retired(&pool).await, 0, "version {version}");
+    }
+    let listed = "SELECT index_version AS v FROM messaging.suppression ORDER BY 1";
+    assert_eq!(column(&pool, listed).await, ["1", "2"], "nothing removed");
+    let (done, _) = command(&pool, both(), &["retire-index-version", "1"]).await;
+    assert_eq!(done, Ok(()));
+    let (done, _) = command(&pool, pairs(&[2], None), &["rotate-keys"]).await;
+    assert_eq!(done, Ok(()), "v1 is off the list now");
+    let (done, _) = command(&pool, pairs(&[2], None), &["retire-index-version", "1"]).await;
+    assert!(done.is_err(), "already dropped");
+    assert_eq!(retired(&pool).await, 1);
+}
+
+/// PRIV-024 (L-1560): a version some row still needs is never called droppable: a contact with no
+/// opt-out, found only by its v1 digest, holds v1 until `rotate-keys` has moved it.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l1560_a_version_a_contact_still_needs_is_not_retired(pool: PgPool) {
+    let new = NewContact {
+        phone: Some(secret(PHONES[0])),
+        ..NewContact::default()
+    };
+    let stored = store_contact(&mut app(&pool).await, &vault(&[1]), &new).await;
+    stored.expect("contact");
+    let retire = ["retire-index-version", "1"];
+    let (done, out) = command(&pool, pairs(&[2, 1], None), &retire).await;
+    let refused = done.expect_err("still needed");
+    assert!(
+        out.is_empty() && refused.contains("rotate-keys"),
+        "{refused}"
+    );
+    assert_eq!(retired(&pool).await, 0);
+    let (done, _) = command(&pool, pairs(&[2, 1], None), &["rotate-keys"]).await;
+    assert_eq!(done, Ok(()));
+    let (done, _) = command(&pool, pairs(&[2, 1], None), &retire).await;
+    assert_eq!(done, Ok(()));
+    assert_eq!(retired(&pool).await, 1);
+}
+
+/// PRIV-024, D-4418 (L-1560): opt-outs left under a version already off the list, which stop the
+/// server from starting, can still be cleared once each is listed under the active version.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l1560_a_held_version_off_the_list_can_still_be_cleared(pool: PgPool) {
+    let dir = Dir::new("held");
+    seed(&pool, &dir.url(), &PHONES[..1]).await;
+    for held in [&[2, 1][..], &[2]] {
+        let settings = pairs(held, Some(&dir.url()));
+        let (done, out) = command(&pool, settings, &["rotate-keys"]).await;
+        assert_eq!(done, Ok(()), "{out}");
+    }
+    assert!(!only_v2_optouts(&pool).await, "v1 rows are held");
+    let (done, _) = command(&pool, pairs(&[2], None), &["retire-index-version", "1"]).await;
+    assert_eq!(done, Ok(()));
+    assert!(only_v2_optouts(&pool).await);
+}
+
+/// PRIV-024 (L-1560): a version is kept while a linked text line is known only by its digest; no
+/// batch moves those, so dropping the key would lose the sender. The counts behind it, a held line's
+/// and a pending `LINK`'s too, are proven in `tests/integration/tests/key_retirement_counts.rs`.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l1560_a_version_a_text_line_still_needs_is_not_retired(pool: PgPool) {
+    let (mut db, line) = (app(&pool).await, Uuid::new_v4());
+    let ids = (Uuid::new_v4(), line);
+    let added = sender_add(&mut db, &vault(&[1]), ids, STAFF).await;
+    assert_eq!(added, Ok(()));
+    let retire = ["retire-index-version", "1"];
+    let (done, out) = command(&pool, pairs(&[2, 1], None), &retire).await;
+    let refused = done.expect_err("still needed");
+    assert!(
+        out.is_empty() && refused.contains("keep every version"),
+        "{refused}"
+    );
+    assert_eq!(retired(&pool).await, 0);
+    assert_eq!(sender_remove(&mut db, line).await, Ok(()));
+    let added = sender_add(&mut db, &vault(&[2, 1]), ids, STAFF).await;
+    assert_eq!(added, Ok(()), "listed under v2 as well");
+    let (done, _) = command(&pool, pairs(&[2, 1], None), &retire).await;
+    assert_eq!(done, Ok(()));
+    assert_eq!(retired(&pool).await, 1);
+}
+
+/// The index key version each opt-out event is filed under beside its own, in order.
+async fn filed(pool: &PgPool) -> Vec<String> {
+    let sql = "SELECT index_version AS v FROM messaging.optout_event_digest ORDER BY 1";
+    column(pool, sql).await
+}
+
+/// A texted START from `phone`, listed under v1: its `start` event is logged and the listing goes.
+async fn start(pool: &PgPool, contact: Uuid, phone: &str) {
+    let msg = InboundText {
+        inbox_id: Uuid::new_v4(),
+        contact,
+        relation: Relation::OpenRequest,
+        phone,
+        text: "START",
+        provider: ProviderKeyword::Start,
+        emergency: false,
+    };
+    let (secret, at) = (secret(ID_SECRET), Timestamp::now());
+    let keys = (&secret, &vault(&[1]));
+    let done = on_inbound_text(&mut app(pool).await, keys, &msg, at).await;
+    assert_eq!(done, Ok(Outcome::Resubscribed));
+}
+
+/// CON-022, PRIV-024 (L-1289, D-7672): an opt-out in the portal and a later START, whose listing is
+/// gone, keep v1 from being retired until `rotate-keys` has filed both under v2, once; the same two
+/// events of a phone no contact holds need nothing and hold nothing back.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l1289_opt_out_events_are_filed_once_and_hold_their_version_until_then(pool: PgPool) {
+    let dir = Dir::new("events");
+    let her = seed(&pool, &dir.url(), &PHONES[..1]).await[0];
+    let (v1, v2) = (vault(&[1]), vault(&[2, 1]));
+    let portal = (RevokeChannel::Portal, "portal");
+    let at: Timestamp = "2026-11-02T17:00:00Z".parse().expect("instant");
+    let listed = suppress(&mut app(&pool).await, &v1, PHONES[1], portal, at).await;
+    assert_eq!(listed, Ok(true));
+    start(&pool, her, PHONES[0]).await;
+    start(&pool, Uuid::new_v4(), PHONES[1]).await;
+    let mut conn = app(&pool).await;
+    while rotate_batch(&mut conn, &v2, 10).await.expect("contacts") > 0 {}
+    while rotate_business_batch(&mut conn, &v2, 10)
+        .await
+        .expect("staff")
+        > 0
+    {}
+    let both = || pairs(&[2, 1], Some(&dir.url()));
+    let retire = ["retire-index-version", "1"];
+    let (done, out) = command(&pool, both(), &retire).await;
+    let refused = done.expect_err("still needed");
+    assert!(
+        out.is_empty() && refused.starts_with("2 rows") && refused.contains("rotate-keys"),
+        "{refused}"
+    );
+    assert_eq!(retired(&pool).await, 0);
+    for moved in [2, 0] {
+        let (done, out) = command(&pool, both(), &["rotate-keys"]).await;
+        assert_eq!(done, Ok(()), "{out}");
+        let line = format!("opt-out events: {moved} moved, 0 skipped");
+        assert!(out.lines().any(|l| l == line), "{out}");
+        assert_eq!(filed(&pool).await, ["2", "2"]);
+    }
+    let (done, _) = command(&pool, both(), &retire).await;
+    assert_eq!(done, Ok(()));
+}
+
+/// CON-022, PRIV-024 (L-1289, D-7672): the events are filed before the contact batch, which removes
+/// the digests of a version off the list, so even a run after v1 was dropped too early loses none.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l1289_events_are_filed_before_the_old_digests_go(pool: PgPool) {
+    let dir = Dir::new("early");
+    let ids = seed(&pool, &dir.url(), &PHONES[..1]).await;
+    start(&pool, ids[0], PHONES[0]).await;
+    let mut early = pairs(&[2, 1], Some(&dir.url()));
+    early[1].1 = keys(&[2]).1;
+    let (done, out) = command(&pool, early, &["rotate-keys"]).await;
+    assert_eq!(done, Ok(()), "{out}");
+    assert!(
+        out.starts_with("opt-out events: 2 moved, 0 skipped\n"),
+        "{out}"
+    );
+    assert_eq!(digest_versions(&pool, &ids).await, [[2]]);
+    assert_eq!(filed(&pool).await, ["2", "2"]);
 }

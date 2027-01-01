@@ -1,8 +1,13 @@
-//! The fee rules case by case (TD-FEE-01, TD-FEE-02, TD-FEE-27, TD-FEE-28, TD-LIC-17; FEE-001 to
-//! FEE-004, FEE-008, FEE-043, FEE-045): the tier edges, range midpoints rounded down, the set
-//! tier of a diagnostic-visit quote, hourly quotes and fee-free job types. Fake amounts only.
+//! Checks the fee steps case by case.
+//!
+//! It covers the edges between the three fees, the middle of a price range, diagnostic visits,
+//! hourly quotes and fee-free job types. Fake amounts only.
+//! Requirements: FEE-001 to FEE-004, FEE-008, FEE-043, FEE-045, TD-FEE-01, TD-FEE-02, TD-FEE-27,
+//! TD-FEE-28, TD-LIC-17.
 
-use crate::api::{Fee, FeeError, FeeJob, FeeQuote, Tier, VisitTier, fee_for};
+use crate::api::{
+    Fee, FeeError, FeeJob, FeeQuote, RecurringCap, Tier, VisitTier, fee_for, tier_of_fee,
+};
 
 const CATEGORIES: &str = include_str!("../../../../docs/catalog/categories.yaml");
 
@@ -94,12 +99,33 @@ fn td_fee_27_diagnostic_visit_set_tier() {
         cents(FeeQuote::DiagnosticVisit { visit_fee: 0 }, job),
         7_500
     );
-    let catalog = askhava_catalog::api::parse(CATEGORIES).expect("catalog parses");
+    let catalog = laftly_catalog::api::parse(CATEGORIES).expect("catalog parses");
     for def in &catalog.categories {
         assert!(
             VisitTier::from_dollars(def.trip_fee_tier).is_ok(),
             "{}",
             def.id
+        );
+    }
+}
+
+/// FEE-001, FEE-004, FEE-039: a set tier and a cap are read against the one fee table, whatever its
+/// amounts are, so a changed fee needs no other number changed here.
+#[test]
+fn set_tiers_and_caps_follow_the_fee_table() {
+    for tier in Tier::ALL {
+        assert_eq!(tier_of_fee(tier.cents()), Some(tier));
+        let dollars = i32::try_from(tier.cents() / 100).expect("dollars");
+        assert!(RecurringCap::from_dollars(dollars).is_ok(), "{tier:?}");
+        let visit = VisitTier::from_dollars(dollars);
+        if tier == Tier::Large {
+            assert_eq!(visit, Err(FeeError::VisitTierAboveCap));
+        } else {
+            assert_eq!(visit.expect("a visit tier").tier(), tier);
+        }
+        assert_eq!(
+            VisitTier::from_dollars(dollars + 1),
+            Err(FeeError::NotATier)
         );
     }
 }
@@ -171,7 +197,7 @@ fn assert_fee_free_by_catalog(job_types: &[String], fee_free_job_types: &[String
 /// kind of quote; the general condition inspection and every other pest job type are charged.
 #[test]
 fn td_fee_28_fee_free_job_types_pay_nothing() {
-    let catalog = askhava_catalog::api::parse(CATEGORIES).expect("catalog parses");
+    let catalog = laftly_catalog::api::parse(CATEGORIES).expect("catalog parses");
     let find = |id: &str| {
         catalog
             .categories
@@ -203,4 +229,26 @@ fn td_fee_28_fee_free_job_types_pay_nothing() {
             basis: Some(45_000)
         })
     );
+}
+
+/// FEE-043, L-0769: a zero hourly rate must not hide an inverted estimate.
+#[test]
+fn hourly_estimates_are_ordered_before_pricing() {
+    let hourly = |lo, hi| FeeQuote::Hourly {
+        rate: 0,
+        hours: Some((lo, hi)),
+    };
+    for job in [
+        PRICED,
+        VISIT,
+        FeeJob {
+            fee_free: true,
+            ..PRICED
+        },
+    ] {
+        assert_eq!(fee_for(hourly(5, 3), job), Err(FeeError::Amounts));
+        for quote in [hourly(3, 3), hourly(3, 5)] {
+            assert_eq!(fee_for(quote, job).map(|fee| fee.basis()), Ok(Some(0)));
+        }
+    }
 }

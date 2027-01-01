@@ -1,41 +1,28 @@
-//! Sign-up capability setup (BIZ-049, BIZ-004, BIZ-007, BIZ-010, CARD-001, LIC-043; D-393, D-492).
+//! Sets up what work a business can do: job types, largest job and recurring work.
 //!
-//! [`checklist_offer`] builds the job-type checklist from the license map: every job type the
-//! business's ROC classes receive (pre-ticked, LIC-043), then every no-license job type of an
-//! enabled category as an unticked extra, grouped by trade (catalog category). Nothing else can be
-//! ticked: [`save_capability`] stores the ticks through `service::set_job_types` with only the
-//! offer allowed, so a licensed job type outside the license is refused (`NotCovered`). A
-//! recurring-work "no" drops the recurring job types (a recurring category's job types that are
-//! not one-time) before storing. The towns, the after-hours answer and the two answers matching
-//! reads, the largest job ([`LargestJob`]) and recurring work, are stored in the same transaction
-//! (`businesses.capability`, migration 0150); `quotes::capability_match` skips a card by them.
-//! The after-hours "yes" goes through `emergency_switch::set_after_hours` (T369, D-2702): it ticks
-//! only while someone covers, else it is held back ([`CapabilitySaved::after_hours_held`]).
+//! [`holder_offer`] builds the checklist from everything the business holds, through the same
+//! `licensing` rule that matching uses, so the two can't disagree. What its license covers comes
+//! ticked. A licensed job type it doesn't cover can never be saved.
 //!
-//! T368 (D-2701, D-3101): [`holder_offer`] and [`offer_for`] build the checklist from everything
-//! the business holds (ROC classes, agency licenses, pest attestation, handyman and city-list
-//! standing) through `licensing::api::eligibility_for_request`, over the stored category switch
-//! ([`stored_enabled`]), so the checklist and matching cannot disagree; [`reapply_license`] offers
-//! only stored-on categories. [`checklist_offer`] (classes only, the file's flag) is kept for the
-//! ROC-only callers and tests.
+//! [`save_capability`] stores the answers at sign-up, in one transaction. [`save_job_types`]
+//! changes the ticks later, against an offer built again under a lock. Both lift the pause of a
+//! business that had no covered job type. [`reapply_license`] runs when a license's classes change.
 //!
-//! T372 (D-2705, D-2730): [`save_job_types`] stores ticks later, after sign-up, against the offer
-//! rebuilt in its locked transaction, and it and [`save_capability`] lift a `no_covered_job_type`
-//! pause through `license_reapply::lift_no_cover`; the daily `businesses.license_reapply` task
-//! calls [`reapply_license`] for each business whose recorded ROC classes changed.
+//! Used only by tests: [`checklist_offer`], an older version that knows state license classes only.
+//! Requirements: BIZ-004, BIZ-007, BIZ-010, BIZ-049, CARD-001, LIC-043.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use askhava_catalog::api::{Catalog, enabled_categories};
-use askhava_core::api::{NewTask, brand, enqueue};
-use askhava_licensing::api::{
-    CityListStanding, ClassMap, Eligibility, HolderParts, Job, JobRequest, LicenseKind,
-    eligibility_for_request,
-};
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
 use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff_sqlx::ToSqlx;
+use laftly_catalog::api::{Catalog, enabled_categories};
+use laftly_core::api::{Cents, NewTask, brand, dollars, enqueue};
+use laftly_licensing::api::{
+    CityListStanding, ClassMap, Eligibility, HolderParts, Job, JobRequest, LicenseKind,
+    eligibility_for_request,
+};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit, audit_once};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use sqlx::types::Uuid;
@@ -46,9 +33,7 @@ use crate::holding::{Known, holding};
 use crate::license_reapply::{lift_no_cover, shipped};
 use crate::models::{self, BusinessesError, db};
 use crate::rules::JobTypeChoice;
-use crate::service::{
-    Ticks, coverage_keys, pause_for_rule, report_edit, set_job_types, set_ticks, set_towns,
-};
+use crate::service::{coverage_keys, pause_for_rule, report_edit, set_job_types, set_towns};
 use crate::status::{AccountStatus, PauseReason};
 
 /// The largest typed amount accepted, in cents ($10,000,000); a larger one does not parse
@@ -74,7 +59,7 @@ impl LargestJob {
             "none" => Some(Self::NoLimit),
             "1500" => Some(Self::Cents(150_000)),
             "5000" => Some(Self::Cents(500_000)),
-            "typed" => dollars(typed)
+            "typed" => laftly_core::api::parse_dollar_cents(typed)
                 .filter(|c| (1..=LARGEST_JOB_MAX_CENTS).contains(c))
                 .map(Self::Cents),
             _ => None,
@@ -111,34 +96,27 @@ impl LargestJob {
 /// "$1,500" for 150000 cents (cents dropped only when zero).
 #[must_use]
 pub fn whole_dollars(cents: u64) -> String {
-    let digits = (cents / 100).to_string();
-    let mut out = String::new();
-    for (i, d) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(d);
-    }
-    match cents % 100 {
-        0 => format!("${out}"),
-        c => format!("${out}.{c:02}"),
-    }
+    dollars(cents, Cents::IfAny)
 }
 
-/// A typed dollar amount in cents: digits with optional `$`, commas and two decimals.
-fn dollars(text: &str) -> Option<u64> {
-    let t: String = text.trim().trim_start_matches('$').replace(',', "");
-    let (whole, part) = t.split_once('.').unwrap_or((&t, "00"));
-    let ok = |s: &str, max: usize| {
-        !s.is_empty() && s.len() <= max && s.bytes().all(|b| b.is_ascii_digit())
-    };
-    if !ok(whole, 8) || !ok(part, 2) || part.len() != 2 {
-        return None;
+/// BIZ-049: a malformed limit must never change which cards arrive.
+#[test]
+fn typed_job_limits_require_exact_money() {
+    let typed = |s| LargestJob::parse("typed", s);
+    assert_eq!(typed("$2,500.07"), Some(LargestJob::Cents(250_007)));
+    assert_eq!(typed("0.01"), Some(LargestJob::Cents(1)));
+    let maximum = LargestJob::Cents(LARGEST_JOB_MAX_CENTS);
+    assert_eq!(typed("$10,000,000.00"), Some(maximum));
+    for bad in ["1,2", "$$12", "0", "10,000,000.01", "2,500.0"] {
+        assert_eq!(typed(bad), None, "{bad}");
     }
-    Some(whole.parse::<u64>().ok()? * 100 + part.parse::<u64>().ok()?)
 }
 
 /// The two capability answers matching reads (BIZ-049, CARD-001).
+///
+/// `quotes` reads these answers and skips a card the business said it
+/// doesn't want: a job over its largest, or recurring work it doesn't
+/// take.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Capability {
     /// The largest job the business will quote.
@@ -159,6 +137,15 @@ pub struct OfferRow {
 }
 
 /// One trade's rows, in catalog order (BIZ-049).
+///
+/// The checklist shows what the license covers first, already ticked, and
+/// then every job type that needs no license, not ticked. A trade that is
+/// switched off is left out. Answering no to recurring work drops the job
+/// types that only make sense as recurring work, before anything is
+/// stored.
+///
+/// The after-hours answer is stored only when someone covers the business
+/// at night. If nobody does, it is held back and the page says so.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TradeOffer {
     /// The category code.
@@ -183,9 +170,9 @@ pub fn is_recurring(catalog: &Catalog, category: &str, job_type: &str) -> bool {
         .any(|c| c.id == category && recurring_in((c.recurring, &c.one_time_job_types), job_type))
 }
 
-/// BIZ-049, BIZ-004, LIC-043: the checklist for a business holding `classes` (empty after a
-/// city-list match): the enabled categories' job types the license map gives the classes, then
-/// the enabled no-license categories' job types as extras; a trade with neither is left out.
+/// Used only by tests. The checklist (BIZ-049, BIZ-004, LIC-043) for a holder of `classes`: the
+/// enabled categories' job types the license map gives the classes, then the enabled no-license
+/// categories' job types as extras; a trade with neither is left out.
 #[must_use]
 pub fn checklist_offer(map: &ClassMap, catalog: &Catalog, classes: &[&str]) -> Vec<TradeOffer> {
     let covered = map.job_types(classes);
@@ -206,7 +193,7 @@ pub fn checklist_offer(map: &ClassMap, catalog: &Catalog, classes: &[&str]) -> V
 }
 
 /// BIZ-049, BIZ-004, BIZ-021, LIC-002, LIC-003, LIC-012, LIC-014, LIC-015, LIC-016, LIC-019,
-/// LIC-021, LIC-022, LIC-027, LIC-047 (D-2701, D-3101): the checklist for everything `parts`
+/// LIC-021, LIC-022, LIC-027, LIC-047: the checklist for everything `parts`
 /// holds (ROC classes, agency licenses, pest attestation, handyman and city-list standing), over
 /// the categories in the stored switch's `enabled` set. A job type of a licensed category (kind
 /// not `none`) is pre-ticked exactly when `licensing::api::eligibility` gives a `Card`; any job
@@ -253,7 +240,7 @@ fn holder_row(map: &ClassMap, parts: &HolderParts, def: &Trade<'_>, t: &str) -> 
     }
 }
 
-/// LIC-002, LIC-003, D-3101: the codes of the categories switched on in the stored catalog; a
+/// LIC-002, LIC-003: the codes of the categories switched on in the stored catalog; a
 /// category with no stored row is off (the rule intake's `catalog::api::is_enabled` follows).
 ///
 /// # Errors
@@ -267,9 +254,9 @@ pub async fn stored_enabled(conn: &mut PgConnection) -> Result<BTreeSet<String>,
         .collect())
 }
 
-/// BIZ-049, BIZ-004, LIC-027, D-3101: [`holder_offer`] for business `id`, its holder read once
+/// BIZ-049, BIZ-004, LIC-027: [`holder_offer`] for business `id`, its holder read once
 /// through [`holding`] (with what the caller `known`s) and the categories through
-/// [`stored_enabled`]; what the served sign-up and the portal show and pass to [`save_capability`].
+/// [`stored_enabled`]; what the served sign-up and the portal show.
 ///
 /// # Errors
 ///
@@ -357,7 +344,7 @@ pub struct CapabilityAnswers {
 pub struct CapabilitySaved {
     /// The stored ticks ([`kept_ticks`]).
     pub ticks: Vec<JobTypeChoice>,
-    /// BIZ-007, D-2702: the after-hours "yes" was held back, not ticked, since nobody covers yet;
+    /// BIZ-007: the after-hours "yes" was held back, not ticked, since nobody covers yet;
     /// the page links the owner to the emergency-switch page to turn on "Emergency emails at any
     /// hour" and answer the test email.
     pub after_hours_held: bool,
@@ -377,42 +364,31 @@ pub fn kept_ticks(offer: &[TradeOffer], answers: &CapabilityAnswers) -> Vec<JobT
 }
 
 /// BIZ-049, BIZ-004, BIZ-007, BIZ-010, LIC-043: stores the step's answers for business `id` in
-/// one transaction with their audit rows: the ticks ([`kept_ticks`]) allowed only from `offer`,
-/// the towns, the after-hours answer through `set_after_hours` at `now` with
-/// [`EMERGENCY_YES_LIFE`] (a "yes" ticks only while `covered`, else it is held back and the tick
-/// left as stored, T369), then the largest job and recurring answer. Last, against the offer
-/// rebuilt server-side (never `offer`), a `no_covered_job_type` pause is lifted as in
-/// [`save_job_types`] (D-2730).
+/// one transaction with their audit rows: the ticks ([`kept_ticks`]) allowed only from the offer
+/// rebuilt under the business lock as in [`save_job_types`] (with what the caller `known`s; never
+/// the one the page showed), the towns, the after-hours answer through `set_after_hours`
+/// at `now` with [`EMERGENCY_YES_LIFE`] (a "yes" ticks only while `covered`, else it is held back
+/// and the tick left as stored), then the largest job and recurring answer. Last, a
+/// `no_covered_job_type` pause is lifted as in [`save_job_types`].
 ///
 /// # Errors
 ///
-/// [`BusinessesError::NotCovered`] for a tick outside `offer` (nothing is stored), `BadCode`,
-/// `UnknownBusiness`, `MovedOn`, `Refused`, `Database` or `Audit`.
+/// [`BusinessesError::NotCovered`] for a tick outside the rebuilt offer (nothing is stored),
+/// `BadCode`, `UnknownBusiness`, `MovedOn`, `Refused`, `Database` or `Audit`.
 pub async fn save_capability(
     conn: &mut PgConnection,
     id: Uuid,
-    offer: &[TradeOffer],
+    known: Known<'_>,
     answers: &CapabilityAnswers,
     (actor, now): (Actor, Timestamp),
 ) -> Result<CapabilitySaved, BusinessesError> {
-    let allowed: BTreeSet<JobTypeChoice> = offer
-        .iter()
-        .flat_map(|t| t.rows.iter().map(|r| r.choice.clone()))
-        .collect();
-    let kept = kept_ticks(offer, answers);
     let towns: Vec<&str> = answers.towns.iter().map(String::as_str).collect();
     let mut tx = db(conn.begin().await)?;
     lock(&mut tx, id).await?;
-    set_job_types(&mut tx, id, &kept, &allowed, actor).await?;
+    let (offer, parts) = rebuilt(&mut tx, id, known, shipped()?).await?;
+    let kept = kept_ticks(&offer, answers);
+    set_job_types(&mut tx, id, &kept, &choices(&offer), actor).await?;
     set_towns(&mut tx, id, &towns, actor).await?;
-    let b = models::read(&mut tx, id).await?;
-    let ticks = Ticks {
-        overflow_on: b.overflow_on,
-        speaks_spanish: b.speaks_spanish,
-        insurance: b.insurance,
-        after_hours: b.after_hours,
-    };
-    set_ticks(&mut tx, id, ticks, actor).await?;
     let after_hours_held = store_after_hours(&mut tx, id, answers.after_hours, now).await?;
     store(&mut tx, id, answers.capability, now).await?;
     let entry = AuditEntry {
@@ -425,7 +401,6 @@ pub async fn save_capability(
     audit(&mut tx, &entry)
         .await
         .map_err(|_| BusinessesError::Audit)?;
-    let (offer, parts) = rebuilt(&mut tx, id, Known::default(), shipped()?).await?;
     lift_no_cover(&mut tx, id, (&offer, &parts), now).await?;
     db(tx.commit().await)?;
     Ok(CapabilitySaved {
@@ -434,7 +409,7 @@ pub async fn save_capability(
     })
 }
 
-/// BIZ-049, BIZ-050, LIC-043, D-2596, D-2711, D-2730: stores business `id`'s job-type ticks
+/// BIZ-049, BIZ-050, LIC-043: stores business `id`'s job-type ticks
 /// after sign-up, in one transaction: locks the business row, rebuilds the offer from
 /// [`holding`] (with what the caller `known`s) and the stored category switch, stores `ticks`
 /// only when that offer allows every one (never the caller's offer), then lifts a
@@ -456,18 +431,14 @@ pub async fn save_job_types(
     let mut tx = db(conn.begin().await)?;
     lock(&mut tx, id).await?;
     let (offer, parts) = rebuilt(&mut tx, id, known, maps).await?;
-    let allowed: BTreeSet<JobTypeChoice> = offer
-        .iter()
-        .flat_map(|t| t.rows.iter().map(|r| r.choice.clone()))
-        .collect();
-    set_job_types(&mut tx, id, ticks, &allowed, actor).await?;
+    set_job_types(&mut tx, id, ticks, &choices(&offer), actor).await?;
     lift_no_cover(&mut tx, id, (&offer, &parts), now).await?;
     let status = models::read(&mut tx, id).await?.status;
     db(tx.commit().await)?;
     Ok(status)
 }
 
-/// Locks business `id`'s row for the transaction (BIZ-009, D-2596).
+/// Locks business `id`'s row for the transaction (BIZ-009).
 async fn lock(tx: &mut PgConnection, id: Uuid) -> Result<(), BusinessesError> {
     let lock = sqlx::query!(
         "SELECT id FROM businesses.business WHERE id = $1 FOR UPDATE",
@@ -477,7 +448,13 @@ async fn lock(tx: &mut PgConnection, id: Uuid) -> Result<(), BusinessesError> {
     Ok(())
 }
 
-/// D-2730: the offer rebuilt server-side from what business `id` holds and the stored switch,
+/// LIC-043: every job type `offer` allows.
+fn choices(offer: &[TradeOffer]) -> BTreeSet<JobTypeChoice> {
+    let rows = offer.iter().flat_map(|t| &t.rows);
+    rows.map(|r| r.choice.clone()).collect()
+}
+
+/// The offer rebuilt server-side from what business `id` holds and the stored switch,
 /// with the holder it was built from.
 async fn rebuilt(
     tx: &mut PgConnection,
@@ -490,7 +467,7 @@ async fn rebuilt(
     Ok((holder_offer(map, catalog, &parts, &enabled), parts))
 }
 
-/// BIZ-007, D-2702: the after-hours answer through the switch rule; true when a "yes" was held
+/// BIZ-007: the after-hours answer through the switch rule; true when a "yes" was held
 /// back because nobody covers at `now`.
 async fn store_after_hours(
     tx: &mut PgConnection,
@@ -571,237 +548,9 @@ pub struct Reapplied {
     pub removed: Vec<JobTypeChoice>,
     /// Job types of a switched-on category only the new classes cover, offered, never ticked.
     pub offered: Vec<JobTypeChoice>,
-    /// The removal left no job type ticked, so the business was paused (D-393).
+    /// The removal left no job type ticked, so the business was paused.
     pub paused: bool,
 }
 
-/// BIZ-050, LIC-043, D-2595: the pure part of [`reapply_license`]: of `ticks`, the job types the
-/// `old` classes covered that the `new` classes no longer cover (removed; a no-license or
-/// agency-licensed job type, which no class covers, is never removed here), and the job types of
-/// a switched-on category the `new` classes cover that the `old` did not and that are not ticked
-/// (offered).
-#[must_use]
-pub fn license_change(
-    map: &ClassMap,
-    catalog: &Catalog,
-    ticks: &[JobTypeChoice],
-    classes: (&[&str], &[&str]),
-) -> Reapplied {
-    let on = |c: &str| catalog.categories.iter().any(|d| d.id == c && d.enabled);
-    change_in(map, on, ticks, classes)
-}
-
-/// [`license_change`] with the switched-on test `on` (the file's flag, or the stored switch in
-/// [`reapply_license`], LIC-002, D-3101).
-fn change_in(
-    map: &ClassMap,
-    on: impl Fn(&str) -> bool,
-    ticks: &[JobTypeChoice],
-    (old, new): (&[&str], &[&str]),
-) -> Reapplied {
-    let key = |c: &JobTypeChoice| (c.category.clone(), c.job_type.clone());
-    let (was, now) = (map.job_types(old), map.job_types(new));
-    let lost: BTreeSet<_> = was.difference(&now).collect();
-    let removed = ticks.iter().filter(|c| lost.contains(&key(c)));
-    let ticked: BTreeSet<_> = ticks.iter().map(key).collect();
-    let offered = now
-        .difference(&was)
-        .filter(|k| !ticked.contains(*k) && on(&k.0));
-    Reapplied {
-        removed: removed.cloned().collect(),
-        offered: offered.map(|(c, t)| JobTypeChoice::new(c, t)).collect(),
-        paused: false,
-    }
-}
-
-/// BIZ-050, LIC-043, D-393: re-applies the license map to business `id` when the daily list of
-/// `list` (its date) moves its classes from `old` to `new`, in one transaction: locks the business
-/// row, removes the [`license_change`] job types with an audit row, pauses the business through
-/// `pause_for_rule` (`NoCoveredJobType`) when a removal leaves nothing ticked and it was taking
-/// cards, and queues one [`LICENSE_CHANGE_KIND`] email when anything was removed or offered (one
-/// per business, class change and list date, D-2596). Nothing is ever ticked here. Only categories
-/// of `catalog` switched on in the stored catalog are offered (LIC-002, D-3101). OPS-006, D-4052:
-/// a removal from an active business reports the towns and trades it served before and serves
-/// now through `service::report_edit`, before any pause, so a trade it dropped is counted at once.
-///
-/// # Errors
-///
-/// `UnknownBusiness`, `MovedOn`, `Database` or `Audit`.
-pub async fn reapply_license(
-    conn: &mut PgConnection,
-    id: Uuid,
-    (map, catalog): (&ClassMap, &Catalog),
-    classes: (&[&str], &[&str]),
-    (list, now): (Date, Timestamp),
-) -> Result<Reapplied, BusinessesError> {
-    let mut tx = db(conn.begin().await)?;
-    lock(&mut tx, id).await?;
-    let ticks = models::job_types(&mut tx, id).await?;
-    let stored = stored_enabled(&mut tx).await?;
-    let on = |c: &str| stored.contains(c) && catalog.categories.iter().any(|d| d.id == c);
-    let mut change = change_in(map, on, &ticks, classes);
-    if !change.removed.is_empty() {
-        let active = models::read(&mut tx, id)
-            .await?
-            .status
-            .counts_for_coverage();
-        let before = coverage_keys(&mut tx, id).await?;
-        let kept: Vec<JobTypeChoice> = ticks
-            .into_iter()
-            .filter(|c| !change.removed.contains(c))
-            .collect();
-        models::replace_job_types(&mut tx, id, &kept).await?;
-        if active {
-            report_edit(&mut tx, id, before).await?;
-        }
-        let entry = AuditEntry {
-            actor: Actor::System,
-            action: "businesses.field_changed",
-            subject_kind: "businesses.business",
-            subject_id: id,
-            change: Change::Field("job_types"),
-        };
-        let logged = audit(&mut tx, &entry).await;
-        logged.map_err(|_| BusinessesError::Audit)?;
-        change.paused = kept.is_empty() && pause_bare(&mut tx, id, now).await?;
-    }
-    if !change.removed.is_empty() || !change.offered.is_empty() {
-        queue_notice(&mut tx, (id, list), &change, classes, now).await?;
-    }
-    db(tx.commit().await)?;
-    Ok(change)
-}
-
-/// D-393, BIZ-050: pauses an active (or self-paused) business for `NoCoveredJobType`; one in any
-/// other status (pending, already paused by a rule) is left as it is. True when it was paused.
-async fn pause_bare(
-    tx: &mut PgConnection,
-    id: Uuid,
-    now: Timestamp,
-) -> Result<bool, BusinessesError> {
-    let reason = PauseReason::NoCoveredJobType;
-    match pause_for_rule(tx, id, reason, Actor::System, now).await {
-        Ok(_) => Ok(true),
-        Err(BusinessesError::Refused) => Ok(false),
-        Err(e) => Err(e),
-    }
-}
-
-/// LIC-006: a class as the license map reads it (single spaces, upper case), so `r-11 ` and
-/// `R-11` are the same class.
-fn class_norm(class: &str) -> String {
-    let words: Vec<&str> = class.split_whitespace().collect();
-    words.join(" ").to_ascii_uppercase()
-}
-
-/// BIZ-050, R13, D-2596: the email's dedupe key: the business, the list date and a SHA256
-/// digest of the normalised, sorted old and new classes, so a retry at any later time queues
-/// nothing new.
-fn notice_key(id: Uuid, list: Date, (old, new): (&[&str], &[&str])) -> String {
-    let set = |v: &[&str]| -> BTreeSet<String> { v.iter().map(|c| class_norm(c)).collect() };
-    let mut hash = Sha256::new();
-    for side in [set(old), set(new)] {
-        hash.update((side.len() as u64).to_be_bytes());
-        for class in side {
-            hash.update((class.len() as u64).to_be_bytes());
-            hash.update(class.as_bytes());
-        }
-    }
-    let digest: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
-    format!("{LICENSE_CHANGE_KIND}.{id}.{list}.{digest}")
-}
-
-/// BIZ-050: queues the owner's [`LICENSE_CHANGE_KIND`] email (no contact value in the payload).
-async fn queue_notice(
-    tx: &mut PgConnection,
-    (id, list): (Uuid, Date),
-    change: &Reapplied,
-    (old, new): (&[&str], &[&str]),
-    now: Timestamp,
-) -> Result<(), BusinessesError> {
-    let pairs = |v: &[JobTypeChoice]| -> Vec<[String; 2]> {
-        v.iter()
-            .map(|c| [c.category.clone(), c.job_type.clone()])
-            .collect()
-    };
-    let kept: BTreeSet<String> = new.iter().map(|c| class_norm(c)).collect();
-    let dropped: Vec<&str> = old
-        .iter()
-        .filter(|c| !kept.contains(&class_norm(c)))
-        .copied()
-        .collect();
-    let payload = json!({
-        "business": id,
-        "removed": pairs(&change.removed),
-        "offered": pairs(&change.offered),
-        "dropped_classes": dropped,
-        "paused": change.paused,
-    });
-    let mut task = NewTask::new(LICENSE_CHANGE_KIND, payload, now);
-    task.dedupe_key = Some(notice_key(id, list, (old, new)));
-    enqueue(tx, &task)
-        .await
-        .map(|_| ())
-        .map_err(|_| BusinessesError::Database)
-}
-
-/// The lines of the [`LICENSE_CHANGE_KIND`] email in one language; `{c}` is the classes,
-/// `{j}` the job types.
-struct Lines {
-    subject: &'static str,
-    changed: &'static str,
-    dropped: &'static str,
-    removed: &'static str,
-    paused: &'static str,
-    offered: &'static str,
-}
-
-const EN: Lines = Lines {
-    subject: "We changed your job types after a license update",
-    changed: "Arizona's license list now shows a different class on your license",
-    dropped: "Arizona's license list no longer shows {c} on your license",
-    removed: ". So you won't get cards for these job types anymore: {j}. If the state's list is wrong, reply to this email.",
-    paused: "That leaves no job types on your list, so we've paused your account. You won't get job cards while it's paused.",
-    offered: "Your license now also covers: {j}. We didn't add these for you. To get those jobs, check them on the Job types page in your account.",
-};
-
-const ES: Lines = Lines {
-    subject: "Cambiamos sus tipos de trabajo por un cambio en su licencia",
-    changed: "La lista de licencias de Arizona ahora muestra otra clase en su licencia",
-    dropped: "La lista de licencias de Arizona ya no muestra {c} en su licencia",
-    removed: ". Por eso ya no recibirá tarjetas para estos tipos de trabajo: {j}. Si la lista del estado está mal, responda a este correo.",
-    paused: "No le queda ningún tipo de trabajo, así que pausamos su cuenta. No recibirá tarjetas mientras esté pausada.",
-    offered: "Su licencia ahora también cubre: {j}. No los agregamos por usted. Para recibir esos trabajos, márquelos en la página Tipos de trabajo de su cuenta.",
-};
-
-/// BIZ-050, BIZ-018: the owner's email for [`LICENSE_CHANGE_KIND`] as `[subject, body]`, in
-/// Spanish when `spanish`. The body names the `removed` job types and why (`dropped`, the classes
-/// the list no longer shows; empty when a class changed instead), says when the account was
-/// paused, and names the `offered` job types without ticking them.
-#[must_use]
-pub fn license_change_words(spanish: bool, change: &Reapplied, dropped: &[&str]) -> [String; 2] {
-    let (l, b) = if spanish {
-        (&ES, brand().es().short_name().to_owned())
-    } else {
-        (&EN, brand().short_name().to_owned())
-    };
-    let names = |v: &[JobTypeChoice]| {
-        let v: Vec<&str> = v.iter().map(|c| c.job_type.as_str()).collect();
-        v.join(", ")
-    };
-    let mut body = Vec::new();
-    if !change.removed.is_empty() {
-        let why = match dropped.join(", ") {
-            c if c.is_empty() => l.changed.to_owned(),
-            c => l.dropped.replace("{c}", &c),
-        };
-        body.push(why + &l.removed.replace("{j}", &names(&change.removed)));
-    }
-    if change.paused {
-        body.push(l.paused.to_owned());
-    }
-    if !change.offered.is_empty() {
-        body.push(l.offered.replace("{j}", &names(&change.offered)));
-    }
-    [format!("{b}: {}", l.subject), body.join("\n\n")]
-}
+mod license_changes;
+pub use license_changes::{license_change, license_change_words, reapply_license};

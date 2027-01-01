@@ -2,6 +2,178 @@
 
 These are decisions Claude made on its own and logged so the build never waits (`BUILD_BRIEF.md:542`). Older entries below may have been superseded by a later decision (the own-or-rent question, the 12-month price lock and then any price lock (D-1494), the 1-business-day reply, the call window, the heat text and 211 lines); the spec in `docs/spec/` and the latest `D-###` win (D-482). None of them blocks anything. Each item names its entry in `docs/decisions.md`, which has the exact source lines. The ones most worth a second look come first.
 
+## Your December 27 fix packs, made again as tasks (D-7732, December 31, 2026)
+
+The pack files are gone, so the plan now holds them as tasks T1197 to T1310 (T1219 is left out). They run after the war-games retest and before the rest of the build. The fee is 7% of the quote, at least $25 and at most $299, in the rule papers. The code still charges the old fee until T1206. The build is still paused. Nothing here holds it.
+
+**Please confirm.** These were rebuilt because the text was lost:
+1. The eight checks before going live (`docs/pilot-checklist.md`). An open critical or high problem still blocks. No lawyer and no outside security tester has looked at Laftly. Five older to-do items no longer hold going live: security scope, a stand-in for you, the list of robot keys, the card-security form and the vendors' data agreements.
+2. 29 tasks come from a title or part of the text only. Each one says so.
+3. One addition to your rule about restrictions: it also gives way to protecting someone's money or private details.
+
+**Kept as it was.** Nothing recorded from you says to change these. Say the word:
+4. CANCEL by text still only stops texts. The pack note reads "CANCEL also closes the job (likely)". For now the customer is told plainly that the request is still open.
+5. Quiet hours for texts still use the stricter of Arizona time and the phone's area code. Emails go at once, day or night.
+6. A sign-in method added later waits 72 hours, unless a code went to a phone already trusted.
+7. Charging still stops when the money records don't match. An unread alert no longer stops it.
+8. Your "war games go" stop stays for the planned rounds. Practice games on fake data run without it.
+9. You still get an alert when a handyman re-prices a job.
+
+**Decided for you.** Say the word to reverse any:
+- Changed: oven, stove and cooktop repairs can no longer be quoted as a visit. They need a price or a range, because your list doesn't name them.
+10. The sign-up code goes to the phone the business types. Until the contact on its license is confirmed, the quote card says so and the business can hold one accepted job at a time. If that contact never answers, the card keeps saying it.
+11. A trip fee is at most $150. Project jobs such as remodels can't be quoted by the hour. The top of a range is at most 3 times the bottom, or $200 above it.
+12. On the website, a job nobody covers yet reads "Leave your email and we'll tell you if that changes" until there is an email to write to.
+13. Texted repairs such as "It's clogged" now reach the business. A bare "It's <name>" may too.
+14. Junk removal is on, for bulky items and cleanouts.
+
+**Two questions, whenever you like.**
+15. May pest control be named on public pages, as "licensed pest companies"? It stays off them for now, because of an open question about Arizona's pest law. That question is in the research list.
+16. An idea, not built: should the weekly opt-out alarm wait until at least 5 people opted out? Today one person in a week of 20 sets it off. The alarm will show the count, so you can judge.
+
+**Not checked.** Free research, no lawyer, in T1155: a percentage as the fee, some license classes, the city's junk-hauling rule, and licenses for locksmith, carpet, tree, car, RV and golf cart work. Until it is answered, an unclear class gets no such job.
+
+## War games, played again on a repaired copy (D-7731, December 31, 2026)
+
+You asked for a fix round and then another game. The worst fixes were tried as a prototype on private copies, and new players tested them. The prototype is not in the product. The build is still paused.
+
+- **Website customers told who accepted:** 0 of 13 before, 21 of 23 after (18 without a second try).
+- **Customers by text:** 20 of 20.
+- **Contractors who reached a second paid job:** 9 of 20 before, 14 of 20 after.
+
+The plan gains six tasks, T1191 to T1196, and small additions to 32 planned ones.
+
+Decided for you. Say the word to reverse either.
+20. **The website takes requests even when texting is live.** It shows a "Text us" button first, then "Or ask here". This replaces the old rule that people had to text.
+21. **A contractor with a checked state license gets the no-license jobs it ticked, handyman jobs too, without being on the city list.** The page tells it that its own city business license is its responsibility.
+
+## War games: what was found and what is now planned (D-7730, December 31, 2026)
+
+You asked for the war games to be played before the build is done, and for the problems and fixes to go into the plan. That is done. The build is still paused; it starts again only when you say so.
+
+**In short.** 488 findings held up when a second person tried them. 11 were critical. The plan gains 99 tasks that fix or tighten something, one retest and one check, and 44 waiting tasks were changed. The early fixes run first, on fake data. The rest of the build waits for the retest. Your December 27 fix packs were not in the plan then; D-7732 made them again as tasks. The record is `docs/handoff/war-games-2026-12-31.md`.
+
+**The worst ones, now fixed first:** a gas warning text could get lost (T1090) or wait two minutes (T1091); everyday Spanish for a gas smell was missed (T1092); a threat reported after the pick reached nobody (T1093, T1094); a second request could go to no business (T1096); a business could pay and get no address (T1098, T1099, T1100); deleting your data left the job running (T1101); nobody could pick a water heater quote (T1103); a pause didn't follow the license to a new account (T1105).
+
+Claude (Fable) decided the rest for you. Say the word to reverse any of these.
+
+**Need your yes. Nothing changes until then.**
+1. `CLAUDE.md`, `docs/sources.md` and `BUILD_BRIEF.md` still carry the old fees and a paid lawyer, a paid tester and insurance before go-live.
+2. War games still wait for a competitor review and your typed go. They could run after each big block on fake data.
+3. Most of the build waits for you to open the vendor accounts, though most of those tasks never use one.
+4. Should a second person have an owner sign-in? Today there is one, yours.
+
+**Decided for you.**
+5. Refunds run by themselves. "I couldn't reach them" asks the customer, then refunds on a no or after 48 hours of silence. "This wasn't a real job" refunds at once. You get one alert at a business's third refund in 90 days.
+6. A business waits 4 daytime hours after opening the details before it can press "I couldn't reach them" (1 hour for an emergency). You had said any hour.
+7. A business sees the customer's details for 180 days, not 90.
+8. Small bank disputes are left to you instead of being answered automatically. The amount is a setting.
+9. The site never closes itself when you are away. Alerts reach you by email, and the serious ones also by an automated call, never by text.
+10. If a hired business's license lapses, you get the alert. Past customers aren't written to.
+11. A customer can't keep one named business off her request.
+12. A few small fee cases aren't chased. Ask for the list.
+13. Quotes don't say whether a business is insured, since you put insurance off.
+14. Weekly work pays 7% of four months, your rule: a $160-a-week cleaner pays $194.13. A lower cap for regular work is possible.
+15. One line on Help could say who pays: "Businesses pay Laftly when a customer picks them. You pay nothing."
+16. When the state's license list is down, businesses keep working on their last good check for 7 days, accepting jobs included. You had approved 72 hours.
+17. A safety report you haven't opened after 24 hours stops new jobs to that business until you open it.
+18. Before customer accounts are switched on they get their own war game and free scans, not a paid tester or a lawyer.
+19. When a phone-only account is closed after 90 days unused, its old requests can't be opened with a code to that phone, because the number may belong to someone new. If that person asks, you delete or send her data from your owner page.
+
+**One to send out when you like:** T1155 writes a research brief on the 7% fee and Arizona law. Bring the answer back before the first live charge.
+
+## Remaining work (D-7717, December 29, 2026)
+
+The [reviewed plan](gap-amendment.md) schedules inactive-account cleanup before the build finishes. Record the first live account date and the 12-month deadline in R-53. Before recovery rehearsal, record acceptable downtime and data loss. Before opening any affected service, settle emergency and language coverage, owner backup, phone clearance and pilot limits. The decision is reserved. The automated build stays paused.
+
+## Runner input checks (D-7710, December 27, 2026)
+
+Unreadable transcript lines cannot supply review evidence. The runner still reads later records, ignores negative and non-integer token counts, and distinguishes an absent task list from an empty one. Approval and spending rules stay in place.
+
+## Published migration order (D-7709, December 27, 2026)
+
+You approved a separate scheduling correction. I split out the offline timing calculation so the account work no longer puts older database changes behind newer ones. The full exercise still waits for the drivers and approvals and remains required in all three rounds. No database change is needed.
+
+## Contact sharing and customer accounts: what is decided and what is yours to do (D-7705 to D-7707, December 27, 2026)
+
+You asked for both. The plan is written and nothing is built. The 40 new steps wait behind your account checkpoint, so nothing changes until you restart the build. The whole plan is in `docs/accounts/README.md`.
+
+**In short.** When a customer picks a business and it accepts and pays, the business gets one real way to reach them, in place of the masked call line. A customer can also save a request to a free account. Business people set up a second sign-in step before they can accept a job.
+
+1. **Restarting the build.** It stays paused until you say so.
+2. **The question for Twilio.** Don't send the old one. It said a business never gets the customer's number, and that is no longer the plan. Send the corrected one, `docs/handoff/Twilio_question.md`, once this change is merged, and save their answer. If they say no, customers share an email instead of a phone number. The masked line does not come back.
+3. **One contact, not both. Decided (D-7707).** You asked for Fable to answer this and the next three. The customer picks phone or email, with phone listed first. If businesses can't reach people on more than 15% of jobs in the pilot, sharing both comes back as an extra box the customer can tick.
+4. **What customers are told about money. Decided: keep it (D-7707).** Customer pages, texts and emails say only "Free for you." The customer terms, the privacy policy and the texting terms each say once: "Businesses pay Laftly when a customer picks them. You pay Laftly nothing." No amounts.
+5. **A security test by an outside company. Decided: a small pilot first (D-7707).** Start in one town, with no paid ads and accounts switched off, and don't pay for a test yet. Look at the pilot scorecard at 50 requests or 60 days. Pay for the test before you switch accounts on, and in any case before a second area, 200 requests or the end of the pilot. **Yours to do then:** choose, pay and sign with a tester. Ask for about five days on the test site, with the source code and fake data only, covering customer and business sign-in, account pages, the guest page, who can see a customer's details, the owner portal, and the Twilio and Stripe messages. Ask for a written report and a retest of anything serious.
+6. **A lawyer. Decided: one paid review, before accounts are switched on or the pilot ends (D-7707).** It doesn't hold up the pilot. Until then, launch rests on Twilio's written yes and your own recorded decision. If Twilio says no or isn't clear, launch with email only, which costs nothing. **Yours to do then:** find, pay and sign with the lawyer, and send everything in `docs/legal/`. Ask about giving a business a number the customer gave for texting, whether the pick page is enough for the business to call or text, the wording about who pays, the refund terms, and the promise to delete unused accounts after 18 months.
+7. **Phone numbers to buy at launch: 1, not 10.** The other nine were for masked calls. The one left is for safety calls and calls to you.
+
+**Decided for you, so you know:**
+
+- **Refunds.** The business presses "I couldn't reach them" within 72 hours, and we ask the customer. If the customer doesn't say they talked, the fee comes back 96 hours after the job was released. You are asked only when a business has a third refund or more in 90 days and those are over a quarter of its paid jobs. If you don't answer in 7 days, it is paid.
+- **Nobody can unlock an account, not even you.** Someone who loses everything makes a new one. This stops a caller from talking anyone into opening it.
+- **Unused accounts are deleted after 18 months.** The step that does it comes later and must be in place within 12 months of the first real account (R-53 in `docs/risk-register.md`).
+- **Accounts are in English at launch.**
+
+## Garage doors are on at launch (D-7629, December 23, 2026)
+
+You asked for this. Fable worked out the license rule. Nothing below waits for you.
+
+- **Why it was off.** Arizona's contractor rules have no license class with "garage door" in its name, so the build kept the trade shut until someone confirmed a class.
+- **What we found.** The seven Arizona garage door companies we looked at showed the Finish Carpentry license (CR-60) on their Thumbtack profiles. Its rule text covers "metal doors" and "automatic door closers". One was also seen with a general residential license (B). These are badges on Thumbtack, not state records, and seven is a small sample.
+- **The rule now.** Garage door jobs go to businesses whose state record shows Finish Carpentry (R-60, CR-60), Carpentry (R-7, CR-7) or a general residential license (B, B-3, KB-1, KB-2). Handymen don't get these jobs, because springs and cables are dangerous, and the app now checks her words for that, in English and Spanish. A handyman can still replace a rubber seal or trim. A new outlet for an opener goes to an electrician.
+- **Other states.** This list is Arizona's. Each new state needs its own list before garage doors opens there.
+- **What the homeowner sees.** Six short questions and up to three photos. The spring question and the photo requests tell her to look from the floor and not to touch the springs or cables. Nothing tells her to fix anything herself.
+- **You decided, December 24:** garage doors are "going to be treated just like any other service." So the trade opens like the others and does not wait for the state's written answer, and there is no separate 911 text for garage door injuries (your October ruling stands).
+- **Worth checking before launch, like any license question:** ask the Registrar of Contractors, "Which residential classification covers installing and repairing residential garage doors, springs and openers? Does it also cover a hard-wired opener, and the low-voltage wiring for its wall button and safety sensors, or does that need R-11 or R-67? Do R-61 and R-62 cover garage door work within their limits?" If they name a different class, changing the list is one line.
+- **Still off:** junk removal.
+
+## City license numbers are no longer mistaken for phone numbers (D-7653, December 24, 2026)
+
+Fable decided this for you; nothing needs you now.
+
+- **What was wrong.** The sign-up form checked a city license number the way it checks a business name, so a real number like "2024-00123" was refused as a phone number.
+- **What it does now.** The field takes letters, numbers, spaces and - / . #. It refuses a web address, an email address, or digits that are a real phone number.
+- **One new sentence on the form:** "Use only letters, numbers, spaces and - / . # in the city license number." It is in English only, like the form's other error messages.
+
+## When "safe" ends an emergency hold (D-7635, December 23, 2026)
+
+Fable decided this for you. It changes wording you approved earlier, so please read it; nothing waits for you.
+
+- **What changes from what you approved.** After a gas, smoke or fire message we hold the job until she says she is safe. You approved letting a plain "ok" or "yes" count (D-128, "Fix it all"). They no longer do, because "ok" may only mean "got it".
+- **Why.** "I'm ok but my son isn't" used to end the hold. Adding more danger words did not fix it. Now a reply counts only when we know every word in it: "we're safe", "we're all fine, thanks", "my kids and I are safe". Anything else, a typo included, keeps the hold.
+- **What it costs.** Some honest replies are asked again, like "we're safe, my husband shut off the gas". She replies SAFE and it goes on.
+- **A new text, sent once:** "Laftly: We can't send help. If anyone is in danger, call 911. Your request waits until you reply SAFE." If she answers it with only "ok" or "yes", it goes one more time.
+- **A new reminder after 24 hours:** "Laftly: Your request is waiting. Reply SAFE when everyone is safe."
+- **The Spanish is a draft** for the native speaker: "Laftly: No podemos enviar ayuda. Si alguien está en peligro, llame al 911. Su solicitud espera hasta que responda SEGURO." and "Laftly: Su solicitud está en espera. Responda SEGURO cuando todos estén a salvo."
+- **Add both texts to the fire and gas desk check,** with the 911 text.
+- **Two faults found on the way, both fixed.** "I'm safe" was read as a name and cut, so it never counted. After HELP, SAFE went to your help inbox and did not end the hold.
+
+## What counts as reading a homeowner's details (D-7623, December 23, 2026)
+
+Fable decided this for you; nothing needs you now, but it narrows the plain wording of a privacy rule, so tell us if you disagree.
+
+- **The rule** says every read of a homeowner's stored contact details is logged. Four places open a stored email or name without logging it. Three check whether an address she typed matches the one on file. One removes names she gave us from text before the AI sees it.
+- **The decision:** these don't count as reads, because the detail never leaves the locked part of the app and nobody sees it. Anything that hands a detail to another part of the app or to a person is still logged.
+- **The safeguard:** a new test fails if any other code starts opening these details without being on the list.
+
+## Code files can't keep growing (D-7613, December 22, 2026)
+
+Part of the clean-up you approved; nothing needs you.
+
+- **A size limit on code files.** No file may pass 800 lines. The 68 files already longer get a little room for small fixes and can't grow past it. They come off the list as they are split.
+- **Eleven waiting tasks had out-of-date database file numbers.** Two of the numbers were already taken, so those tasks would have failed. All eleven have new numbers, and a check now catches this.
+- **The fee on an hourly estimate is better protected.** Two new checks prove that a mistake in it would be caught.
+
+## The old name is out of the code (D-7603, December 22, 2026)
+
+Fable decided this for you; nothing needs you now.
+
+- **The code, settings and database now say Laftly.** You left the choice to us, and Fable ruled that the rename could go in as one reviewed pull request while the build is paused, instead of waiting for the build to do it.
+- **What keeps the old name:** history records, the original source files, the GitHub repository and the build's own outside names. You rename those last ones by hand near launch. The pilot forms and messages in `docs/pilot/` also still say "Ask Hava"; change them before you send any of them to anyone.
+- **A task the build still has to do:** T1011 adds a check that stops the old name from coming back. "Accounts done" waits for it.
+- **A rule that reads wrong:** `docs/governance.md` line 17 says only build tasks change the build's own tools, but line 32 and the checks also allow a reviewed plan change like this one. The wording should be fixed in a later plan change.
+
 ## Privacy, intake and Spanish fixes from the outside review jobs 14 to 16 (D-5399 to D-5402, November 22)
 
 Fable decided these for you; one item is yours to look at when you have time.
@@ -290,7 +462,7 @@ Casey asked Fable to decide these; nothing needs you now.
 - **Not wired yet (D-2593).** The daily list import does not call this yet and no sender delivers the email.
 ## The homeowner calls contact card (T199, D-2409 to D-2413, November 10)
 
-- **Copy still to fix.** The welcome email's third line still says "Save the attached contact card", but the card is now a link to the download in the business portal, not an attachment. The line is pinned word for word by a test another task owns (`tests/integration/tests/business_consent.rs`), so a follow-up task that owns that test rewrites it (for example "Save the contact card from your business account"). Nothing is sent to a real business before then.
+- **Copy fixed (D-7645, December 23, 2026).** The welcome email's third line said "Save the attached contact card", but the card is a link, not an attachment. It now says "Save the contact card linked at the end of this email".
 
 ## Handyman split jobs: your ruling (plan change, D-2407 and D-2408, November 10)
 
@@ -379,7 +551,7 @@ Casey asked Fable to decide these; nothing needs you now.
 ## Your AI-capacity and national-scale review (D-2054, November 8)
 
 - **Already in the plan.** The main risks it raised are covered by the last change: nothing holds the database while waiting on the AI, the AI limits per message are reserved in one step, and a homeowner waits at most 3 seconds before Hava asks the fixed question (T236, T296). No duplicate tasks were added.
-- **What's added.** The pre-war-games review (T242) now checks every outside service the app calls (texts, calls, codes, email, payments, letters, license lookups, file storage and the AI) for the same mistake, waiting on the service while holding the database, and lists each place with where it is in the code; any it finds come to you as must-fix candidates with the other P0 items. It also says whether the AI code leaves room for a later per-model limit and usage figures. A new war-games task (T297) adds a load test on fake data and stand-ins only, so it costs no AI money: at least 100 conversations at once, web chat and texts mixed, repeated webhooks, and a pretend AI that answers slowly or says "too busy" in bursts. Each round reports how many AI calls were running at once, how many were refused by the limits, how often Hava fell back to the fixed question, how long people waited (typical, slow and slowest cases), how busy the database and the background work got, and any duplicate text, or any AI call caused by the same text arriving twice, which must be zero. The last round says what slowed down first.
+- **What's added.** The pre-war-games review (T242) now checks every outside service the app calls (texts, calls, codes, email, payments, letters, license lookups, file storage and the AI) for the same mistake, waiting on the service while holding the database, and lists each place with where it is in the code; any it finds come to you as must-fix candidates with the other P0 items. It also says whether the AI code leaves room for a later per-model limit and usage figures. The war-games scenario (now T1071, D-7709) adds a load test on fake data and stand-ins only, so it costs no AI money: at least 100 conversations at once, web chat and texts mixed, repeated webhooks, and a pretend AI that answers slowly or says "too busy" in bursts. Each round reports how many AI calls were running at once, how many were refused by the limits, how often Hava fell back to the fixed question, how long people waited (typical, slow and slowest cases), how busy the database and the background work got, and any duplicate text, or any AI call caused by the same text arriving twice, which must be zero. The last round says what slowed down first.
 - **A gap found on the way.** Nothing in the plan yet connects the app to the AI: there is no setting for where the AI lives, the server never builds the AI connection, and the job of wiring the AI into the conversation (IC-23) has no task. The war games need it (the test site's real Claude calls and the load test's slow-AI part). The pre-war-games review must now check it, and if it's still missing it comes to you as a must-fix item before the war games. Until then the load test runs without the AI and says so.
 - **Not done, and why.** More API keys don't add capacity: keys on one account share its limits. A second AI provider, or switching to one when Claude is slow, isn't planned: the plan uses Claude only, and adding another company that sees homeowners' words is your privacy and product call. If you want it, say so and it becomes a plan change.
 - **Waiting for real numbers.** A shared limit on AI requests across all servers, an automatic cut-off when the AI keeps failing, cheaper models for simple steps, prompt caching and tests at 10,000 to 100,000 conversations wait until the war games (and later, real use) show they're needed.
@@ -438,7 +610,7 @@ Casey asked Fable to decide these; nothing needs you now.
 
 ## How legal, tax and insurance items are handled now (October 28, 2026)
 
-You've decided not to hire a lawyer, a CPA or an insurance broker for now, to rely on AI research instead, and to accept that risk yourself. So, throughout this file (D-367):
+You've decided not to hire a lawyer, a CPA or an insurance broker for now, to rely on AI research instead, and to accept that risk yourself. So, throughout this file (D-367; D-7707 later added one paid lawyer's review before accounts are switched on or the pilot ends):
 
 - **Every "ask a lawyer", "TCPA attorney", "CPA" or "trademark attorney" item** now reads "AI legal-research memo + your decision". The four memos are finished and are in `/home/claude/hhq/outputs/legal/` (Memo 1 contractor status and consumer law; Memo 2 messaging, privacy and data; Memo 3 business setup, tax and trademark; Memo 4, an attack review of the other three, which wins where they disagree). Older items below still say "(in progress)"; read that as "finished". They are research, not legal advice, and no lawyer checked them.
 - **Fix round 12 (D-371 to D-388) put the memos' must-fix items into the spec.** What's left for you is in the fix round 12 section at the end of this file.
@@ -2093,7 +2265,7 @@ One thing for you: the test branch, `claude/spike-rust-ci`, couldn't be deleted 
 - **Receipts.** Every charge gets an Ask Hava receipt email: "Ask Hava introduction service, job 1042: $25.00.", "Tax included.", a line saying Stripe also emails its own receipt, and a "Why was I charged?" link. It goes to the business owner and every "Confirm and billing" member. If a business has nobody to send it to, you get one alert instead of a lost receipt.
 - **The page.** It shows the job number, the quote, the fee and its job size, how the fee basis was set and the refund rules. For a repeating job it says the basis is 4 months of the regular price, and when the $75 cap set the fee it says so instead of claiming the bigger job size.
 - **Not connected yet (later tasks).** The parts are built and tested, but nothing sends a receipt yet: the step that queues it after a successful charge belongs in the payments charge code (T132 or T191), and the email step needs Ask Hava LLC's postal-address setting before it can be switched on. Until then no receipt goes. The page also waits on business sign-in.
-- **Just-under-a-tier flag (FEE-033).** The rule is built: at least 3 of a business's last 10 quotes within 5% under $500 or $1,500 flags it for your monthly review, with no automatic action and nothing sent to the business. It is not connected yet: the fee basis of each pick isn't stored, and the owner-portal line, its two settings and the step that runs it are a later task's. Until then nothing is flagged.
+- **Just-under-a-tier flag (FEE-033).** The monthly review on `/owner/digest` flags a business when at least 3 of its last 10 confirmed quotes are within 5% below $500 or $1,500. It shows how many prices could be checked. An unchosen package or a visit with no fee basis takes one of the ten places without adding to the count. Nothing changes a charge or notifies the business. The two settings are `LAFTLY_FLAG_EDGE_COUNT` and `LAFTLY_FLAG_EDGE_PERCENT`.
 - **Not tested here.** That Stripe's own receipt also goes out is a Stripe Dashboard setting, so this build checks only that our receipt says it comes; the Stripe test is a later task's (T132).
 - **You can veto** the "one alert, no email" choice for a business with no billing contact. Reply on an owner issue.
 
@@ -3107,7 +3279,7 @@ Two large queued tasks were each split in two: the homeowner choosing a package 
 
 - Open item: sending the pick code by email when the homeowner can't be texted is put off for now. Doing it safely needs its own locked storage for the email she gives in chat, kept apart from the email she may share with the business she picks. That is a separate plan change. Until then the pick code still comes by a Verify text, and a homeowner who has opted out of texts can't get a code on the quote page.
 - The Confirm link in a business email asks for a code by text only. A business person with no phone that gets texts can't use that link yet; they sign in to the portal instead.
-- The owner's "phone linked" email can't be sent when the phone's last 4 digits aren't stored. You approve the phone on the waiting-phones page instead.
+- The owner's "phone linked" email is sent without the phone's digits since December 25, 2026 (D-7657). You can approve the phone from that email or on the waiting-phones page.
 - The full J1 and J2 journeys were too big for one task, so they are now three. A small test-setup task makes the time-jumping journeys (J3 and J4) run last, so they can't break other tests.
 - A restore never sends money back by itself. A charge it can't match is listed for you, and the nightly money check refunds it.
 - Nothing needs you now.
@@ -3186,7 +3358,7 @@ Two large queued tasks were each split in two: the homeowner choosing a package 
 ## Test-coverage floors for money and privacy files outside the three main parts (D-3974, November 16)
 
 - Every file outside payments, privacy and licensing that moves money, hands over or deletes personal details, or checks that a message really came from Stripe or Twilio now has its own test-coverage floor, so its tests cannot quietly shrink. Twelve already meet 95% and are held there.
-- These measure lower today, so each is held at its current level less 2 points until its tests grow: `app/picks/src/unreachable_refund.rs` (87%), `app/picks/src/unreachable_steps.rs` (86%), `app/picks/src/release.rs` (81%), `app/picks/src/dispute_steps.rs` (83%), `app/picks/src/auto_confirm.rs` (83%), `app/picks/src/cant_take.rs` (81%), `app/portals/src/confirm_pay.rs` (70%), `app/portals/src/confirm_waiver.rs` (48%), `app/portals/src/data_download.rs` (81%), `app/portals/src/job_release.rs` (51%), `app/portals/src/business_left.rs` (64%), `app/server/src/release_sink.rs` (78%), `app/server/src/business_contacts.rs` (68%), `app/server/src/inbound_text.rs` (25%), `app/server/src/offdb_stream.rs` (21%), `app/adapters/src/signatures.rs` (56%), `app/adapters/src/payments.rs` (84%), `app/adapters/src/sms.rs` (56%), `app/adapters/src/storage.rs` (74%), `app/intake/src/purge.rs` (88%), `app/intake/src/conversation.rs` (84%), `app/businesses/src/complaint_holds.rs` (58%).
+- These measure lower today, so each is held at its current level less 2 points until its tests grow: `app/picks/src/unreachable_refund.rs` (87%), `app/picks/src/unreachable_steps.rs` (86%), `app/picks/src/release.rs` (81%), `app/picks/src/dispute_steps.rs` (83%), `app/picks/src/auto_confirm.rs` (83%), `app/picks/src/cant_take.rs` (81%), `app/portals/src/confirm_pay/` (70%), `app/portals/src/confirm_waiver.rs` (48%), `app/portals/src/data_download.rs` (81%), `app/portals/src/job_release.rs` (51%), `app/portals/src/business_left.rs` (64%), `app/server/src/release_sink.rs` (78%), `app/server/src/business_contacts.rs` (68%), `app/server/src/inbound_text.rs` (25%), `app/server/src/offdb_stream.rs` (21%), `app/adapters/src/signatures.rs` (56%), `app/adapters/src/payments.rs` (84%), `app/adapters/src/sms.rs` (56%), `app/adapters/src/storage.rs` (74%), `app/intake/src/purge.rs` (88%), `app/intake/src/conversation.rs` (84%), `app/businesses/src/complaint_holds.rs` (58%).
 - Nothing needs you now.
 
 ## Releases wait in safe mode: a test rule widened by two files (D-4026, November 16)
@@ -3725,7 +3897,7 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 ## "Link this phone" from the email now links the phone (T458, D-5173, D-5174, November 21)
 
 - **What changed.** When a staff phone is blocked on a call, the email's "Link this phone" link can now link that phone for a signed-in owner or "Confirm and billing" team member. The owner's link works at once. A team member's link works only after the owner approves it, and the page says so.
-- **Worth knowing.** The email that asks the owner to approve a phone a team member linked this way cannot be sent yet: it names the phone's last 4 digits, and for a phone linked from a blocked call we keep no digits. Until that is solved the owner approves the phone on the phones page of the business account. Also, no email carries the "Link this phone" link yet (recorded in D-3675).
+- **Worth knowing.** The email that asks the owner to approve a phone a team member linked this way is sent since December 25, 2026, and names no digits of the phone, because we keep none (D-7657, at the end of this file). The owner can approve from that email or on the phones page of the business account. Also, no email carries the "Link this phone" link yet (recorded in D-3675).
 - **Nothing needs you now.**
 - A licensed-trade (ROC) business now gets a job card only while its latest license check reads Active and is under 72 hours old; every day the ROC list loads, each active business gets that day's check, so the "checked on" date on a quote card is current (D-5123, D-5124). If the ROC list and the live lookups both fail for 72 hours, ROC cards stop until one works again, as LIC-008 intends.
 - If the state's ROC list can't be loaded, each licensed business whose last good check is going stale now gets one email after 24 hours saying so and naming when its job cards will pause; at 72 hours after its last good check the account is paused, and it resumes by itself, with no review, on the first list that shows the license Active. The pauses and resumes are counted in your weekly digest (T655, D-5184 to D-5186). Nothing needs you.
@@ -3785,7 +3957,7 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - D-5554: Actions runner capacity is the build's limit (2-hour lane-job queue on Nov 22). A paid GitHub plan or larger runners would raise the concurrent-job cap; that is a purchase and Casey's decision alone. Lanes cut to 5 until T834, T835 and T836 land.
 - D-5554: two further runner-capacity changes are deferred, not built, as high risk: the keeper's sleep of up to 340 minutes waiting for a hosted runner, and the gate's 15-minute merge poll. Each would need its own reviewed plan change.
 - D-5617: words a short trade-naming first text leaves held under a request with no job (an adult who never sends a ZIP) are PRIV-008 job text, deleted by Delete my data now; a timed purge no later than 3 years after the first text is a follow-up task after the freeze (nothing can breach before November 2029); it has no task ID yet, and this line is its tracker. D-5533's Email-only gap is now T730's.
-- D-5618: the business job page's "Change your quote" link opens the job page itself until a signed-in quote form exists; a business changes its quote from the card email's Quote link meanwhile.
+- D-5618: the business job page's "Change your quote" link opens the job page itself until a signed-in quote form exists; a business changes its quote from the card email's Quote link meanwhile. Done on December 25, 2026: the button now opens the quote form.
 - D-5639: T839 (an under-13 purge also deletes her kept PROBLEM words and queues the Twilio body deletes at once) is a privacy freeze exception; new T840 carries the quote-update reader and gate changes for Email and web-and-email homeowners (split from T730, which keeps the update emails and needs a plan-fix requeue).
 - D-5640 follow-ups, not built now: resend of a dropped or failed quote update at the same count (B1); MMS media outside picture texts survives Twilio body redaction (B4); the STOP-versus-send race in optout::send_checked, Twilio 21610 as backstop (B5); channel reset on email.suppressed (R3); a reply mid-send at purge time (R6); an alert when a queued provider delete finally fails (R9); the update email's unsubscribe link feeding the one suppression list (TXT-018), if T730 merges without it (U1). TXT-017's queue-time fallback (B3) is accepted as designed (D-4064).
 - D-5646 follow-ups, not built now: the web-chat consent text and the chat page's "We'll answer by text" while homeowner texting is not live (the homeowner outbox path does not call may_text; T801 or a new task; CON-005, CON-021); the AI-018/AI-026 page wording when zero retention is signed and the AI switch is off; the task template's note that the files budget counts owned files only and docs/architecture.md is shared except sections 3 to 6.
@@ -3954,7 +4126,7 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - Now an address shape can only hide one kind of word: a single smoke or flame word that is part of a street name, like Smoke Tree, Smoky Hill or Flame Tree. Anything that reads as an emergency on its own ("gas leak", "lines down", "outlet sparking", "house on fire", "fires", "smoking") always gets the 911 check, wherever the numbers and street words are. A short reply after the name and a number skips the check only when it would really be saved as her address.
 - Real addresses still work: "Testa 12 Sample Ave", "Testa 210 smoke tree" and a house number before Flame Tree or Burnt Store still don't set off the 911 text. A test now tries about 11,000 mixes of emergency words, numbers and street words and fails if any one of them skips the check.
 - What it costs: a reply like "Zelda 21 smoke tree" (a one- or two-digit house number and no street word) now gets a 911 text it didn't need; when she replies SAFE she is asked for her name and address again, as already happens for "Smoke Tree Ave" with no number.
-- Still open: a three-digit house number followed by a bare smoke word and nothing that marks a street ("Joe 400 smoke everywhere") still reads as an address, because it looks exactly like "Testa 210 smoke tree". Closing that would need a list of real street names, or would send needless 911 texts to real addresses. If you'd rather lean toward the extra 911 text there too, say so.
+- Still open: a three-digit house number followed by a bare smoke word and nothing that marks a street ("Joe 400 smoke everywhere") still reads as an address, because it looks exactly like "Testa 210 smoke tree". Closing that would need a list of real street names, or would send needless 911 texts to real addresses. If you'd rather lean toward the extra 911 text there too, say so. (Changed December 26, 2026: that text now goes out. Only a real local street name, Smoketree or Smoke Tree, skips the check without a street word after it. A street with a smoke word that is missing from the list gets a 911 text it didn't need; the list is `app/intake/data/smoke_street_names.txt`.)
 ## Emergency pick email now goes right away (D-7403, December 17)
 
 - Found in the security review (L-1477): when a homeowner picked a business on an EMERGENCY job, the business's first pick email was silently skipped, so it heard only from the 30-minute reminder and lost half its hour. That email now goes at once with "Accept by" 60 minutes later.
@@ -4039,3 +4211,160 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
 - The AI wiring task (T299) was stopped by one security test that failed once and then passed every time it was rerun. The cause turned out to be the test itself: a fake 6-digit code it looks for sometimes appears by chance inside a database timing number. A small harness task makes the code count only when it isn't part of a longer number, makes the test name what it found, and keeps the full failure output (D-7447). A code that really leaked would still be caught. Nothing needs you.
 - The task that switches on the Hermes fix intake (T1020) stopped because two small git steps it needs live in a file another, finished task owned. The plan now lets T1020 add just those two steps there, each with a test, before it tries again (D-7458). Nothing needs you.
 - One build check test sometimes failed by chance (about 1 run in 280) because a made-up branch name it uses could, by luck, match a real one. That chance failure cost a finished, reviewed task (T1006) its attempt, and the task had to start over. A tiny harness task fixes the test's made-up name so it can never match (D-7464). Known gap: the runner still throws away reviewed work when a chance failure like this sends a task back to the queue; that gets fixed if it happens again. Nothing needs you.
+- The task that switches on the Hermes fix intake (T1020) stopped again: an existing test insists the switch stays off, and a review found a few more gaps (a retried fix would wrongly fail its final check, and its git pushes needed the same safety settings as the runner's other pushes). T1020 now builds everything with the switch still off and closes those gaps; a small new task (T1025) then turns the switch on and updates that one test (D-7471). Nothing needs you.
+- Until now, each new text or email with a quote-page link turned off the homeowner's earlier link, so a page she had open stopped working when the next quote came in. Now every message about a job carries the same link, and older messages keep working until 30 days after the job closes (D-7605). The exception: if she mistyped her email and corrects it, her links change at once, so whoever got the wrong email loses her page while her own browser is taken to the new link. There is still no button to turn off one job's link by hand; that would be a new feature. Nothing needs you.
+- An emergency pick made just before 8 p.m. of a business that doesn't take night emergencies could miss the cutoff by seconds, so nobody was told before its 60 minutes ran out. Its email now still goes, without a text, if it is sent within 10 minutes of the pick (D-7599). If our system is behind by more than that, the pick still ends on time and the homeowner is told, but it counts as a missed pick for the business. Nothing needs you.
+## The AI reads what she asked for, never her ZIP code (D-7601, December 22)
+
+- When a homeowner's first message doesn't name a trade we recognize ("water gets in at the top of the house in storms"), Laftly used to ask the AI about her next reply, which is usually just her ZIP code. The ZIP is not supposed to go to an AI at all. Only the fake test AI ever received one.
+- Now the AI reads her first message, plus anything she adds later, with any ZIP code taken out. If there is nothing to read, no AI call is made and she is asked what kind of work it is.
+- Her first message is kept, cleaned of contact details, so the business sees it on the job card. If the request closes without a job, the message is deleted.
+- Side effect: any other 5-digit number in that message (a model number, say) is taken out too. A price written with a dollar sign stays.
+- Not caught: a ZIP written out in words ("eight six four oh three"), with dashes inside, or in spaced digits right next to another number.
+## Laftly checks the kind of work before it goes to businesses (D-7602, December 22)
+
+- The word rules can pick the wrong trade: "the hall ceiling is leaking" reads as plumbing when it may be the roof. Now the AI also reads each first message, once. When it is sure of a different trade, she is asked: "Laftly: What kind of work is this mostly? Reply with the number or a few words. 1) roof repair 2) plumbing". No business hears anything until she answers.
+- When the AI is off, slow or unsure, or agrees, she gets the same texts as before.
+- "Neither" or "both" gets the question once more. After that Laftly goes with the kind of work her own words named (the AI's pick if she named two kinds), tells her so, and she can text CLOSE. "Both" does not start a second job.
+- When the AI is not sure enough, the word rules' choice still goes out without a question.
+- Every request now waits for that reading right after the ZIP code: 3 seconds at most by default.
+- The Spanish line is a draft and waits for your native-speaker review with the other Spanish texts.
+- When she turns down a kind of work ("not plumbing", "I don't want a plumber", "no es plomería"), she is asked once more. If her next answer still names none, or she says "not sure", this happens (D-7609, D-7614):
+  - Another kind on the list was named by her own words, or the AI was very sure of it: Laftly goes with that one.
+  - The only other kind is one the AI was less sure of: Laftly still goes with the kind she turned down, because the AI's less sure guess is never picked for her.
+  - She turned down every kind: Laftly goes with the one it would have used anyway, normally the kind her own words named.
+  - Each time she is told which kind it is, and she can text CLOSE.
+- After she switches the kind of work, a later text about the same problem stays with her job. If her first message named two problems, a later text about the one left out opens a job of its own.
+- She is now also asked which kind of work it is when the AI is fairly sure, not only very sure, that it is something else (D-7614). In a first test this caught about a third of the requests that would have gone to the wrong kind of business; about 1 request in 100 gets a question it did not need. The AI's less sure guess is listed last, and Laftly never picks it for her.
+- If she mistypes her email and then presses "Get updates by text only" instead of correcting it, whoever got that email now loses her quote page at once (D-7610). Her own browser is taken to the new link. Emails still carry the link before she confirms the address, because that link is how she confirms it.
+- When the AI answers "this fits none of our kinds of work", the health page no longer counts that as an AI error (D-7611). Real errors still show.
+- **D-7615** (December 22, 2026): PR #55, the October expert library, is closed without merging and its branch is kept. Queued for when the build resumes: the AI's one follow-up question, which intake allows but never asks today. Open for the lawyer: whether an alarm business that holds only a BTR certificate may sign up.
+- **D-7628** (December 23, 2026): a homeowner who texts only "huele a gas" now gets the 911 text in Spanish; before, it went in English. "Mi medidor de gas está silbando" (the meter is hissing) now counts as an emergency too. If you ever want the 911 text to carry both languages at once, that is a wording change for you to approve; it is not planned.
+- **D-7632** (December 23, 2026): when a business has no name we can show, her text about that pick used to never go out. It now says "The business you picked" (Spanish "El negocio que eligió"), "the other business you chose" ("el otro negocio que eligió") for her backup, or "A business" ("Un negocio") in her list of quotes. The Spanish is a draft for your native-speaker review.
+- The 911 text no longer goes out for a stove burner in Spanish, a "sparkling new" outlet, a non-smoking home, a smoked brisket, or a car or burglar alarm said in Spanish (D-7632). A Spanish "alarma de seguridad" still gets it, because it also means a safety alarm. "My outlet is sparkling" still gets it, because she may mean sparking.
+- **D-7633** (December 23, 2026): texts now stop earlier in the evening for some out-of-town area codes, because part of each area is an hour or more ahead: 334 (Alabama), 219 (Indiana), 458 (Oregon), 250, 236, 257, 672 and 778 (British Columbia), 367 and 581 (Quebec), and 306, 639 and 474 (Saskatchewan). Phenix City, Alabama is in the Central zone by law but runs on Eastern time, so we go by the clock people there use. Arizona numbers are not affected.
+- **D-7647** (December 23, 2026): the accessibility check, which takes about 30 minutes, no longer repeats itself when a branch takes in the newest main and not one byte of the branch changes. It still runs in full whenever anything differs, whenever GitHub can't be read, and on main every night.
+- **D-7645** (December 23, 2026): the welcome email told a new business to save the "attached" contact card, but nothing is attached: the card is a link. It now says "Save the contact card linked at the end of this email". The email is in English only, so there is no Spanish to check. Also, a Google link with a profile number is now saved as that number alone, so a search added to it is never shown, and a business whose state record has no usable phone number is offered the email or letter step instead of a text that could never arrive.
+- **D-7641** (December 23, 2026): the check that keeps phone numbers, addresses, gate codes and links off job cards and quote notes now catches more ways of writing them, such as "Gate code 4,412", "x.com/joe" and "4521A Elm Street". It no longer bounces "Pump replaced. Net price below" or "Walls are white. Power washing needed." A homeowner can no longer add a line that looks like Laftly's own, such as "No introduction fee for this job."
+  - New words on the quote form: "Keep each package name to 100 characters or fewer." The quote form is in English only today. The Spanish, for when it has a Spanish version, is a draft for your native-speaker review: "Use 100 caracteres o menos en el nombre de cada paquete."
+- **D-7644** (December 23, 2026): when a business withdraws its quote and another business sends one, the homeowner is now texted about the new quote; before, she heard nothing because the count was the same. New text for this, English and a Spanish draft for your native-speaker review:
+  - "You now have 1 quote for request 1001. 1 of 4 businesses has quoted so far. See it here: ..."
+  - "Ya tiene 1 cotización de la solicitud 1001. 1 de 4 negocios ha cotizado hasta ahora. Véala aquí: ..."
+  - Also, a business that pauses after getting a job card still counts as covering that job, so its card no longer goes to businesses that asked only for jobs nobody else covers.
+- **D-7646** (December 23, 2026): on a Spanish request, the page where she types her pick code now shows its headings, its status lines, the hint for a texted code and the "Send a new code" button in Spanish. All of it is a draft for your native-speaker review. The field labels, the error messages by the fields and "Finish my pick" on that page are still in English; they wait for your redesign. The new Spanish, with the English it stands for:
+  - "Finish your pick for request 1042" / "Termine de elegir para la solicitud 1042" (the browser tab's title stays English, like the rest of the page)
+  - "You picked quote #2." / "Usted eligió la cotización #2."
+  - "Fix this to finish your pick" / "Corrija esto para terminar de elegir"
+  - "Send a new code" / "Enviar otro código"; "Send a new code by email" / "Enviar otro código por correo"
+  - "Call me with the code instead" / "Llámenme con el código"; "Call me with a new code" / "Llámenme con otro código" (the reader is the one speaking)
+  - "Get help" / "Pida ayuda"
+  - "Type or paste the code from our text, or your phone may fill it in. It works for 10 minutes. If it runs out, press "Send a new code". You won't lose your answers." / "Escriba o pegue el código de nuestro mensaje de texto, o su teléfono puede ponerlo solo. Sirve por 10 minutos. Si se vence, toque "Enviar otro código". No perderá sus respuestas."
+  - "Type or paste the 6-digit code we sent you. ..." / "Escriba o pegue el código de 6 dígitos que le mandamos. Sirve por 10 minutos. Puede pedir otro sin perder sus respuestas."
+  - "Enter the code from our email. ..." / "Ingrese el código del correo. Es válido por 10 minutos. Puede pedir otro sin perder sus respuestas."
+  - "Enter the code you heard. ..." / "Ingrese el código que escuchó. Es válido por 10 minutos. Puede pedir otro sin perder sus respuestas."
+  - "Enter the 6-digit code from our email." / "Ingrese el código de 6 dígitos del correo."; "Enter the 6-digit code you heard." / "Ingrese el código de 6 dígitos que escuchó."
+  - "Nothing was picked, and no code was sent. Picking on this page isn't open yet." / "No se eligió nada y no se mandó ningún código. Todavía no se puede elegir en esta página."
+  - "We texted a 6-digit code to your phone. Type it below to finish your pick." / "Le mandamos un código de 6 dígitos por mensaje de texto. Escríbalo abajo para terminar de elegir."
+  - "We emailed you a 6-digit code. Enter it below to finish your pick." / "Le mandamos un código de 6 dígitos por correo. Escríbalo abajo para terminar de elegir."
+  - "We called your phone with a 6-digit code. Enter it below to finish your pick." / "Le llamamos con un código de 6 dígitos. Escríbalo abajo para terminar de elegir."
+  - "We can't send your code here. You haven't picked a quote yet." / "No podemos mandarle el código aquí. Todavía no ha elegido ninguna cotización."
+  - "We can call your phone and read you the code." / "Le podemos llamar para leerle el código."
+  - "We can't place the call right now. Calls stop at night and after a daily limit." / "No podemos llamarle ahora. Las llamadas paran de noche y después de un límite diario."
+  - "We can't text your phone right now, so no code was sent and nothing was picked." / "Ahora no podemos mandarle mensajes de texto, así que no se mandó ningún código y no se eligió nada."
+  - "You already have a pick, and that business has accepted it. Your pick stays as it is." / "Usted ya eligió, y ese negocio ya aceptó. Su elección se queda como está."
+  - "That code didn't match 5 times, so new codes are paused for 15 minutes. After that, press "Send a new code"." / "Ya van 5 códigos incorrectos, así que los códigos nuevos están en pausa por 15 minutos. Después, toque "Enviar otro código"."
+  - The same line after a called code (new in English too): it ends "press "Call me with a new code"." / "toque "Llámenme con otro código"."
+  - "That's 5 wrong codes. Wait 15 minutes, then ask for a new code by email." / "Ya van 5 códigos incorrectos. Espere 15 minutos y pida otro por correo."
+  - "We've sent as many codes as we can today. Please try again tomorrow." / "Ya mandamos todos los códigos que podemos hoy. Inténtelo de nuevo mañana."
+  - "We couldn't send the code. Press "Send a new code" to try again." / "No pudimos mandar el código. Toque "Enviar otro código" para intentarlo otra vez."
+  - "We couldn't email the code. Press "Send a new code by email" to try again." / "No pudimos mandar el código por correo. Toque "Enviar otro código por correo" para intentarlo otra vez."
+  - "This quote can't be picked right now, so your pick didn't go through. Go back to your quotes to see where things stand." / "Ahora no se puede elegir esta cotización, así que su elección no se guardó. Vuelva a sus cotizaciones para ver cómo va todo."
+- **D-7646**: Spanish now says "usted" everywhere, in texts, emails and pages. The pick-code page was the one place that said "tú". The rule is in the voice guide (`docs/voice.md`).
+- When a business ticks "Save this card" and that box can't be checked because of a fault on our side, the payment now goes through and the page says the card wasn't saved (D-7646). Before, the press failed after the job had already moved.
+- **D-7655** (December 23, 2026): the optional "auto-confirm and pay if picked" box is not switched on yet, and a check found seven small faults in the code behind it. No one has been charged by it. They are now part of the work that must be done before it goes live: a business is only told its box was turned off when it really was, a second run never charges twice or loses track of a payment, and a declined automatic charge goes quietly back to the normal Confirm step. Also added: a business whose license or account is no longer good is not charged, and if Stripe warns of fraud on an automatic charge, the business is refunded and the homeowner goes back to her quotes at once.
+- **D-7663**: the secret behind your authenticator app's codes is now stored encrypted. `server bootstrap-owner` therefore needs the two vault keys set first. Keep the paper copy of `VAULT_KEY`: without it your app's codes stop working, and there is no page yet to add a second way to sign in.
+- When the home page's numbers are more than a minute old, one visitor's page fetches new ones and everyone else sees the last ones for that moment (D-7652). Before, every visitor's page fetched them at once.
+- **D-7674**: a check of the finished code found that none of your owner pages would have opened on the real server, because the database user the site runs as was not allowed to record that you are signed in. Our tests use an all-powerful database user, so they never noticed. It is fixed, and a new test now checks every database command in the app against that limited user's real permissions.
+- **D-7675**: you now have a "Sign-in methods" page, linked from the owner home and settings. It adds a passkey (fingerprint, face or security key) or another authenticator app, and removes one while at least two stay. Add a second one right after your first sign-in: until then a warning stays on your home page, and your paper recovery codes do not work. Each change signs out your other devices and raises an alert, so you would see one you did not make.
+- **D-7678**: when the site asks you to confirm it's you, you can now use your passkey instead of typing a code. Before, only a code worked.
+- **D-7680**: if you lose every sign-in method, two paper recovery codes now get you back in for good. The first code signs you in; within 30 minutes a second one lets you add a new passkey or app. The new method starts to work 24 hours later, so a thief with your password and two codes cannot take over at once: your home page shows the waiting method, an alert is raised, and you can remove it from any device that still works. You approved this on December 25, and the alert also reaches your phone, as an email to your alert address.
+- **D-7686**: you can now change your owner password at "Sign-in methods", "Change your password". It asks for a fresh code or passkey and your current password, and signs out every other device. When your paper codes run low, `server new-recovery-codes` prints ten new ones and the old ones stop working. **Still missing:** if you forget the owner password, there is no way back in today. Keep it in your password manager. A reset command that asks for your authenticator code or a paper code is the proposed next step.
+- **D-7687**: a forgotten owner password now has a way back, which closes the gap in D-7686 above. On the server, `server reset-owner-password` asks for a new password twice, then a code from your authenticator app or one unused paper code. It signs you out everywhere and puts an alert on your owner home. One case still has no way back: a forgotten password when a passkey is your only sign-in method, so keep an authenticator app too. The alert also reaches your phone, which you approved on December 25.
+- **D-7649** (December 23, 2026): fixes to texts and emails.
+  - The Spanish text to a business whose job was canceled said its "número de llamadas" (how many calls) had stopped working. It now says "el número de teléfono de ese trabajo ya no funciona". The Spanish is a draft for your native-speaker review.
+  - The email-limit alert to you could say "at 70%" when use had already dropped back. It now says: "Laftly email use passed its alert level earlier and is below it now. If this happens often, upgrade the email plan in the provider dashboard."
+  - Once a homeowner answers SAFE, a text still waiting to ask for SAFE is no longer sent.
+- **D-7650** (December 23, 2026): the automatic call to your phone about a critical safety alert can now ring a second time, but only when the phone company never told us whether the first call went through. If neither call is ever confirmed, a High alert in the owner portal says so. The "Call from the Laftly number" button never rings the homeowner twice for one press; if nothing happens, press it again. A business whose state record is missing its town or ZIP code is no longer offered a letter, since it could not arrive. The test copy of Laftly can no longer send real email at all.
+- **D-7665** (December 24, 2026): a homeowner's page has a new line, shown when more than 20 different picks come from one internet address in an hour. Drafts for your review, the Spanish by a native speaker:
+  - "We can't save more changes to your pick right now, so nothing was picked and no code was sent. Please try again in an hour." / "Ahora no podemos guardar más cambios a su elección, así que no se eligió nada y no se mandó ningún código. Inténtelo de nuevo en una hora."
+- **D-7658** (December 25, 2026): how long small technical records are kept. Until now these were never deleted. A lawyer should read this list before launch, together with the privacy policy, which does not name them yet:
+  - Wrong PIN tries on the masked phone lines (a scrambled code of the caller's number, never the number itself), and refused LINK texts: 7 days.
+  - The record of each PIN try of one call: 7 days.
+  - The counters that limit how often the AI is called for a person, a request or a job: 7 days after the last use, and a refused try counts as a use. Each of these counters ages by itself: one that nothing asks for in 7 days starts again, even if it was used up and even while the same request makes other AI calls. The daily limits still apply.
+  - A web chat session: 7 days after it starts. If a consent record points to it, the row stays as long as that consent record, but the part that ties it to the person's browser is erased.
+  - The record that a sign-in or confirm code was sent (never the code itself): 30 days, also after someone uses "Delete my data".
+- **D-7682** (December 25, 2026): the business sign-up now says what is wrong in three more cases. The Spanish words are drafts for a native speaker.
+  - A licensed trade with no ROC number comes back at once: "Enter your ROC license number." / "Escriba su número de licencia del ROC." Before, the business was signed up and then stuck.
+  - A business that changes its form but keeps the text phone from the sign-up it already started used to get an error page. It now reads: "That phone is on the sign-up you already started. Use another phone, or choose email only." / "Ese teléfono ya está en el registro que usted empezó. Use otro teléfono o elija solo correo electrónico."
+  - If its license no longer covers a job it ticked, the page says: "Nothing was saved. Your license does not cover some of these job types. Check the list and save again." / "No se guardó nada. Su licencia no cubre algunos de estos tipos de trabajo. Revise la lista y guarde de nuevo." That page is in English only today, so the Spanish waits until it has a Spanish version.
+  - Before the first state license list is loaded, a licensed business still can't finish signing up, but its number is now kept and checked the next time it continues. "ROC list imported" is on the checklists for restarting the build and for going live.
+- **D-7657** (December 25, 2026): when someone on a business's team links a new phone, the owner now gets the email about it. Before, that email could never go out, because it needed digits of the number that we don't keep. "{member}" is the teammate's sign-in email address, or "Someone on your team" if we can't read it. Drafts for your review, the Spanish by a native speaker:
+  - "{member} linked a new phone to {business} on Laftly. It works only after you approve it: {link}" / "{member} vinculó un teléfono nuevo a {business} en Laftly. Solo funcionará cuando usted lo apruebe: {link}"
+  - With no name to show: "Someone on your team" and "your business" / "Alguien de su equipo" and "su negocio".
+- **D-7670** (December 25, 2026): business home pages, your scorecard and the old-data clean-up stay quick as records grow. Nothing you see changes.
+- **D-7672** (December 25, 2026): texting-permission and opt-out records are kept 5 years after our last message to a number. A number we never texted, and that never texted us, had no such date, so its records were never deleted. Its 5 years now run from the newest permission or opt-out we have for it. When we change the key that scrambles phone numbers, old opt-outs are now carried over to the new key, so they still count for the right person. A number that opted out still stays on the do-not-text list for good. A number's newest STOP or START record is still kept past the 5 years; a planned task (T821) lets an old START go.
+  - **Our own addition, longer than the rule:** a permission, an opt-out, a START text or a new request that comes after the last message also starts the 5 years again. So a person who asks for work today, before our first text, does not lose the record of an old permission or opt-out the same night. This keeps some records longer than "5 years after our last text".
+  - **For the lawyer reading the retention periods before launch:** the "Your data" page says "kept locked for 5 years after our last text", and the privacy policy says "5 years after our last message to that number". Neither mentions a number we never texted, nor this addition. Please check whether the addition may stay and whether both texts need a line about it.
+- **D-7676** (December 25, 2026): when someone types a phone number in the web chat and never proves it is theirs with the texted code, we now delete that number 48 hours after it was typed. Before, it stayed for good. It is deleted once a day, so it is gone 2 to 3 days after it was typed. We keep it if anything shows a real person or real work behind it: a right code (also when no request follows, because the limit on new requests is reached or the person said they are under 18), a request, a job, a texting permission, an opt-out, a name, a message or a request for help. If someone types the same number again, or it is being used at that moment, we wait until a day after the last use. The owner later set the period for verified web chat numbers in D-7708. For the lawyer reading the retention periods before launch: the privacy policy does not name this period yet.
+- **D-7668** (December 24, 2026): the test site will be able to send real email, but only to addresses you list. Anything addressed to anyone else is stopped before it leaves, and the stop is written down. Nothing to do now. When you set up the test accounts, you'll add a sending domain and a Resend key made just for the test site. Later Claude sends you one message with two settings to fill in, the first being the list with your own email addresses. Until then, no email arrives from the test site. No real homeowner or business gets an email before you say go live.
+- **D-7654** (December 23, 2026): a safety fix to the automatic checks. They skip slow steps when the same code already passed, and a file added in the wrong folder could have faked that "already passed" answer. That way in is now closed. Nothing changes for customers, and there is nothing for you to do. A small queued task, T1023, was also dropped because its work was already done.
+- **D-7690** (December 25, 2026): when someone writes that a person or a pet is hurt or trapped, in any trade, Laftly now answers with a 911 text of its own, as you approved. The job waits until they reply SAFE, as after a gas or smoke message. The job card says only "911 text sent: person hurt or trapped". The automatic safety call stays for gas, smoke, fire, carbon monoxide and electrical danger only.
+  - English: "Laftly: Laftly isn't an emergency service. If anyone is hurt or trapped, call 911 now. Reply SAFE when everyone is safe."
+  - Spanish, a draft for a native speaker: "Laftly: Laftly no es un servicio de emergencia. Si hay alguien herido o atrapado, llame al 911 ahora. Responda SEGURO cuando todos estén a salvo."
+  - If someone reports gas or fire while a hurt person's job is waiting for SAFE, they also get the older text, because only that one says to get everyone out.
+  - A fall counts too: "my mom fell in the shower" gets the 911 text, but "my mom fell and we need grab bars" is treated as a job.
+  - It can't catch every way to say it, and it will sometimes answer a message that was no emergency, such as "my husband is injured and can't mow".
+  - It does not answer illness, such as a heart attack, chest pain or an overdose, or someone writing about suicide, unless the message also says the person is unconscious or not breathing. Tell us if you want a 911 text for those too.
+
+- **D-7703, provider terms.** If a save loses its response, resending that same form records the review once. Open a fresh form for a new review or a correction. This also lets you deliberately record unchanged terms again.
+
+## Disputes with no deadline (D-7708, December 27, 2026)
+
+If Stripe sends a dispute without a deadline, Laftly records it, blocks refunds and leaves the evidence for the owner to submit. The 90-day alert for a dispute still open runs from the date the dispute opened in this case. The alert does not set a submission deadline.
+
+## Unused phone numbers in web chat (D-7708, December 27, 2026)
+
+The owner approved 48 hours after the latest successful verification. The daily cleanup can therefore remove an unused number two to three days after verification. Active chats, pending work, recent use, holds, consent, opt-outs and linked records still protect it. Older verified numbers without a tracking record have no reliable verification time. This change leaves them alone. The privacy policy needs review before launch.
+
+## Requests and package choices (D-7712, December 28, 2026)
+
+I limited the initial privacy hint to the first question so it does not contradict a later address request. The quote page stops promising updates once a request closes. If a backup quote requires a package, the homeowner must pick that package themselves. The saved backup identifies only a business, so Laftly cannot safely choose a price for them.
+
+## Business review links (D-7716, December 28, 2026)
+
+A Google or Yelp link with more than three layers of encoding is refused even if the underlying text is harmless. A business can use its direct profile link instead.
+
+## Interrupted payment checks and quote updates (D-7715, December 28, 2026)
+
+The nightly comparison can resume after a long listing without starting over. The prices and refund rules stay the same. The quote page now announces edits and explains that customers choose a package on the page after getting a link by text.
+
+- D-7718 (December 29, 2026). Please review the full-job certification beside the handyman price. The existing under-$1,000 rule still applies to the entire handyman category. T687 expects higher limits for licensed businesses in that category. Should the category rule change?
+- D-7720. The away setting accepts today or later in Arizona. Clear the field and save to end the notice early. The page still shows the last saved date after it expires.
+
+## File limits and reconciliation (D-7726)
+
+All checked modules now have the same 800-line limit. Only queued migration numbers moved. The ledger index allows refunds and reversals to share a Stripe ID. Its two-second timeout limits how long it waits for the lock. Once it holds that lock, writes wait until the index finishes. Check the write window on a representative ledger before deploying.
+
+## Pre-build review (D-7727)
+
+The three missing documents were already in the archive. The checks now follow the moves. Each file with a coverage minimum must still meet it on its own. Its combined coverage with extracted production code must meet the same minimum. The four moved mutation targets are located again. Their actual mutation runs and instrumented coverage measurements remain for CI.
+
+The local PostgreSQL 16 test runtime lacked LLVM 19. The role-query test passed with JIT disabled for that connection. The test environment maintainer should provide the matching LLVM runtime or document JIT-off connections for that fixture. No shared database settings changed.
+
+## Lint tools (D-7729, December 29, 2026)
+
+The four integration drafts now use minimatch 11.0.25 for linting. The earlier version failed the npm check. The update keeps the existing packages, licenses and audit rules. It does not affect customer requests or the production image.
+
+## Build resumed (D-7733, December 31, 2026)
+
+The build restarts one task at a time instead of five, because most of the first 70 fixes touch the same files. After 10 finished tasks we measure and may go to two. You can ask for more at any time.

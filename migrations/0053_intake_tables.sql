@@ -6,16 +6,16 @@
 -- request and one consent text, CON-027), its language (CON-026), the inbound text that opened it
 -- and when its consent text was queued with which template (CON-031). intake.consent_record keeps
 -- each consent: time, inbound message or web-chat session, channel and consent-text version
--- (CON-005, T181 writes it); it is append-only for askhava_app and kept 5 years (CON-022).
+-- (CON-005, T181 writes it); it is append-only for laftly_app and kept 5 years (CON-022).
 -- intake.intake_answer, intake.emergency_event and intake.recruiting_demand are filled by T040,
 -- T039 and T043; they hold IDs, codes and times only, never homeowner text (PRIV-001).
 -- job IDs and message IDs name other modules' records by ID only: no cross-schema foreign key.
 -- All tables are new and empty.
 
 CREATE SCHEMA IF NOT EXISTS intake;
-GRANT USAGE ON SCHEMA intake TO askhava_app;
+GRANT USAGE ON SCHEMA intake TO laftly_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA intake
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO askhava_app;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO laftly_app;
 
 CREATE TABLE intake.homeowner (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -59,7 +59,7 @@ CREATE TABLE intake.consent_record (
   CHECK ((channel = 'web_chat') = (web_chat_session IS NOT NULL AND inbox_id IS NULL))
 );
 CREATE INDEX consent_record_homeowner_idx ON intake.consent_record (homeowner_id);
-REVOKE UPDATE, DELETE, TRUNCATE ON intake.consent_record FROM askhava_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON intake.consent_record FROM laftly_app;
 
 CREATE TABLE intake.intake_answer (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

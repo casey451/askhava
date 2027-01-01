@@ -1,0 +1,89 @@
+# Laftly trade knowledge file: trash_can_cleaning
+# Schema: foundation/schema.yaml (v2), cut to job types, questions and photo asks (D-7587).
+# Taken from PR #55 (AI research, not verified facts). Laftly never diagnoses, prices, recommends or supervises work.
+trade: trash_can_cleaning
+display_name: Trash-can cleaning
+job_types:
+- id: recurring_wash
+  label: Recurring bin washing (monthly or every three months)
+  site_visit_usually_needed: 'no'
+- id: one_time_wash
+  label: One-time bin washing
+  site_visit_usually_needed: 'no'
+- id: extra_bins
+  label: Extra bins
+  site_visit_usually_needed: sometimes
+- id: deodorize_only
+  label: Deodorize only (no full wash)
+  site_visit_usually_needed: 'no'
+- id: bin_area_wash
+  label: Bin pad or enclosure wash (add-on)
+  site_visit_usually_needed: sometimes
+questions:
+- id: q1_bins
+  text: How many bins?
+  options:
+  - '1'
+  - '2'
+  - 3 or more
+  ask_if: always
+  changes_price: 'yes'
+- id: q2_how_often
+  text: How often?
+  options:
+  - Once
+  - Monthly
+  - Every three months
+  - Not sure
+  ask_if: always
+  changes_price: 'yes'
+- id: q3_condition
+  text: How are the bins right now?
+  options:
+  - Normal use
+  - Strong smell
+  - Maggots or flies
+  - Not cleaned in a long time
+  - Not sure
+  ask_if: job_type in [recurring_wash, one_time_wash, extra_bins, bin_area_wash]
+  changes_price: 'yes'
+- id: q5_pickup_day
+  text: What is your trash pickup day?
+  options:
+  - Monday
+  - Tuesday
+  - Wednesday
+  - Thursday
+  - Friday
+  - Not sure
+  ask_if: always
+  changes_price: 'no'
+- id: q6_curb_access
+  text: Can the bins stay at the curb after pickup on wash day?
+  options:
+  - 'Yes'
+  - No, someone brings them in
+  - Vacation rental or second home
+  - Not sure
+  ask_if: job_type in [recurring_wash, one_time_wash, deodorize_only, bin_area_wash]
+  changes_price: 'no'
+photos_to_request:
+- id: p1_bins_curb
+  ask: A photo of the bins together, lids closed, where they sit on pickup day.
+  for_job_types:
+  - recurring_wash
+  - one_time_wash
+  - extra_bins
+  - deodorize_only
+- id: p2_inside_bin
+  ask: A photo looking inside one bin after it has been emptied.
+  for_job_types:
+  - recurring_wash
+  - one_time_wash
+  - deodorize_only
+- id: p4_bin_area
+  ask: A photo of the spot where the bins are kept between pickups.
+  for_job_types:
+  - bin_area_wash
+  - one_time_wash
+  - recurring_wash

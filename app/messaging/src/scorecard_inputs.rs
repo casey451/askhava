@@ -1,27 +1,24 @@
-//! OPS-046's first-six-weeks email figures and the daily deferral check (D-490, D-3883, T531).
+//! Reads the first six weeks of email figures, and alerts when the provider delays too many.
 //!
-//! The window starts on the Arizona day (UTC-7, no daylight time) of the first email the provider
-//! took (`messaging.email_outbox.sent_at`, the sending subdomain's first send) and lasts
-//! [`WINDOW_DAYS`] days. For each day so far, [`email_days`] gives totals only: sends (outbox rows
-//! sent that day), deferrals, bounces and complaints (distinct provider IDs with an
-//! `email.delivery_delayed`, `email.bounced` or `email.complained` event timed that day, so a
-//! provider retrying one email counts once). No address, recipient or template leaves here.
-//! The daily [`DEFERRAL_CHECK_KIND`] task queues its next run first, then checks the Arizona day
-//! before its own: deferrals above [`DEFERRAL_LIMIT_PERCENT`] of that day's sends raise one High
-//! [`DEFERRAL_ALERT`] through `ops::api::raise_alert_once_a_day`, so a second run that day raises
-//! nothing. A day outside the window, or before any send, raises nothing.
+//! The window starts on the day of the first email sent ([`WINDOW_DAYS`]). [`email_days`] gives
+//! each day's sends, delays, bounces and complaints as totals only. The daily check raises one
+//! [`DEFERRAL_ALERT`], and marks each day it covered so it never alerts twice for one.
+//! Delays, bounces and complaints come from the provider's events, which no route receives yet, so
+//! they read as zero (see `docs/status.md`).
+//! Requirements: OPS-046.
 
 use std::sync::Arc;
 
-use askhava_core::api::{Clock, HandlerError, NewTask, Registry, TaskError, enqueue};
-use askhava_ops::api::{Severity, raise_alert_once_a_day};
 use jiff::civil::Date;
 use jiff::tz::{TimeZone, offset};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
+use laftly_core::api::{Clock, HandlerError, NewTask, Registry, TaskError, enqueue};
+use laftly_ops::api::{AuditEntry, Severity, audit_once, raise_alert_once_a_day};
 use serde_json::json;
-use sqlx::PgConnection;
 use sqlx::types::Uuid;
+use sqlx::{Connection, PgConnection};
 
 use crate::models::OutboxError;
 
@@ -31,7 +28,7 @@ pub const WINDOW_DAYS: i32 = 42;
 /// Deferrals above this share of a day's sends, in percent, raise [`DEFERRAL_ALERT`] (OPS-046).
 pub const DEFERRAL_LIMIT_PERCENT: i64 = 5;
 
-/// The daily `core.task` kind that checks the day before's deferrals (OPS-046).
+/// The daily `core.task` kind that checks completed days' deferrals (OPS-046).
 pub const DEFERRAL_CHECK_KIND: &str = "messaging.deferral_check";
 
 /// The ops alert kind raised, at most once an Arizona day, for too many deferrals (OPS-046).
@@ -68,7 +65,7 @@ fn arizona() -> TimeZone {
     TimeZone::fixed(offset(-7))
 }
 
-/// OPS-046, D-490: the totals of every Arizona day from the first send's day up to `now`'s day,
+/// OPS-046: the totals of every Arizona day from the first send's day up to `now`'s day,
 /// at most [`WINDOW_DAYS`] days, oldest first, a quiet day with zeros; empty before any send.
 ///
 /// # Errors
@@ -89,23 +86,23 @@ pub async fn email_days(
              WHERE f.day IS NOT NULL)
            SELECT d.start AS "start!",
              (SELECT count(*) FROM messaging.email_outbox o WHERE o.status = 'sent'
-                AND o.sent_at >= d.start AND o.sent_at < d.start + interval '1 day') AS "sends!",
+                AND o.sent_at >= d.start AND o.sent_at < d.start + interval '24 hours') AS "sends!",
              (SELECT count(DISTINCT e.provider_id) FROM messaging.email_event e
                 WHERE e.kind = 'email.delivery_delayed'
-                AND e.event_at >= d.start AND e.event_at < d.start + interval '1 day') AS "deferrals!",
+                AND e.event_at >= d.start AND e.event_at < d.start + interval '24 hours') AS "deferrals!",
              (SELECT count(DISTINCT e.provider_id) FROM messaging.email_event e
                 WHERE e.kind = 'email.bounced'
-                AND e.event_at >= d.start AND e.event_at < d.start + interval '1 day') AS "bounces!",
+                AND e.event_at >= d.start AND e.event_at < d.start + interval '24 hours') AS "bounces!",
              (SELECT count(DISTINCT e.provider_id) FROM messaging.email_event e
                 WHERE e.kind = 'email.complained'
-                AND e.event_at >= d.start AND e.event_at < d.start + interval '1 day') AS "complaints!"
+                AND e.event_at >= d.start AND e.event_at < d.start + interval '24 hours') AS "complaints!"
            FROM days d ORDER BY d.start"#,
         now.to_sqlx() as _,
         WINDOW_DAYS,
     )
     .fetch_all(&mut *db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| EmailDay {
@@ -118,9 +115,9 @@ pub async fn email_days(
         .collect())
 }
 
-/// OPS-046, D-490: checks the Arizona day before `now`'s and, when its deferrals exceed
+/// OPS-046: checks the Arizona day before `now`'s and, when its deferrals exceed
 /// [`DEFERRAL_LIMIT_PERCENT`] of its sends, raises one High [`DEFERRAL_ALERT`] unless one was
-/// already raised today; returns the new alert's ID. Outside the window it raises nothing.
+/// already raised today or for that date. Returns the new alert's ID. Only window days count.
 ///
 /// # Errors
 ///
@@ -129,15 +126,49 @@ pub async fn check_deferrals(
     db: &mut PgConnection,
     now: Timestamp,
 ) -> Result<Option<Uuid>, OutboxError> {
-    let day = (now - DAY).to_zoned(arizona()).date();
+    let yesterday = (now - DAY).to_zoned(arizona()).date();
     let days = email_days(db, now).await?;
-    let high = days.iter().any(|d| d.day == day && d.deferrals_too_high());
-    if !high {
+    alert_for_days(db, days.into_iter().filter(|d| d.day == yesterday)).await
+}
+
+/// Use the first three UUID fields for year, month and day, scoped to the email scorecard.
+/// Each breach is recorded even if today's alert already covers another date.
+fn breach(day: Date) -> AuditEntry {
+    let id = Uuid::from_fields(
+        u32::from(day.year().cast_unsigned()),
+        u16::from(day.month().cast_unsigned()),
+        u16::from(day.day().cast_unsigned()),
+        &[0; 8],
+    );
+    AuditEntry::system_action(DEFERRAL_ALERT, ("messaging.email_day", id))
+}
+
+/// Take date locks oldest first, then the daily alert lock. The audit marks and
+/// alert commit together, including when the task's completion must be retried tomorrow.
+async fn alert_for_days(
+    db: &mut PgConnection,
+    days: impl Iterator<Item = EmailDay> + Send,
+) -> Result<Option<Uuid>, OutboxError> {
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OutboxError::Database))?;
+    let mut new = false;
+    for day in days.filter(|day| day.deferrals_too_high()) {
+        new |= audit_once(&mut tx, &breach(day.day))
+            .await
+            .map_err(|_| OutboxError::Database)?;
+    }
+    if !new {
         return Ok(None);
     }
-    raise_alert_once_a_day(db, DEFERRAL_ALERT, Severity::High)
+    let alert = raise_alert_once_a_day(&mut tx, DEFERRAL_ALERT, Severity::High)
         .await
-        .map_err(|_| OutboxError::Database)
+        .map_err(|_| OutboxError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(OutboxError::Database))?;
+    Ok(alert)
 }
 
 /// OPS-046: queues the next daily [`DEFERRAL_CHECK_KIND`] task, one per day.
@@ -158,8 +189,8 @@ pub async fn schedule_deferral_check(
     enqueue(db, &task).await.map(|_| ())
 }
 
-/// OPS-046, D-3883: registers [`DEFERRAL_CHECK_KIND`] at `clock`'s now: the next day's check
-/// first, so a run that fails for good still leaves it, then [`check_deferrals`].
+/// OPS-046: registers [`DEFERRAL_CHECK_KIND`] at `clock`'s now: the next day's check
+/// first, so a run that fails for good still leaves it, then all completed days in the window.
 pub fn register_deferral_check(registry: &mut Registry, clock: Arc<dyn Clock>) {
     registry.register(DEFERRAL_CHECK_KIND, move |pool, _task| {
         let now = clock.now();
@@ -168,7 +199,9 @@ pub fn register_deferral_check(registry: &mut Registry, clock: Arc<dyn Clock>) {
             schedule_deferral_check(&mut conn, now)
                 .await
                 .map_err(|_| DB_FAILED)?;
-            check_deferrals(&mut conn, now)
+            let today = now.to_zoned(arizona()).date();
+            let days = email_days(&mut conn, now).await.map_err(|_| DB_FAILED)?;
+            alert_for_days(&mut conn, days.into_iter().filter(|d| d.day < today))
                 .await
                 .map(|_| ())
                 .map_err(|_| DB_FAILED)

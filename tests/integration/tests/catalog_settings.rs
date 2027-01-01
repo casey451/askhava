@@ -1,19 +1,19 @@
 //! The catalog loaded into its tables, and category switches (TD-LIC-01; LIC-001 to LIC-005, AI-017).
 //!
 //! Proves, as the app role on a fresh database, that every category's fields, job types, license
-//! rule and fee tier load; that garage doors and junk removal are off and estate cleanouts and
+//! rule and fee tier load; that junk removal is off and garage doors, estate cleanouts and
 //! donation pickup on; that a category not in the file is not stored; that the eight not-offered
 //! kinds are known and cannot be switched on; that a licensed category with no resolved class
 //! cannot be switched on; that only the owner switches, and each real switch is one audit row;
 //! that loading again keeps the owner's switch but switches off, with a logged row, a category
 //! that became unsafe or left the file. Fake data only.
 
-use askhava_catalog::api::{
+use laftly_catalog::api::{
     CatalogError, category, enabled_categories, is_enabled, is_not_offered, load, load_embedded,
     parse, set_category_enabled,
 };
-use askhava_integration::set_app_role;
-use askhava_ops::api::{Actor, export_audit};
+use laftly_integration::set_app_role;
+use laftly_ops::api::{Actor, export_audit};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -22,7 +22,7 @@ const OWNER: Uuid = Uuid::from_u128(0x0000_7e57_0000_0000_0000_0000_0000_0021);
 
 async fn loaded(pool: &PgPool) -> sqlx::pool::PoolConnection<sqlx::Postgres> {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     load_embedded(&mut conn).await.expect("load");
     conn
 }
@@ -35,7 +35,7 @@ async fn switch_rows(conn: &mut PgConnection) -> usize {
 }
 
 /// TD-LIC-01, LIC-001: a category loads with its job types, license rule and fee tier.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_category_loads_with_its_fields(pool: PgPool) {
     let mut conn = loaded(&pool).await;
     let plumbing = category(&mut conn, "plumbing_repair")
@@ -132,22 +132,23 @@ async fn a_category_loads_with_its_fields(pool: PgPool) {
     );
 }
 
-/// TD-LIC-01, LIC-003, LIC-005: garage doors and junk removal are off; cleanouts and donation pickup on.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
-async fn garage_doors_and_junk_removal_are_off(pool: PgPool) {
+/// TD-LIC-01, LIC-003, LIC-005 (D-7629): junk removal is off; garage doors, cleanouts and donation
+/// pickup on.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn junk_removal_is_off_and_garage_doors_are_on(pool: PgPool) {
     let mut conn = loaded(&pool).await;
-    for code in ["garage_doors", "junk_removal", "window_tint"] {
+    for code in ["junk_removal", "window_tint"] {
         assert!(!is_enabled(&mut conn, code).await.expect("read"), "{code}");
     }
-    for code in ["estate_cleanout", "donation_pickup"] {
+    for code in ["garage_doors", "estate_cleanout", "donation_pickup"] {
         assert!(is_enabled(&mut conn, code).await.expect("read"), "{code}");
     }
     let on = enabled_categories(&mut conn).await.expect("list");
-    assert_eq!(on.len(), 37);
+    assert_eq!(on.len(), 38);
 }
 
 /// TD-LIC-01, LIC-004: the eight not-offered kinds are known by any spelling and never switch on.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_not_offered_kinds_are_known(pool: PgPool) {
     let mut conn = loaded(&pool).await;
     for kind in [
@@ -178,7 +179,7 @@ async fn the_not_offered_kinds_are_known(pool: PgPool) {
 }
 
 /// TD-LIC-01, LIC-002: turning a category off and on is a logged settings change, once per change.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn switching_a_category_is_logged(pool: PgPool) {
     let mut conn = loaded(&pool).await;
     let owner = Actor::Owner(OWNER);
@@ -210,20 +211,28 @@ async fn switching_a_category_is_logged(pool: PgPool) {
 }
 
 /// TD-LIC-01, LIC-003, AI-017: a ROC category with no resolved class and a non-owner stay refused;
-/// loading again keeps the owner's switch.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+/// loading again keeps the owner's switch. The file has no unresolved ROC category since D-7629,
+/// so the case empties garage doors' classes in a reload, which switches it off (one logged row).
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_unresolved_class_and_a_non_owner_cannot_switch_on(pool: PgPool) {
     let mut conn = loaded(&pool).await;
     let owner = Actor::Owner(OWNER);
-    assert_eq!(
-        set_category_enabled(&mut conn, "garage_doors", true, owner).await,
-        Err(CatalogError::LicenseUnresolved)
-    );
     assert_eq!(
         set_category_enabled(&mut conn, "junk_removal", true, Actor::System).await,
         Err(CatalogError::OwnerOnly)
     );
     assert_eq!(switch_rows(&mut conn).await, 0);
+    reload_with(&mut conn, |c| {
+        let def = c.categories.iter_mut().find(|d| d.id == "garage_doors");
+        def.expect("listed").license.classes = vec![];
+    })
+    .await;
+    assert_eq!(
+        set_category_enabled(&mut conn, "garage_doors", true, owner).await,
+        Err(CatalogError::LicenseUnresolved)
+    );
+    assert!(!is_enabled(&mut conn, "garage_doors").await.expect("read"));
+    assert_eq!(switch_rows(&mut conn).await, 1);
     assert_eq!(
         set_category_enabled(&mut conn, "junk_removal", true, owner).await,
         Ok(true)
@@ -237,7 +246,7 @@ async fn an_unresolved_class_and_a_non_owner_cannot_switch_on(pool: PgPool) {
 
 async fn reload_with(
     conn: &mut PgConnection,
-    edit: impl FnOnce(&mut askhava_catalog::api::Catalog),
+    edit: impl FnOnce(&mut laftly_catalog::api::Catalog),
 ) {
     let mut catalog = parse(FILE).expect("parses");
     edit(&mut catalog);
@@ -245,7 +254,7 @@ async fn reload_with(
 }
 
 /// LIC-003, AI-017: a reload that empties a ROC category's classes switches it off and logs it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_reload_with_no_classes_switches_a_roc_category_off(pool: PgPool) {
     let mut conn = loaded(&pool).await;
     assert!(
@@ -281,7 +290,7 @@ async fn a_reload_with_no_classes_switches_a_roc_category_off(pool: PgPool) {
 
 /// LIC-004: a kind newly on the not-offered list is switched off by a reload, and a kind taken off
 /// the list is no longer reported as not offered.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_reload_applies_a_changed_not_offered_list(pool: PgPool) {
     let mut conn = loaded(&pool).await;
     reload_with(&mut conn, |c| {
@@ -296,11 +305,11 @@ async fn a_reload_applies_a_changed_not_offered_list(pool: PgPool) {
 }
 
 /// LIC-003: a category dropped from the file is switched off and logged, and its code reads as off.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_category_dropped_from_the_file_is_switched_off(pool: PgPool) {
     let mut conn = loaded(&pool).await;
     reload_with(&mut conn, |c| c.categories.retain(|d| d.id != "handyman")).await;
     assert!(!is_enabled(&mut conn, "handyman").await.expect("read"));
     assert_eq!(switch_rows(&mut conn).await, 1);
-    assert_eq!(enabled_categories(&mut conn).await.expect("list").len(), 36);
+    assert_eq!(enabled_categories(&mut conn).await.expect("list").len(), 37);
 }

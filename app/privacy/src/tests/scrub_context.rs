@@ -1,6 +1,7 @@
-//! The contact-aware inbound read on a real database (TD-AI-19 privacy cases; AI-003, AI-020,
-//! PRIV-001 to PRIV-003, PRIV-007, PRIV-024, SEC-047; D-1752). Every name, phone and address is
-//! fictional; each test runs as the app role, so the grants of `0130` are what it relies on.
+//! Tests the scrub with known names on a real database, as the app's own database role.
+//! Every name, phone and address is fake.
+//! Test design: TD-AI-19.
+//! Requirements: AI-003, AI-020, PRIV-001, PRIV-002, PRIV-003, PRIV-007, PRIV-024, SEC-047.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -9,7 +10,7 @@ use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 
-use askhava_ops::api::export_audit;
+use laftly_ops::api::export_audit;
 
 use crate::api::{
     BASELINE_HOURS, InboundWords, NewContact, VaultError, check_read_rates, delete_my_data,
@@ -26,7 +27,7 @@ const WORDS: InboundWords<'static> = InboundWords {
 const INBOUND: &str = "vault_read.messaging.inbound";
 
 fn vault_with(seal: &str, index: &str) -> Vault {
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&seal.to_owned().into(), &index.to_owned().into(), &url).expect("keys")
 }
 
@@ -40,7 +41,7 @@ fn v1() -> Vault {
 
 async fn app(pool: &PgPool) -> sqlx::pool::PoolConnection<sqlx::Postgres> {
     let mut conn = pool.acquire().await.expect("connection");
-    sqlx::query!("SET ROLE askhava_app")
+    sqlx::query!("SET ROLE laftly_app")
         .execute(&mut *conn)
         .await
         .expect("app role");
@@ -88,7 +89,7 @@ async fn audited(db: &mut PgConnection, action: &str, kind: &str) -> Vec<Uuid> {
 
 /// TD-AI-19 (AI-020): a name stated in one text is removed from a later one in any case,
 /// possessive or NFKC form; a repeat stores no second row; the stored name is sealed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_19_a_stated_name_is_removed_from_later_texts(pool: PgPool) {
     let (vault, mut db) = (v1(), app(&pool).await);
     let her = contact(&mut db, &vault, "928-555-0161", None).await;
@@ -116,9 +117,29 @@ async fn td_ai_19_a_stated_name_is_removed_from_later_texts(pool: PgPool) {
     }
 }
 
+/// TD-AI-19 (AI-020, L-3277, L-3278): two spellings of one name in the same text, with and without
+/// its accent, are one stored name, and so is a third in a later text.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_ai_19_two_spellings_of_a_name_in_one_text_are_one_row(pool: PgPool) {
+    let (vault, mut db) = (v1(), app(&pool).await);
+    let her = contact(&mut db, &vault, "928-555-0170", None).await;
+    let text = read(
+        &mut db,
+        &vault,
+        her,
+        "soy Zébulon. Zebulon otra vez, ZEBULÓN",
+    )
+    .await;
+    assert!(!text.contains("bul"), "{text}");
+    assert_eq!(stated(&mut db, her, false).await, 1);
+    let later = read(&mut db, &vault, her, "I'm Zebulòn").await;
+    assert!(!later.contains("bul"), "{later}");
+    assert_eq!(stated(&mut db, her, false).await, 1);
+}
+
 /// TD-AI-19 (AI-003, AI-020): the vault name goes without any introduction; a Spanish
 /// introduction is remembered; another homeowner's text keeps the word.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_19_vault_and_spanish_names_and_no_cross_talk(pool: PgPool) {
     let (vault, mut db) = (v1(), app(&pool).await);
     let her = contact(&mut db, &vault, "928-555-0162", Some("Ottoline Vexley")).await;
@@ -154,7 +175,7 @@ async fn td_ai_19_vault_and_spanish_names_and_no_cross_talk(pool: PgPool) {
 /// TD-AI-19 (PRIV-003, D-1752): inside the caller's transaction the read is allowed; its audit
 /// row, its count and a new stated name roll back with it, and the same text read again is
 /// audited again, once per text.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_19_the_read_rolls_back_with_the_delivery(pool: PgPool) {
     let (vault, mut db) = (v1(), app(&pool).await);
     let her = contact(&mut db, &vault, "928-555-0164", None).await;
@@ -196,7 +217,7 @@ async fn plant_baseline(db: &mut PgConnection, hour: jiff::Timestamp, per_hour: 
 /// hour at the baseline raises nothing; a burst above three times it raises one High alert
 /// (`check_read_rates` returns the alerts it raised; `tests/integration/tests/vault.rs` checks the
 /// alert rows).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_19_a_burst_of_texts_raises_one_alert(pool: PgPool) {
     let (vault, mut db) = (v1(), app(&pool).await);
     let her = contact(&mut db, &vault, "928-555-0165", None).await;
@@ -217,7 +238,7 @@ async fn td_ai_19_a_burst_of_texts_raises_one_alert(pool: PgPool) {
 }
 
 /// TD-AI-19 (PRIV-007, PRIV-011, D-1752): the purge and "Delete my data" take her stated names.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_19_the_purge_and_delete_my_data_take_the_stated_names(pool: PgPool) {
     let (vault, mut db) = (v1(), app(&pool).await);
     let her = contact(&mut db, &vault, "928-555-0166", None).await;
@@ -235,7 +256,7 @@ async fn td_ai_19_the_purge_and_delete_my_data_take_the_stated_names(pool: PgPoo
 
 /// TD-AI-19 (PRIV-024, PRIV-003, D-1752): a rotation re-seals her stated names under the new
 /// keys, audited as `privacy`'s rotation, and they still match; the old vault no longer opens them.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ai_19_stated_names_match_after_a_key_rotation(pool: PgPool) {
     let (old, mut db) = (v1(), app(&pool).await);
     let her = contact(&mut db, &old, "928-555-0168", None).await;
@@ -270,4 +291,71 @@ async fn td_ai_19_stated_names_match_after_a_key_rotation(pool: PgPool) {
     );
     let stale = read_inbound_for(&mut db, &old, her, "hi", &WORDS).await;
     assert_eq!(stale.err(), Some(VaultError::Sealed));
+}
+
+/// Wait until rotation has selected the name and is blocked on the pending deletion.
+async fn finish_erasure(mut tx: sqlx::Transaction<'_, sqlx::Postgres>) {
+    let wait = async {
+        while !sqlx::query_scalar!(
+            r#"SELECT EXISTS(SELECT 1 FROM pg_locks WHERE NOT granted
+           AND pg_backend_pid() = ANY(pg_blocking_pids(pid))) AS "waiting!""#
+        )
+        .fetch_one(&mut *tx)
+        .await
+        .expect("rotation lock")
+        {
+            tokio::task::yield_now().await;
+        }
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(10), wait)
+        .await
+        .expect("rotation reached the deleted name");
+    tx.commit().await.expect("erase name");
+}
+
+/// PRIV-024, PRIV-003, L-0923: erasing the only selected name must neither
+/// stop rotation early nor consume the batch's one move or produce a read audit.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn rotation_skips_an_erased_name_and_moves_the_next(pool: PgPool) {
+    let mut db = app(&pool).await;
+    let new = vault_with(
+        &format!("{},{}", key(2, 0x58), key(1, 0x57)),
+        &format!("{},{}", key(2, 0x68), key(1, 0x67)),
+    );
+    // The contact is current. The inbound read needs only its absent name field.
+    let her = contact(&mut db, &new, "928-555-0169", None).await;
+    read(&mut db, &v1(), her, "I'm Zebulon Quartermaine").await;
+    let ids = sqlx::query_scalar!(
+        "SELECT id FROM privacy.stated_name WHERE contact_id = $1 ORDER BY id",
+        her
+    )
+    .fetch_all(&mut *db)
+    .await
+    .expect("names");
+    assert_eq!(ids.len(), 2);
+    assert_eq!(stated(&mut db, her, true).await, 0);
+    let mut worker = app(&pool).await;
+    let mut tx = db.begin().await.expect("erasure");
+    let removed = sqlx::query!("DELETE FROM privacy.stated_name WHERE id = $1", ids[0])
+        .execute(&mut *tx)
+        .await
+        .expect("delete first name");
+    assert_eq!(removed.rows_affected(), 1);
+    let rotation = tokio::spawn(async move {
+        let moved = rotate_batch(&mut worker, &new, 1).await;
+        (moved, new)
+    });
+    finish_erasure(tx).await;
+    let (moved, new) = rotation.await.expect("worker");
+    assert_eq!(moved.expect("rotate survivor"), 1);
+    assert_eq!(stated(&mut db, her, false).await, 1);
+    assert_eq!(stated(&mut db, her, true).await, 1);
+    assert_eq!(rotate_batch(&mut db, &new, 1).await.expect("done"), 0);
+    let reads = audited(
+        &mut db,
+        "vault_read.privacy.rotation",
+        "privacy.stated_name",
+    )
+    .await;
+    assert_eq!(reads, [ids[1]]);
 }

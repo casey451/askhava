@@ -1,13 +1,13 @@
 //! CR-WEBCHAT W07_SOURCE_CODE; INT-047, BIZ-053, PRIV-001, TD-INT-09; D-457. Fake data only.
 //! Tests-first against main 3cb8aef; no implementation changes.
 
-use askhava_intake::api::rules::Settings;
-use askhava_intake::api::{
-    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, check_code, send_code_pooled,
-};
-use askhava_privacy::api::Vault;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use jiff::Timestamp;
+use laftly_intake::api::rules::Settings;
+use laftly_intake::api::{
+    ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, check_code, send_code_pooled,
+};
+use laftly_privacy::api::Vault;
 use secrecy::SecretString;
 use sqlx::{PgConnection, PgPool, types::Uuid};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -24,6 +24,16 @@ struct Verify {
     fail_check: bool,
 }
 impl CodeStep for Verify {
+    /// This fake counts no send.
+    async fn admit_send(
+        &self,
+        _: &mut sqlx::PgConnection,
+        _: Option<sqlx::types::Uuid>,
+        _: jiff::Timestamp,
+    ) -> Result<bool, laftly_intake::api::ChatError> {
+        Ok(true)
+    }
+
     /// Record a send, optionally failing definitively.
     async fn send(&self, _: &SecretString, _: &str) -> Result<(), ChatError> {
         self.sends.fetch_add(1, Ordering::SeqCst);
@@ -57,20 +67,20 @@ fn vault() -> Vault {
     Vault::new(
         &k(0x31),
         &k(0x32),
-        &SecretString::from("postgres://askhava_app@db.invalid/askhava"),
+        &SecretString::from("postgres://laftly_app@db.invalid/laftly"),
     )
     .expect("vault")
 }
 
-use askhava_core::api::Environment;
-use askhava_intake::api::{RawReply, chat_raw_message};
-use askhava_privacy::api::{CommonWords, Known, NameMemory, scrub};
-use askhava_site::api::{ChatClientIp, ChatCsrf, ChatKeys, ChatRead, chat_routes};
 use axum::{
     Router,
     body::{Body, to_bytes},
     http::{Request, header},
 };
+use laftly_core::api::Environment;
+use laftly_intake::api::{RawReply, chat_raw_message};
+use laftly_privacy::api::{CommonWords, Known, NameMemory, scrub};
+use laftly_site::api::{ChatClientIp, ChatCsrf, ChatKeys, ChatRead, chat_routes};
 use secrecy::ExposeSecret;
 use std::{
     net::{IpAddr, Ipv4Addr},
@@ -99,7 +109,7 @@ impl ChatKeys for Keys {
         &self,
         pool: &PgPool,
         key: &SecretString,
-        number: &SecretString,
+        (number, _): (&SecretString, Option<std::net::IpAddr>),
         now: Timestamp,
     ) -> Result<bool, ChatError> {
         send_code_pooled(pool, (&self.vault, &self.calls.code), key, number, now).await
@@ -287,7 +297,7 @@ async fn verified(app: &Router, token: &str, g: &str) {
     }
 }
 
-use askhava_intake::api::requests_by_source;
+use laftly_intake::api::requests_by_source;
 /// Submit g only in its own form field, then verify through the actual route.
 async fn source_case(pool: PgPool, g: &str) {
     let calls = Arc::new(Calls::default());
@@ -322,22 +332,22 @@ async fn source_case(pool: PgPool, g: &str) {
     );
 }
 /// No attribution defaults to web, and text is reserved.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w07_missing_code_control(pool: PgPool) {
     source_case(pool, "").await;
 }
 /// Invalid reserved token must not become a text origin.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w07_reserved_text_control(pool: PgPool) {
     source_case(pool, "text").await;
 }
 /// Contact-shaped g must never be persisted in non-vault attribution.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w07_contact_shaped_g(pool: PgPool) {
     source_case(pool, "19285550121").await;
 }
 /// Unknown opaque-looking code is not a configured campaign.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w07_unknown_opaque_g(pool: PgPool) {
     source_case(pool, "unconfigured-flyer-7").await;
 }
@@ -347,7 +357,7 @@ async fn w07_unknown_opaque_g(pool: PgPool) {
 
 // T977 (D-6342): the registered-code case the note above asked for, through the same route and
 // the real scorecard, plus revocation, echo and identifying-creation checks.
-use askhava_businesses::api::register_source_code;
+use laftly_businesses::api::register_source_code;
 
 /// The two stored sources and the scorecard rows after one verified chat.
 async fn recorded(pool: &PgPool) -> (String, String, Vec<(String, i64)>) {
@@ -371,7 +381,7 @@ async fn recorded(pool: &PgPool) -> (String, String, Vec<(String, i64)>) {
 
 /// A generated, registered, active code typed in any case is kept as stored in both rows and
 /// counted under it by the real scorecard.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w07_registered_code_is_recorded_and_counted(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let code = register_source_code(&mut db, Timestamp::now())
@@ -386,7 +396,7 @@ async fn w07_registered_code_is_recorded_and_counted(pool: PgPool) {
 }
 
 /// A code retired after the chat started is not carried into the request it opens.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w07_code_retired_before_the_request_falls_back_to_web(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let code = register_source_code(&mut db, Timestamp::now())
@@ -412,7 +422,7 @@ async fn w07_code_retired_before_the_request_falls_back_to_web(pool: PgPool) {
 
 /// The page never echoes an unregistered value in its hidden `g` field, and does echo a
 /// registered one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w07_page_carries_only_a_registered_code(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let code = register_source_code(&mut db, Timestamp::now())
@@ -454,7 +464,7 @@ async fn w07_page_carries_only_a_registered_code(pool: PgPool) {
 
 /// Registration generates an opaque code, and the registry refuses an identifying or reserved
 /// value however it is inserted.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w07_registry_refuses_identifying_codes(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let code = register_source_code(&mut db, Timestamp::now())
@@ -484,7 +494,7 @@ async fn w07_registry_refuses_identifying_codes(pool: PgPool) {
 /// D-7197, D-7204 (SEC-042, W06): an oversized message with a registered `g` is refused before
 /// any registry read (it does not wait on a locked registry) and carries no `g`; the control, a
 /// box-legal message, does wait on the lock, so the probe can fail.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn w07_oversized_post_does_no_registry_lookup(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let code = register_source_code(&mut db, Timestamp::now())

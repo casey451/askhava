@@ -21,35 +21,6 @@ use std::collections::BTreeSet;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
-use askhava_businesses::api::{
-    AccountStatus, Acting, EMERGENCY_YES_LIFE, NewComplaint, Roles, add_member, add_owner,
-    after_hours_box, complaints, create, record_complaint, switch_state,
-};
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{Guarded, MIGRATOR, SystemClock};
-use askhava_intake::api::rules::{Inbound, Settings as IntakeSettings};
-use askhava_intake::api::{Answer, TextIn, receive_text, record_answer};
-use askhava_jobs::api::{JobStatus, create as create_job, move_to, record_job_facts};
-use askhava_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use askhava_ops::api::{Actor as AuditActor, EXPORT_PAGE_MAX, export_audit};
-use askhava_payments::api::{
-    BusinessId, ChargeOutcome, FeeMode, IntentStripe, PickNow, Press, SavedCard,
-    accept_authorization, confirm_and_pay, ensure_customer, fee_terms_in_force, pick_fee,
-    save_card, switch_fee_mode,
-};
-use askhava_picks::api::{PagePick, page_pick};
-use askhava_portals::api::{
-    CookieJar, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail,
-    csrf_token, ensure_pre_session, reasons, signin_post, signin_request,
-};
-use askhava_privacy::api::{NewContact, Vault, mailbox_for, store_contact};
-use askhava_quotes::api::{
-    CardBusiness, CardFacts, CardJob, CardParts, DEFAULT_MIN_WORDS, Format, OfferTown, Place,
-    Price, QuoteForm, QuoteRules, build_card, card_digest, keep_card, mark_card_sent, parse_quote,
-    send_cards, submit_quote,
-};
-use askhava_server::{Hooks, RouterParts, build_router};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -58,18 +29,48 @@ use axum::routing::post;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
+use laftly_businesses::api::{
+    AccountStatus, Acting, EMERGENCY_YES_LIFE, NewComplaint, Roles, add_member, add_owner,
+    after_hours_box, complaints, create, record_complaint, switch_state,
+};
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{Guarded, MIGRATOR, SystemClock};
+use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
+use laftly_intake::api::{Answer, TextIn, receive_text, record_answer};
+use laftly_jobs::api::{JobStatus, create as create_job, move_to, record_job_facts};
+use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
+use laftly_messaging::api::{NewNoticeLog, NoticeKind, Sending, record_notice};
+use laftly_ops::api::{Actor as AuditActor, EXPORT_PAGE_MAX, export_audit};
+use laftly_payments::api::{
+    BusinessId, ChargeOutcome, FeeMode, IntentStripe, PickNow, Press, SavedCard,
+    accept_authorization, confirm_and_pay, ensure_customer, fee_terms_in_force, pick_fee,
+    save_card, switch_fee_mode,
+};
+use laftly_picks::api::{ChosenTier, PagePick, TierPick, page_pick, page_pick_tier};
+use laftly_portals::api::{
+    CookieJar, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail,
+    csrf_token, ensure_pre_session, reasons, signin_post, signin_request,
+};
+use laftly_privacy::api::{NewContact, Vault, mailbox_for, store_contact};
+use laftly_quotes::api::{
+    CardBusiness, CardFacts, CardJob, CardParts, DEFAULT_MIN_WORDS, Format, OfferTown, Place,
+    Price, QuoteForm, QuoteRules, build_card, card_digest, keep_card, mark_card_sent, parse_quote,
+    send_cards, submit_quote,
+};
+use laftly_server::{Hooks, RouterParts, build_router};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 /// The homeowner's fake name, which no business page may show.
 const HER_NAME: &str = "Dana Testperson";
 
 fn vault() -> Vault {
     let key = |b: u8| SecretString::from(format!("1:{}", STANDARD.encode([b; 32])));
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x52), &key(0x62), &url).expect("vault")
 }
 
@@ -184,7 +185,8 @@ async fn business_jar(pool: &PgPool, to: SignInAddress) -> CookieJar {
         .route(SIGNIN_ROUTE, post(signin_request::<OneMail>))
         .route(SIGNIN_LINK_ROUTE, post(signin_post::<OneMail>));
     let app =
-        SignIn::new(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail)).into_router(routes);
+        SignIn::new_link_only_for_tests(pool.clone(), Arc::new(SystemClock), Arc::clone(&mail))
+            .into_router(routes);
     let jar = ensure_pre_session(CookieJar::new()).expect("pre-session");
     let asked = request(
         &Method::POST,
@@ -248,7 +250,11 @@ async fn person(pool: &PgPool, address: &str, of: Option<(Acting, Roles)>) -> Pe
 }
 
 /// A job opened, carded to `business` with an AC repair card and quoted by it at `cents`.
-async fn quoted_job(db: &mut PgConnection, (business, cents): (Uuid, u64), now: Timestamp) -> Uuid {
+async fn quoted_job(
+    db: &mut PgConnection,
+    (business, price): (Uuid, Price),
+    now: Timestamp,
+) -> Uuid {
     let job = create_job(db, now, false, AuditActor::System)
         .await
         .expect("job");
@@ -265,7 +271,7 @@ async fn quoted_job(db: &mut PgConnection, (business, cents): (Uuid, u64), now: 
     let cards = send_cards(db, map, job, &card, &[to], now).await;
     assert_eq!(cards.expect("card").len(), 1);
     sent(db, job, now).await;
-    let (form, rules) = firm(cents);
+    let (form, rules) = form(price);
     let quote = parse_quote(form, &rules).expect("quote");
     submit_quote(db, (job, business), &quote, now)
         .await
@@ -330,16 +336,20 @@ async fn sent(db: &mut PgConnection, job: Uuid, now: Timestamp) {
 }
 
 /// A firm quote form at `cents` and its rules.
-fn firm(cents: u64) -> (QuoteForm, QuoteRules) {
+fn form(price: Price) -> (QuoteForm, QuoteRules) {
+    let format = match price {
+        Price::Tiers(_) => Format::Tiers,
+        _ => Format::Firm,
+    };
     let form = QuoteForm {
-        price: Price::Firm(cents),
+        price,
         notes: "Parts and labor included.".to_owned(),
         original: "325 parts and labor included".to_owned(),
         ai_read: false,
         earliest_visit: None,
     };
     let rules = QuoteRules {
-        format: Format::Firm,
+        format,
         construction_type: true,
         license: LicenseKind::Roc,
         handyman: false,
@@ -357,21 +367,49 @@ async fn picked(pool: &PgPool, business: Uuid) -> (Uuid, Uuid) {
 /// `business`'s page pick on a new job it quoted at `cents` that her fake text request from
 /// `phone` names.
 async fn picked_at(pool: &PgPool, (business, cents): (Uuid, u64), phone: &str) -> (Uuid, Uuid) {
-    let (mut db, now) = (pool.acquire().await.expect("db"), Timestamp::now());
-    load_embedded(&mut db).await.expect("catalog");
-    let job = quoted_job(&mut db, (business, cents), now).await;
-    let types = ["AC not cooling".to_owned()];
-    let facts = record_job_facts(&mut db, job, "hvac_repair", &types).await;
-    facts.expect("job facts");
-    her_request(&mut db, (job, phone), now).await;
-    drop(db);
-    let mut tx = pool.begin().await.expect("tx");
+    let (mut tx, job, now) = ready(pool, (business, Price::Firm(cents)), phone).await;
     let pick = page_pick(&mut tx, (job, false), 1, AuditActor::System, now).await;
     tx.commit().await.expect("commit");
     let PagePick::Picked(pick) = pick.expect("pick") else {
         panic!("no new pick")
     };
     (pick, job)
+}
+
+/// `business`'s page pick of the second package, at $325, on a new job: (pick, job).
+async fn picked_package(pool: &PgPool, business: Uuid) -> (Uuid, Uuid) {
+    let packages = vec![("Basic".to_owned(), 10_000), ("Plus".to_owned(), 32_500)];
+    let plus = ChosenTier {
+        index: 1,
+        name: "Plus".to_owned(),
+        cents: 32_500,
+    };
+    let quote = (business, Price::Tiers(packages));
+    let (mut tx, job, now) = ready(pool, quote, "+19285550193").await;
+    let pick = page_pick_tier(&mut tx, (job, false), (1, &plus), AuditActor::System, now).await;
+    tx.commit().await.expect("commit");
+    let TierPick::Page(PagePick::Picked(pick)) = pick.expect("pick") else {
+        panic!("no new pick")
+    };
+    (pick, job)
+}
+
+/// A new job `business` quoted at `price`, named by the homeowner's fake text request from `phone`
+/// and ready to be picked in the open transaction: (transaction, job, now).
+async fn ready(
+    pool: &PgPool,
+    quote: (Uuid, Price),
+    phone: &str,
+) -> (sqlx::PgTransaction<'static>, Uuid, Timestamp) {
+    let (mut db, now) = (pool.acquire().await.expect("db"), Timestamp::now());
+    load_embedded(&mut db).await.expect("catalog");
+    let job = quoted_job(&mut db, quote, now).await;
+    let types = ["AC not cooling".to_owned()];
+    let facts = record_job_facts(&mut db, job, "hvac_repair", &types).await;
+    facts.expect("job facts");
+    her_request(&mut db, (job, phone), now).await;
+    drop(db);
+    (pool.begin().await.expect("tx"), job, now)
 }
 
 /// Her fake vault contact with `phone` and her text request naming `job`.
@@ -1058,6 +1096,23 @@ async fn td_sec_49_why_charged_shows_no_basis_line_under_flat_fees_when_the_tier
     assert!(!page.text.contains("fee basis from your quote"), "{page:?}");
 }
 
+/// TD-SEC-49 (FEE-031, PICK-053): the charge of a picked package shows the basis from that
+/// package's price.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_sec_49_why_charged_shows_the_chosen_packages_price(pool: PgPool) {
+    let x = person(&pool, "owner@x.example", None).await;
+    let app = app(&pool);
+    let (pick, job) = picked_package(&pool, x.by.business).await;
+    charge(&pool, (x.by.business, job, pick)).await;
+    let path = format!("/b/charges/{pick}");
+    let page = send(&app, (&Method::GET, &path), &x.jar, "").await;
+    assert!(
+        page.text
+            .contains("The fee basis from your quote is $325.00. That is under $500.00"),
+        "{page:?}"
+    );
+}
+
 /// A pool of `pool`'s database that holds one connection and waits 1 s for it, so a request that
 /// holds one connection while it takes another fails instead of passing (L-0046).
 async fn pool_of_one(pool: &PgPool) -> PgPool {
@@ -1082,4 +1137,76 @@ async fn td_sec_49_notice_log_shows_on_a_pool_of_one(pool: PgPool) {
         log.status == 200 && log.text.contains("What we sent you about job"),
         "{log:?}"
     );
+}
+
+/// BIZ-045, SEC-047 (L-3170): the notice log opens from the vault only the addresses its rows
+/// name, so a colleague's address no notice of the job went to is neither read nor audited.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn l3170_notice_log_opens_only_the_addresses_it_shows(pool: PgPool) {
+    let x = person(&pool, "owner@x.example", None).await;
+    let billing = Roles::new(false, true).expect("roles");
+    person(&pool, "billing@x.example", Some((x.by, billing))).await;
+    let (pick, job) = picked(&pool, x.by.business).await;
+    let mut db = pool.acquire().await.expect("db");
+    let mailbox = mailbox_for(&mut db, &vault(), "owner@x.example").await;
+    let notice = NewNoticeLog {
+        business: x.by.business,
+        job,
+        kind: NoticeKind::Pick,
+        mailbox: mailbox.expect("mailbox"),
+        email: None,
+    };
+    let sent = Sending::Sent(Timestamp::now());
+    record_notice(&mut db, &notice, sent).await.expect("notice");
+    drop(db);
+    let before = actions(&pool).await.len();
+    let path = format!("/b/picks/{pick}/notices");
+    let log = send(&app(&pool), (&Method::GET, &path), &x.jar, "").await;
+    assert!(
+        log.status == 200 && log.text.contains("owner@x.example"),
+        "{log:?}"
+    );
+    let read = actions(&pool).await.split_off(before);
+    assert_eq!(read, ["vault_read.server.account_email"], "one address");
+}
+
+/// SEC-048 (D-7664): a refused links form and a "Not a fit" press for a job whose card was never
+/// shown each give their connection back before the refusal is recorded, so on a pool of one the
+/// event is still stored and the answer doesn't wait for a second connection.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn sec_048_refusals_are_recorded_on_a_pool_of_one(pool: PgPool) {
+    let x = person(&pool, "owner@x.example", None).await;
+    let billing = Roles::new(false, true).expect("roles");
+    let payer = person(&pool, "billing@x.example", Some((x.by, billing))).await;
+    let mut db = pool.acquire().await.expect("db");
+    let now = Timestamp::now();
+    let job = create_job(&mut db, now, false, AuditActor::System).await;
+    let job = job.expect("job");
+    let (card, to) = card_for(x.by.business);
+    let map = ClassMap::shipped().expect("the shipped license map");
+    let cards = send_cards(&mut db, map, job, &card, &[to], now).await;
+    assert_eq!(cards.expect("card").len(), 1);
+    drop(db);
+    let app = app(&pool_of_one(&pool).await);
+    let events = Events::default();
+    let _guard = tracing::subscriber::set_default(events.clone());
+    let cases = [
+        (
+            &payer,
+            "/b/review-links".to_owned(),
+            "&google=&yelp=".to_owned(),
+        ),
+        (
+            &x,
+            format!("/b/not-a-fit/{job}/t0ken"),
+            format!("&reason={}", reasons()[0].0),
+        ),
+    ];
+    let mut seen = Vec::new();
+    for (who, path, extra) in cases {
+        let r = send(&app, (&Method::POST, &path), &who.jar, &extra).await;
+        seen.push((path, r.status, events.count("authz_denied")));
+    }
+    let answers: Vec<_> = seen.iter().map(|(_, s, n)| (*s, *n)).collect();
+    assert_eq!(answers, [(404, 1), (404, 2)], "{seen:?}");
 }

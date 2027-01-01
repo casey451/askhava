@@ -1,9 +1,9 @@
-//! Adapter mode, base URLs, the fixed masked pool, derived keys, and the Twilio
-//! clients over HTTP against `stand_ins/server.py` (SEC-018, SEC-032, CALL-017;
-//! TD-SEC-03, TD-CALL-01, TD-SEC-13).
+//! Tests the adapter settings, the masked number pool, the keys and the Twilio clients.
 //!
-//! Pairs only, never `std::env::set_var` (R16). Every number is a fake
-//! 555-style test number; the stand-in Twilio SID is `AC` and 32 zeros.
+//! The clients run over HTTP against `stand_ins/server.py`. Settings are passed as pairs, never
+//! through `std::env::set_var`. Every number is a fake 555 one.
+//! Test design: TD-SEC-03, TD-CALL-01, TD-SEC-13.
+//! Requirements: CALL-017, SEC-018, SEC-032.
 
 use std::io::{BufRead, BufReader, Read};
 use std::net::TcpListener;
@@ -11,12 +11,12 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::time::Duration;
 
-use askhava_core::api::{Settings, SettingsError};
+use laftly_core::api::{Settings, SettingsError};
 use secrecy::SecretString;
 
 use crate::api::{
-    AdapterError, AdapterMode, CallPlan, CodeChannel, IdempotencyKey, SmsAdapter, TwilioConfig,
-    VerifyAdapter, VoiceAdapter, twilio_clients,
+    AdapterError, AdapterMode, CallPlan, CodeChannel, IdempotencyKey, ResendConfig, SmsAdapter,
+    TwilioConfig, VerifyAdapter, VoiceAdapter, twilio_clients,
 };
 
 const SID: &str = "AC00000000000000000000000000000000";
@@ -34,12 +34,12 @@ fn pool(n: usize) -> String {
 fn pairs(env: &str, extra: &[(&str, &str)]) -> Vec<(String, String)> {
     let numbers = pool(10);
     let mut all = vec![
-        ("ASKHAVA_APP_ENV", env),
-        ("ASKHAVA_DATABASE_URL", "postgres://fake@localhost/fake"),
-        ("ASKHAVA_TWILIO_ACCOUNT_SID", SID),
-        ("ASKHAVA_TWILIO_AUTH_TOKEN", "fake-auth-token"),
-        ("ASKHAVA_TWILIO_VERIFY_SERVICE_SID", VA),
-        ("ASKHAVA_MASKED_NUMBERS", numbers.as_str()),
+        ("LAFTLY_APP_ENV", env),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@localhost/fake"),
+        ("LAFTLY_TWILIO_ACCOUNT_SID", SID),
+        ("LAFTLY_TWILIO_AUTH_TOKEN", "fake-auth-token"),
+        ("LAFTLY_TWILIO_VERIFY_SERVICE_SID", VA),
+        ("LAFTLY_MASKED_NUMBERS", numbers.as_str()),
     ];
     all.retain(|(k, _)| !extra.iter().any(|(e, _)| e == k));
     all.extend_from_slice(extra);
@@ -65,11 +65,11 @@ fn base_urls_come_from_settings() {
     assert_eq!(dev.api_base(), "http://127.0.0.1:4010/twilio");
     let set = config(
         "ci",
-        &[("ASKHAVA_TWILIO_BASE_URL", "http://127.0.0.1:9/twilio/")],
+        &[("LAFTLY_TWILIO_BASE_URL", "http://127.0.0.1:9/twilio/")],
     )
     .unwrap();
     assert_eq!(set.api_base(), "http://127.0.0.1:9/twilio");
-    let sandbox = config("dev", &[("ASKHAVA_ADAPTER_MODE_TWILIO", "sandbox")]).unwrap();
+    let sandbox = config("dev", &[("LAFTLY_ADAPTER_MODE_TWILIO", "sandbox")]).unwrap();
     assert_eq!(sandbox.mode(), AdapterMode::Sandbox);
     assert_eq!(sandbox.verify_base(), "https://verify.twilio.com");
 }
@@ -77,15 +77,15 @@ fn base_urls_come_from_settings() {
 /// TD-SEC-13; SEC-002: `live` mode outside live, and a stand-in or sandbox mode or a stand-in URL in live, stop startup.
 #[test]
 fn mode_and_stand_in_urls_are_checked_against_the_environment() {
-    let live_mode = config("dev", &[("ASKHAVA_ADAPTER_MODE_TWILIO", "live")]);
+    let live_mode = config("dev", &[("LAFTLY_ADAPTER_MODE_TWILIO", "live")]);
     assert!(matches!(
         live_mode,
         Err(SettingsError::LiveKeyOutsideLive(_))
     ));
-    let bad = config("dev", &[("ASKHAVA_ADAPTER_MODE_TWILIO", "fake")]);
+    let bad = config("dev", &[("LAFTLY_ADAPTER_MODE_TWILIO", "fake")]);
     assert!(matches!(
         bad,
-        Err(SettingsError::Invalid("ASKHAVA_ADAPTER_MODE_TWILIO"))
+        Err(SettingsError::Invalid("LAFTLY_ADAPTER_MODE_TWILIO"))
     ));
     let live = live_settings();
     let stand_in = TwilioConfig::from_settings(&live, [mode("stand_in")]);
@@ -93,23 +93,23 @@ fn mode_and_stand_in_urls_are_checked_against_the_environment() {
     let sandbox = TwilioConfig::from_settings(&live, [mode("sandbox")]);
     assert!(matches!(
         sandbox,
-        Err(SettingsError::TestKeyInLive("ASKHAVA_ADAPTER_MODE_TWILIO"))
+        Err(SettingsError::TestKeyInLive("LAFTLY_ADAPTER_MODE_TWILIO"))
     ));
     let local = TwilioConfig::from_settings(
         &live,
         [(
-            "ASKHAVA_TWILIO_BASE_URL".to_owned(),
+            "LAFTLY_TWILIO_BASE_URL".to_owned(),
             "http://127.0.0.1:4010/twilio".to_owned(),
         )],
     );
     assert!(matches!(
         local,
-        Err(SettingsError::StandInInLive("ASKHAVA_TWILIO_BASE_URL"))
+        Err(SettingsError::StandInInLive("LAFTLY_TWILIO_BASE_URL"))
     ));
 }
 
 fn mode(value: &str) -> (String, String) {
-    ("ASKHAVA_ADAPTER_MODE_TWILIO".to_owned(), value.to_owned())
+    ("LAFTLY_ADAPTER_MODE_TWILIO".to_owned(), value.to_owned())
 }
 
 /// A valid live `Settings` with fake allow-listed identifiers (SEC-036).
@@ -119,17 +119,14 @@ fn live_settings() -> Settings {
     };
     let (test, live) = (list("testfake"), list("livefake"));
     let pairs = [
-        ("ASKHAVA_APP_ENV", "live"),
-        (
-            "ASKHAVA_DATABASE_URL",
-            "postgres://fake@db.example.com/fake",
-        ),
-        ("ASKHAVA_ALLOW_LIST_TEST", test.as_str()),
-        ("ASKHAVA_ALLOW_LIST_LIVE", live.as_str()),
-        ("ASKHAVA_TWILIO_ACCOUNT_SID", "AClivefake"),
-        ("ASKHAVA_STRIPE_ACCOUNT_ID", "acct_livefake"),
-        ("ASKHAVA_RESEND_DOMAIN", "livefake.example.com"),
-        ("ASKHAVA_STORAGE_BUCKET", "livefake"),
+        ("LAFTLY_APP_ENV", "live"),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@db.example.com/fake"),
+        ("LAFTLY_ALLOW_LIST_TEST", test.as_str()),
+        ("LAFTLY_ALLOW_LIST_LIVE", live.as_str()),
+        ("LAFTLY_TWILIO_ACCOUNT_SID", "AClivefake"),
+        ("LAFTLY_STRIPE_ACCOUNT_ID", "acct_livefake"),
+        ("LAFTLY_RESEND_DOMAIN", "livefake.example.com"),
+        ("LAFTLY_STORAGE_BUCKET", "livefake"),
     ];
     Settings::from_pairs(pairs.map(|(k, v)| (k.to_owned(), v.to_owned()))).unwrap()
 }
@@ -140,22 +137,42 @@ fn masked_pool_is_a_fixed_list_sized_by_settings() {
     assert_eq!(crate::api::DEFAULT_POOL_SIZE, 10);
     assert_eq!(config("dev", &[]).unwrap().pool().numbers().len(), 10);
     let nine = pool(9);
-    let short = config("dev", &[("ASKHAVA_MASKED_NUMBERS", nine.as_str())]);
+    let short = config("dev", &[("LAFTLY_MASKED_NUMBERS", nine.as_str())]);
     assert!(matches!(
         short,
-        Err(SettingsError::Invalid("ASKHAVA_MASKED_NUMBERS"))
+        Err(SettingsError::Invalid("LAFTLY_MASKED_NUMBERS"))
     ));
     let sized = config(
         "dev",
         &[
-            ("ASKHAVA_MASKED_POOL_SIZE", "9"),
-            ("ASKHAVA_MASKED_NUMBERS", nine.as_str()),
+            ("LAFTLY_MASKED_POOL_SIZE", "9"),
+            ("LAFTLY_MASKED_NUMBERS", nine.as_str()),
         ],
     );
     assert_eq!(sized.unwrap().pool().numbers().len(), 9);
     let twice = format!("{},+15005550100", pool(9));
-    let dup = config("dev", &[("ASKHAVA_MASKED_NUMBERS", twice.as_str())]);
+    let dup = config("dev", &[("LAFTLY_MASKED_NUMBERS", twice.as_str())]);
     assert!(matches!(dup, Err(SettingsError::Invalid(_))));
+}
+
+/// TD-CALL-01, L-2523, L-2524: a size no list can have is a named error, not a panic, and a number
+/// whose country code starts with 0 is refused.
+#[test]
+fn a_huge_pool_size_or_a_zero_country_code_is_refused() {
+    let nine = pool(9);
+    let huge = usize::MAX.to_string();
+    let zero = pool(9).replacen('+', "+0", 1);
+    for (size, numbers) in [(huge.as_str(), &nine), ("9", &zero)] {
+        let got = config(
+            "dev",
+            &[
+                ("LAFTLY_MASKED_POOL_SIZE", size),
+                ("LAFTLY_MASKED_NUMBERS", numbers.as_str()),
+            ],
+        );
+        let refused = matches!(got, Err(SettingsError::Invalid("LAFTLY_MASKED_NUMBERS")));
+        assert!(refused, "{size}");
+    }
 }
 
 /// TD-CALL-01; CALL-017: the voice adapter has no method that buys, provisions or releases a number.
@@ -339,8 +356,8 @@ fn stand_in_config(port: u16) -> TwilioConfig {
     config(
         "ci",
         &[
-            ("ASKHAVA_TWILIO_BASE_URL", base.as_str()),
-            ("ASKHAVA_TWILIO_VERIFY_BASE_URL", base.as_str()),
+            ("LAFTLY_TWILIO_BASE_URL", base.as_str()),
+            ("LAFTLY_TWILIO_VERIFY_BASE_URL", base.as_str()),
         ],
     )
     .unwrap()
@@ -358,7 +375,7 @@ async fn texting_client_talks_to_the_stand_in_over_http() {
     let server = stand_in();
     let (sms, _, _) = twilio_clients(&stand_in_config(server.1)).unwrap();
     let sent = sms
-        .send_text(&key("sms.send", "outbox-1"), TO, FROM, "Ask Hava: test")
+        .send_text(&key("sms.send", "outbox-1"), TO, FROM, "Laftly: test")
         .await
         .unwrap();
     assert!(sent.sid.starts_with("SM"));
@@ -376,7 +393,7 @@ async fn texting_client_talks_to_the_stand_in_over_http() {
             &key("sms.send", "outbox-2"),
             "+15005550001",
             FROM,
-            "Ask Hava: test",
+            "Laftly: test",
         )
         .await;
     let expected = AdapterError::Vendor {
@@ -461,7 +478,7 @@ async fn unreachable_vendor_is_not_sent() {
     let port = held.local_addr().unwrap().port();
     let (sms, _, _) = twilio_clients(&stand_in_config(port)).unwrap();
     let result = sms
-        .send_text(&key("sms.send", "outbox-3"), TO, FROM, "Ask Hava: test")
+        .send_text(&key("sms.send", "outbox-3"), TO, FROM, "Laftly: test")
         .await;
     assert_eq!(result, Err(AdapterError::NotSent));
     drop(held);
@@ -475,8 +492,79 @@ async fn closed_without_answer_is_outcome_unknown() {
     let closer = std::thread::spawn(move || drop(listener.accept().unwrap()));
     let (sms, _, _) = twilio_clients(&stand_in_config(port)).unwrap();
     let result = sms
-        .send_text(&key("sms.send", "outbox-4"), TO, FROM, "Ask Hava: test")
+        .send_text(&key("sms.send", "outbox-4"), TO, FROM, "Laftly: test")
         .await;
     closer.join().unwrap();
     assert_eq!(result, Err(AdapterError::OutcomeUnknown));
+}
+
+/// The Resend settings of `env` with `base` as the base URL and no mode, so the stand-in one.
+fn resend_at(env: &str, base: &str) -> Result<ResendConfig, SettingsError> {
+    let list = "twilio:ACfake,stripe:acct_fake,resend:testfake.example.com,bucket:fake";
+    let pairs = [
+        ("LAFTLY_APP_ENV", env),
+        ("LAFTLY_DATABASE_URL", "postgres://fake@db.example.com/fake"),
+        ("LAFTLY_ALLOW_LIST_TEST", list),
+        ("LAFTLY_TWILIO_ACCOUNT_SID", "ACfake"),
+        ("LAFTLY_STRIPE_ACCOUNT_ID", "acct_fake"),
+        ("LAFTLY_RESEND_DOMAIN", "testfake.example.com"),
+        ("LAFTLY_STORAGE_BUCKET", "fake"),
+        ("LAFTLY_RESEND_API_KEY", "re_fake_key_never_real"),
+        ("LAFTLY_RESEND_BASE_URL", base),
+    ];
+    let pairs = pairs.map(|(k, v)| (k.to_owned(), v.to_owned()));
+    let settings = Settings::from_pairs(pairs.clone()).unwrap();
+    ResendConfig::from_settings(&settings, pairs)
+}
+
+/// SEC-002, SEC-032, L-2537: any valid Resend key sends real email, so outside live the stand-in
+/// mode takes no base URL off this machine, the real API in any spelling among them.
+#[test]
+fn a_stand_in_resend_never_reaches_a_host_off_this_machine() {
+    for env in ["dev", "ci", "test"] {
+        for base in [
+            "https://api.resend.com",
+            "https://API.Resend.com./",
+            "https://api%2Eresend.com",
+            "https://127.0.0.1@mail.example.com",
+            "https://localhost.resend.com",
+            "https://mail.example.com",
+        ] {
+            let got = resend_at(env, base).err();
+            let want = SettingsError::LiveKeyOutsideLive("LAFTLY_RESEND_BASE_URL");
+            assert_eq!(got, Some(want), "{env} {base}");
+        }
+        for base in [
+            "http://127.0.0.1:4010/resend",
+            "http://localhost:4010/resend",
+        ] {
+            assert_eq!(resend_at(env, base).unwrap().base_url(), base);
+        }
+    }
+}
+
+/// L-2862, SEC-018, TXT-011 (D-558, D-7683): only a request that never left, a 4xx or Twilio's
+/// rate-limit code proves nothing was sent; any other 5xx, a lost or an unreadable answer does not.
+#[test]
+fn l2862_only_a_refusal_proves_nothing_was_sent() {
+    let vendor = |status, code| AdapterError::Vendor { status, code };
+    for (error, refused, limited) in [
+        (AdapterError::NotSent, true, false),
+        (AdapterError::InvalidId, true, false),
+        (AdapterError::BadConfig, true, false),
+        (vendor(400, Some(21211)), true, false),
+        (vendor(499, None), true, false),
+        (vendor(429, None), true, true),
+        (vendor(503, Some(20429)), true, true),
+        (vendor(399, None), false, false),
+        (vendor(500, None), false, false),
+        (vendor(502, Some(20500)), false, false),
+        (vendor(504, None), false, false),
+        (AdapterError::OutcomeUnknown, false, false),
+        (AdapterError::Decode, false, false),
+        (AdapterError::ObjectExists, false, false),
+    ] {
+        assert_eq!(error.refused(), refused, "{error:?}");
+        assert_eq!(error.rate_limited(), limited, "{error:?}");
+    }
 }

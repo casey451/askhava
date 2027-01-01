@@ -16,7 +16,7 @@ use std::io;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use askhava_core::api::{
+use laftly_core::api::{
     DbMetrics, DbSnapshot, Settings, WAIT_BUCKETS_US, app_pool, log_subscriber,
 };
 use secrecy::{ExposeSecret, SecretString};
@@ -76,9 +76,9 @@ async fn one_connection_pool(test_pool: &PgPool) -> (PgPool, SecretString) {
     let url = own_database_url(test_pool).await;
     let settings = Settings::from_pairs(
         [
-            ("ASKHAVA_APP_ENV", "dev"),
-            ("ASKHAVA_DATABASE_URL", url.expose_secret()),
-            ("ASKHAVA_DB_POOL_MAX", "1"),
+            ("LAFTLY_APP_ENV", "dev"),
+            ("LAFTLY_DATABASE_URL", url.expose_secret()),
+            ("LAFTLY_DB_POOL_MAX", "1"),
         ]
         .map(|(k, v)| (k.to_owned(), v.to_owned())),
     )

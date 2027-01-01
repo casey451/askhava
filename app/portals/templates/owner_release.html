@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{#- The owner's release button (T540; PICK-022, PICK-023, SEC-006, SEC-042, A11Y-030, A11Y-031;
-    D-074, D-3890, D-3892). One form: the job number and a one-time press ID. It only re-sends a
+{#- The owner's release button (PICK-022, PICK-023, SEC-006, SEC-042, A11Y-030, A11Y-031).
+    One form: the job number and a one-time press ID. It only re-sends a
     release that already went out; a refusal puts "Error: " in the title and a focused summary
     first, linked to the field, and keeps the number. No homeowner detail is ever shown. The form
     posts with novalidate and never disables its button. -#}

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"count!\" FROM ( SELECT line_id FROM messaging.sender_directory GROUP BY line_id HAVING NOT bool_or(index_version = $1) UNION ALL SELECT line_id FROM messaging.sender_held GROUP BY line_id HAVING NOT bool_or(index_version = $1)) AS line",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int2"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "95732b00402b1d19b15a9e2f6f98238242ad06f897fc565adc51a63627f243b8"
+}

@@ -1,47 +1,35 @@
-//! "Download my data" and the code-checked delete or copy request of the homeowner portal
-//! (PRIV-031, D-492; T087, D-1936, D-1939).
+//! A homeowner's own data: the download, and the delete or copy request behind a code.
 //!
-//! [`download_file`] builds the file a signed-in homeowner downloads: her own requests, quotes,
-//! messages and consent records still held, as JSON, keeping only the items whose contact is hers
-//! and masking any phone number, email address or web address in the quotes and messages, so no
-//! business contact detail leaves in it. A delete or copy request is held until the Verify code
-//! sent to the number on file is typed back: [`open_request`] stores the request (an `ops` audit
-//! row whose ID is the request's and whose time is its received time) and texts a code;
-//! [`confirm_request`] acts only on a stored, unanswered request of hers younger than
-//! [`ANSWER_WITHIN`] and a correct code, so a code alone (the sign-in one included) acts on
-//! nothing; each code is bound to its own request by a local challenge with a try cap
-//! (`crate::code_challenge`, SEC-055, T346), [`resend_request_code`] texts it again, and all
-//! three take the pool and hold no connection across Verify. A delete ([`delete_her_data`]) clears only her own jobs' photos
-//! (`intake::api::jobs_of_contact`) and the job text and cards stored under every request of hers
-//! (`quotes::api::forget_requests`, T411, PRIV-008, PRIV-011) and blanks those jobs' feedback
-//! words (`jobs::api::purge_feedback`, T315, JOB-017, D-2205), in one transaction with its
-//! confirmed audit row (R11). The masking also catches a bare domain and a phone number split
-//! across lines (T315, D-3265). Each request is due [`ANSWER_WITHIN`] (30 days)
-//! after its stored received time ([`DataRequest::due_at`]). The number on file comes only from a
-//! realm-checked vault read ([`OnFile`], SEC-046). For a number on the suppression list the
-//! portal request is stored with no code ([`open_link_request`]) and confirmed by an email link
-//! (`crate::data_request_link`, T804, D-5281, D-5339); both paths act through [`act_once`], so a
-//! code and a link together act once. Requests by email or the help form are T200's
-//! (D-493). The routes wait on homeowner sign-in being served (D-1934).
+//! [`download_file`] writes the requests, quotes, messages and consent records still held as JSON.
+//! Phone numbers, emails and web addresses are masked, so no business's contact details leave in
+//! it.
+//! Never break: a request acts only when it is stored, unanswered, less than 30 days old and
+//! confirmed by its own code or emailed link; a code and a link together act once ([`act_once`]).
+//! Requests by email or the help form are answered with a link to the portal. A delete leaves some
+//! records until the timed clean-up (see `docs/status.md`).
+//! Requirements: PRIV-008, PRIV-011, PRIV-031, SEC-046, SEC-055, JOB-017.
 
+use std::collections::HashMap;
 use std::fmt;
 
-use askhava_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
-use askhava_catalog::api::{Question, QuestionBank, QuestionSet, question_bank};
-use askhava_intake::api::{
-    JobAnswer, conversation, conversations_of_contact, job_answers, jobs_of_contact,
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_catalog::api::{Question, QuestionBank, QuestionSet, question_bank};
+use laftly_intake::api::{
+    JobAnswer, conversations, conversations_of_contact, job_answers_of, jobs_of_contact,
+    lock_homeowner_of,
 };
-use askhava_jobs::api::{current, feedback, purge_feedback};
-use askhava_messaging::api::optout_records;
-use askhava_ops::api::{
+use laftly_jobs::api::feedback::GivenFeedback;
+use laftly_jobs::api::{feedback, purge_feedback, status_times};
+use laftly_messaging::api::optout_records;
+use laftly_ops::api::{
     Actor, AuditEntry, Change, audit, audit_once, export_audit, help_keyword_of,
 };
-use askhava_picks::api::rules::parse_code;
-use askhava_privacy::api::{
+use laftly_picks::api::rules::parse_code;
+use laftly_privacy::api::{
     HomeownerSessionProof, Vault, VaultError, delete_my_data, read_own_conversation_email,
 };
-use askhava_quotes::api::{description, forget_requests};
-use jiff::{SignedDuration, Timestamp};
+use laftly_quotes::api::{JobDescription, forget_requests, whole_descriptions};
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::{Map, Value, json};
 use sqlx::types::Uuid;
@@ -50,20 +38,20 @@ use sqlx::{PgConnection, PgPool};
 use crate::code_challenge::{Purpose, open_challenge, reserve_try, use_challenge};
 use crate::homeowner_portal::OnFile;
 
-/// The download's path in the homeowner portal (not served yet, D-1934).
+/// The download's path in the homeowner portal.
 pub const DOWNLOAD_ROUTE: &str = "/h/my-data";
 
-/// The path that opens a delete or copy request (not served yet, D-1934).
+/// The path that opens a delete or copy request.
 pub const DATA_REQUEST_ROUTE: &str = "/h/my-data/request";
 
-/// The path of a request's code step (not served yet, D-1934).
+/// The path of a request's code step.
 pub const DATA_CODE_ROUTE: &str = "/h/my-data/code";
 
-/// How long Ask Hava has to answer a delete or copy request (PRIV-031).
+/// How long Laftly has to answer a delete or copy request (PRIV-031).
 pub const ANSWER_WITHIN: SignedDuration = SignedDuration::from_hours(30 * 24);
 
 /// The audit subject of a request's received row: her vault contact.
-const CONTACT_SUBJECT: &str = "privacy.contact";
+pub(super) const CONTACT_SUBJECT: &str = "privacy.contact";
 
 /// The audit subject of a request's confirmed row: the request, by its received row's ID.
 const REQUEST_SUBJECT: &str = "portals.data_request";
@@ -79,7 +67,7 @@ pub enum DataRequestKind {
 
 impl DataRequestKind {
     /// The audit actions for this request: received, then acted on.
-    fn actions(self) -> (&'static str, &'static str) {
+    pub(super) fn actions(self) -> (&'static str, &'static str) {
         match self {
             Self::Copy => ("portals.data_copy_requested", "portals.data_copy_confirmed"),
             Self::Delete => (
@@ -183,7 +171,7 @@ pub async fn open_request<V: VerifyAdapter>(
     Ok(request)
 }
 
-/// PRIV-031, D-5281, D-5339: the link path's sibling of [`open_request`]: stores `kind` as
+/// PRIV-031: the link path's sibling of [`open_request`]: stores `kind` as
 /// received on the caller's connection (its audit row, whose time is the received time) and sends
 /// no Verify code; `crate::data_request_link` emails the link that confirms it.
 ///
@@ -214,7 +202,7 @@ pub async fn resend_request_code<V: VerifyAdapter>(
     on_file: &OnFile,
     (request_id, now): (i64, Timestamp),
 ) -> Result<DataRequest, RequestError> {
-    let request = open_one(pool, on_file, request_id, now).await?;
+    let request = her_open_request(pool, on_file, request_id, now).await?;
     send_request_code(pool, (verify, key), on_file, (request, now)).await?;
     Ok(request)
 }
@@ -261,9 +249,12 @@ async fn send_request_code<V: VerifyAdapter>(
         .map_err(|_| RequestError::Verify)
 }
 
-/// Her stored request `request_id` while not past its due date at `now`, on a connection held
-/// only for the read.
-async fn open_one(
+/// PRIV-031: her stored request `request_id` while not past its due date at `now`, on a connection
+/// held only for the read.
+///
+/// # Errors
+/// [`RequestError::NoRequest`] or [`RequestError::Database`].
+pub async fn her_open_request(
     pool: &PgPool,
     on_file: &OnFile,
     request_id: i64,
@@ -297,7 +288,7 @@ pub(crate) async fn received(
     let rows = export_audit(db, id.saturating_sub(1), 1)
         .await
         .map_err(database)?;
-    let own = |row: &askhava_ops::api::AuditRow| {
+    let own = |row: &laftly_ops::api::AuditRow| {
         row.id == id
             && row.actor_kind == "homeowner"
             && row.actor_id == Some(row.subject_id)
@@ -329,7 +320,7 @@ pub async fn confirm_request<V: VerifyAdapter>(
     on_file: &OnFile,
     (request_id, code, now): (i64, &str, Timestamp),
 ) -> Result<Acted, RequestError> {
-    let request = open_one(pool, on_file, request_id, now).await?;
+    let request = her_open_request(pool, on_file, request_id, now).await?;
     let code = parse_code(code).ok_or(RequestError::WrongCode)?;
     let reserved = reserve_try(pool, challenge_of(&request), now).await;
     let challenge = reserved
@@ -364,9 +355,7 @@ async fn act(
 }
 
 /// PRIV-031, PRIV-011, R11: the act both the code path and the link path call on the caller's
-/// transaction: the confirmed audit row of `request` (one per request, `audit_once`), then for a
-/// delete [`delete_her_data`] of `contact`. `None` when the request was already acted on, so a
-/// code and a link together act once.
+/// transaction. The confirmation and [`delete_her_data`] act once, even when both arrive.
 ///
 /// # Errors
 /// [`RequestError::Database`].
@@ -375,6 +364,13 @@ pub(crate) async fn act_once(
     contact: Uuid,
     request: DataRequest,
 ) -> Result<Option<Acted>, RequestError> {
+    // Take retention and homeowner locks before the confirmation audit write.
+    if request.kind == DataRequestKind::Delete {
+        laftly_privacy::api::lock_retention_for_purge(db)
+            .await
+            .map_err(database)?;
+        lock_homeowner_of(db, contact).await.map_err(database)?;
+    }
     let subject = (REQUEST_SUBJECT, request_subject(request.id));
     let done = entry(contact, request.kind.actions().1, subject);
     if !audit_once(db, &done).await.map_err(database)? {
@@ -383,25 +379,35 @@ pub(crate) async fn act_once(
     Ok(Some(match request.kind {
         DataRequestKind::Copy => Acted::Copy,
         DataRequestKind::Delete => {
-            let deleted = delete_her_data(db, contact).await;
-            Acted::Deleted(deleted.map_err(database)?)
+            Acted::Deleted(delete_her_data(db, contact).await.map_err(database)?)
         }
     }))
 }
 
-/// PRIV-011, PRIV-008, D-3189: "Delete my data" on the caller's transaction: the stored job text
-/// and cards of every request of hers (open or closed, `intake::api::conversations_of_contact`;
-/// T411), then her feedback words on each of those jobs (`jobs::api::purge_feedback`, audited as
-/// her, JOB-017, T315), then `privacy::api::delete_my_data` over her jobs
-/// (`intake::api::jobs_of_contact`) and every job those rows named, so a later job's photos go
-/// too. Returns the confirmation sentence.
-///
+/// PRIV-011. Delete her intake rows, job text, feedback words, vault details and photos
+/// atomically. Take the retention key before the homeowner row and keep only the
+/// protected intake rows for a later check. Return the confirmation sentence.
 /// # Errors
 /// [`DeleteError`] naming the step that failed.
 pub async fn delete_her_data(
     db: &mut PgConnection,
     contact: Uuid,
 ) -> Result<&'static str, DeleteError> {
+    let mut tx = sqlx::Acquire::begin(db)
+        .await
+        .map_err(|_| DeleteError::Intake)?;
+    let db = &mut *tx;
+    laftly_privacy::api::lock_retention_for_purge(db)
+        .await
+        .map_err(|_| DeleteError::Privacy)?;
+    if let Some(owner) = lock_homeowner_of(db, contact)
+        .await
+        .map_err(|_| DeleteError::Intake)?
+    {
+        laftly_intake::api::delete_intake_rows(db, owner, Timestamp::now())
+            .await
+            .map_err(|_| DeleteError::Intake)?;
+    }
     let requests = conversations_of_contact(db, contact)
         .await
         .map_err(|_| DeleteError::Intake)?;
@@ -419,9 +425,11 @@ pub async fn delete_her_data(
             .await
             .map_err(|_| DeleteError::Jobs)?;
     }
-    delete_my_data(db, contact, &jobs)
+    let confirmation = delete_my_data(db, contact, &jobs)
         .await
-        .map_err(|_| DeleteError::Privacy)
+        .map_err(|_| DeleteError::Privacy)?;
+    tx.commit().await.map_err(|_| DeleteError::Intake)?;
+    Ok(confirmation)
 }
 
 /// Which step of [`delete_her_data`] failed; the transaction then commits nothing.
@@ -441,7 +449,7 @@ pub enum DeleteError {
     Privacy,
 }
 
-/// The seven parts of the download (PRIV-031, D-5399).
+/// The seven parts of the download (PRIV-031).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Section {
     /// Her requests.
@@ -452,18 +460,18 @@ pub enum Section {
     /// Her messages still held (bodies are cut at 30 days, TXT-020); contact details masked.
     Messages,
     /// Her consent and opt-out records: consent, STOP, START, the other channels' opt-outs and
-    /// restarts, and HELP (CON-022, D-5399).
+    /// restarts, and HELP (CON-022).
     Consent,
-    /// Each job's scrubbed description (D-5399).
+    /// Each job's scrubbed description.
     Jobs,
-    /// Her intake answers, never a contact answer (D-5399).
+    /// Her intake answers, never a contact answer.
     Answers,
-    /// Her feedback words with its share tick (D-5399).
+    /// Her feedback words with its share tick.
     Feedback,
 }
 
 impl Section {
-    const ALL: [Self; 7] = [
+    pub(crate) const ALL: [Self; 7] = [
         Self::Requests,
         Self::Quotes,
         Self::Messages,
@@ -491,269 +499,83 @@ impl Section {
     }
 }
 
-/// One held record the composition read for the download, with the contact it belongs to.
-/// `Debug` prints no words (PRIV-016).
-#[derive(Clone, PartialEq, Eq)]
-pub struct HeldItem {
-    /// The vault contact the record belongs to.
-    pub contact: Uuid,
-    /// Which part of the file it goes in.
-    pub section: Section,
-    /// When it happened.
-    pub at: Timestamp,
-    /// What it says, in plain words.
-    pub words: String,
-}
+mod masking;
+pub(crate) use masking::mask_contact_details;
+pub use masking::{DownloadOwner, HeldItem, more_held_items, own_conversation_item};
 
-impl fmt::Debug for HeldItem {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("HeldItem")
-            .field("contact", &self.contact)
-            .field("section", &self.section)
-            .field("at", &self.at)
-            .field("words", &"[redacted]")
-            .finish()
-    }
-}
-
-/// SEC-046, PRIV-031: a phone on file and the same authenticated proof that read it.
-/// Keeping both private prevents an export from labelling another proof's address as her own.
-pub struct DownloadOwner {
-    on_file: OnFile,
-    proof: HomeownerSessionProof,
-}
-
-impl DownloadOwner {
-    /// SEC-046: bind the own-record phone read to the proof that authorized it.
-    ///
-    /// # Errors
-    /// As [`OnFile::read`]; `None` if no phone is on file.
-    pub async fn read(
-        db: &mut PgConnection,
-        vault: &Vault,
-        proof: HomeownerSessionProof,
-    ) -> Result<Option<Self>, VaultError> {
-        let on_file = OnFile::read(db, vault, &proof).await?;
-        Ok(on_file.map(|on_file| Self { on_file, proof }))
-    }
-
-    /// The contact and phone already read through this proof.
-    #[must_use]
-    pub fn on_file(&self) -> &OnFile {
-        &self.on_file
-    }
-
-    /// The existing phone-only view for routes that do not export data.
-    #[must_use]
-    pub fn into_on_file(self) -> OnFile {
-        self.on_file
-    }
-}
-
-/// PRIV-031, SEC-046 (D-5972, D-6311): one audited own-record conversation-address read on
-/// a bare connection, with no fallback. The item represents the current value at export time,
-/// not its capture time (the vault reader does not return that timestamp).
-///
-/// # Errors
-/// A fixed label when the audited vault read fails; no address in errors or Debug output.
-pub async fn own_conversation_item(
-    db: &mut PgConnection,
-    vault: &Vault,
-    owner: &DownloadOwner,
-    at: Timestamp,
-) -> Result<Option<HeldItem>, &'static str> {
-    let address = read_own_conversation_email(db, vault, &owner.proof)
-        .await
-        .map_err(|_| "conversation address")?;
-    Ok(address.map(|address| {
-        let secret = address.into_secret();
-        HeldItem {
-            contact: owner.on_file.contact(),
-            section: Section::Requests,
-            at,
-            words: format!("Conversation email: {}", secret.expose_secret()),
-        }
-    }))
-}
-
-/// What stands in for a masked contact detail.
-const MASKED: &str = "[removed]";
-
-/// PRIV-031: `words` with every run of 7 or more digits (joined by [`RUN_SEPARATORS`], any
-/// whitespace, a Unicode dash or an invisible character), every word holding `@`, every web
-/// address and every bare domain masked (T315, T448, D-3265, D-3266, D-3592). Each check reads
-/// through `core`'s one normalization (`unify_text`), so a phone in any script's digits, a
-/// fullwidth `@`, an ideographic full stop and a domain ending in another script or punycode are
-/// masked too; her other words stay exactly as written (D-7425, Hermes L-0265).
-pub(crate) fn mask_contact_details(words: &str) -> String {
-    let (mut out, mut run) = (String::new(), String::new());
-    for ch in words.chars() {
-        if is_run_digit(ch) || joins_run(ch) {
-            run.push(ch);
-        } else {
-            flush_run(&mut out, &mut run);
-            out.push(ch);
-        }
-    }
-    flush_run(&mut out, &mut run);
-    let (mut masked, mut word) = (String::new(), String::new());
-    for ch in out.chars() {
-        if ch.is_whitespace() {
-            masked.push_str(if is_web(&word) { MASKED } else { &word });
-            masked.push(ch);
-            word.clear();
-        } else {
-            word.push(ch);
-        }
-    }
-    masked.push_str(if is_web(&word) { MASKED } else { &word });
-    masked
-}
-
-/// Whether one word, read through `core`'s `unify_text`, is an email, a web address or a bare
-/// domain (D-7425).
-fn is_web(word: &str) -> bool {
-    let word = askhava_core::api::unify_text(word);
-    word.contains('@') || word.contains("://") || is_domain(&word)
-}
-
-/// Where a host ends or a scheme, label or wrapper sits around one (D-3266).
-const HOST_CUTS: &[char] = &[
-    ':', '/', '?', '#', '\'', '"', '(', ')', '<', '>', '[', ']', '\u{2018}', '\u{2019}',
-    '\u{201c}', '\u{201d}',
-];
-
-/// PRIV-031, D-3265, D-3266: some piece of the word, cut at a scheme, port, path, query, fragment,
-/// apostrophe or wrapping bracket or quote, is two or more dot-separated labels of letters, digits
-/// or dashes (any script) whose last is 2 to 24 letters of any script or a punycode label
-/// (`core`'s `is_top_label`, D-7425); "3.5", "$1,250.00", "Dr.", "e.g." and "p.m." are not.
-fn is_domain(word: &str) -> bool {
-    word.split(HOST_CUTS).any(is_host)
-}
-
-/// Whether `piece`, without wrapping punctuation, is a host name of two or more labels.
-fn is_host(piece: &str) -> bool {
-    let host = piece.trim_matches(|c: char| !c.is_alphanumeric());
-    let labels: Vec<&str> = host.split('.').collect();
-    let last = labels.last().copied().unwrap_or_default();
-    labels.len() >= 2
-        && labels
-            .iter()
-            .all(|l| !l.is_empty() && l.chars().all(|c| c.is_alphanumeric() || c == '-'))
-        && askhava_core::api::is_top_label(last)
-}
-
-/// The punctuation that continues a digit run (D-3592); `,`, `:`, `$` and every other character
-/// not named here or in [`joins_run`] end one, so money and durations are never joined.
-const RUN_SEPARATORS: &[char] = &['(', ')', '+', '-', '.', '/', '_'];
-
-/// PRIV-031, D-3592: whether `ch` may sit inside a digit run: [`RUN_SEPARATORS`], any whitespace
-/// (tab, non-breaking space and line breaks included), any dash or minus sign and any invisible
-/// character (`core`'s `is_dash` and `is_invisible`, D-7425).
-fn joins_run(ch: char) -> bool {
-    let (dash, invisible) = (askhava_core::api::is_dash, askhava_core::api::is_invisible);
-    RUN_SEPARATORS.contains(&ch) || ch.is_whitespace() || dash(ch) || invisible(ch)
-}
-
-/// PRIV-031, D-3592, D-7425: a decimal digit of any script, fullwidth included (`core`'s
-/// `ascii_digit`).
-fn is_run_digit(ch: char) -> bool {
-    askhava_core::api::ascii_digit(ch).is_some()
-}
-
-/// PRIV-031: writes `run` to `out`, masked when it holds 7 or more digits, its outer whitespace kept.
-fn flush_run(out: &mut String, run: &mut String) {
-    if run.chars().filter(|&c| is_run_digit(c)).count() >= 7 {
-        let lead = run.len() - run.trim_start().len();
-        let tail = run.trim_end().len();
-        out.push_str(&run[..lead]);
-        out.push_str(MASKED);
-        out.push_str(&run[tail..]);
-    } else {
-        out.push_str(run);
-    }
-    run.clear();
-}
-
-/// PRIV-031, CON-022, D-5399: the items T820 added to her file: each of her jobs' scrubbed
-/// description ([`Section::Jobs`]), its intake answers ([`Section::Answers`], never a contact
-/// answer) and its feedback ([`Section::Feedback`]), then her opt-out, START and HELP records
-/// ([`Section::Consent`]). Each job's items carry the opening time of the request it opened with,
-/// else the job's status time. On the caller's connection; the error names the failed read.
-///
-/// # Errors
-/// The name of the read that failed.
-pub async fn more_held_items(
+/// The time each of her `jobs`' items carry: the opening of the request it was the first job of
+/// (the oldest such request), else when the job entered its status.
+async fn job_times(
     db: &mut PgConnection,
     contact: Uuid,
-) -> Result<Vec<HeldItem>, &'static str> {
-    let opened = request_times(db, contact).await?;
-    let mut items = Vec::new();
-    for job in jobs_of_contact(db, contact).await.map_err(|_| "jobs")? {
-        let at = match opened.iter().find(|(first, _)| *first == job) {
-            Some((_, at)) => *at,
-            None => current(db, job).await.map_err(|_| "job")?.status_at,
-        };
-        items.extend(job_items(db, (contact, job), at).await?);
-    }
-    items.extend(record_items(db, contact).await?);
-    Ok(items)
-}
-
-/// Each of her requests' first job with the request's opening time.
-async fn request_times(
-    db: &mut PgConnection,
-    contact: Uuid,
-) -> Result<Vec<(Uuid, Timestamp)>, &'static str> {
-    let mut times = Vec::new();
-    for id in conversations_of_contact(db, contact)
+    jobs: &[Uuid],
+) -> Result<HashMap<Uuid, Timestamp>, &'static str> {
+    let ids = conversations_of_contact(db, contact)
         .await
-        .map_err(|_| "requests")?
-    {
-        let row = conversation(db, id).await.map_err(|_| "request")?;
-        if let Some((job, at)) = row.and_then(|r| r.job_id.map(|j| (j, r.opened_at))) {
-            times.push((job, at));
+        .map_err(|_| "requests")?;
+    let mut times = HashMap::new();
+    for row in conversations(db, &ids).await.map_err(|_| "request")? {
+        if let Some(job) = row.job_id {
+            times.entry(job).or_insert(row.opened_at);
         }
     }
+    let later: Vec<Uuid> = (jobs.iter().copied())
+        .filter(|job| !times.contains_key(job))
+        .collect();
+    times.extend(status_times(db, &later).await.map_err(|_| "job")?);
     Ok(times)
 }
 
-/// One job's description, answers and feedback, each held item of `contact`'s at `at` but the
-/// feedback, at its own time.
-async fn job_items(
-    db: &mut PgConnection,
-    (contact, job): (Uuid, Uuid),
-    at: Timestamp,
-) -> Result<Vec<HeldItem>, &'static str> {
-    let held = |section, at, words| HeldItem {
-        contact,
-        section,
-        at,
-        words,
-    };
-    let mut items = Vec::new();
-    if let Some(text) = description(db, job).await.map_err(|_| "job text")? {
-        let words = format!("What you told us about the job: {}", text.parts().join(" "));
-        items.push(held(Section::Jobs, at, words));
-    }
-    let answers = job_answers(db, job).await.map_err(|_| "answers")?;
-    let bank = question_bank().map_err(|_| "questions")?;
-    for words in answer_words(&bank, &answers) {
-        items.push(held(Section::Answers, at, words));
-    }
-    if let Some(given) = feedback::of_job(db, job).await.map_err(|_| "feedback")? {
-        let tick = if given.share {
-            "You ticked the box to let us share it."
-        } else {
-            "You did not tick the box to let us share it."
-        };
-        let words = format!("Your feedback: {} {tick}", given.body);
-        items.push(held(Section::Feedback, given.received_at, words));
-    }
-    Ok(items)
+/// What is held on her jobs, each kind read once for all of them.
+struct JobsHeld {
+    told: HashMap<Uuid, JobDescription>,
+    answers: HashMap<Uuid, Vec<JobAnswer>>,
+    bank: QuestionBank,
+    feedback: HashMap<Uuid, GivenFeedback>,
 }
 
-/// PRIV-031, D-5399: each answer as its question and the option she chose, from the bank set that
+impl JobsHeld {
+    async fn read(db: &mut PgConnection, jobs: &[Uuid]) -> Result<Self, &'static str> {
+        Ok(Self {
+            told: (whole_descriptions(db, jobs).await).map_err(|_| "job text")?,
+            answers: job_answers_of(db, jobs).await.map_err(|_| "answers")?,
+            bank: question_bank().map_err(|_| "questions")?,
+            feedback: feedback::of_jobs(db, jobs).await.map_err(|_| "feedback")?,
+        })
+    }
+
+    /// One job's description, answers and feedback, each held item of `contact`'s at `at` but
+    /// the feedback, at its own time.
+    fn items(&self, (contact, job): (Uuid, Uuid), at: Timestamp) -> Vec<HeldItem> {
+        let held = |section, at, words| HeldItem {
+            contact,
+            section,
+            at,
+            words,
+        };
+        let mut items = Vec::new();
+        if let Some(text) = self.told.get(&job) {
+            let words = format!("What you told us about the job: {}", text.parts().join(" "));
+            items.push(held(Section::Jobs, at, words));
+        }
+        let answers = self.answers.get(&job).map_or(&[][..], Vec::as_slice);
+        for words in answer_words(&self.bank, answers) {
+            items.push(held(Section::Answers, at, words));
+        }
+        if let Some(given) = self.feedback.get(&job) {
+            let tick = if given.share {
+                "You ticked the box to let us share it."
+            } else {
+                "You did not tick the box to let us share it."
+            };
+            let words = format!("Your feedback: {} {tick}", given.body);
+            items.push(held(Section::Feedback, given.received_at, words));
+        }
+        items
+    }
+}
+
+/// PRIV-031: each answer as its question and the option she chose, from the bank set that
 /// holds the most of the answered questions; a question no set holds is left out.
 fn answer_words(bank: &QuestionBank, answers: &[JobAnswer]) -> Vec<String> {
     let held = |set: &&QuestionSet| {
@@ -784,7 +606,7 @@ fn chosen(question: &Question, code: &str) -> String {
     }
 }
 
-/// CON-022, D-5399: her opt-out and START records (`messaging::api::optout_records`) and her HELP
+/// CON-022: her opt-out and START records (`messaging::api::optout_records`) and her HELP
 /// record (`ops::api::help_keyword_of`), each with its time.
 async fn record_items(db: &mut PgConnection, contact: Uuid) -> Result<Vec<HeldItem>, &'static str> {
     let held = |at, words| HeldItem {
@@ -803,7 +625,7 @@ async fn record_items(db: &mut PgConnection, contact: Uuid) -> Result<Vec<HeldIt
     Ok(items)
 }
 
-/// CON-035, D-5399: an opt-out or START in plain words: "You texted STOP" or "You texted START"
+/// CON-035: an opt-out or START in plain words: "You texted STOP" or "You texted START"
 /// for a text, otherwise "Texts turned off" or "Texts turned on" and the channel.
 fn optout_words(start: bool, channel: &str) -> String {
     let (word, turned) = if start {
@@ -830,6 +652,12 @@ fn optout_words(start: bool, channel: &str) -> String {
 /// requests and consent are masked, so the file holds no business contact detail.
 #[must_use]
 pub fn download_file(on_file: &OnFile, items: &[HeldItem]) -> String {
+    download_file_for_contact(on_file.contact(), items)
+}
+
+/// PRIV-031: the same file for `contact` alone, for a deployment with no webhook vault.
+#[must_use]
+pub fn download_file_for_contact(contact: Uuid, items: &[HeldItem]) -> String {
     let mut file = Map::new();
     for section in Section::ALL {
         let words = |i: &HeldItem| {
@@ -841,7 +669,7 @@ pub fn download_file(on_file: &OnFile, items: &[HeldItem]) -> String {
         };
         let held: Vec<Value> = items
             .iter()
-            .filter(|i| i.contact == on_file.contact() && i.section == section)
+            .filter(|i| i.contact == contact && i.section == section)
             .map(|i| json!({ "at": i.at.to_string(), "words": words(i) }))
             .collect();
         file.insert(section.key().to_owned(), Value::Array(held));
@@ -850,433 +678,4 @@ pub fn download_file(on_file: &OnFile, items: &[HeldItem]) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    //! TD-PRIV-15 (PRIV-031): the file holds only her records and no business contact detail; a
-    //! request waits for its own right code, is due 30 days after its stored received time and is
-    //! acted on once. Fake data only.
-
-    use askhava_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
-    use askhava_ops::api::export_audit;
-    use jiff::{SignedDuration, Timestamp};
-    use secrecy::SecretString;
-    use sqlx::postgres::PgPoolOptions;
-    use sqlx::types::Uuid;
-    use sqlx::{PgConnection, PgPool};
-    use std::future::Future;
-    use std::pin::Pin;
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::task::Poll;
-
-    use super::{
-        Acted, DataRequest, DataRequestKind, HeldItem, RequestError, Section, confirm_request,
-        download_file, open_request, resend_request_code,
-    };
-    use crate::homeowner_portal::OnFile;
-    use askhava_catalog::api::{Question, QuestionBank, QuestionSet};
-    use askhava_intake::api::JobAnswer;
-
-    use super::{answer_words, chosen, optout_words};
-
-    const CODE: &str = "123456";
-
-    /// One shared Verify service: any code it sent to her number passes, whatever it was sent
-    /// for (the sign-in code included); counts what reaches it, or hangs (TD-SEC-60).
-    #[derive(Default)]
-    struct Counting {
-        reached: AtomicUsize,
-        hang: bool,
-    }
-
-    impl VerifyAdapter for Counting {
-        async fn send_code(
-            &self,
-            _: &IdempotencyKey,
-            _: &str,
-            _: CodeChannel,
-        ) -> Result<String, AdapterError> {
-            self.reached.fetch_add(1, Ordering::SeqCst);
-            if self.hang {
-                std::future::pending::<()>().await;
-            }
-            Ok("VEfake".to_owned())
-        }
-        async fn check_code(&self, _: &str, code: &str) -> Result<bool, AdapterError> {
-            self.reached.fetch_add(1, Ordering::SeqCst);
-            if self.hang {
-                std::future::pending::<()>().await;
-            }
-            Ok(code == CODE)
-        }
-    }
-
-    struct FakeVerify;
-
-    impl VerifyAdapter for FakeVerify {
-        async fn send_code(
-            &self,
-            _: &IdempotencyKey,
-            _: &str,
-            _: CodeChannel,
-        ) -> Result<String, AdapterError> {
-            Ok("VEfake".to_owned())
-        }
-        async fn check_code(&self, _: &str, code: &str) -> Result<bool, AdapterError> {
-            Ok(code == CODE)
-        }
-    }
-
-    fn her() -> OnFile {
-        OnFile::new(Uuid::from_u128(7), "+19285550100")
-    }
-
-    fn at(secs: i64) -> Timestamp {
-        Timestamp::from_second(secs).expect("time")
-    }
-
-    fn item(contact: u128, section: Section, words: &str) -> HeldItem {
-        let (contact, words) = (Uuid::from_u128(contact), words.to_owned());
-        HeldItem {
-            contact,
-            section,
-            at: at(1_800_000_000),
-            words,
-        }
-    }
-
-    async fn actions(db: &mut PgConnection) -> Vec<String> {
-        let rows = export_audit(db, 0, 100).await.expect("audit");
-        rows.into_iter()
-            .map(|row| row.action)
-            .filter(|a| a.starts_with("portals."))
-            .collect()
-    }
-
-    async fn open(pool: &PgPool, kind: DataRequestKind) -> DataRequest {
-        let key = SecretString::from("fake-key-for-tests".to_owned());
-        let now = Timestamp::now();
-        let opened = open_request(pool, (&FakeVerify, &key), &her(), (kind, now)).await;
-        opened.expect("open")
-    }
-
-    /// TD-PRIV-15: her four sections, no other person's record.
-    #[test]
-    fn the_file_holds_only_her_records() {
-        let items = [
-            item(7, Section::Requests, "Leaky kitchen faucet"),
-            item(7, Section::Quotes, "Example Plumbing: $180"),
-            item(7, Section::Consent, "Texts on"),
-            item(8, Section::Messages, "Someone else's words"),
-        ];
-        let file = download_file(&her(), &items);
-        assert!(file.contains("Leaky kitchen faucet") && file.contains("Example Plumbing"));
-        assert!(file.contains("\"messages\":[]") && file.contains("Texts on"));
-        assert!(!file.contains("Someone else"));
-    }
-
-    /// TD-PRIV-15: no business phone, email or web address leaves in the file, and `Debug` of a
-    /// held item prints no words.
-    #[test]
-    fn the_file_holds_no_business_contact_detail() {
-        let quote = "Example Plumbing: $180. Call (928) 555-0142 or +1 928.555.0143, \
-                     office@plumbing.example, https://plumbing.example or www.plumbing.example";
-        let items = [
-            item(7, Section::Quotes, quote),
-            item(7, Section::Messages, "Text me at 555-0144 tomorrow"),
-        ];
-        let file = download_file(&her(), &items);
-        assert!(file.contains("Example Plumbing: $180. Call [removed] or [removed],"));
-        assert!(file.contains("Text me at [removed] tomorrow"));
-        for gone in ["555", "@", "http", "www"] {
-            assert!(!file.contains(gone), "{gone}");
-        }
-        assert!(!format!("{:?}", items[0]).contains("Plumbing"));
-    }
-
-    /// TD-PRIV-15, SEC-055: received as stored and due 30 days later; a wrong code acts on
-    /// nothing, the right one acts once and uses the request's code.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
-    async fn a_request_waits_for_the_right_code(pool: PgPool) {
-        let mut db = pool.acquire().await.expect("db");
-        let request = open(&pool, DataRequestKind::Delete).await;
-        let due = request.received_at + SignedDuration::from_hours(30 * 24);
-        assert_eq!(request.due_at(), due);
-        let now = request.received_at;
-        for wrong in ["654321", "12", "abcdef"] {
-            let try_wrong = (request.id, wrong, now);
-            let refused = confirm_request(&pool, &FakeVerify, &her(), try_wrong).await;
-            assert_eq!(refused, Err(RequestError::WrongCode));
-        }
-        assert_eq!(actions(&mut db).await, ["portals.data_delete_requested"]);
-        let done = confirm_request(&pool, &FakeVerify, &her(), (request.id, CODE, now)).await;
-        assert!(matches!(done, Ok(Acted::Deleted(_))));
-        let again = confirm_request(&pool, &FakeVerify, &her(), (request.id, CODE, now)).await;
-        assert_eq!(again, Err(RequestError::NoLiveCode));
-        let last = actions(&mut db).await;
-        assert_eq!(
-            last,
-            [
-                "portals.data_delete_requested",
-                "portals.data_delete_confirmed"
-            ]
-        );
-    }
-
-    /// TD-PRIV-15: a right code with no open request of hers (none made, someone else's, or past
-    /// its due date) acts on nothing; a copy request gives the copy.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
-    async fn a_code_without_her_open_request_acts_on_nothing(pool: PgPool) {
-        let mut db = pool.acquire().await.expect("db");
-        let request = open(&pool, DataRequestKind::Copy).await;
-        let now = request.received_at;
-        let other = OnFile::new(Uuid::from_u128(8), "+19285550101");
-        let late = request.due_at() + SignedDuration::from_secs(1);
-        let cases = [
-            (&her(), request.id + 1, now),
-            (&other, request.id, now),
-            (&her(), request.id, late),
-        ];
-        for (who, id, when) in cases {
-            let refused = confirm_request(&pool, &FakeVerify, who, (id, CODE, when)).await;
-            assert_eq!(refused, Err(RequestError::NoRequest));
-        }
-        assert_eq!(actions(&mut db).await, ["portals.data_copy_requested"]);
-        let copy = confirm_request(&pool, &FakeVerify, &her(), (request.id, CODE, now)).await;
-        assert_eq!(copy, Ok(Acted::Copy));
-    }
-
-    async fn challenges(pool: &PgPool) -> Vec<(String, i32, bool)> {
-        let rows = sqlx::query!(
-            r#"SELECT purpose, tries, used_at IS NOT NULL AS "used!" FROM portals.code_challenge ORDER BY id"#
-        )
-        .fetch_all(pool)
-        .await
-        .expect("challenges");
-        rows.into_iter()
-            .map(|r| (r.purpose, r.tries, r.used))
-            .collect()
-    }
-
-    /// TD-SEC-60 (SEC-055, PRIV-031): a code that passes Verify for her number (a sign-in code)
-    /// confirms no request whose own challenge expired or was used; each is refused before
-    /// Verify is called.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
-    async fn td_sec_60_a_request_needs_its_own_live_challenge(pool: PgPool) {
-        let (verify, key) = (Counting::default(), SecretString::from("k".to_owned()));
-        let t0 = Timestamp::now();
-        let delete = (DataRequestKind::Delete, t0);
-        let request = open_request(&pool, (&verify, &key), &her(), delete).await;
-        let late = (
-            request.expect("open").id,
-            CODE,
-            t0 + SignedDuration::from_secs(600),
-        );
-        let refused = confirm_request(&pool, &verify, &her(), late).await;
-        assert_eq!(refused, Err(RequestError::NoLiveCode));
-        let copy = (DataRequestKind::Copy, t0);
-        let request = open_request(&pool, (&verify, &key), &her(), copy).await;
-        let right = (request.expect("open").id, CODE, t0);
-        let copied = confirm_request(&pool, &verify, &her(), right).await;
-        assert_eq!(copied, Ok(Acted::Copy));
-        let used = confirm_request(&pool, &verify, &her(), right).await;
-        assert_eq!(used, Err(RequestError::NoLiveCode));
-        assert_eq!(verify.reached.load(Ordering::SeqCst), 3);
-        let rows = [
-            ("data_delete".to_owned(), 0, false),
-            ("data_copy".to_owned(), 1, true),
-        ];
-        assert_eq!(challenges(&pool).await, rows);
-    }
-
-    /// TD-SEC-60 (SEC-055): a re-send inside the code's life reuses the request's challenge and
-    /// gives no more tries; the sixth check is refused before Verify; a re-send after expiry
-    /// opens a new challenge, whose right code acts.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
-    async fn td_sec_60_a_request_resend_gives_no_more_tries(pool: PgPool) {
-        let (verify, key) = (Counting::default(), SecretString::from("k".to_owned()));
-        let t0 = Timestamp::now();
-        let delete = (DataRequestKind::Delete, t0);
-        let id = open_request(&pool, (&verify, &key), &her(), delete)
-            .await
-            .expect("open")
-            .id;
-        for n in 0..6 {
-            let when = t0 + SignedDuration::from_secs(n * 60);
-            let again = resend_request_code(&pool, (&verify, &key), &her(), (id, when)).await;
-            assert!(again.is_ok());
-            let wrong = confirm_request(&pool, &verify, &her(), (id, "654321", t0)).await;
-            let refused = [RequestError::WrongCode, RequestError::NoLiveCode][usize::from(n == 5)];
-            assert_eq!(wrong, Err(refused));
-        }
-        assert_eq!(verify.reached.load(Ordering::SeqCst), 1 + 6 + 5);
-        let fresh = t0 + SignedDuration::from_secs(600);
-        assert!(
-            resend_request_code(&pool, (&verify, &key), &her(), (id, fresh))
-                .await
-                .is_ok()
-        );
-        let done = confirm_request(&pool, &verify, &her(), (id, CODE, fresh)).await;
-        assert!(matches!(done, Ok(Acted::Deleted(_))));
-        let rows = [
-            ("data_delete".to_owned(), 5, false),
-            ("data_delete".to_owned(), 1, true),
-        ];
-        assert_eq!(challenges(&pool).await, rows);
-    }
-
-    /// TD-SEC-60 (AVAIL-01, D-2349): with Verify hanging, an open, a re-send and a check of a
-    /// request leave a pool of one connection free.
-    #[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
-    async fn td_sec_60_request_steps_hold_no_connection_across_verify(pool: PgPool) {
-        let one = PgPoolOptions::new()
-            .max_connections(1)
-            .acquire_timeout(std::time::Duration::from_secs(2));
-        let one = one
-            .connect_with((*pool.connect_options()).clone())
-            .await
-            .expect("pool");
-        let (key, t0, she) = (SecretString::from("k".to_owned()), Timestamp::now(), her());
-        let id = open(&one, DataRequestKind::Copy).await.id;
-        let hung = Counting {
-            hang: true,
-            ..Counting::default()
-        };
-        let delete = (DataRequestKind::Delete, t0);
-        let mut steps: [Pin<Box<dyn Future<Output = bool> + '_>>; 3] = [
-            Box::pin(async {
-                open_request(&one, (&hung, &key), &she, delete)
-                    .await
-                    .is_ok()
-            }),
-            Box::pin(async {
-                let resent = resend_request_code(&one, (&hung, &key), &she, (id, t0));
-                resent.await.is_ok()
-            }),
-            Box::pin(async {
-                confirm_request(&one, &hung, &she, (id, CODE, t0))
-                    .await
-                    .is_ok()
-            }),
-        ];
-        std::future::poll_fn(|cx| {
-            for step in &mut steps {
-                assert!(step.as_mut().poll(cx).is_pending(), "a step ended");
-            }
-            match hung.reached.load(Ordering::SeqCst) {
-                3 => Poll::Ready(()),
-                _ => Poll::Pending,
-            }
-        })
-        .await;
-        let mut db = one
-            .acquire()
-            .await
-            .expect("no connection is held across Verify");
-        assert_eq!(actions(&mut db).await.len(), 2);
-    }
-
-    /// A fake question: multiple choice with `options`, else free text.
-    fn question(id: &str, en: &str, options: Option<&[&str]>) -> Question {
-        let options = options.map(|o| o.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>());
-        Question {
-            id: id.to_owned(),
-            en: en.to_owned(),
-            es: en.to_owned(),
-            options_en: options.clone(),
-            options_es: options,
-            card_field: false,
-            size_band: false,
-            band_floor: Vec::new(),
-            emergency: false,
-            ask_if: None,
-        }
-    }
-
-    fn set(questions: Vec<Question>) -> QuestionSet {
-        QuestionSet {
-            version: 1,
-            kb_trade: None,
-            photos: Vec::new(),
-            questions,
-        }
-    }
-
-    fn answer(question: &str, value: &str) -> JobAnswer {
-        JobAnswer {
-            question: question.to_owned(),
-            value: value.to_owned(),
-        }
-    }
-
-    /// CON-035, D-5399: a text reads "You texted ..."; every other channel names itself.
-    #[test]
-    fn td_priv_15_optout_words_name_the_channel() {
-        assert_eq!(optout_words(false, "text"), "You texted STOP");
-        assert_eq!(optout_words(true, "text"), "You texted START");
-        let channels = [
-            ("email", "by email"),
-            ("email_reply", "by a reply to one of our emails"),
-            ("help_form", "through the help form"),
-            ("portal", "in your account on our website"),
-            ("owner", "by our team when you asked"),
-            ("carrier", "by your phone carrier"),
-            ("web_chat", "in the web chat"),
-            ("fax", "(we have no note of how)"),
-        ];
-        for (channel, by) in channels {
-            assert_eq!(
-                optout_words(false, channel),
-                format!("Texts turned off {by}")
-            );
-            assert_eq!(optout_words(true, channel), format!("Texts turned on {by}"));
-        }
-    }
-
-    /// PRIV-031, D-5399: a stored code reads as the option, "Not sure" or a note; never a guess.
-    #[test]
-    fn td_priv_15_chosen_reads_the_stored_code() {
-        let pick = question("fixture", "Which fixture?", Some(&["Sink", "Toilet"]));
-        assert_eq!(chosen(&pick, "2"), "Toilet");
-        assert_eq!(chosen(&pick, "not_sure"), "Not sure");
-        for code in ["0", "3", "text"] {
-            assert_eq!(chosen(&pick, code), "You answered in your own words.");
-        }
-        let free = question("details", "Anything else?", None);
-        assert_eq!(chosen(&free, "1"), "You answered in your own words.");
-    }
-
-    /// PRIV-031, D-5399: the set holding most of her answers is used; a question no set holds,
-    /// and so the address row, is left out.
-    #[test]
-    fn td_priv_15_answer_words_use_the_best_set() {
-        let empty = QuestionBank {
-            version: 1,
-            sets: std::collections::BTreeMap::new(),
-        };
-        assert!(answer_words(&empty, &[answer("fixture", "1")]).is_empty());
-        let plumbing = set(vec![
-            question(
-                "fixture",
-                "Which fixture? (pick one)",
-                Some(&["Sink", "Toilet"]),
-            ),
-            question("leak", "Is it leaking?", Some(&["Yes", "No"])),
-        ]);
-        let roofing = set(vec![question("leak", "Roof leak?", Some(&["Yes"]))]);
-        let bank = QuestionBank {
-            version: 1,
-            sets: [("PLB".to_owned(), plumbing), ("ROF".to_owned(), roofing)].into(),
-        };
-        let answers = [
-            answer("fixture", "1"),
-            answer("leak", "not_sure"),
-            answer("address", "text"),
-        ];
-        assert_eq!(
-            answer_words(&bank, &answers),
-            [
-                "Which fixture? Your answer: Sink",
-                "Is it leaking? Your answer: Not sure",
-            ]
-        );
-    }
-}
+mod tests;

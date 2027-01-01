@@ -1,26 +1,25 @@
-//! The WEB-007 site status banner: hidden by default, turned on automatically by an emergency
-//! message while homeowner texting is off or suspended, and cleared only by Casey (TXT-024,
-//! WEB-007; D-144, D-1843, D-2185).
+//! The site's status banner: hidden by default, and cleared only by the owner.
 //!
-//! `ops.status_banner` is append-only history (migration `0170_ops_status_banner.sql`): each change
-//! inserts a row naming who or what made it, and the banner's state is the latest row. A change
-//! takes a transaction-scoped advisory lock first, so two concurrent changes queue and a repeat
-//! writes nothing. T101's base layout reads [`banner_shown`] through `ops::api`; T108's owner portal
-//! calls [`clear_banner`] (and [`show_banner`] for Casey's own switch).
+//! It turns itself on when an emergency message arrives while texting to homeowners is off or
+//! suspended. Each change is a new row and the newest one counts. A lock makes two changes at once
+//! queue, and a repeat writes nothing.
+//!
+//! Requirements: TXT-024, WEB-007.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
 use crate::models::{OpsError, is_code_name};
 
-/// Who changed the banner: the system for an emergency (with the record that caused it), or Casey.
+/// Who changed the banner: the system for an emergency (with the record that caused it), or the owner.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BannerBy {
     /// Turned on by the system for the record `(kind, id)`, such as a `messaging.inbox` message.
     System(&'static str, Uuid),
-    /// Casey, by his owner record ID.
+    /// The owner, by their owner record ID.
     Owner(Uuid),
 }
 
@@ -33,11 +32,11 @@ pub async fn banner_shown(db: &mut PgConnection) -> Result<bool, OpsError> {
     let shown = sqlx::query_scalar!("SELECT shown FROM ops.status_banner ORDER BY id DESC LIMIT 1")
         .fetch_optional(db)
         .await
-        .map_err(|_| OpsError::Database)?;
+        .map_err(database_failure(OpsError::Database))?;
     Ok(shown.unwrap_or(false))
 }
 
-/// TXT-024, WEB-007, D-144: turns the banner on, by the system for an emergency or by Casey; true
+/// TXT-024, WEB-007: turns the banner on, by the system for an emergency or by the owner; true
 /// when this call turned it on, false (nothing written) when it was already on.
 ///
 /// # Errors
@@ -56,7 +55,7 @@ pub async fn show_banner(
     change(db, true, by, now).await
 }
 
-/// TXT-024, D-144, D-1843: Casey clears the banner; nothing else can (the table's check refuses a
+/// TXT-024: the owner clears the banner; nothing else can (the table's check refuses a
 /// hidden row by any other actor). True when this call hid it, false when it was already hidden.
 ///
 /// # Errors
@@ -82,13 +81,16 @@ async fn change(
         BannerBy::System(kind, id) => ("system", None, Some(kind), Some(id)),
         BannerBy::Owner(id) => ("owner", Some(id), None, None),
     };
-    let mut tx = db.begin().await.map_err(|_| OpsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     sqlx::query_scalar!(
         r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(hashtextextended('ops.status_banner', 0))) AS lock"#
     )
         .fetch_one(&mut *tx)
         .await
-        .map_err(|_| OpsError::Database)?;
+        .map_err(database_failure(OpsError::Database))?;
     let row = sqlx::query_scalar!(
         "INSERT INTO ops.status_banner (shown, actor_kind, actor_id, cause_kind, cause_id, \
          changed_at) SELECT $1, $2, $3, $4, $5, $6 WHERE $1 IS DISTINCT FROM COALESCE((SELECT \
@@ -102,7 +104,9 @@ async fn change(
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
-    tx.commit().await.map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
+    tx.commit()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     Ok(row.is_some())
 }

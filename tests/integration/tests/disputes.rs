@@ -14,15 +14,17 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex;
 
-use askhava_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
-use askhava_payments::api::{
+use jiff::Timestamp;
+use laftly_adapters::api::{
+    AdapterError, Charge, EvidenceState, IdempotencyKey, PaymentIntent, PaymentsAdapter,
+};
+use laftly_payments::api::{
     DISPUTE_ACTION, DisputeOpened, DisputeStripe, FRAUD_WARNING_ALERT, MoneyEventError,
     REFUND_BLOCKED_ALERT, REFUND_FAILED_ALERT, RETRY_KIND, RefundOutcome, RefundReason,
     RefundTrigger, SUBMIT_KIND, early_fraud_warning, evidence_pack, list_disputes,
     mark_auto_submit, record_dispute, record_owner_submission, refund_failed, request_refund,
     run_dispute_submit, run_refund_retry,
 };
-use jiff::Timestamp;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::PgPool;
@@ -94,6 +96,10 @@ impl PaymentsAdapter for FakeStripe {
 }
 
 impl DisputeStripe for FakeStripe {
+    async fn read_evidence_state(&self, _: &str, _: &str) -> Result<EvidenceState, AdapterError> {
+        Ok(EvidenceState::Open)
+    }
+
     async fn submit_evidence(
         &self,
         _: &IdempotencyKey,
@@ -185,7 +191,7 @@ async fn dispute(pool: &PgPool, due_in_days: i64) -> Result<bool, MoneyEventErro
 
 /// TD-FEE-14 (FEE-026): a refund trigger replayed or duplicated refunds once; nothing charged is
 /// never refunded.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_14_replayed_trigger_refunds_once(pool: PgPool) {
     let fake = stripe(vec![]);
     let none = request_refund(&pool, &fake, &secret(), unreachable(), at(0)).await;
@@ -207,7 +213,7 @@ async fn td_fee_14_replayed_trigger_refunds_once(pool: PgPool) {
 
 /// TD-FEE-14 (FEE-026): a failed refund alerts Casey and is sent again by the task an hour on; a
 /// later `refund.failed` from Stripe queues one more retry; the ledger keeps one refund entry.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_14_failed_refund_retries_hourly_with_an_alert(pool: PgPool) {
     charged(&pool).await;
     let fake = stripe(vec![Err(AdapterError::NotSent)]);
@@ -245,7 +251,7 @@ async fn td_fee_14_failed_refund_retries_hourly_with_an_alert(pool: PgPool) {
 }
 
 /// TD-FEE-14 (FEE-026): a disputed charge's refund is blocked and flagged once, nothing sent.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_14_disputed_charge_refund_is_blocked(pool: PgPool) {
     charged(&pool).await;
     assert_eq!(dispute(&pool, 5).await, Ok(true));
@@ -261,7 +267,7 @@ async fn td_fee_14_disputed_charge_refund_is_blocked(pool: PgPool) {
 
 /// TD-FEE-15 (FEE-027): the dispute webhook twice gives one ledger dispute row of the amount plus
 /// $15, one alert to Casey and its audit evidence; an unknown charge is refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_15_dispute_twice_records_once(pool: PgPool) {
     charged(&pool).await;
     assert_eq!(dispute(&pool, 5).await, Ok(true));
@@ -302,7 +308,7 @@ async fn td_fee_15_dispute_twice_records_once(pool: PgPool) {
 
 /// TD-FEE-23, TD-FEE-33 (FEE-027, FEE-050): due in 5 days, the submit task is at due minus 2
 /// days; marked for auto-submit, the evidence goes in once with the countering fee and is listed.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_23_marked_dispute_submits_two_days_before_due(pool: PgPool) {
     charged(&pool).await;
     dispute(&pool, 5).await.expect("dispute");
@@ -330,7 +336,7 @@ async fn td_fee_23_marked_dispute_submits_two_days_before_due(pool: PgPool) {
 
 /// TD-FEE-23, TD-FEE-33 (FEE-050, D-229): an unmarked dispute is not submitted and waits for Casey
 /// with the fee shown; one Casey submitted is never sent again and pays the countering fee once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_23_unmarked_or_owner_submitted_is_not_auto_submitted(pool: PgPool) {
     charged(&pool).await;
     dispute(&pool, 5).await.expect("dispute");
@@ -385,7 +391,7 @@ async fn td_fee_23_unmarked_or_owner_submitted_is_not_auto_submitted(pool: PgPoo
 /// TD-FEE-26, TD-PRIV-12 (FEE-042, PRIV-027): the evidence pack is built from the charge's
 /// evidence record and its refund, IDs and timestamps only, and the submission Stripe receives
 /// carries no contact value.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_26_evidence_pack_is_ids_and_timestamps(pool: PgPool) {
     charged(&pool).await;
     let fake = stripe(vec![]);
@@ -443,7 +449,7 @@ async fn td_fee_26_evidence_pack_is_ids_and_timestamps(pool: PgPool) {
 
 /// TD-FEE-33 (FEE-052): an early fraud warning alerts Casey; an unreleased charge is refunded at
 /// once, a released one only listed for his decision.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_33_fraud_warning_refunds_only_unreleased(pool: PgPool) {
     charged(&pool).await;
     let fake = stripe(vec![]);
@@ -508,7 +514,7 @@ impl PaymentsAdapter for KeyedStripe {
 /// TD-FEE-14 (FEE-026, D-1545): a refund Stripe made on a try whose answer was lost is found by
 /// the hourly retry (it replays the lost try's key) and recorded once, not refused and retried
 /// for ever; Stripe refunded the charge once.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_14_refund_with_a_lost_answer_is_recorded_on_retry(pool: PgPool) {
     charged(&pool).await;
     let fake = KeyedStripe::default();
@@ -529,7 +535,7 @@ async fn td_fee_14_refund_with_a_lost_answer_is_recorded_on_retry(pool: PgPool) 
 /// TD-FEE-23 (FEE-027, FEE-050, D-1545): a dispute opened a day before its due date, so its first
 /// submit task is already past, and marked after that task ran, is still sent once, at the mark;
 /// one marked after its due date queues nothing.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_23_late_mark_still_submits(pool: PgPool) {
     charged(&pool).await;
     dispute(&pool, 1).await.expect("dispute");
@@ -562,4 +568,29 @@ async fn td_fee_23_late_mark_still_submits(pool: PgPool) {
         Ok(true)
     );
     assert_eq!(task_at(&pool, SUBMIT_KIND).await.len(), 3);
+}
+
+/// A task that reaches the worker at or after the deadline never sends evidence.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn expired_dispute_submission_only_alerts_once(pool: PgPool) {
+    charged(&pool).await;
+    dispute(&pool, 5).await.expect("dispute");
+    let mut db = pool.acquire().await.expect("connection");
+    assert_eq!(mark_auto_submit(&mut db, DISPUTE, at(0)).await, Ok(true));
+    let id: Uuid = sqlx::query_scalar("SELECT id FROM payments.dispute")
+        .fetch_one(&mut *db)
+        .await
+        .expect("id");
+    let fake = stripe(vec![]);
+    let task = json!({"dispute":id});
+    for days in [5, 6] {
+        run_dispute_submit(&pool, &fake, &secret(), &task, at(days * DAY))
+            .await
+            .expect("no send");
+    }
+    assert!(fake.submitted.lock().expect("lock").is_empty());
+    assert!(ledger(&pool, "countering-fee").await.is_empty());
+    let alerts: i64 = sqlx::query_scalar("SELECT count(*) FROM ops.alert WHERE kind = 'payments.dispute_deadline_missed' AND severity::text = 'high' AND subject_id = $1")
+        .bind(PICK).fetch_one(&pool).await.expect("alert");
+    assert_eq!(alerts, 1);
 }

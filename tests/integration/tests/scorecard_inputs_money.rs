@@ -5,21 +5,21 @@
 //! quotes received before its end, and an empty window gives `None`. A returned note writes one
 //! audit row with no note text and is counted once. All IDs, amounts and notes are fake.
 
-use askhava_core::api::{Settings, SettingsError};
-use askhava_licensing::api::LicenseKind;
-use askhava_ops::api::export_audit;
-use askhava_payments::api::{
-    LedgerTotals, Share, free_share, ledger_totals, paying_again, refund_reasons,
-};
-use askhava_picks::api::{confirmed_share, diagnostic_share, picked_requests};
-use askhava_quotes::api::{
-    Format, NoteProblem, Price, QuoteForm, QuoteRules, RequestQuotes, Saved, TradeJobs,
-    active_businesses, check_note, diagnostic_quotes, jobs_by_trade, median_quote_minutes,
-    notes_returned, parse_quote, quotes_per_business, record_note_returned, request_quotes,
-    requests_with_quotes, save_quote,
-};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::{Settings, SettingsError};
+use laftly_licensing::api::LicenseKind;
+use laftly_ops::api::export_audit;
+use laftly_payments::api::{
+    LedgerTotals, Share, free_share, ledger_totals, paying_again, refund_reasons,
+};
+use laftly_picks::api::{confirmed_share, diagnostic_share, picked_requests};
+use laftly_quotes::api::{
+    Format, NoteProblem, Price, QuoteForm, QuoteRules, RequestQuotes, Saved, TradeJobs,
+    active_businesses, check_note, diagnostic_quotes, jobs_by_trade, jobs_carded_in,
+    median_quote_minutes, notes_returned, parse_quote, quotes_per_business, record_note_returned,
+    request_quotes, requests_with_quotes, save_quote,
+};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -134,7 +134,7 @@ async fn plant_ledger(db: &mut PgConnection) {
     refund(db, 92, 51, "unreachable", 13).await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn money_inputs_from_planted_ledger_rows(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     plant_ledger(&mut db).await;
@@ -167,7 +167,7 @@ async fn money_inputs_from_planted_ledger_rows(pool: PgPool) {
     assert_eq!(reasons, Some(vec![("unreachable".to_owned(), 1)]));
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_empty_money_window_gives_none(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     plant_ledger(&mut db).await;
@@ -187,6 +187,35 @@ async fn an_empty_money_window_gives_none(pool: PgPool) {
     };
     assert_eq!(none.average_fee_cents(), None);
     assert_eq!(none.net_per_introduction_cents(860), None);
+}
+
+/// OPS-039 (L-0774): a business paid again only when its other charge came before this one, up to
+/// 60 days before: two charges recorded at one moment, whichever is asked about, are no repeat.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn paying_again_needs_an_earlier_charge(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    entry(&mut db, "charge", (6, 61), 11, 7_500).await;
+    entry(&mut db, "charge", (6, 62), 11, 2_500).await;
+    entry(&mut db, "charge", (7, 71), 11, 7_500).await;
+    entry(&mut db, "charge", (7, 72), 12, 2_500).await;
+    entry(&mut db, "charge", (8, 81), 11 - 60, 7_500).await;
+    entry(&mut db, "charge", (8, 82), 11, 2_500).await;
+    entry(&mut db, "charge", (9, 91), 11 - 61, 7_500).await;
+    entry(&mut db, "charge", (9, 92), 11, 2_500).await;
+    let (from, to) = (at(WINDOW.0, 0), at(WINDOW.1, 0));
+    for (jobs, part, what) in [
+        (vec![61], 0, "the first of two at one moment"),
+        (vec![62], 0, "the second of two at one moment"),
+        (vec![61, 62], 0, "both of two at one moment"),
+        (vec![71], 0, "the other came a day later"),
+        (vec![72], 1, "the other came a day earlier"),
+        (vec![82], 1, "the other came exactly 60 days earlier"),
+        (vec![92], 0, "the other came 61 days earlier"),
+    ] {
+        let jobs: Vec<Uuid> = jobs.into_iter().map(id).collect();
+        let again = paying_again(&mut db, &jobs, from, to).await.expect(what);
+        assert_eq!(again, Some(Share { part, whole: 1 }), "{what}");
+    }
 }
 
 /// A job's sent card in `trade` on day `d` at 08:00, with a photo when `photo`.
@@ -276,7 +305,7 @@ async fn plant_quotes(db: &mut PgConnection) {
     pick(db, (23, 4), 11, "free").await;
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn quote_and_pick_inputs_from_planted_rows(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     plant_quotes(&mut db).await;
@@ -349,7 +378,47 @@ async fn quote_and_pick_inputs_from_planted_rows(pool: PgPool) {
     assert_eq!(share.expect("share"), Some(Share { part: 1, whole: 3 }));
 }
 
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+/// L-3040 (OPS-039, D-3921): the list for the request-level readers holds only the jobs carded in
+/// the window, one carded exactly at its start and none at its end or a year before, and their
+/// figures from it are those from every job ever carded.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3040_the_request_level_list_holds_the_windows_jobs_only(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    plant_quotes(&mut db).await;
+    let (from, to) = (at(WINDOW.0, 0), at(WINDOW.1, 0));
+    for (job, d) in [(27, -355), (28, 13), (29, 14)] {
+        card(&mut db, job, "plumbing", d, false).await;
+    }
+    for (job, sent) in [(28, from), (29, to)] {
+        sqlx::query(
+            "UPDATE quotes.shown_card SET sent_at = $2, recorded_at = $2 WHERE job_id = $1",
+        )
+        .bind(id(job))
+        .bind(sent.to_sqlx())
+        .execute(&mut *db)
+        .await
+        .expect("card time");
+    }
+    let every = jobs_by_trade(&mut db, to).await.expect("every");
+    let carded = jobs_carded_in(&mut db, (from, to)).await.expect("carded");
+    let lists: Vec<_> = carded.iter().map(|t| (t.trade.as_str(), &t.jobs)).collect();
+    let (electrical, plumbing) = (vec![id(25)], vec![id(21), id(22), id(26), id(28)]);
+    assert_eq!(
+        lists,
+        [("electrical", &electrical), ("plumbing", &plumbing)]
+    );
+    let all = &every[1].jobs;
+    assert!(all.contains(&id(23)) && all.contains(&id(27)), "{all:?}");
+    let few = request_quotes(&mut db, &plumbing, from, to).await;
+    assert_eq!(few, request_quotes(&mut db, all, from, to).await);
+    for min in [1, 2] {
+        let few = requests_with_quotes(&mut db, &plumbing, (from, to), min).await;
+        let of_all = requests_with_quotes(&mut db, all, (from, to), min).await;
+        assert_eq!(few, of_all);
+    }
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn an_empty_quote_window_gives_none(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     plant_quotes(&mut db).await;
@@ -402,7 +471,7 @@ async fn returned(db: &mut PgConnection) -> Vec<(Option<Uuid>, Uuid, Option<Stri
 /// and is counted once in its trade and window. A note with a fake phone number never passes
 /// `parse_quote` (its contact bounce), so the served form returns it and records it through
 /// `record_note_returned`, which writes the `contact` code name only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_returned_note_is_audited_without_its_text_and_counted_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let phone_note = format!("Call me at {}-{}-{} to book.", 928, 555, "0100");
@@ -454,15 +523,15 @@ async fn a_returned_note_is_audited_without_its_text_and_counted_once(pool: PgPo
 
 fn settings(extra: Option<&str>) -> Result<Settings, SettingsError> {
     let mut pairs = vec![
-        ("ASKHAVA_APP_ENV".to_owned(), "dev".to_owned()),
+        ("LAFTLY_APP_ENV".to_owned(), "dev".to_owned()),
         (
-            "ASKHAVA_DATABASE_URL".to_owned(),
+            "LAFTLY_DATABASE_URL".to_owned(),
             "postgres://fake@localhost/fake".to_owned(),
         ),
     ];
     if let Some(value) = extra {
         pairs.push((
-            "ASKHAVA_SALES_TAX_SET_ASIDE_BASIS_POINTS".to_owned(),
+            "LAFTLY_SALES_TAX_SET_ASIDE_BASIS_POINTS".to_owned(),
             value.to_owned(),
         ));
     }
@@ -478,9 +547,126 @@ fn the_set_aside_setting_parses_with_its_default_and_refuses_out_of_range() {
     assert_eq!(rate(Some("0")), Ok(0));
     assert_eq!(rate(Some("10000")), Ok(10_000));
     let refused = Err(SettingsError::Invalid(
-        "ASKHAVA_SALES_TAX_SET_ASIDE_BASIS_POINTS",
+        "LAFTLY_SALES_TAX_SET_ASIDE_BASIS_POINTS",
     ));
     for bad in ["10001", "-1", "8.6", "lots"] {
         assert_eq!(rate(Some(bad)), refused, "{bad}");
+    }
+}
+
+/// OPS-039, L-0775: pilot may start after Monday. Separate windows retain their
+/// inclusive starts, exclude the shared endpoint and count each job only once.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn free_shares_keep_independent_starts_and_deduplicate_jobs(pool: PgPool) {
+    use laftly_payments::api::free_shares;
+
+    let mut db = pool.acquire().await.expect("db");
+    entry(&mut db, "charge", (1, 10), 1, 7500).await;
+    entry(&mut db, "charge", (1, 11), 10, 7500).await;
+    entry(&mut db, "repeat-customer", (1, 12), 11, 0).await;
+    entry(&mut db, "charge", (1, 13), 12, 7500).await;
+    let jobs = [id(11), id(12), id(13), id(12)];
+    let read = free_shares(&mut db, &jobs, (at(10, 9), at(11, 9)), at(12, 9))
+        .await
+        .expect("both windows");
+    let week = Share { part: 1, whole: 2 };
+    let pilot = Share { part: 1, whole: 1 };
+    assert_eq!(read.for_jobs(&jobs), [Some(week), Some(pilot)]);
+    assert_eq!(read.for_jobs(&[id(13)]), [None, None]);
+    assert_eq!(
+        read.for_jobs(&[id(11)]),
+        [Some(Share { part: 0, whole: 1 }), None]
+    );
+}
+
+/// OPS-039, L-0772. The tax product can overflow even when the rounded
+/// set-aside and the per-introduction net both fit.
+#[test]
+fn net_per_introduction_rounds_large_set_asides_up() {
+    let mut totals = LedgerTotals {
+        paid_introductions: 1,
+        fees_cents: 2_000_000_000_000_000,
+        stripe_fees_cents: 0,
+        refunds: 0,
+        refunded_cents: 0,
+        disputes: 0,
+    };
+    for extra in [0, 1] {
+        totals.fees_cents = 2_000_000_000_000_000 + extra;
+        assert_eq!(
+            totals.net_per_introduction_cents(5_000),
+            Some(1_000_000_000_000_000)
+        );
+    }
+    totals.fees_cents = i64::MAX;
+    assert_eq!(totals.net_per_introduction_cents(10_000), Some(0));
+}
+
+/// L-0772. Deductions may exceed signed cents before division. A negative
+/// refund subtotal represents reversals of earlier refunds.
+#[test]
+fn net_per_introduction_checks_only_the_final_quotient() {
+    let mut totals = LedgerTotals {
+        paid_introductions: 0,
+        fees_cents: 0,
+        stripe_fees_cents: i64::MAX,
+        refunds: 1,
+        refunded_cents: i64::MAX,
+        disputes: 0,
+    };
+    assert_eq!(totals.net_per_introduction_cents(0), None);
+    totals.paid_introductions = 2;
+    totals.fees_cents = 3;
+    // (3 - 2 * MAX) / 2 truncates toward zero.
+    assert_eq!(totals.net_per_introduction_cents(0), Some(2 - i64::MAX));
+    totals.paid_introductions = 1;
+    assert_eq!(totals.net_per_introduction_cents(0), None);
+    totals.refunded_cents = 4;
+    assert_eq!(totals.net_per_introduction_cents(0), Some(i64::MIN));
+    totals.stripe_fees_cents = 0;
+    totals.refunded_cents = -i64::MAX;
+    assert_eq!(totals.net_per_introduction_cents(0), None);
+}
+
+/// OPS-039, PICK-052, D-3844, L-3037: over three jobs, two windows and other audit rows, each count
+/// of returned notes is the rows of those jobs in that window, its start in and its end out.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn l3037_returned_notes_count_their_own_jobs_and_window(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let start: Timestamp = "2026-11-02T07:00:00Z".parse().expect("time");
+    let day = |n: i64| start + SignedDuration::from_hours(24 * n);
+    for (job, action, on) in [
+        (1, "quotes.note_returned", 0),
+        (1, "quotes.note_returned", 3),
+        (1, "quotes.note_returned", 7),
+        (2, "quotes.note_returned", 6),
+        (2, "quotes.other", 3),
+        (3, "quotes.note_returned", 3),
+    ] {
+        sqlx::query(
+            "INSERT INTO ops.audit_log (at, actor_kind, action, subject_kind, subject_id, field) \
+             VALUES ($1, 'system', $2, 'jobs.job', $3, 'contact')",
+        )
+        .bind(day(on).to_sqlx())
+        .bind(action)
+        .bind(id(job))
+        .execute(&mut *db)
+        .await
+        .expect("row");
+    }
+    let (week, next) = ((day(0), day(7)), (day(7), day(14)));
+    for (jobs, w, want) in [
+        (vec![1], week, Some(2)),
+        (vec![1, 2], week, Some(3)),
+        (vec![1, 2, 2], week, Some(3)),
+        (vec![1, 2, 3], week, Some(4)),
+        (vec![1, 2, 3], next, Some(1)),
+        (vec![2, 3], next, None),
+        (vec![4], week, None),
+        (vec![], week, None),
+    ] {
+        let ids: Vec<Uuid> = jobs.iter().map(|n| id(*n)).collect();
+        let got = notes_returned(&mut db, &ids, w.0, w.1).await;
+        assert_eq!(got, Ok(want), "{jobs:?}");
     }
 }

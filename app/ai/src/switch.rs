@@ -1,17 +1,16 @@
-//! The AI-008 gate: when the app may call the AI at all, the owner's "AI on scrubbed text"
-//! switch, and the AI-014 weekly counts (AI-008, AI-014, D-412, D-492).
+//! Decides whether the app may call the AI at all, and counts the week's AI use.
 //!
-//! Outside the live project (build, `Ci`, the Railway test project on fake data) the AI may run.
-//! In live it runs only once the newest provider-terms row holds a zero-retention signed date on
-//! or before today in Arizona (a newer row without one closes the gate again), or while the
-//! switch is on and [`Readiness::missing`] finds nothing missing: the newest provider-terms row
-//! says inputs are not used for training and holds the flagged-content retention period and a
-//! Console spend limit of at most 3 times the expected monthly cost, and the privacy-policy version
-//! in force today in Arizona holds the AI-018 sentence. Otherwise intake runs keyword-only
-//! ([`AiOff::SwitchOff`]) and the adapter is never called.
+//! With test data the AI may run. With real data it runs only when the provider's zero-retention
+//! agreement is signed and in force, or when the owner has turned the switch on and nothing in
+//! [`Readiness::missing`] is missing: terms that bar training on our data, a spend limit, and a
+//! privacy policy that tells people. A newer terms row without a signed date closes it again. When
+//! it is closed the app reads requests by keyword only, and the adapter is never called.
+//!
+//! Requirements: AI-008, AI-014, AI-018.
 
-use askhava_core::api::Environment;
-use askhava_ops::api::{Actor, AuditEntry, Change, audit};
+use laftly_core::api::Environment;
+use laftly_core::api::database_failure;
+use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 use thiserror::Error;
@@ -28,7 +27,7 @@ pub enum AiMode {
     KeywordOnly,
 }
 
-/// The first thing the switch still needs before it may turn on (AI-008, D-412, D-492).
+/// The first thing the switch still needs before it may turn on (AI-008).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Missing {
     /// No provider-terms row is recorded, or the newest has a future check date.
@@ -67,7 +66,7 @@ pub(crate) struct Readiness {
 }
 
 impl Readiness {
-    /// Every record the switch still needs, in the gate's order (AI-008, D-492, D-5534).
+    /// Every record the switch still needs, in the gate's order (AI-008).
     fn gaps(self) -> impl Iterator<Item = Missing> {
         [
             (self.terms, Missing::Terms),
@@ -80,7 +79,7 @@ impl Readiness {
         .filter_map(|(held, missing)| (!held).then_some(missing))
     }
 
-    /// The first record the switch still needs, or none (AI-008, D-492).
+    /// The first record the switch still needs, or none (AI-008).
     pub(crate) fn missing(self) -> Option<Missing> {
         self.gaps().next()
     }
@@ -115,7 +114,7 @@ async fn readiness(db: &mut PgConnection) -> Result<Readiness, AiError> {
     )
     .fetch_one(db)
     .await
-    .map_err(|_| AiError::Database)?;
+    .map_err(database_failure(AiError::Database))?;
     Ok(Readiness {
         terms: r.terms,
         training_free: r.training_free,
@@ -127,7 +126,7 @@ async fn readiness(db: &mut PgConnection) -> Result<Readiness, AiError> {
     })
 }
 
-/// Whether intake may call the AI now in `env` (AI-008, D-412, D-492).
+/// Whether intake may call the AI now in `env` (AI-008).
 ///
 /// # Errors
 ///
@@ -138,7 +137,7 @@ pub async fn ai_mode(db: &mut PgConnection, env: Environment) -> Result<AiMode, 
 
 /// Every record the switch still needs before it may turn on, in the gate's order (the first is
 /// what [`set_ai_switch`] names when it refuses), and whether the switch is on now; from the same
-/// read as [`ai_mode`]. Reads only (AI-008, D-492, D-5534).
+/// read as [`ai_mode`]. Reads only (AI-008).
 ///
 /// # Errors
 ///
@@ -150,7 +149,7 @@ pub async fn missing_records(db: &mut PgConnection) -> Result<(Vec<Missing>, boo
 
 /// Whether the newest provider-terms row holds a zero-retention signing date on or before today
 /// in Arizona, so [`ai_mode`] answers [`AiMode::Ai`] in live whatever the switch says; from the
-/// same read as [`ai_mode`]. Reads only (AI-008, D-412, D-841, D-5690).
+/// same read as [`ai_mode`]. Reads only (AI-008).
 ///
 /// # Errors
 ///
@@ -160,8 +159,8 @@ pub async fn zero_retention_in_force(db: &mut PgConnection) -> Result<bool, AiEr
 }
 
 /// Turns the owner's "AI on scrubbed text" switch on or off, with its history row and audit row
-/// in one transaction (AI-008, D-418). Off always works; on is refused while anything is
-/// [`Missing`] (D-412, D-492).
+/// in one transaction (AI-008). Off always works; on is refused while anything is
+/// [`Missing`].
 ///
 /// # Errors
 ///
@@ -171,7 +170,10 @@ pub async fn set_ai_switch(
     on: bool,
     owner: Uuid,
 ) -> Result<(), SwitchError> {
-    let mut tx = db.begin().await.map_err(|_| SwitchError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(SwitchError::Database))?;
     if on
         && let Some(missing) = readiness(&mut tx)
             .await
@@ -187,7 +189,7 @@ pub async fn set_ai_switch(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| SwitchError::Database)?;
+    .map_err(database_failure(SwitchError::Database))?;
     let entry = AuditEntry {
         actor: Actor::Owner(owner),
         action: if on { "ai.switch_on" } else { "ai.switch_off" },
@@ -198,14 +200,16 @@ pub async fn set_ai_switch(
     audit(&mut tx, &entry)
         .await
         .map_err(|_| SwitchError::Database)?;
-    tx.commit().await.map_err(|_| SwitchError::Database)
+    tx.commit()
+        .await
+        .map_err(database_failure(SwitchError::Database))
 }
 
 /// Reads one scrubbed request only when [`ai_mode`] allows it; otherwise returns
 /// [`AiOff::SwitchOff`] without calling the adapter, and intake runs keyword-only (AI-008).
 /// A thin wrapper over a held connection that no app code calls: it applies only the AI-008 gate
 /// and the AI-021 admission, records null scope columns, and holds `db` across the call; the app
-/// reads through `budget::read_scoped` (AI-029, D-7244).
+/// reads through `budget::read_scoped` (AI-029).
 ///
 /// # Errors
 ///
@@ -228,7 +232,8 @@ pub async fn read_intake<T: Transport>(
 pub struct WeeklyCounts {
     /// AI calls made (daily-cap and budget refusals excluded, AI-028).
     pub calls: i64,
-    /// Calls that ended without a reading, so the step ran on the AI-off path.
+    /// Calls that ended in an error, so the step ran on the AI-off path. One answered "no category
+    /// fits" (`no_trade`) ran on it too but is a call, not an error.
     pub ended: i64,
     /// Readings recorded.
     pub readings: i64,
@@ -249,14 +254,14 @@ pub async fn weekly_counts(db: &mut PgConnection) -> Result<WeeklyCounts, AiErro
           (SELECT count(*) FROM ai.call_stat WHERE at > now() - interval '7 days'
              AND outcome NOT IN ('daily_cap', 'budget')) AS "calls!",
           (SELECT count(*) FROM ai.call_stat WHERE at > now() - interval '7 days'
-             AND outcome NOT IN ('ok', 'daily_cap', 'budget')) AS "ended!",
+             AND outcome NOT IN ('ok', 'daily_cap', 'budget', 'no_trade')) AS "ended!",
           count(*) AS "readings!", count(*) FILTER (WHERE emergency) AS "emergencies!",
           count(*) FILTER (WHERE spanish) AS "spanish!"
         FROM ai.reading WHERE at > now() - interval '7 days'"#
     )
     .fetch_one(db)
     .await
-    .map_err(|_| AiError::Database)?;
+    .map_err(database_failure(AiError::Database))?;
     Ok(WeeklyCounts {
         calls: r.calls,
         ended: r.ended,

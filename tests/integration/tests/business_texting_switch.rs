@@ -2,7 +2,7 @@
 //! D-3881, D-3882).
 //!
 //! One case walks the three states: the switch off, the switch on with no
-//! `ASKHAVA_BUSINESS_NUMBER`, and both. In each it reads `businesses::api::business_texting_on`,
+//! `LAFTLY_BUSINESS_NUMBER`, and both. In each it reads `businesses::api::business_texting_on`,
 //! the served sign-up page and notice settings (the composition root compiled in place, as
 //! `task_registry.rs` does, D-736), and runs a card notice through `run_business_notice` with a
 //! `NoticeSender` built as the worker builds it. A second case shows a failed read counts as off.
@@ -11,21 +11,6 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
 
-use askhava_businesses::api::{
-    Checks, ConsentChannel, Event, NoticeChannel, add_owner, apply, business_texting_on, create,
-    may_text, record_consent, request_welcome, set_notice_channel, welcome_sent,
-};
-use askhava_catalog::api::load_embedded;
-use askhava_core::api::{Claimed, IdSecret, ManualClock};
-use askhava_messaging::api::{
-    Audience, BUSINESS_NOTICE_KIND, BusinessEligibility, EmailError, MailboxKind, NoticeSender,
-    NoticeWorker, SendChecks, SendingNumber, file_business_eligibility, run_business_notice,
-    switch_on,
-};
-use askhava_ops::api::Actor;
-use askhava_portals::api::{CookieJar, PageLanguage, Realm, notice_line, start_session};
-use askhava_privacy::api::{Vault, mailbox_for};
-use askhava_quotes::api::{CardNotice, queue_card_notice};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
@@ -33,6 +18,21 @@ use axum::http::{Request, header};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::{SignedDuration, Timestamp};
+use laftly_businesses::api::{
+    Checks, ConsentChannel, Event, NoticeChannel, add_owner, apply, business_texting_on, create,
+    may_text, record_consent, request_welcome, set_notice_channel, welcome_sent,
+};
+use laftly_catalog::api::load_embedded;
+use laftly_core::api::{Claimed, IdSecret, ManualClock};
+use laftly_messaging::api::{
+    Audience, BUSINESS_NOTICE_KIND, BusinessEligibility, EmailError, MailboxKind, NoticeSender,
+    NoticeWorker, SendChecks, SendingNumber, file_business_eligibility, run_business_notice,
+    switch_on,
+};
+use laftly_ops::api::Actor;
+use laftly_portals::api::{CookieJar, PageLanguage, Realm, notice_line, start_session};
+use laftly_privacy::api::{Vault, mailbox_for};
+use laftly_quotes::api::{CardNotice, queue_card_notice};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -53,13 +53,15 @@ const POSTAL: &str = "PO Box 0000, Lake Havasu City, AZ 86403";
 const NUMBER: &str = "+19285550126";
 /// Noon in Arizona (19:00 UTC), inside the send window.
 const NOON: &str = "2026-11-10T19:00:00Z";
+/// Other work can land after the card. Match the unique key set by `queue_card_notice`.
+const CARD_TASK: &str = "SELECT id, payload FROM core.task WHERE kind = $1 AND dedupe_key = $2";
 
 fn key(byte: u8) -> String {
     format!("1:{}", STANDARD.encode([byte; 32]))
 }
 
 fn vault() -> Vault {
-    let url = SecretString::from("postgres://askhava_app@db.invalid/askhava".to_owned());
+    let url = SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     Vault::new(&key(0x51).into(), &key(0x61).into(), &url).expect("vault")
 }
 
@@ -76,10 +78,10 @@ impl SendChecks for Gate {
         conn: &mut PgConnection,
         business: Uuid,
         phone: Uuid,
-    ) -> Result<bool, askhava_messaging::api::EmailError> {
+    ) -> Result<bool, laftly_messaging::api::EmailError> {
         may_text(conn, business, phone)
             .await
-            .map_err(|_| askhava_messaging::api::EmailError::Database)
+            .map_err(|_| laftly_messaging::api::EmailError::Database)
     }
 
     async fn accept_by(
@@ -92,20 +94,20 @@ impl SendChecks for Gate {
     }
 }
 
-/// The router as `main` assembles it: the sign-up and the portal, with `ASKHAVA_BUSINESS_NUMBER`
+/// The router as `main` assembles it: the sign-up and the portal, with `LAFTLY_BUSINESS_NUMBER`
 /// set or not.
 fn app(pool: &PgPool, with_number: bool) -> Router {
     let pairs = [
-        ("ASKHAVA_APP_ENV", "dev".to_owned()),
+        ("LAFTLY_APP_ENV", "dev".to_owned()),
         (
-            "ASKHAVA_DATABASE_URL",
-            "postgres://fake@db.invalid/askhava".to_owned(),
+            "LAFTLY_DATABASE_URL",
+            "postgres://fake@db.invalid/laftly".to_owned(),
         ),
-        ("ASKHAVA_ID_SECRET", ID_SECRET.to_owned()),
+        ("LAFTLY_ID_SECRET", ID_SECRET.to_owned()),
         ("VAULT_KEY", key(0x51)),
         ("VAULT_INDEX_KEY", key(0x61)),
     ];
-    let set = with_number.then(|| ("ASKHAVA_BUSINESS_NUMBER", NUMBER.to_owned()));
+    let set = with_number.then(|| ("LAFTLY_BUSINESS_NUMBER", NUMBER.to_owned()));
     let pairs = pairs.into_iter().chain(set).map(|(k, v)| (k.to_owned(), v));
     let signup = business_signup::ServedSignUp::from_settings(pool.clone(), pairs).expect("part");
     let parts = RouterParts::from((None, None, None, None))
@@ -205,17 +207,18 @@ async fn card_sent(
         card: "Kitchen sink drips under the cabinet. How soon: this week.",
     };
     let on = business_texting_on(&mut db, number(with_number)).await;
-    let pair = (Uuid::from_u128(job), b);
+    let job = Uuid::from_u128(job);
     assert!(
-        queue_card_notice(&mut db, pair, &notice, (on, now))
+        queue_card_notice(&mut db, (job, b), &notice, (on, now))
             .await
             .expect("card")
     );
-    let (id, payload) =
-        sqlx::query_as("SELECT id, payload FROM core.task ORDER BY id DESC LIMIT 1")
-            .fetch_one(&mut *db)
-            .await
-            .expect("task");
+    let (id, payload) = sqlx::query_as(CARD_TASK)
+        .bind(BUSINESS_NOTICE_KIND)
+        .bind(format!("{BUSINESS_NOTICE_KIND}.card.{job}.{b}"))
+        .fetch_one(&mut *db)
+        .await
+        .expect("task");
     let secret = SecretString::from(ID_SECRET.to_owned());
     let links = IdSecret::new(1, secret.clone()).expect("links");
     let sender = NoticeSender::new((secret, links), POSTAL, MailboxKind::PoBox).expect("sender");
@@ -283,7 +286,7 @@ async fn switched_on(db: &mut PgConnection) -> bool {
 }
 
 /// TXT-035, BIZ-036, WEB-024, D-3881, D-3882: off, on without a number, then on with one.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn business_texting_follows_the_stored_switch_and_the_number(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     load_embedded(&mut db).await.expect("catalog");
@@ -338,7 +341,7 @@ async fn business_texting_follows_the_stored_switch_and_the_number(pool: PgPool)
 }
 
 /// D-3881: a read that fails counts as off, for `businesses`' reader and the server's.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_failed_switch_read_counts_as_off(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     assert!(switched_on(&mut db).await);
@@ -359,5 +362,30 @@ async fn a_failed_switch_read_counts_as_off(pool: PgPool) {
     assert!(
         business_texting_on(&mut db, set).await,
         "readable again: on"
+    );
+}
+
+/// L-2900. Postgres holds a table read lock until the transaction ends.
+/// A configured number exercises the same probe as a positive control.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn no_business_number_skips_the_mode_read(pool: PgPool) {
+    let mut tx = pool.begin().await.expect("transaction");
+    let read = "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE pid = pg_backend_pid()
+                AND relation = 'messaging.mode_state'::regclass
+                AND mode = 'AccessShareLock' AND granted)";
+    assert!(!business_texting_on(&mut tx, None).await);
+    let missing: bool = sqlx::query_scalar(read)
+        .fetch_one(&mut *tx)
+        .await
+        .expect("missing-number locks");
+    assert!(!missing, "no number needs no switch lookup");
+    assert!(!business_texting_on(&mut tx, number(true)).await);
+    let configured: bool = sqlx::query_scalar(read)
+        .fetch_one(&mut *tx)
+        .await
+        .expect("configured-number locks");
+    assert!(
+        configured,
+        "a configured number reads the default-off switch"
     );
 }

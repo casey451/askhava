@@ -1,14 +1,10 @@
-//! The answer for a path no route serves (T615; WEB-027, WEB-007, A11Y-003, D-4252).
+//! The page for an address that doesn't exist.
 //!
-//! [`not_found`] is the app router's one fallback (`server::build_router`): a `GET` or `HEAD` on an
-//! unknown path answers 404 with `templates/not_found.html`, a site page in the site layout (the
-//! header links home and to Help, the footer follows), with `Cache-Control: no-store`; any other
-//! method gets a bare 404 that reads nothing. The server's layers wrap the fallback, so the 404
-//! carries every security header the other pages carry (SEC-012). A scanner's thousand paths must
-//! not cost a thousand database reads, so the WEB-007 banner is read through a [`BannerCache`] of
-//! its own, kept [`BANNER_WINDOW`]: at most one read a minute, and while that read is in flight the
-//! other requests use the last answer (hidden before the first). A route another crate serves,
-//! and the `/static/site/` mount's own empty 404, are never reached by the fallback.
+//! It is the app's one fallback, so it never covers a real route. A browser gets a styled 404; any
+//! other method gets a bare one.
+//! Never break: a scanner trying a thousand addresses must not cost a thousand database reads, so
+//! the banner is kept and read at most once a minute ([`BANNER_WINDOW`]).
+//! Requirements: WEB-007, WEB-027, A11Y-003, SEC-012.
 
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -21,7 +17,7 @@ use sqlx::PgPool;
 
 use crate::routes::banner_shown;
 
-/// WEB-007, D-4252: how long the 404 page keeps the banner answer it read.
+/// WEB-007: how long the 404 page keeps the banner answer it read.
 pub(crate) const BANNER_WINDOW: Duration = Duration::from_secs(60);
 
 /// The 404 page (WEB-027, A11Y-003): one `h1` and one sentence in the site layout.
@@ -31,7 +27,7 @@ struct NotFoundPage {
     banner_shown: bool,
 }
 
-/// WEB-007, D-4252: the banner answer the 404 page last read and when, shared with nothing else.
+/// WEB-007: the banner answer the 404 page last read and when, shared with nothing else.
 #[derive(Debug)]
 pub(crate) struct BannerCache {
     window: Duration,
@@ -60,9 +56,12 @@ impl BannerCache {
         }
     }
 
-    /// Keeps `shown`, read at `at`.
+    /// Keep the answer unless a newer read has already claimed the slot.
     pub(crate) fn keep(&self, at: Instant, shown: bool) {
-        *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = Some((at, shown));
+        let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        if kept.is_none_or(|(current, _)| at >= current) {
+            *kept = Some((at, shown));
+        }
     }
 
     /// WEB-007: the banner answer, read from `pool` only when the kept one is stale.
@@ -79,7 +78,7 @@ impl BannerCache {
     }
 }
 
-/// WEB-027, WEB-007, A11Y-003, D-4252: the app router's fallback: the 404 page for `GET` and
+/// WEB-027, WEB-007, A11Y-003: the app router's fallback: the 404 page for `GET` and
 /// `HEAD`, a bare 404 for any other method, the banner read through one [`BannerCache`].
 pub fn not_found(pool: PgPool) -> MethodRouter {
     let cache = Arc::new(BannerCache::new(BANNER_WINDOW));
@@ -116,8 +115,8 @@ fn page(banner_shown: bool) -> Response {
 
 #[cfg(test)]
 mod tests {
-    //! The 404 fallback's page, its 60-second banner cache and the fallback itself (T615; WEB-007,
-    //! WEB-027, A11Y-003, D-4252). The pool is lazy and points at no server, so a test that reaches
+    //! The 404 fallback's page, its 60-second banner cache and the fallback itself (WEB-007,
+    //! WEB-027, A11Y-003). The pool is lazy and points at no server, so a test that reaches
     //! the banner read sees it fail closed (hidden); every other test answers from the cache.
 
     use std::time::{Duration, Instant};
@@ -153,7 +152,7 @@ mod tests {
         (status, cache, String::from_utf8_lossy(&body).into_owned())
     }
 
-    /// WEB-007, D-4252: an empty cache tells the first caller to read and stamps the slot, so a
+    /// WEB-007: an empty cache tells the first caller to read and stamps the slot, so a
     /// second caller inside the window gets the last answer without reading; a kept answer holds for
     /// the window and goes stale after it, when the stale answer still serves callers during the read.
     #[test]
@@ -178,7 +177,7 @@ mod tests {
         );
     }
 
-    /// WEB-027, A11Y-003, D-4252: a GET is the 404 page with `no-store`: one `h1` and the copy
+    /// WEB-027, A11Y-003: a GET is the 404 page with `no-store`: one `h1` and the copy
     /// file's sentence in the site layout, the header's home and Help links, the footer, no script,
     /// and the banner as the cache holds it.
     #[tokio::test]
@@ -205,7 +204,7 @@ mod tests {
         }
     }
 
-    /// D-4252: another method is a bare 404 that reads nothing, so the cache is never stamped.
+    /// Another method is a bare 404 that reads nothing, so the cache is never stamped.
     #[tokio::test]
     async fn another_method_is_a_bare_404_that_reads_nothing() {
         let pool = no_database();
@@ -228,7 +227,7 @@ mod tests {
         );
     }
 
-    /// WEB-007, D-4252: the fallback itself answers a GET with the page, a failed banner read
+    /// WEB-007: the fallback itself answers a GET with the page, a failed banner read
     /// hiding the banner, and a HEAD with the same 404.
     #[tokio::test]
     async fn the_fallback_answers_get_and_head_with_the_page() {
@@ -251,5 +250,22 @@ mod tests {
                     || html.contains("We can't find that page.") && !html.contains(BANNER)
             );
         }
+    }
+
+    /// WEB-007: a slow first read cannot replace the newer answer or shorten its window.
+    #[test]
+    fn late_banner_read_preserves_the_newer_answer_and_expiry() {
+        let cache = BannerCache::new(BANNER_WINDOW);
+        let first = Instant::now();
+        let second = first + Duration::from_secs(60);
+        assert_eq!(cache.claim(first), None);
+        assert_eq!(cache.claim(second), None);
+        cache.keep(second, true);
+        cache.keep(first, false);
+
+        let expiry = second + BANNER_WINDOW;
+        assert_eq!(cache.claim(expiry - Duration::from_secs(1)), Some(true));
+        assert_eq!(cache.claim(expiry), None);
+        assert_eq!(cache.claim(expiry), Some(true));
     }
 }

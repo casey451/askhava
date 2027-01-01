@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE privacy.contact SET deletion_generation = deletion_generation + 1 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f302241e5a6bc58ab4a8b5960e5528b369aafd0fd7999acb43ca8335146ed6aa"
+}

@@ -10,21 +10,21 @@
 
 use std::sync::Arc;
 
-use askhava_core::api::{IdSecret, LinkToken, ManualClock};
-use askhava_jobs::api::quote_token::{issue, revoke};
-use askhava_jobs::api::{JobStatus, create, move_to};
-use askhava_ops::api::Actor;
-use askhava_portals::api::quote_page_routes;
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::{IdSecret, LinkToken, ManualClock};
+use laftly_jobs::api::quote_token::{issue, revoke};
+use laftly_jobs::api::{JobStatus, create, move_to};
+use laftly_ops::api::Actor;
+use laftly_portals::api::quote_page_routes;
 use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 use tower::ServiceExt;
 
-const HOST: &str = "askhava.test";
+const HOST: &str = "laftly.test";
 
 fn start() -> Timestamp {
     "2026-11-02T17:00:00Z".parse().expect("time")
@@ -73,7 +73,7 @@ async fn get(app: Router, token: &str) -> (StatusCode, axum::http::HeaderMap, St
 /// TD-PICK-05 (PICK-010, SEC-037): 64 hex digits from a fresh 16-byte OS-random salt, only its
 /// hash stored, never the same twice; the page is `noindex` and `no-store` and holds no phone,
 /// email or street address.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_05_token_random_page_noindex_no_contact(pool: PgPool) {
     let job = open_job(&pool).await;
     let first = token_for(&pool, job).await;
@@ -106,7 +106,7 @@ async fn td_pick_05_token_random_page_noindex_no_contact(pool: PgPool) {
 
 /// TD-PICK-05 (PICK-011): after the job closes the token works for 29 days 23:59:59 and is a 404
 /// from 30 days on.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_05_token_stops_30_days_after_close(pool: PgPool) {
     let job = open_job(&pool).await;
     let token = token_for(&pool, job).await;
@@ -129,7 +129,7 @@ async fn td_pick_05_token_stops_30_days_after_close(pool: PgPool) {
 }
 
 /// TD-SEC-16 (SEC-037): a re-issued link's old token, a revoked token and a malformed one are 404.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_16_reissued_and_revoked_tokens_are_404(pool: PgPool) {
     let job = open_job(&pool).await;
     let old = token_for(&pool, job).await;
@@ -155,7 +155,7 @@ async fn td_sec_16_reissued_and_revoked_tokens_are_404(pool: PgPool) {
 }
 
 /// TD-PICK-05 (SEC-042, D-491): a cross-site POST to the quote page is refused before any handler.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_pick_05_cross_site_post_is_refused(pool: PgPool) {
     let job = open_job(&pool).await;
     let token = token_for(&pool, job).await;

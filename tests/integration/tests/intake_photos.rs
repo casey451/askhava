@@ -8,34 +8,34 @@
 
 use std::sync::Mutex;
 
-use askhava_adapters::api::{AdapterError, FetchError, IdempotencyKey, LocalStorage};
-use askhava_core::api::{IdSecret, brand};
-use askhava_intake::api::rules::{Inbound, Settings};
-use askhava_intake::api::{
-    AfterQuestions, CONCEPT_QUESTION, ConceptStep, LEAVE_OUT_LINE, NO_PHOTO_LINE, PhotoStep,
-    PhotoText, TextIn, after_photo, after_questions, concept_step, is_design_category,
-    left_off_note, photo_answer, photo_body, photo_text, receive_text,
-};
-use askhava_integration::set_app_role;
-use askhava_messaging::api::Language;
-use askhava_portals::api::{
-    JobPageLinks, REASK_ERROR, TOO_BIG_ERROR, TOO_MANY_PIXELS_ERROR, UploadScreen,
-    job_details_page, photo_upload_page, upload_screen,
-};
-use askhava_privacy::api::{
-    CONCEPT_LABEL, CleanPhoto, CommonWords, Concept, ConceptImageAdapter, DEFAULT_MIN_SHORT_SIDE,
-    Known, MediaState, NameMemory, PhotoSeal, PhotoTaken, PictureTextMedia, ProjectFile,
-    fetch_twilio_media, issue_link, make_concept, open_link, scrub, take_picture_text, take_upload,
-};
-use askhava_quotes::api::{
-    CardParts, CardPhotoOutcome, DEFAULT_MIN_WORDS, HomeownerAnswer, LeftOff, PageParts,
-    PhotoAiGate, PhotoScreener, Place, ScreenCheck, ScreenFailed, ScreenVerdict, build_card,
-    card_photo, job_page,
-};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_adapters::api::{AdapterError, FetchError, IdempotencyKey, LocalStorage};
+use laftly_core::api::{IdSecret, brand};
+use laftly_intake::api::rules::{Inbound, Settings};
+use laftly_intake::api::{
+    AfterQuestions, CONCEPT_QUESTION, ConceptStep, LEAVE_OUT_LINE, NO_PHOTO_LINE, PhotoStep,
+    PhotoText, TextIn, after_photo, after_questions, concept_step, is_design_category,
+    left_off_note, photo_answer, photo_body, photo_text, receive_text,
+};
+use laftly_integration::set_app_role;
+use laftly_messaging::api::Language;
+use laftly_portals::api::{
+    JobPageLinks, REASK_ERROR, TOO_BIG_ERROR, TOO_MANY_PIXELS_ERROR, UploadScreen,
+    job_details_page, photo_upload_page, upload_screen,
+};
+use laftly_privacy::api::{
+    CONCEPT_LABEL, CleanPhoto, CommonWords, Concept, ConceptImageAdapter, DEFAULT_MIN_SHORT_SIDE,
+    Known, MediaState, NameMemory, PhotoSeal, PhotoTaken, PictureTextMedia, ProjectFile,
+    fetch_twilio_media, issue_link, make_concept, open_link, scrub, take_picture_text, take_upload,
+};
+use laftly_quotes::api::{
+    CardParts, CardPhotoOutcome, DEFAULT_MIN_WORDS, HomeownerAnswer, LeftOff, PageParts,
+    PhotoAiGate, PhotoScreener, Place, ScreenCheck, ScreenFailed, ScreenVerdict, build_card,
+    card_photo, job_page,
+};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -60,7 +60,7 @@ struct Kit {
 }
 
 fn kit(test: &str) -> Kit {
-    let root = std::env::temp_dir().join(format!("askhava-t212-{test}-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("laftly-t212-{test}-{}", std::process::id()));
     let _fresh = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).expect("temporary directory");
     let key = SecretString::from(format!("1:{}", STANDARD.encode([5u8; 32])));
@@ -88,7 +88,7 @@ fn at() -> Timestamp {
 
 async fn app(pool: &PgPool) -> PgConnection {
     let mut conn = pool.acquire().await.expect("connection").detach();
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     conn
 }
 
@@ -183,7 +183,7 @@ fn text_in(words: &str) -> TextIn<'_> {
 
 /// TD-INT-27, INT-043, INT-044, PRIV-015: the photo ask follows the trade questions, carries at
 /// most three asks, "No photo is fine too." and PRIV-015's line, and the name comes after it.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_27_the_photo_ask_follows_the_questions_with_at_most_three_asks(pool: PgPool) {
     let steps = after_questions("plumbing_repair", false, (false, false));
     assert_eq!(steps, [AfterQuestions::Photos, AfterQuestions::NameAddress]);
@@ -195,7 +195,7 @@ async fn td_int_27_the_photo_ask_follows_the_questions_with_at_most_three_asks(p
     let asks: Vec<String> = ["Ask one.", "Ask two.", "Ask three.", "Ask four."]
         .map(str::to_owned)
         .to_vec();
-    let link = "https://askhava.com/h/requests/1/photos";
+    let link = "https://laftly.com/h/requests/1/photos";
     let ask = PhotoText::Ask { asks: &asks, link };
     let queued = photo_text(&mut db, &secret, (&msg, id), ask, false).await;
     let outbox = queued.expect("queued").expect("a photo ask").outbox_id;
@@ -217,7 +217,7 @@ async fn td_int_27_the_photo_ask_follows_the_questions_with_at_most_three_asks(p
 
 /// TD-INT-27, INT-044: no photo ask, and no look-pictures ask in a design category, while a 911
 /// text waits for SAFE.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_27_no_photo_ask_during_a_911_list_situation(pool: PgPool) {
     assert!(
         !after_questions("plumbing_repair", true, (false, false)).contains(&AfterQuestions::Photos)
@@ -233,7 +233,7 @@ async fn td_int_27_no_photo_ask_during_a_911_list_situation(pool: PgPool) {
     let id = handled.expect("open").conversation.expect("request");
     let ask = PhotoText::Ask {
         asks: &[],
-        link: "https://askhava.com/h",
+        link: "https://laftly.com/h",
     };
     let queued = photo_text(&mut db, &secret, (&msg, id), ask, false).await;
     assert_eq!(queued.expect("checked"), None);
@@ -242,7 +242,7 @@ async fn td_int_27_no_photo_ask_during_a_911_list_situation(pool: PgPool) {
 /// TD-INT-27, TD-CARD-04, INT-044, D-491: a picture text and an upload are both checked on the
 /// server and reach the card on her YES with no AI call; the picture text's media is deleted at
 /// the fake provider once stored.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_27_a_picture_text_and_an_upload_both_land_on_the_card(pool: PgPool) {
     let kit = kit("land");
     let mut conn = app(&pool).await;
@@ -272,7 +272,7 @@ async fn td_int_27_a_picture_text_and_an_upload_both_land_on_the_card(pool: PgPo
 /// TD-INT-27, TD-CARD-04, INT-044: one re-ask for an unreadable file or a 319-pixel side, none
 /// for 320 (the setting) or a plain readable photo; a second failure is left off; no confirmation
 /// or her removal keeps it off with a note.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_27_one_re_ask_only_for_unreadable_or_small_files(pool: PgPool) {
     let kit = kit("reask");
     let mut conn = app(&pool).await;
@@ -301,7 +301,7 @@ async fn td_int_27_one_re_ask_only_for_unreadable_or_small_files(pool: PgPool) {
 
 /// TD-SEC-20, SEC-041: media from a non-Twilio host is refused before any request, nothing is
 /// stored and nothing is deleted.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_20_picture_text_media_from_another_host_is_refused(pool: PgPool) {
     let kit = kit("host");
     let mut conn = app(&pool).await;
@@ -333,7 +333,7 @@ fn td_int_27_the_upload_page_and_photo_ask_say_leave_people_out() {
     for language in [Language::En, Language::Es] {
         let ask = PhotoText::Ask {
             asks: &asks,
-            link: "https://askhava.com/h",
+            link: "https://laftly.com/h",
         };
         let (_, body) = photo_body(ask, language, false);
         let short = brand()
@@ -385,13 +385,13 @@ fn project() -> ProjectFile {
 }
 
 /// TD-INT-28, INT-046, D-492: with "Concept images" off no image call is made and SKIP skips.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_28_concept_images_off_makes_no_call(pool: PgPool) {
     let kit = kit("off");
-    let mut conn = app(&pool).await;
+    let pool = concept_pool(&pool).await;
     let maker = StandInImages(Mutex::new(Vec::new()));
     let deps = ((&kit.seal, &kit.storage, &kit.secret), &maker);
-    let made = make_concept(&mut conn, deps, (JOB, 0, false), &project(), at()).await;
+    let made = make_concept(&pool, deps, (JOB, || (0, false)), &project(), at()).await;
     assert_eq!(made, Ok(Concept::Off));
     assert!(maker.0.lock().expect("requests").is_empty());
     assert_eq!(concept_step("SKIP", 0), ConceptStep::Skip);
@@ -403,17 +403,17 @@ async fn td_int_28_concept_images_off_makes_no_call(pool: PgPool) {
 /// TD-INT-28, INT-046, D-492: switched on against the stand-in, the request holds only the written
 /// project file, the image and its beside-text carry the label, 3 change rounds are allowed and a
 /// fourth refused.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_28_concept_image_from_the_project_file_only_three_rounds(pool: PgPool) {
     let kit = kit("on");
-    let mut conn = app(&pool).await;
+    let pool = concept_pool(&pool).await;
     let maker = StandInImages(Mutex::new(Vec::new()));
     let deps = ((&kit.seal, &kit.storage, &kit.secret), &maker);
     for changes in 0..=3 {
-        let made = make_concept(&mut conn, deps, (JOB, changes, true), &project(), at()).await;
+        let made = make_concept(&pool, deps, (JOB, || (changes, true)), &project(), at()).await;
         assert!(matches!(made, Ok(Concept::Made(_))), "{made:?}");
     }
-    let fourth = make_concept(&mut conn, deps, (JOB, 4, true), &project(), at()).await;
+    let fourth = make_concept(&pool, deps, (JOB, || (4, true)), &project(), at()).await;
     assert_eq!(fourth, Ok(Concept::RoundsUsed));
     let requests = maker.0.lock().expect("requests").clone();
     assert_eq!(requests.len(), 4);
@@ -427,7 +427,7 @@ async fn td_int_28_concept_image_from_the_project_file_only_three_rounds(pool: P
     assert_eq!(concept_step("darker please", 3), ConceptStep::NoMoreChanges);
     assert_eq!(concept_step("yes", 3), ConceptStep::Accept);
     let link = PhotoText::Concept {
-        link: "https://askhava.com/photos/x",
+        link: "https://laftly.com/photos/x",
     };
     let (_, body) = photo_body(link, Language::En, false);
     assert!(
@@ -439,7 +439,7 @@ async fn td_int_28_concept_image_from_the_project_file_only_three_rounds(pool: P
 /// TD-CARD-12, CARD-023, INT-045, INT-046: the job page shows the photos, the project file and
 /// the concept image with its label beside it; the page reads the concept image off the card
 /// without the caller naming it, and photo links that do not match its photos show none (D-2874).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_card_12_the_job_page_shows_photos_project_file_and_labeled_concept(pool: PgPool) {
     let mut db = pool.acquire().await.expect("connection");
     let (photo, concept) = (Uuid::from_u128(0x212a), Uuid::from_u128(0x212b));
@@ -513,7 +513,7 @@ async fn td_card_12_the_job_page_shows_photos_project_file_and_labeled_concept(p
 /// byte or pixel limits is left off with its own error, a broken decode gets the re-ask, a failed
 /// provider delete is pending for a retry, and a failed or unreadable concept image is no image;
 /// an empty project file is none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_27_refusals_and_failures_keep_nothing(pool: PgPool) {
     let kit = kit("refusals");
     let mut conn = app(&pool).await;
@@ -547,12 +547,14 @@ async fn td_int_27_refusals_and_failures_keep_nothing(pool: PgPool) {
     let url = "https://api.twilio.com/fail-delete";
     let texted = take_picture_text(&mut conn, keys, &media, (JOB, url), (320, at())).await;
     assert_eq!(texted.expect("taken").media, MediaState::DeletePending);
+    drop(conn);
+    let pool = concept_pool(&pool).await;
     for maker in [
         BrokenImages(None),
         BrokenImages(Some(b"not an image".to_vec())),
     ] {
         let deps = (keys, &maker);
-        let made = make_concept(&mut conn, deps, (JOB, 0, true), &project(), at()).await;
+        let made = make_concept(&pool, deps, (JOB, || (0, true)), &project(), at()).await;
         assert_eq!(made, Ok(Concept::Failed));
     }
     let common = CommonWords::default();
@@ -563,4 +565,142 @@ async fn td_int_27_refusals_and_failures_keep_nothing(pool: PgPool) {
     let blank = scrub("   ", &known, &mut NameMemory::default());
     assert_eq!(ProjectFile::from_scrubbed(&blank), None);
     assert!(format!("{:?}", project()).starts_with("ProjectFile("));
+}
+
+/// Run concept storage as the application with just one available checkout.
+async fn concept_pool(pool: &PgPool) -> PgPool {
+    sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(std::time::Duration::from_secs(2))
+        .after_connect(|conn, _| Box::pin(set_app_role(conn)))
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("concept pool")
+}
+
+/// Generation cannot finish until an unrelated read obtains the sole checkout.
+struct WaitingImages<'a> {
+    pool: &'a PgPool,
+    current: Mutex<(u8, bool)>,
+    next: (u8, bool),
+}
+
+impl ConceptImageAdapter for WaitingImages<'_> {
+    async fn make_image(
+        &self,
+        _: &IdempotencyKey,
+        request: &serde_json::Value,
+    ) -> Result<Vec<u8>, AdapterError> {
+        assert_eq!(request["project_file"], project().as_str());
+        assert_eq!(request["label"], CONCEPT_LABEL);
+        sqlx::query("SELECT 1")
+            .execute(self.pool)
+            .await
+            .expect("connection available during generation");
+        *self.current.lock().expect("round") = self.next;
+        Ok(png(400, 400))
+    }
+}
+
+/// INT-046, L-0841: acquire only after generation and cleaning. Recheck the switch
+/// and round before storing the image, including when the next round still fits.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn concept_generation_leaves_the_only_slot_free_and_rechecks_the_round(pool: PgPool) {
+    let pool = concept_pool(&pool).await;
+    let kit = kit("slot");
+    let keys = (&kit.seal, &kit.storage, &kit.secret);
+    for (next, refused) in [
+        ((1, false), Some(Concept::Off)),
+        ((4, true), Some(Concept::RoundsUsed)),
+        ((2, true), Some(Concept::Failed)),
+        ((1, true), None),
+    ] {
+        let maker = WaitingImages {
+            pool: &pool,
+            current: Mutex::new((1, true)),
+            next,
+        };
+        let current = || *maker.current.lock().expect("current");
+        let result = make_concept(&pool, (keys, &maker), (JOB, current), &project(), at())
+            .await
+            .expect("generation");
+        if let Some(skip) = refused {
+            assert_eq!(result, skip);
+        } else {
+            assert!(matches!(result, Concept::Made(_)));
+        }
+        let rows: i64 = sqlx::query_scalar("SELECT count(*) FROM privacy.photo WHERE job_id = $1")
+            .bind(JOB)
+            .fetch_one(&pool)
+            .await
+            .expect("stored photos");
+        assert_eq!(rows, i64::from(refused.is_none()));
+    }
+}
+
+/// L-1801: the other deletion is invisible to the preview's membership
+/// check. Commit only after the preview's own DELETE is waiting on it.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn removal_losing_the_delete_race_reports_nothing(pool: PgPool) {
+    use laftly_intake::api::{PhotoPress, press_photo};
+    use laftly_privacy::api::{PHOTO_DELETE_KIND, delete_photo, job_photos};
+    use std::time::Duration;
+
+    let kit = kit("press_race");
+    let mut db = pool.acquire().await.expect("db");
+    let msg = text_in("my kitchen sink is leaking under the cabinet");
+    let handled = receive_text(&mut db, &kit.secret, &msg, Settings::default()).await;
+    let id = handled.expect("open").conversation.expect("request");
+    sqlx::query("UPDATE intake.conversation SET job_id = $2 WHERE id = $1")
+        .bind(id)
+        .bind(JOB)
+        .execute(&mut *db)
+        .await
+        .expect("job");
+    let keys = (&kit.seal, &kit.storage, &kit.secret);
+    let upload = take_upload(&mut db, keys, (JOB, png(320, 640)), 320, at()).await;
+    let PhotoTaken::Stored(photo) = upload.expect("upload") else {
+        panic!("stored preview");
+    };
+    let waiter: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *db)
+        .await
+        .expect("backend");
+    let mut tx = pool.begin().await.expect("competing deletion");
+    let pair = (JOB, photo);
+    assert!(delete_photo(&mut tx, pair, at()).await.expect("removed"));
+    let winner = release_removed_photo(tx, waiter);
+    let press = press_photo(&mut db, pair, HomeownerAnswer::Removed, at());
+    let (result, ()) = tokio::time::timeout(Duration::from_secs(10), async {
+        tokio::join!(press, winner)
+    })
+    .await
+    .expect("press waited for competing deletion");
+    assert_eq!(result.expect("press"), PhotoPress::Nothing);
+    assert!(job_photos(&mut db, JOB).await.expect("photos").is_empty());
+    let deletes: i64 = sqlx::query_scalar("SELECT count(*) FROM core.task WHERE kind = $1")
+        .bind(PHOTO_DELETE_KIND)
+        .fetch_one(&mut *db)
+        .await
+        .expect("cleanup tasks");
+    assert_eq!(deletes, 1);
+}
+
+/// Commit the winning transaction after the press reaches the same photo.
+async fn release_removed_photo(mut tx: sqlx::Transaction<'_, sqlx::Postgres>, waiter: i32) {
+    use std::time::Duration;
+
+    loop {
+        let waiting: bool =
+            sqlx::query_scalar("SELECT pg_backend_pid() = ANY(pg_blocking_pids($1))")
+                .bind(waiter)
+                .fetch_one(&mut *tx)
+                .await
+                .expect("blocked press");
+        if waiting {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    tx.commit().await.expect("first delete");
 }

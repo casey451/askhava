@@ -1,14 +1,15 @@
-//! The `calls` rows and their queries, all in the `calls` schema (CALL-001, CALL-017).
+//! The `calls` tables and the queries on them.
 //!
-//! `calls.number_pool` holds one row per connected job's masked line (job, homeowner, business,
-//! the pool number, whether it is shared, when given and closed); `calls.pool_alert` each
-//! number-pool alert raised and the assignment that raised it (append-only, D-231, D-1680).
-//! T262 (CALL-003, CALL-025, SEC-017, D-1755, D-1836): each line's stored `pin`, the per-day
-//! `calls.pin_try` count (a digest of the calling number, never the number), the per-call
-//! `calls.pin_call` record and `calls.call_start`.
+//! `calls.number_pool` has one row per masked line: its job, both sides, the pool number and its
+//! random PIN. Other tables hold wrong tries, call starts and alerts about a full pool.
+//!
+//! A calling number is stored only as a digest, never as the number.
+//!
+//! Requirements: CALL-001, CALL-003, CALL-017, CALL-025, SEC-017.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_privacy::api::VaultError;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 use thiserror::Error;
@@ -25,6 +26,10 @@ pub enum CallsError {
     /// `messaging` could not check the suppression list.
     #[error("the suppression list could not be checked")]
     Messaging,
+    /// A homeowner's contact could not be read: erased, sealed under another key, or refused. No
+    /// value is kept (PRIV-016).
+    #[error("the homeowner's contact could not be read")]
+    Contact,
     /// The job already has an open line with another business or homeowner.
     #[error("the job already has an open line with another business or homeowner")]
     LineOpen,
@@ -35,17 +40,30 @@ pub enum CallsError {
     #[error("the job's open line uses a number no longer in the pool")]
     NumberRetired,
     /// No unused PIN was drawn for the number within the bounded retries; the pool alert was
-    /// raised and no line was stored (CALL-003, CALL-017, D-1755).
+    /// raised and no line was stored (CALL-003, CALL-017).
     #[error("no free PIN was found on the pool number")]
     NoFreePin,
 }
 
-/// One open line as the assignment rule sees it: its number, homeowner and business.
+/// A failed contact read as this crate's: a database fault, a failed write of the read's audit row
+/// among them, is [`CallsError::Database`] (the webhook's 500), and anything else is
+/// [`CallsError::Contact`], so a sealed or erased contact is never reported as a database or
+/// suppression-list fault.
+pub(crate) fn contact_error(error: VaultError) -> CallsError {
+    match error {
+        VaultError::Database | VaultError::Audit => CallsError::Database,
+        _ => CallsError::Contact,
+    }
+}
+
+/// A pool number's open lines as the assignment rule weighs them (CALL-017).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct OpenLine {
+pub(crate) struct NumberLoad {
     pub(crate) number: String,
-    pub(crate) homeowner: Uuid,
-    pub(crate) business: Uuid,
+    /// Open lines of the same homeowner or the same business.
+    pub(crate) mine: i64,
+    /// Every open line.
+    pub(crate) open: i64,
 }
 
 /// A job's open line as stored: what a repeat assignment checks and returns.
@@ -66,12 +84,13 @@ pub(crate) struct Stored {
 }
 
 /// Maps any database error to [`CallsError::Database`], keeping no message (PRIV-016).
+#[track_caller]
 fn db<T>(result: Result<T, sqlx::Error>) -> Result<T, CallsError> {
-    result.map_err(|_| CallsError::Database)
+    result.map_err(laftly_core::api::database_failure(CallsError::Database))
 }
 
 /// Serializes number assignments, so two jobs connected at once never both take the last free
-/// number and two pool alerts never open together (CALL-017, D-231).
+/// number and two pool alerts never open together (CALL-017).
 pub(crate) async fn lock_pool(tx: &mut PgConnection) -> Result<(), CallsError> {
     db(
         sqlx::query!("SELECT pg_advisory_xact_lock(hashtextextended('calls.number_pool', 76))")
@@ -102,21 +121,30 @@ pub(crate) async fn open_line_of(
     }))
 }
 
-/// Every open line, read under the pool lock: the rule needs those of the same homeowner or
-/// business, and the count on each number to spread load.
-pub(crate) async fn open_lines(tx: &mut PgConnection) -> Result<Vec<OpenLine>, CallsError> {
+/// The open lines on each of `numbers` that has any, counted by the database under the pool lock:
+/// one row a number, however many jobs are open (CALL-017).
+pub(crate) async fn number_loads(
+    tx: &mut PgConnection,
+    numbers: &[String],
+    (homeowner, business): (Uuid, Uuid),
+) -> Result<Vec<NumberLoad>, CallsError> {
     let rows = db(sqlx::query!(
-        "SELECT pool_number, homeowner_id, business_id FROM calls.number_pool \
-         WHERE closed_at IS NULL"
+        "SELECT pool_number, count(*) AS \"open!\", \
+         count(*) FILTER (WHERE homeowner_id = $2 OR business_id = $3) AS \"mine!\" \
+         FROM calls.number_pool WHERE closed_at IS NULL AND pool_number = ANY($1) \
+         GROUP BY pool_number",
+        numbers,
+        homeowner,
+        business
     )
     .fetch_all(tx)
     .await)?;
     Ok(rows
         .into_iter()
-        .map(|r| OpenLine {
+        .map(|r| NumberLoad {
             number: r.pool_number,
-            homeowner: r.homeowner_id,
-            business: r.business_id,
+            mine: r.mine,
+            open: r.open,
         })
         .collect())
 }
@@ -149,7 +177,7 @@ pub(crate) async fn insert_line(
 }
 
 /// Whether a pool alert is open: one was raised after the last assignment that found a free
-/// number (D-1680).
+/// number.
 pub(crate) async fn alert_open(tx: &mut PgConnection) -> Result<bool, CallsError> {
     db(sqlx::query_scalar!(
         "SELECT EXISTS (SELECT 1 FROM calls.pool_alert WHERE line_seq > \
@@ -177,7 +205,7 @@ pub(crate) async fn insert_alert(
     Ok(())
 }
 
-/// The PINs of the open lines on `number`, read under the pool lock (CALL-003, D-1755).
+/// The PINs of the open lines on `number`, read under the pool lock (CALL-003).
 pub(crate) async fn used_pins(
     tx: &mut PgConnection,
     number: &str,
@@ -210,6 +238,20 @@ pub(crate) struct TryKey<'a> {
     pub(crate) version: i16,
     pub(crate) number: &'a str,
     pub(crate) day: jiff::civil::Date,
+}
+
+/// Holds `key`'s transaction lock, so one caller's tries on one pool number and day are compared
+/// and counted one at a time (CALL-025).
+pub(crate) async fn lock_tries(tx: &mut PgConnection, key: &TryKey<'_>) -> Result<(), CallsError> {
+    db(sqlx::query_scalar!(
+        r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(hashtextextended(encode($1::bytea, 'hex') || ':' || $2::text || ':' || $3::date::text, 7639))) AS lock"#,
+        key.digest,
+        key.number,
+        key.day.to_sqlx() as _
+    )
+    .fetch_one(tx)
+    .await)
+    .map(|_| ())
 }
 
 /// The wrong tries counted today for `key` (0 when none).
@@ -286,7 +328,7 @@ pub(crate) async fn call_try(
 }
 
 /// Stores the start of call `parent` on `line` at `at`, once per parent CallSid; `false` when it
-/// was already stored (FEE-022, D-1836).
+/// was already stored (FEE-022).
 pub(crate) async fn insert_call_start(
     conn: &mut PgConnection,
     parent: &str,
@@ -305,10 +347,47 @@ pub(crate) async fn insert_call_start(
     Ok(row.is_some())
 }
 
-/// How many times [`lock_parent`] tries the parent lock, [`PARENT_LOCK_PAUSE`] apart (D-6377).
+/// TXT-027: only a pending assignment should cause another attempt.
+pub(crate) enum NotificationLine {
+    Pending,
+    Inactive,
+    Open(String),
+}
+
+/// CALL-009: the first assignment from this release, even if a later
+/// connection has the same participants. Lock it against closure through enqueue.
+/// Without a release reader only the first assignment can be attributed safely.
+pub(crate) async fn notification_line(
+    tx: &mut PgConnection,
+    (job, business, homeowner): (Uuid, Uuid, Uuid),
+    released: Option<Timestamp>,
+    now: Timestamp,
+) -> Result<NotificationLine, CallsError> {
+    let row = db(sqlx::query!(
+        "SELECT pool_number, assigned_at, closed_at FROM calls.number_pool
+         WHERE job_id = $1 AND business_id = $2 AND homeowner_id = $3
+           AND ($4::timestamptz IS NULL OR assigned_at >= $4)
+         ORDER BY seq LIMIT 1 FOR SHARE",
+        job,
+        business,
+        homeowner,
+        released.map(|at| at.to_sqlx()) as _
+    )
+    .fetch_optional(tx)
+    .await)?;
+    let Some(row) = row else {
+        return Ok(NotificationLine::Pending);
+    };
+    if row.closed_at.is_some() || crate::lifecycle::expired(row.assigned_at.to_jiff(), now) {
+        return Ok(NotificationLine::Inactive);
+    }
+    Ok(NotificationLine::Open(row.pool_number))
+}
+
+/// How many times [`lock_parent`] tries the parent lock, [`PARENT_LOCK_PAUSE`] apart.
 const PARENT_LOCK_TRIES: u8 = 8;
 
-/// The pause between two tries of [`lock_parent`], in seconds (`pg_sleep`, D-6377).
+/// The pause between two tries of [`lock_parent`], in seconds (`pg_sleep`).
 const PARENT_LOCK_PAUSE: f64 = 0.25;
 
 /// Takes the session-level advisory lock of parent CallSid `parent` with `pg_try_advisory_lock`,
@@ -317,7 +396,7 @@ const PARENT_LOCK_PAUSE: f64 = 0.25;
 /// contact read, no dial, no start). Every caller releases it with [`unlock_parent`] on every path
 /// that returns; a dropped turn's connection is closed, not pooled, by the voice route's guard
 /// (`server::inbound_voice`). Held outside any transaction, so the vault read of the bridge runs
-/// under it (SEC-017, CALL-002, D-1836, D-6343, D-6377).
+/// under it (SEC-017, CALL-002).
 pub(crate) async fn lock_parent(conn: &mut PgConnection, parent: &str) -> Result<bool, CallsError> {
     for tried in 1..=PARENT_LOCK_TRIES {
         let locked = db(sqlx::query_scalar!(
@@ -342,7 +421,7 @@ pub(crate) async fn lock_parent(conn: &mut PgConnection, parent: &str) -> Result
     Ok(false)
 }
 
-/// Releases the lock [`lock_parent`] took for `parent` (D-6343).
+/// Releases the lock [`lock_parent`] took for `parent`.
 pub(crate) async fn unlock_parent(conn: &mut PgConnection, parent: &str) -> Result<(), CallsError> {
     db(sqlx::query_scalar!(
         r#"SELECT pg_advisory_unlock(hashtextextended('calls.call_start:' || $1::text, 0))

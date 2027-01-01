@@ -1,40 +1,34 @@
-//! The TXT-040 check on the homeowner's update texts after intake: short sentences, the link to
-//! her private quote page (PICK-010), and no quote details outside the LIST reply (TXT-031) and
-//! the lapsed-pick text (PICK-046) (WORD-024, D-438, D-477, D-478, D-482).
+//! Checks the texts homeowners get about their quotes: short sentences and a link, no prices.
 //!
-//! [`UPDATE_TEXTS`] names every homeowner update template after intake that tells her about her
-//! quotes, with its [`Shape`], and the other texts after intake whose wording other requirements
-//! fix ([`Shape::Capped`], the 20-word limit only). Every other homeowner template is named in
-//! [`NOT_UPDATE_TEXTS`], so a new one is listed in one or the other before the tests pass. A
-//! sentence no requirement fixes has at most [`SHORT`] words; every sentence, fixed or not, at most
-//! [`LIMIT`]. A sentence ends at ".", "?" or "!" before a space or
-//! the end, or at a line break; the "Ask Hava:" opening (WORD-008) is not counted and a `{name}`
-//! placeholder or a link is one word. [`check`] judges one text and [`scan`] every listed template
-//! in both languages; `src/tests/update_texts.rs` runs both (TD-TXT-25).
+//! [`UPDATE_TEXTS`] lists the texts that are checked and [`NOT_UPDATE_TEXTS`] all the others, so a
+//! new one must go on one list before the tests pass. A sentence we are free to word has at most
+//! [`SHORT`] words, and any sentence at most [`LIMIT`]. A link or a `{name}` counts as one word.
+//! Prices may appear only in the LIST reply and the text about a pick that ran out. That last text
+//! is not a template, so this check does not see it.
 //!
-//! The lapsed-pick text (PICK-046) has no template yet; its owner adds it here as a
-//! [`Shape::List`] entry, since it lists the other quotes.
+//! Test design: TD-TXT-25.
+//! Requirements: PICK-010, PICK-046, TXT-031, TXT-040, WORD-008, WORD-024.
 
-use askhava_core::api::brand;
-use askhava_messaging::api::{Language, Registry};
+use laftly_core::api::brand;
+use laftly_messaging::api::{Language, Registry};
 
 use crate::models::QuotesError;
 
 /// The most words in a sentence no requirement fixes (WORD-024, TXT-040).
 pub const SHORT: usize = 15;
-/// The most words in any sentence (WORD-029's 20-word limit, D-482).
+/// The most words in any sentence (WORD-029's 20-word limit).
 pub const LIMIT: usize = 20;
 /// The placeholders an update text may fill: the request number, the counts and her page link.
 /// Anything else (an amount, a business, a date) is a quote detail (TXT-040).
 const PLAIN_VALUES: [&str; 4] = ["job", "quoted", "count", "link"];
-/// Her private quote page's address on the brand's domain (PICK-010, `/q/{token}`, D-1932); a
+/// Her private quote page's address on the brand's domain (PICK-010, `/q/{token}`); a
 /// rendered text links here, never only to the Terms or help pages.
 fn page_link() -> String {
     format!("https://{}/q/", brand().domain())
 }
 
-/// `text` after its `<short_name>:` opening, English or Spanish, from the brand file (WORD-008,
-/// D-1932); the opening is not part of a sentence's count. A text without one is returned whole.
+/// `text` after its `<short_name>:` opening, English or Spanish, from the brand file (WORD-008);
+/// the opening is not part of a sentence's count. A text without one is returned whole.
 fn without_opening(text: &str) -> &str {
     [brand().short_name(), brand().es().short_name()]
         .iter()
@@ -57,8 +51,8 @@ pub enum Shape {
     /// A homeowner text after intake that is not a quote update, whose wording another
     /// requirement fixes (TXT-032, JOB-010, JOB-011, PICK-015; the check-ins and their MORE list,
     /// JOB-015; the feedback request, JOB-017; JOB-027's close text and 72-hour question):
-    /// [`LIMIT`] words a sentence only, no link required and no quote-detail check (D-1291, D-1293,
-    /// D-1842).
+    /// [`LIMIT`] words a sentence only, no
+    /// link required and no quote-detail check.
     Capped,
 }
 
@@ -77,11 +71,12 @@ impl Shape {
 }
 
 /// TXT-040: every homeowner update template after intake about her quotes, and its shape, then
-/// the other texts after intake held to the 20-word limit only (D-1293, D-1842); the
-/// who's-calling texts are `Capped`: TXT-027 fixes their words (T318, TD-TXT-29).
-pub const UPDATE_TEXTS: [(&str, Shape); 28] = [
+/// the other texts after intake held to the 20-word limit only; the
+/// who's-calling texts are `Capped`: TXT-027 fixes their words (TD-TXT-29).
+pub const UPDATE_TEXTS: [(&str, Shape); 33] = [
     ("first_quote", Shape::Fixed),
     ("quote_update", Shape::Update),
+    ("quote_update_one", Shape::Update),
     ("text_pick_package", Shape::Update),
     ("all_quotes_in", Shape::Fixed),
     ("quote_list", Shape::List),
@@ -92,6 +87,10 @@ pub const UPDATE_TEXTS: [(&str, Shape); 28] = [
     ("request_out_held", Shape::Capped),
     ("request_out_today", Shape::Capped),
     ("request_out_slow", Shape::Capped),
+    ("details_ask", Shape::Capped),
+    ("details_wait", Shape::Capped),
+    ("details_added", Shape::Capped),
+    ("card_approved_web", Shape::Capped),
     ("no_quotes_yet", Shape::Capped),
     ("closed_no_quotes", Shape::Capped),
     ("closed_no_pick", Shape::Capped),
@@ -110,23 +109,28 @@ pub const UPDATE_TEXTS: [(&str, Shape); 28] = [
     ("whos_calling_email", Shape::Capped),
 ];
 
-/// The homeowner templates outside TXT-040's scan, each for a reason (D-1293): the consent,
+/// The homeowner templates outside TXT-040's scan, each for a reason: the consent,
 /// opt-out, HELP and safety texts (fixed carrier or safety wording),
 /// the intake questions and replies before her request goes out (TXT-040 covers texts after
 /// intake; `job_unsure` is INT-040's, cold-read under WORD-028), the card review texts
 /// (INT-041), and the command replies that are not updates (CLOSE, LIST-which, the other
 /// `text_pick_*` replies, the missed-call note). A template is in this list or in [`UPDATE_TEXTS`], never both (`src/tests/update_texts.rs`).
-pub const NOT_UPDATE_TEXTS: [&str; 65] = [
+pub const NOT_UPDATE_TEXTS: [&str; 72] = [
     "consent",
     "consent_safety_call",
     "who_is_this",
     "opt_out_confirmation",
     "start_reply",
+    "web_help",
+    "web_help_sent",
     "help_reply",
     "help_reply_ca",
     "help_reply_away",
     "help_reply_away_ca",
     "emergency_911",
+    "emergency_hurt",
+    "safe_again",
+    "safe_reminder",
     "spanish_not_yet",
     "under_18",
     "caller_missed",
@@ -148,6 +152,7 @@ pub const NOT_UPDATE_TEXTS: [&str; 65] = [
     "split_offer",
     "two_jobs",
     "which_fits",
+    "trade_question",
     // WORD-028, INT-040: pre-send clarification, not an update.
     "job_unsure",
     "trade_ask",
@@ -160,6 +165,7 @@ pub const NOT_UPDATE_TEXTS: [&str; 65] = [
     "request_closed_no_reply",
     "close_which",
     "close_mention",
+    "request_withdrawn",
     "job_closed",
     "jobs_closed",
     "page_pick_done_email",
@@ -242,7 +248,7 @@ fn placeholders(text: &str) -> Vec<&str> {
 
 /// TXT-040, WORD-024: every way `text` (a template or a rendered text) breaks its `shape`: a
 /// sentence over [`SHORT`] or [`LIMIT`] words, no portal link (`{link}` or a link to her quote
-/// page, `https://askhava.com/q/<token>`; a Terms or help link does not count), or a quote detail
+/// page, `https://laftly.com/q/<token>`; a Terms or help link does not count), or a quote detail
 /// in a text that may not list one. An empty list passes.
 #[must_use]
 pub fn check(text: &str, shape: Shape) -> Vec<Problem> {
@@ -259,7 +265,10 @@ pub fn check(text: &str, shape: Shape) -> Vec<Problem> {
     if !text.contains("{link}") && !links_page(text) {
         found.push(Problem::NoLink);
     }
-    if text.contains('$') || placeholders(text).iter().any(|p| !PLAIN_VALUES.contains(p)) {
+    // ASCII, fullwidth and small dollar signs all introduce a price.
+    if text.contains(['$', '\u{FF04}', '\u{FE69}'])
+        || placeholders(text).iter().any(|p| !PLAIN_VALUES.contains(p))
+    {
         found.push(Problem::Details);
     }
     found

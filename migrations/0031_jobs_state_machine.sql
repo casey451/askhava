@@ -8,9 +8,9 @@
 -- P5, D-092). No contact value is stored here (PRIV-002). Both tables are new and empty.
 
 CREATE SCHEMA IF NOT EXISTS jobs;
-GRANT USAGE ON SCHEMA jobs TO askhava_app;
+GRANT USAGE ON SCHEMA jobs TO laftly_app;
 ALTER DEFAULT PRIVILEGES IN SCHEMA jobs
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO askhava_app;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO laftly_app;
 
 CREATE TABLE jobs.job (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -34,4 +34,4 @@ CREATE TABLE jobs.status_history (
   at timestamptz NOT NULL,
   UNIQUE (job_id, version)
 );
-REVOKE UPDATE, DELETE, TRUNCATE ON jobs.status_history FROM askhava_app;
+REVOKE UPDATE, DELETE, TRUNCATE ON jobs.status_history FROM laftly_app;

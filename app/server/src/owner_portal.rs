@@ -1,68 +1,15 @@
-//! The served owner home and settings pages and their switches (SEC-006, SEC-034, SEC-042,
-//! SEC-043, SEC-048, OPS-001, OPS-003; T310, D-2128, D-2440, D-3155, D-3753, D-3890).
+//! Serves the owner's home and settings pages, and the switches that run the service.
 //!
-//! [`routes`] serves `portals`' owner tools (T108, T484) over the pool: `GET` [`OWNER_HOME_ROUTE`]
-//! and [`OWNER_SETTINGS_ROUTE`]; the change `POST`s [`OWNER_PAUSE_ROUTE`],
-//! [`OWNER_FEE_MODE_ROUTE`], [`OWNER_CATEGORY_ROUTE`], [`OWNER_TEXTING_ROUTE`],
-//! [`OWNER_BANNER_ROUTE`] and [`OWNER_ALERT_ACK_ROUTE`] (each read by `parse_change` for its own
-//! route and made by `apply_owner_change`); the bridge press [`OWNER_BRIDGE_ROUTE`] (it only
-//! queues `calls.owner_bridge`); the owner-recorded opt-out [`OWNER_OPT_OUT_ROUTE`] (through the
-//! vault), the Stripe-answer record [`OWNER_STRIPE_ANSWER_ROUTE`] and the safety voice call
-//! switch [`OWNER_SAFETY_CALL_ROUTE`] (T407, CALL-019, CALL-022: `portals::owner_safety_call`
-//! with `calls::api::SAFETY_CONDITIONS`, its fresh factor `SafetyCallSwitch`; a refusal naming
-//! what is missing is a 400 with the settings page) and the "Spanish conversations" switch
-//! [`OWNER_SPANISH_ROUTE`] (T480, TXT-039, TXT-043: `portals::owner_spanish`, its fresh factor
-//! `Settings`; a refusal naming each missing record is a 400 with the settings page) and the
-//! business texting route [`OWNER_BUSINESS_TEXTING_ROUTE`] (T527, TXT-035: the provider-answer
-//! filing and the switch, `portals::owner_business_texting`, fresh factor `Settings`; a refused
-//! turn-on is a 400 with the settings page saying why). Every path is fixed under
-//! `/owner/`, record IDs travel in the form body (D-3890). Every response is `no-store`, a
-//! cross-site refusal too (the `no_store` layer is outermost); every
-//! `POST` passes `refuse_cross_site` and then the CSRF form check before the owner-session check
-//! (`owner_signin::require_owner`), so a cross-site or wrong-token `POST` is a 403 with one
-//! `csrf_rejected` event that changes nothing. No session, another realm's or an ended one gets
-//! `owner_signed_out`, the 401 linking to `/owner/sign-in`. `portals` asks for the SEC-043 fresh
-//! factor (fee mode, settings, the bridge press, the opt-out, the Stripe answer; a pause or an
-//! alert acknowledgement needs none) and logs a stale one as an `authz_denied` event; here that
-//! refusal is a 401 showing the step-up form, which links to no sign-in page (D-3878); a 403 is
-//! kept for the cross-site and CSRF refusals, as the door probe reads it (`door_matrix.rs:480`). A change
-//! the rules refuse is a 400 with its page again; a made change is a 303 back to its page, the
-//! opt-out and Stripe answer show the settings page with `portals`' confirmation line. T540
-//! (PICK-022, PICK-023, D-3890, D-3892): `GET` and `POST` [`OWNER_RELEASE_ROUTE`] serve the
-//! release button, which passes `owner_power` with `OwnerPower::Release` (no fresh factor,
-//! SEC-043) and only re-sends a standing release (`picks::api::resend_release`); a refusal is a
-//! 400 with the page and its error summary, a re-send a 200 with its line. T712 (JOB-016,
-//! BIZ-012, D-4423): `GET` [`OWNER_PROBLEM_REPORTS_ROUTE`] lists the PROBLEM reports and `POST`
-//! [`OWNER_PROBLEM_COMPLAINT_ROUTE`] (alert ID and kind in the body, no fresh factor) counts one
-//! through `portals::count_problem_as_complaint` with the session's owner proof: a 303 to the
-//! list, a second press too; a refusal is a 400 with the list and its line. Each change
-//! writes its audit row in the owning crate (SEC-006, OPS-003). The BIZ-027 review target is the
-//! sign-up settings' `ASKHAVA_BIZ_REVIEW_TARGET_DAYS` read from the environment at start, else 4.
+//! Each `POST` passes the same checks in the same order: not from another site, the form's token,
+//! the owner's session, then a fresh code where the change needs one. Pausing needs no fresh code,
+//! so it is quick in an emergency. A refused change shows its page again with the reason. The
+//! release button only sends again a release that already stands; it never makes one. Record IDs
+//! travel in the form body, never in a path. Never log a typed phone number.
+//! Requirements: BIZ-012, BIZ-027, CALL-019, CALL-022, JOB-016, OPS-001, OPS-003, PICK-022,
+//! PICK-023, SEC-006, SEC-034, SEC-042, SEC-043, SEC-048, TXT-035, TXT-039, TXT-043.
 
 use std::sync::Arc;
 
-use askhava_businesses::api::SignupSettings;
-use askhava_core::api::{Clock, SystemClock};
-use askhava_portals::api::{
-    BridgeForm, ChangeForm, CookieJar, CsrfField, CsrfForm, OWNER_ALERT_ACK_ROUTE,
-    OWNER_BANNER_ROUTE, OWNER_BRIDGE_ROUTE, OWNER_CATEGORY_ROUTE, OWNER_FEE_MODE_ROUTE,
-    OWNER_HOME_ROUTE, OWNER_OPT_OUT_ROUTE, OWNER_PAUSE_ROUTE, OWNER_RELEASE_ROUTE,
-    OWNER_SAFETY_CALL_ROUTE, OWNER_SETTINGS_ROUTE, OWNER_SPANISH_ROUTE, OWNER_STRIPE_ANSWER_ROUTE,
-    OWNER_TEXTING_ROUTE, OptOutForm, OwnerPrincipal, OwnerToolError, ReleaseForm, ReleaseScreen,
-    SafetyCallForm, SettingsError, SettingsNotice, SpanishForm, StepUpScreen, StripeAnswerForm,
-    WebSecurity, apply_owner_change, csrf_token, no_store, owner_bridge_press,
-    owner_file_stripe_answer, owner_home_page, owner_record_opt_out, owner_release_page,
-    owner_release_resend, owner_safety_call, owner_settings_page_refused, owner_settings_page_with,
-    owner_signed_out, owner_spanish, owner_step_up_page, parse_change, refuse_cross_site,
-};
-use askhava_portals::api::{
-    BusinessTextingForm, OWNER_BUSINESS_TEXTING_ROUTE, owner_business_texting,
-};
-use askhava_portals::api::{
-    CountRefused, OWNER_PROBLEM_COMPLAINT_ROUTE, OWNER_PROBLEM_REPORTS_ROUTE, PressRefused,
-    count_problem_as_complaint, current_session, owner_problem_reports_page, problem_reports,
-};
-use askhava_privacy::api::{OwnerSessionProof, Vault};
 use axum::Router;
 use axum::extract::{Extension, FromRef, MatchedPath, State};
 use axum::http::StatusCode;
@@ -70,12 +17,34 @@ use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use jiff::Timestamp;
+use laftly_core::api::{Clock, SystemClock};
+use laftly_portals::api::{
+    BridgeForm, ChangeForm, CookieJar, CsrfField, CsrfForm, OWNER_ALERT_ACK_ROUTE,
+    OWNER_AWAY_ROUTE, OWNER_BANNER_ROUTE, OWNER_BRIDGE_ROUTE, OWNER_CATEGORY_ROUTE,
+    OWNER_FEE_MODE_ROUTE, OWNER_HOME_ROUTE, OWNER_OPT_OUT_ROUTE, OWNER_PAUSE_ROUTE,
+    OWNER_RELEASE_ROUTE, OWNER_SAFETY_CALL_ROUTE, OWNER_SETTINGS_ROUTE, OWNER_SPANISH_ROUTE,
+    OWNER_STRIPE_ANSWER_ROUTE, OWNER_TEXTING_ROUTE, OptOutForm, OwnerPrincipal, OwnerToolError,
+    ReleaseForm, ReleaseScreen, SafetyCallForm, SettingsError, SettingsNotice, SpanishForm,
+    StripeAnswerForm, SwitchInput, WebSecurity, apply_owner_change, csrf_token, no_store,
+    owner_bridge_press, owner_file_stripe_answer, owner_home_page, owner_record_opt_out,
+    owner_release_page, owner_release_resend, owner_safety_call, owner_settings_page_refused,
+    owner_settings_page_with, owner_signed_out, owner_spanish, owner_switch_refused, parse_change,
+    refuse_cross_site,
+};
+use laftly_portals::api::{
+    BusinessTextingForm, OWNER_BUSINESS_TEXTING_ROUTE, owner_business_texting,
+};
+use laftly_portals::api::{
+    CountRefused, OWNER_PROBLEM_COMPLAINT_ROUTE, OWNER_PROBLEM_REPORTS_ROUTE, PressRefused,
+    count_problem_as_complaint, current_session, owner_problem_reports_page, problem_reports,
+};
+use laftly_privacy::api::{OwnerSessionProof, Vault};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
 use crate::business_portal::see_other;
 use crate::inbound_text::Webhooks;
-use crate::owner_signin::{OwnerSite, note_owner_site, require_owner};
+use crate::owner_signin::{OwnerSite, note_owner_site, require_owner, stale_factor};
 
 /// Where the opt-out's vault comes from: `main`'s own, else the Twilio webhooks', else none (the
 /// opt-out then answers 500 and lists nothing).
@@ -113,7 +82,7 @@ impl FromRef<Tools> for WebSecurity {
 }
 
 /// A change form with its CSRF token; every field may be missing, so a bare CSRF post reaches the
-/// CSRF and owner checks (D-3878).
+/// CSRF and owner checks.
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ChangeBody {
@@ -207,6 +176,33 @@ impl CsrfField for SafetyBody {
     }
 }
 
+/// Only replay typed values for a validation error, after the owner and factor checks.
+async fn switch_answer(
+    tools: &Tools,
+    jar: &CookieJar,
+    made: Result<SettingsNotice, OwnerToolError>,
+    input: SwitchInput,
+) -> Response {
+    let notice = match made {
+        Ok(done) if done.refused() => Some(done),
+        Ok(done) => {
+            return page_answer(tools, jar, (Page::Settings, Some(done)), StatusCode::OK).await;
+        }
+        Err(OwnerToolError::Refused) => None,
+        Err(error) => return not_made(tools, jar, &error, (Page::Settings, None)).await,
+    };
+    let Some(csrf) = csrf_token(jar) else {
+        return failed("csrf token");
+    };
+    let Ok(mut db) = tools.pool.acquire().await else {
+        return failed("database");
+    };
+    match owner_switch_refused(&mut db, &csrf, notice, input).await {
+        Ok(html) => (StatusCode::BAD_REQUEST, Html(html)).into_response(),
+        Err(_) => failed("owner page"),
+    }
+}
+
 /// The "Spanish conversations" form with its CSRF token (TXT-039, TXT-043).
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -235,7 +231,7 @@ impl CsrfField for SpanishBody {
     }
 }
 
-/// The business texting form with its CSRF token (TXT-035, T527).
+/// The business texting form with its CSRF token (TXT-035).
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BusinessBody {
@@ -261,7 +257,7 @@ impl CsrfField for BusinessBody {
     }
 }
 
-/// The release press with its CSRF token (D-3892).
+/// The release press with its CSRF token.
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ReleaseBody {
@@ -279,8 +275,8 @@ impl CsrfField for ReleaseBody {
     }
 }
 
-/// The "Count as a complaint" press with its CSRF token; the alert ID and kind in the body
-/// (D-3890).
+/// The "Count as a complaint" press with its
+/// CSRF token; the alert ID and kind in the body.
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ProblemBody {
@@ -306,16 +302,18 @@ enum Page {
 }
 
 /// The routes `build_router` merges: `main`'s own `vault`, else the Twilio webhooks' vault, for
-/// the opt-out (CON-035); the review target from the environment's sign-up settings (BIZ-027).
-pub fn routes(pool: PgPool, vault: Option<Arc<Vault>>, webhooks: Option<&Arc<Webhooks>>) -> Router {
+/// the opt-out (CON-035); `review_days` is the checked BIZ-027 sign-up setting.
+pub fn routes(
+    pool: PgPool,
+    vault: Option<Arc<Vault>>,
+    webhooks: Option<&Arc<Webhooks>>,
+    review_days: u32,
+) -> Router {
     let vault = match (vault, webhooks) {
         (Some(vault), _) => OwnerVault::Own(vault),
         (None, Some(hooks)) => OwnerVault::Hooks(Arc::clone(hooks)),
         (None, None) => OwnerVault::None,
     };
-    let review_days = SignupSettings::from_pairs(std::env::vars())
-        .unwrap_or_default()
-        .review_target_days;
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let security = WebSecurity::new(pool.clone(), Arc::clone(&clock));
     let state = Tools {
@@ -328,6 +326,7 @@ pub fn routes(pool: PgPool, vault: Option<Arc<Vault>>, webhooks: Option<&Arc<Web
     Router::new()
         .route(OWNER_HOME_ROUTE, get(home))
         .route(OWNER_SETTINGS_ROUTE, get(settings))
+        .route(OWNER_AWAY_ROUTE, post(save_away))
         .route(OWNER_PAUSE_ROUTE, post(change))
         .route(OWNER_FEE_MODE_ROUTE, post(change))
         .route(OWNER_CATEGORY_ROUTE, post(change))
@@ -349,7 +348,7 @@ pub fn routes(pool: PgPool, vault: Option<Arc<Vault>>, webhooks: Option<&Arc<Web
         .layer(from_fn(no_store))
 }
 
-/// A failed read or render: a bare 500, logged once here without values (R5).
+/// A failed read or render: a bare 500, logged once here without values.
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "owner tools failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
@@ -391,10 +390,11 @@ async fn page_answer(
     }
 }
 
-/// The answer to a change `portals` did not make (SEC-043, D-3878): a stale factor is a 401 with
+/// The answer to a change `portals` did not make (SEC-043): a stale factor is a 401 with
 /// the step-up form (its `authz_denied` event already recorded by `portals`), a refusal a 400 with
-/// `page` again, a database failure a 500. None links to the sign-in page. A refusal with `kept`
-/// shows the settings page's A11Y-030 error form, the typed values kept and never logged (D-4727).
+/// `page` again, a database failure a 500. None links to the sign-in page. The caller gives its
+/// connection back first, since the page takes its own. A refusal with `kept`
+/// shows the settings page's A11Y-030 error form, the typed values kept and never logged.
 async fn not_made(
     tools: &Tools,
     jar: &CookieJar,
@@ -402,15 +402,7 @@ async fn not_made(
     (page, kept): (Page, Option<&SettingsError>),
 ) -> Response {
     match error {
-        OwnerToolError::NeedsFreshFactor => {
-            let Some(csrf) = csrf_token(jar) else {
-                return failed("csrf token");
-            };
-            match owner_step_up_page(&csrf, StepUpScreen::Ask) {
-                Ok(html) => (StatusCode::UNAUTHORIZED, Html(html)).into_response(),
-                Err(_) => failed("step-up render"),
-            }
-        }
+        OwnerToolError::NeedsFreshFactor => stale_factor(&tools.pool, jar, tools.clock.now()).await,
         OwnerToolError::Refused => match kept {
             Some(kept) => settings_refused(tools, jar, kept).await,
             None => page_answer(tools, jar, (page, None), StatusCode::BAD_REQUEST).await,
@@ -419,7 +411,7 @@ async fn not_made(
     }
 }
 
-/// A11Y-030, D-4727: the settings page for a refused opt-out or Stripe answer, a 400 naming the
+/// A11Y-030: the settings page for a refused opt-out or Stripe answer, a 400 naming the
 /// field `kept` names, its typed values kept.
 async fn settings_refused(tools: &Tools, jar: &CookieJar, kept: &SettingsError) -> Response {
     let Some(csrf) = csrf_token(jar) else {
@@ -447,307 +439,11 @@ async fn home(
     page_answer(&tools, &jar, (Page::Home, None), StatusCode::OK).await
 }
 
-/// `GET` [`OWNER_SETTINGS_ROUTE`]: the category switches, the opt-out and Stripe-answer forms, for
-/// the owner only (SEC-006, SEC-034, LIC-002).
-async fn settings(
-    State(tools): State<Tools>,
-    Extension(site): Extension<OwnerSite>,
-    jar: CookieJar,
-) -> Response {
-    if let Err(refused) = owner(&tools, &jar, &site).await {
-        return *refused;
-    }
-    page_answer(&tools, &jar, (Page::Settings, None), StatusCode::OK).await
-}
-
-/// `POST` of one change form to its own route (OPS-001, OPS-003, FEE-007, LIC-002, SEC-043,
-/// SEC-048): `parse_change` reads it for the matched route (a form for another route is a 400),
-/// `apply_owner_change` makes it after any fresh factor it needs; then a 303 back to its page.
-async fn change(
-    State(tools): State<Tools>,
-    Extension(site): Extension<OwnerSite>,
-    route: MatchedPath,
-    jar: CookieJar,
-    CsrfForm(body): CsrfForm<ChangeBody>,
-) -> Response {
-    let (principal, now) = match owner(&tools, &jar, &site).await {
-        Ok(owner) => owner,
-        Err(refused) => return *refused,
-    };
-    let (page, back) = if route.as_str() == OWNER_CATEGORY_ROUTE {
-        (Page::Settings, OWNER_SETTINGS_ROUTE)
-    } else {
-        (Page::Home, OWNER_HOME_ROUTE)
-    };
-    let form = ChangeForm {
-        change: body.change,
-        target: body.target,
-        to: body.to,
-    };
-    let Some(parsed) = parse_change(route.as_str(), &form) else {
-        return not_made(&tools, &jar, &OwnerToolError::Refused, (page, None)).await;
-    };
-    let Ok(mut db) = tools.pool.acquire().await else {
-        return failed("database");
-    };
-    match apply_owner_change(&mut db, &principal, parsed, now).await {
-        Ok(_) => see_other(back),
-        Err(error) => not_made(&tools, &jar, &error, (page, None)).await,
-    }
-}
-
-/// `POST` [`OWNER_BRIDGE_ROUTE`] (OPS-028, SEC-043, D-3155, D-3753): after the fresh factor,
-/// queues one `calls.owner_bridge` task for the alert and press; nothing is dialled here. Then a
-/// 303 to the home page.
-async fn bridge(
-    State(tools): State<Tools>,
-    Extension(site): Extension<OwnerSite>,
-    jar: CookieJar,
-    CsrfForm(body): CsrfForm<BridgeBody>,
-) -> Response {
-    let (principal, now) = match owner(&tools, &jar, &site).await {
-        Ok(owner) => owner,
-        Err(refused) => return *refused,
-    };
-    let Ok(mut db) = tools.pool.acquire().await else {
-        return failed("database");
-    };
-    let form = BridgeForm {
-        alert: body.alert,
-        press: body.press,
-    };
-    match owner_bridge_press(&mut db, &principal, &form, now).await {
-        Ok(_) => see_other(OWNER_HOME_ROUTE),
-        Err(error) => not_made(&tools, &jar, &error, (Page::Home, None)).await,
-    }
-}
-
-/// `POST` [`OWNER_OPT_OUT_ROUTE`] (CON-035, SEC-043, D-3753): after the fresh factor, lists the
-/// number through the vault and shows the settings page with the confirmation; no vault is a 500
-/// that lists nothing. The number is never logged.
-async fn opt_out(
-    State(tools): State<Tools>,
-    Extension(site): Extension<OwnerSite>,
-    jar: CookieJar,
-    CsrfForm(body): CsrfForm<OptOutBody>,
-) -> Response {
-    let (principal, now) = match owner(&tools, &jar, &site).await {
-        Ok(owner) => owner,
-        Err(refused) => return *refused,
-    };
-    let Some(vault) = tools.vault.get() else {
-        return failed("vault");
-    };
-    let Ok(mut db) = tools.pool.acquire().await else {
-        return failed("database");
-    };
-    let form = OptOutForm { phone: body.phone };
-    match owner_record_opt_out(&mut db, vault, &principal, &form, now).await {
-        Ok(notice) => {
-            let shown = (Page::Settings, Some(notice));
-            page_answer(&tools, &jar, shown, StatusCode::OK).await
-        }
-        Err(error) => {
-            let kept = SettingsError::opt_out(&form);
-            not_made(&tools, &jar, &error, (Page::Settings, Some(&kept))).await
-        }
-    }
-}
-
-/// `POST` [`OWNER_STRIPE_ANSWER_ROUTE`] (PICK-048, SEC-043, D-3753): after the fresh factor, files
-/// Stripe's written answer and shows the settings page with it.
-async fn stripe_answer(
-    State(tools): State<Tools>,
-    Extension(site): Extension<OwnerSite>,
-    jar: CookieJar,
-    CsrfForm(body): CsrfForm<StripeBody>,
-) -> Response {
-    let (principal, now) = match owner(&tools, &jar, &site).await {
-        Ok(owner) => owner,
-        Err(refused) => return *refused,
-    };
-    let Ok(mut db) = tools.pool.acquire().await else {
-        return failed("database");
-    };
-    let form = StripeAnswerForm {
-        answered_on: body.answered_on,
-        reference: body.reference,
-        allows: body.allows,
-    };
-    match owner_file_stripe_answer(&mut db, &principal, &form, now).await {
-        Ok(notice) => {
-            let shown = (Page::Settings, Some(notice));
-            page_answer(&tools, &jar, shown, StatusCode::OK).await
-        }
-        Err(error) => {
-            let kept = SettingsError::stripe(&form);
-            not_made(&tools, &jar, &error, (Page::Settings, Some(&kept))).await
-        }
-    }
-}
-
-/// `POST` [`OWNER_SAFETY_CALL_ROUTE`] (CALL-019, CALL-022, SEC-043, D-3134): after the fresh
-/// factor, turns the safety voice call on or off with `calls::api::SAFETY_CONDITIONS` and shows
-/// the settings page with the outcome: 200 when made, 400 naming what is missing when refused.
-async fn safety_call(
-    State(tools): State<Tools>,
-    Extension(site): Extension<OwnerSite>,
-    jar: CookieJar,
-    CsrfForm(body): CsrfForm<SafetyBody>,
-) -> Response {
-    let (principal, now) = match owner(&tools, &jar, &site).await {
-        Ok(owner) => owner,
-        Err(refused) => return *refused,
-    };
-    let Ok(mut db) = tools.pool.acquire().await else {
-        return failed("database");
-    };
-    let form = SafetyCallForm {
-        to: body.to,
-        approved_on: body.approved_on,
-        reference: body.reference,
-    };
-    let met = &askhava_calls::api::SAFETY_CONDITIONS;
-    match owner_safety_call(&mut db, &principal, (&form, met), now).await {
-        Ok(notice) => {
-            let status = if notice.refused() {
-                StatusCode::BAD_REQUEST
-            } else {
-                StatusCode::OK
-            };
-            page_answer(&tools, &jar, (Page::Settings, Some(notice)), status).await
-        }
-        Err(error) => not_made(&tools, &jar, &error, (Page::Settings, None)).await,
-    }
-}
-
-/// TXT-039, TXT-043, SEC-043, D-427 (T480): the "Spanish conversations" switch press; a refusal
-/// naming each missing record is a 400 with the settings page, a change a 200 with its line.
-async fn spanish(
-    State(tools): State<Tools>,
-    Extension(site): Extension<OwnerSite>,
-    jar: CookieJar,
-    CsrfForm(body): CsrfForm<SpanishBody>,
-) -> Response {
-    let (principal, now) = match owner(&tools, &jar, &site).await {
-        Ok(owner) => owner,
-        Err(refused) => return *refused,
-    };
-    let Ok(mut db) = tools.pool.acquire().await else {
-        return failed("database");
-    };
-    let form = SpanishForm {
-        to: body.to,
-        reviewed_on: body.reviewed_on,
-        reviewer: body.reviewer,
-        versions: body.versions,
-        note_on: body.note_on,
-        note_reference: body.note_reference,
-        sample: body.sample,
-    };
-    match owner_spanish(&mut db, &principal, &form, now).await {
-        Ok(notice) => {
-            let status = if notice.refused() {
-                StatusCode::BAD_REQUEST
-            } else {
-                StatusCode::OK
-            };
-            page_answer(&tools, &jar, (Page::Settings, Some(notice)), status).await
-        }
-        Err(error) => not_made(&tools, &jar, &error, (Page::Settings, None)).await,
-    }
-}
-
-/// TXT-035, TERMS-014, SEC-043 (T527): the business texting filing or switch press; a refused
-/// turn-on is a 400 with the settings page saying why, a change a 200 with its line.
-async fn business_texting(
-    State(tools): State<Tools>,
-    Extension(site): Extension<OwnerSite>,
-    jar: CookieJar,
-    CsrfForm(body): CsrfForm<BusinessBody>,
-) -> Response {
-    let (principal, now) = match owner(&tools, &jar, &site).await {
-        Ok(owner) => owner,
-        Err(refused) => return *refused,
-    };
-    let Ok(mut db) = tools.pool.acquire().await else {
-        return failed("database");
-    };
-    let form = BusinessTextingForm {
-        to: body.to,
-        answered_on: body.answered_on,
-        reference: body.reference,
-        answer: body.answer,
-        allowed: body.allowed,
-        campaign_reference: body.campaign_reference,
-    };
-    match owner_business_texting(&mut db, &principal, &form, now).await {
-        Ok(notice) => {
-            let status = if notice.refused() {
-                StatusCode::BAD_REQUEST
-            } else {
-                StatusCode::OK
-            };
-            page_answer(&tools, &jar, (Page::Settings, Some(notice)), status).await
-        }
-        Err(error) => not_made(&tools, &jar, &error, (Page::Settings, None)).await,
-    }
-}
-
-/// The release page for `screen` with `typed` kept, answering 400 for a refusal, else 200.
-fn release_answer(jar: &CookieJar, screen: ReleaseScreen, typed: &str) -> Response {
-    let Some(csrf) = csrf_token(jar) else {
-        return failed("csrf token");
-    };
-    let status = if screen.refused() {
-        StatusCode::BAD_REQUEST
-    } else {
-        StatusCode::OK
-    };
-    match owner_release_page(&csrf, screen, typed) {
-        Ok(html) => (status, Html(html)).into_response(),
-        Err(_) => failed("release page"),
-    }
-}
-
-/// `GET` [`OWNER_RELEASE_ROUTE`]: the release button's form with a fresh press ID, for the owner
-/// only (SEC-006, PICK-023; reads nothing else).
-async fn release_page(
-    State(tools): State<Tools>,
-    Extension(site): Extension<OwnerSite>,
-    jar: CookieJar,
-) -> Response {
-    if let Err(refused) = owner(&tools, &jar, &site).await {
-        return *refused;
-    }
-    release_answer(&jar, ReleaseScreen::Ask, "")
-}
-
-/// `POST` [`OWNER_RELEASE_ROUTE`] (PICK-022, PICK-023, SEC-006, D-074, D-3892): re-sends the typed
-/// job's standing release through `portals`' `owner_release_resend`; it never makes a release.
-async fn release_press(
-    State(tools): State<Tools>,
-    Extension(site): Extension<OwnerSite>,
-    jar: CookieJar,
-    CsrfForm(body): CsrfForm<ReleaseBody>,
-) -> Response {
-    let now = match owner(&tools, &jar, &site).await {
-        Ok((_, now)) => now,
-        Err(refused) => return *refused,
-    };
-    let Ok(mut db) = tools.pool.acquire().await else {
-        return failed("database");
-    };
-    let form = ReleaseForm {
-        job: body.job,
-        press: body.press,
-    };
-    match owner_release_resend(&mut db, &jar, &form, now).await {
-        Ok(screen) => release_answer(&jar, screen, &form.job),
-        Err(OwnerToolError::Database) => failed("owner release"),
-        Err(OwnerToolError::Refused | OwnerToolError::NeedsFreshFactor) => owner_signed_out(),
-    }
-}
+mod controls;
+use controls::{
+    bridge, business_texting, change, opt_out, release_page, release_press, safety_call, settings,
+    spanish, stripe_answer,
+};
 
 /// The owner session's read proof (SEC-046), else the owner door's signed-out answer.
 async fn session_proof(
@@ -796,7 +492,7 @@ async fn reports_answer(
 }
 
 /// `GET` [`OWNER_PROBLEM_REPORTS_ROUTE`]: the last 30 days' PROBLEM reports, for the owner only,
-/// with no fresh factor (SEC-043 does not list it; JOB-016, SEC-006, PRIV-006, D-4423).
+/// with no fresh factor (SEC-043 does not list it; JOB-016, SEC-006, PRIV-006).
 async fn problem_page(
     State(tools): State<Tools>,
     Extension(site): Extension<OwnerSite>,
@@ -809,7 +505,7 @@ async fn problem_page(
     reports_answer(&tools, &jar, now, None).await
 }
 
-/// `POST` [`OWNER_PROBLEM_COMPLAINT_ROUTE`] (JOB-016, BIZ-012, SEC-006, D-4423): counts the
+/// `POST` [`OWNER_PROBLEM_COMPLAINT_ROUTE`] (JOB-016, BIZ-012, SEC-006): counts the
 /// posted alert's PROBLEM report as one complaint of the posted kind through `portals`'
 /// `count_problem_as_complaint` (which writes the audit row), then a 303 to the list, a second
 /// press too. A refusal records nothing and shows the list again with its line.
@@ -850,9 +546,56 @@ async fn problem_press(
     }
 }
 
+/// OPS-026: only an explicit empty field clears a saved date.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AwayBody {
+    #[serde(default)]
+    csrf: String,
+    until: Option<String>,
+}
+
+impl CsrfField for AwayBody {
+    fn csrf(&self) -> &str {
+        &self.csrf
+    }
+}
+
+/// OPS-026, SEC-043: show the saved date or point to the invalid field.
+async fn save_away(
+    State(tools): State<Tools>,
+    Extension(site): Extension<OwnerSite>,
+    jar: CookieJar,
+    CsrfForm(body): CsrfForm<AwayBody>,
+) -> Response {
+    let (principal, now) = match owner(&tools, &jar, &site).await {
+        Ok(owner) => owner,
+        Err(refused) => return *refused,
+    };
+    let Some(until) = body.until else {
+        return StatusCode::UNPROCESSABLE_ENTITY.into_response();
+    };
+    let Ok(mut db) = tools.pool.acquire().await else {
+        return failed("database");
+    };
+    let made = laftly_portals::api::owner_away(&mut db, &principal, &until, now).await;
+    drop(db);
+    match made {
+        Ok(notice) => {
+            let status = if notice.refused() {
+                StatusCode::BAD_REQUEST
+            } else {
+                StatusCode::OK
+            };
+            page_answer(&tools, &jar, (Page::Settings, Some(notice)), status).await
+        }
+        Err(error) => not_made(&tools, &jar, &error, (Page::Settings, None)).await,
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    //! SEC-010, D-5410: each owner form refuses a field its served page does not post.
+    //! SEC-010: each owner form refuses a field its served page does not post.
 
     use super::*;
     use crate::owner_tools::tests::{check, parses};
@@ -866,6 +609,7 @@ mod tests {
         check(&[
             (parses::<ChangeBody>, &["csrf", "change", "target", "to"]),
             (parses::<BridgeBody>, &["csrf", "alert", "press"]),
+            (parses::<AwayBody>, &["csrf", "until"]),
             (parses::<OptOutBody>, &["csrf", "phone"]),
             (
                 parses::<StripeBody>,

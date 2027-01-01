@@ -12,16 +12,17 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
-use askhava_adapters::api::{AdapterError, LicenseSource};
-use askhava_integration::set_app_role;
-use askhava_licensing::api::{
+use jiff::civil::date;
+use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{AdapterError, LicenseSource};
+use laftly_integration::set_app_role;
+use laftly_licensing::api::{
     FailureLimits, Freshness, ListFailureAlert, LookupOutcome, UnknownStanding, alert_list_failure,
     end_date_pauses, list_failure_alerts, lookup_at_pick, lookup_while_list_fails,
     roc_check_allows_card, unknown_standing,
 };
-use jiff::civil::date;
-use jiff::{SignedDuration, Timestamp};
 use sqlx::PgPool;
+use sqlx::postgres::PgPoolOptions;
 use sqlx::types::Uuid;
 
 const BUSINESS: Uuid = Uuid::from_u128(0x7e57_0180_0001);
@@ -68,6 +69,15 @@ fn any_age() -> Freshness {
     }
 }
 
+/// A pool whose connections run as the app role.
+async fn app_pool(pool: &PgPool) -> PgPool {
+    PgPoolOptions::new()
+        .after_connect(|conn, _| Box::pin(async move { set_app_role(conn).await }))
+        .connect_with((*pool.connect_options()).clone())
+        .await
+        .expect("app-role pool")
+}
+
 async fn allows_card(conn: &mut sqlx::PgConnection) -> bool {
     allows_card_of(conn, (BUSINESS, "roc 900180")).await
 }
@@ -79,10 +89,10 @@ async fn allows_card_of(conn: &mut sqlx::PgConnection, (id, number): (Uuid, &str
 }
 
 /// TD-LIC-04: exactly one throttled live lookup at the pick, recorded as a check.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_pick_makes_exactly_one_lookup(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     let fake = Fake::new(Some(ACTIVE));
     let now = at("2026-10-31T17:00:00Z");
     let got = lookup_at_pick(&mut conn, &fake, (BUSINESS, "roc 900180"), now).await;
@@ -93,10 +103,10 @@ async fn a_pick_makes_exactly_one_lookup(pool: PgPool) {
 }
 
 /// TD-LIC-05: a failed or misread lookup is unknown, can't Confirm and never changes a verified status.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_failed_lookup_is_unknown_and_keeps_the_verified_status(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     let now = at("2026-10-31T17:00:00Z");
     let verified = Fake::new(Some(ACTIVE));
     lookup_at_pick(&mut conn, &verified, (BUSINESS, "ROC900180"), now)
@@ -182,10 +192,10 @@ fn end_and_bond_cancel_dates_pause_from_arizona_midnight() {
 
 /// TD-LIC-15: no alert at 11:59, one listed alert at 12:00, the push item at 24:00, each `normal`
 /// so neither can start OPS-001 safe mode, and none repeated.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_failing_list_alerts_once_at_12_and_24_hours(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     let start = at("2026-10-31T07:00:00Z");
     let (limits, minute) = (FailureLimits::default(), SignedDuration::from_mins(1));
     let h = |n: i64| start + SignedDuration::from_hours(n);
@@ -233,16 +243,18 @@ fn a_run_past_both_limits_raises_both_alerts() {
 
 /// TD-LIC-15, TD-LIC-04: while a list fails each active business gets one throttled lookup, spaced
 /// at least `lookup_spacing` apart, and a verified status updates.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn while_a_list_fails_throttled_lookups_keep_statuses_current(pool: PgPool) {
     let mut conn = pool.acquire().await.expect("connection");
-    set_app_role(&mut conn).await.expect("SET ROLE askhava_app");
+    set_app_role(&mut conn).await.expect("SET ROLE laftly_app");
     let now = at("2026-10-31T19:00:00Z");
     let other = (Uuid::from_u128(0x7e57_0180_0002), "ROC900181");
     let businesses = [(BUSINESS, "ROC900180"), other];
     let limits = FailureLimits::default();
+    let (app, minute) = (app_pool(&pool).await, SignedDuration::from_mins(1));
     let active = Fake::new(Some(ACTIVE));
-    let verified = lookup_while_list_fails(&mut conn, &active, &businesses, (now, limits)).await;
+    let clocks = (now, limits, minute);
+    let verified = lookup_while_list_fails(&app, &active, &businesses, clocks).await;
     assert_eq!(verified, Ok(vec![LookupOutcome::Active; 2]));
     assert!(allows_card(&mut conn).await && allows_card_of(&mut conn, other).await);
     let spacing = SignedDuration::from_millis(200);
@@ -252,7 +264,8 @@ async fn while_a_list_fails_throttled_lookups_keep_statuses_current(pool: PgPool
     };
     let fake = Fake::new(Some(SUSPENDED));
     let began = Instant::now();
-    let got = lookup_while_list_fails(&mut conn, &fake, &businesses, (now, throttled)).await;
+    let clocks = (now, throttled, minute);
+    let got = lookup_while_list_fails(&app, &fake, &businesses, clocks).await;
     let took = SignedDuration::try_from(began.elapsed()).expect("elapsed");
     assert_eq!(got, Ok(vec![LookupOutcome::Inactive; 2]));
     assert_eq!(
@@ -263,4 +276,25 @@ async fn while_a_list_fails_throttled_lookups_keep_statuses_current(pool: PgPool
     assert!(took >= spacing, "the second lookup waits for the throttle");
     assert!(!allows_card(&mut conn).await, "the verified status updated");
     assert!(!allows_card_of(&mut conn, other).await);
+}
+
+/// L-1995: the budget ends the batch between lookups too: the first answer is recorded and returned,
+/// and the second business, whose turn comes after it, is never looked up.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn the_budget_keeps_the_lookups_already_made(pool: PgPool) {
+    let app = app_pool(&pool).await;
+    let other = (Uuid::from_u128(0x7e57_0180_0002), "ROC900181");
+    let fake = Fake::new(Some(ACTIVE));
+    let limits = FailureLimits {
+        lookup_spacing: SignedDuration::from_hours(1),
+        ..FailureLimits::default()
+    };
+    let budget = SignedDuration::from_secs(2);
+    let clocks = (at("2026-10-31T19:00:00Z"), limits, budget);
+    let businesses = [(BUSINESS, "ROC900180"), other];
+    let got = lookup_while_list_fails(&app, &fake, &businesses, clocks).await;
+    assert_eq!(got, Ok(vec![LookupOutcome::Active]));
+    assert_eq!(fake.calls.load(Ordering::SeqCst), 1);
+    let mut conn = app.acquire().await.expect("connection");
+    assert!(allows_card(&mut conn).await, "recorded");
 }

@@ -1,12 +1,11 @@
-//! Team members, roles, staff phones and the notice-address lookup (TD-BIZ-34: BIZ-023,
-//! CALL-012; D-492, D-964), on a fresh database with fake IDs only.
+//! Checks team members, their roles, their phones and who gets each notice.
 //!
-//! The sender directory here is a stand-in [`SenderLink`] that accepts every number; the real one
-//! (`messaging::api::sender_add` with the vault) is exercised by
-//! `tests/integration/tests/sender_directory_sync.rs`.
+//! The sender directory here is a stand-in [`SenderLink`] that accepts every number. The real one
+//! is tested in `tests/integration/tests/sender_directory_sync.rs`. Fake IDs only.
+//! Requirements: BIZ-023, CALL-012, TD-BIZ-34.
 
-use askhava_ops::api::{EXPORT_PAGE_MAX, export_audit};
 use jiff::Timestamp;
+use laftly_ops::api::{EXPORT_PAGE_MAX, export_audit};
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -106,7 +105,7 @@ fn notice_purposes_fit_their_roles() {
 
 /// TD-BIZ-34 (BIZ-023): adding, changing and removing a member write one audit row each; an
 /// unchanged role set writes none.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_34_each_member_change_writes_one_audit_row(mut db: Db) {
     let (business, by) = business_with_owner(&mut db).await;
     let member = add_member(&mut db, by, Uuid::from_u128(0xa1), cards(), at(2))
@@ -130,7 +129,7 @@ async fn td_biz_34_each_member_change_writes_one_audit_row(mut db: Db) {
 
 /// TD-BIZ-34 (BIZ-023): the owner holds both roles, can't drop either and is never removed; a
 /// business has one owner, and the table refuses an owner with one role even to direct SQL.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_34_the_owner_always_holds_both_roles(mut db: Db) {
     let (business, by) = business_with_owner(&mut db).await;
     let owner = by.member;
@@ -160,7 +159,7 @@ async fn td_biz_34_the_owner_always_holds_both_roles(mut db: Db) {
 /// TD-BIZ-34 (BIZ-023, CALL-012): removing a member who linked two staff phones unlinks both, and
 /// a retried removal is refused; the one end-sessions event is counted in
 /// `tests/integration/tests/team_members.rs`, since this crate may not read `core.task`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_biz_34_removal_unlinks_both_phones(mut db: Db) {
     let (business, by) = business_with_owner(&mut db).await;
     let member = add_member(&mut db, by, Uuid::from_u128(0xa2), confirm(), at(2))
@@ -185,7 +184,7 @@ async fn td_biz_34_removal_unlinks_both_phones(mut db: Db) {
 
 /// CALL-012: only the owner or a "Confirm and billing" member links a phone, only the owner the
 /// main phone, and a business has one main phone.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn call_012_who_may_link_a_phone(mut db: Db) {
     let (business, owner) = business_with_owner(&mut db).await;
     let carder = add_member(&mut db, owner, Uuid::from_u128(0xa3), cards(), at(2))
@@ -208,7 +207,7 @@ async fn call_012_who_may_link_a_phone(mut db: Db) {
 }
 
 /// D-492: a notice goes to the owner plus the current members whose roles fit its purpose.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn notice_addresses_are_the_owner_and_fitting_members(mut db: Db) {
     let (business, by) = business_with_owner(&mut db).await;
     let mailbox = Uuid::from_u128;
@@ -249,7 +248,7 @@ async fn notice_addresses_are_the_owner_and_fitting_members(mut db: Db) {
 
 /// BIZ-023: only the owner adds, changes or removes a member; a member, even with both roles, is
 /// refused and nothing changes.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn biz_023_only_the_owner_manages_members(mut db: Db) {
     let (business, by) = business_with_owner(&mut db).await;
     let both = add_member(&mut db, by, Uuid::from_u128(0xa5), Roles::BOTH, at(2))
@@ -276,7 +275,7 @@ async fn biz_023_only_the_owner_manages_members(mut db: Db) {
 /// BIZ-023, CALL-012: one business's owner never reaches another business's members or phones,
 /// whether it names its own business or the other one, and the table refuses a phone linked by
 /// another business's member even to direct SQL.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn one_business_cannot_touch_anothers_team(mut db: Db) {
     let (a, owner_a) = business_with_owner(&mut db).await;
     let member = add_member(&mut db, owner_a, Uuid::from_u128(0xa8), confirm(), at(2))
@@ -326,7 +325,7 @@ async fn one_business_cannot_touch_anothers_team(mut db: Db) {
 
 /// CALL-012: a "Cards and quotes" member may not change or unlink a phone; a "Confirm and
 /// billing" member may handle a staff phone the owner linked but not the main phone.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn call_012_who_may_change_or_unlink_a_phone(mut db: Db) {
     let (business, owner) = business_with_owner(&mut db).await;
     let carder = add_member(&mut db, owner, Uuid::from_u128(0xaa), cards(), at(2))
@@ -372,10 +371,10 @@ async fn call_012_who_may_change_or_unlink_a_phone(mut db: Db) {
 }
 
 /// BIZ-023: a member row is never deleted by the app; removal is `removed_at`.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_app_role_cannot_delete_a_team_member(mut db: Db) {
     business_with_owner(&mut db).await;
-    sqlx::query!("SET ROLE askhava_app")
+    sqlx::query!("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("role");

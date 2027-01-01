@@ -5,20 +5,20 @@
 //! `businesses`' status changes and edits, and request counts through `jobs`' hourly count. Fake
 //! data only: made-up SIDs, codes and IDs. Safe mode and the pause switches are T487's.
 
-use askhava_adapters::api::{Delivery, VerifiedWebhook, WebhookVendor, verify_webhook};
-use askhava_businesses::api::{
-    Checks, Event, JobTypeChoice, apply, create, pause_self, set_job_types, set_towns,
-};
-use askhava_jobs::api::{record_job_facts, report_request_counts};
-use askhava_messaging::api::receive_status;
-use askhava_ops::api::{
-    Actor, Audience, COVERAGE_ALERT, DELIVERY_ALERT, DeliveryCounts, DeliveryOutcome, NewAlert,
-    Severity, raise_alert, record_delivery_counts, record_request_counts,
-};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
+use laftly_adapters::api::{Delivery, VerifiedWebhook, WebhookVendor, verify_webhook};
+use laftly_businesses::api::{
+    Checks, Event, JobTypeChoice, apply, create, pause_self, set_job_types, set_towns,
+};
+use laftly_jobs::api::{record_job_facts, report_request_counts};
+use laftly_messaging::api::receive_status;
+use laftly_ops::api::{
+    Actor, Audience, COVERAGE_ALERT, DELIVERY_ALERT, DeliveryCounts, DeliveryOutcome, NewAlert,
+    Severity, raise_alert, record_delivery_counts, record_request_counts,
+};
 use secrecy::SecretString;
 use sha1::Sha1;
 use sqlx::types::Uuid;
@@ -72,8 +72,8 @@ fn td_ops_01_delivery_rate_lines() {
 }
 
 /// TD-OPS-06 (OPS-023, D-163): a delivery alert stays open at 96% of 200, is acknowledged
-/// automatically at 97% (logged and listed for Casey), and a later drop alerts again.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+/// automatically at 97% (logged and listed for the owner), and a later drop alerts again.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_06_recovery_to_97_acknowledges(pool: PgPool) {
     let DeliveryOutcome::Raised(alert) = report(&pool, counts(6, 6), 0).await else {
         panic!("no alert");
@@ -106,7 +106,7 @@ async fn td_ops_06_recovery_to_97_acknowledges(pool: PgPool) {
 
 /// TD-OPS-06, TD-OPS-01 (OPS-025, D-163): at most one delivery alert is open; after Casey
 /// acknowledges one, a second drop fires nothing until the line was back at 97% of 200.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_06_a_second_drop_waits_for_97_in_between(pool: PgPool) {
     let DeliveryOutcome::Raised(alert) = report(&pool, counts(6, 6), 0).await else {
         panic!("no alert");
@@ -144,7 +144,7 @@ async fn td_ops_06_a_second_drop_waits_for_97_in_between(pool: PgPool) {
 
 /// TD-OPS-06 (OPS-023, D-134): a ledger alert is never acknowledged by delivery recovery or
 /// elapsed time; its clean-nightly-check acknowledgement is TD-OPS-08's (D-220).
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_06_a_ledger_alert_is_never_acknowledged_here(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let ledger = NewAlert {
@@ -220,7 +220,7 @@ async fn texts(
 
 /// TD-OPS-01 (OPS-004, D-163): through `messaging`'s callback, 3 failures in 50 at a normal
 /// 1.5% rate never alert, and a sixth failure in the last 50 does.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_01_callbacks_alert_on_the_sixth_failure_in_50(pool: PgPool) {
     let normal = texts(&pool, 0..200, |n| n % 67 == 5).await;
     assert!(normal.iter().all(|open| *open == 0));
@@ -266,7 +266,7 @@ async fn coverage_alerts(pool: &PgPool, scope: &str) -> i64 {
 
 /// TD-OPS-01 (OPS-006, D-459, D-482): a town under 2 active businesses alerts; a trade under 2
 /// with no request this month is stored for the digest only.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_01_a_town_under_2_alerts_and_a_quiet_trade_waits(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     active(&mut db, &[TRADE], 0).await;
@@ -286,11 +286,11 @@ async fn td_ops_01_a_town_under_2_alerts_and_a_quiet_trade_waits(pool: PgPool) {
 /// TD-LIC-21 and TD-OPS-01 (OPS-006, LIC-046, D-459): a launch-open trade with 1 active business
 /// and a request this month alerts, whether the request or the count is reported first; a
 /// requested trade no business ever chose counts as 0 active and alerts too.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_lic_21_a_requested_trade_with_1_business_alerts(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     active(&mut db, &[TRADE], 0).await;
-    let job = askhava_jobs::api::create(&mut db, at(1), false, Actor::System)
+    let job = laftly_jobs::api::create(&mut db, at(1), false, Actor::System)
         .await
         .expect("job");
     record_job_facts(&mut db, job, TRADE, &["Fake job type".to_owned()])
@@ -314,7 +314,7 @@ async fn td_lic_21_a_requested_trade_with_1_business_alerts(pool: PgPool) {
 /// OPS-006: one transaction that reports twice (job types, then towns, as `save_capability`
 /// does) and a pause of another business in the same town and trade both finish: one coverage
 /// lock, so no lock-order deadlock, and the pause counts after the save commits.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn two_reports_in_one_transaction_never_deadlock(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
     let first = active(&mut db, &[TRADE], 0).await;
@@ -346,10 +346,10 @@ async fn two_reports_in_one_transaction_never_deadlock(pool: PgPool) {
 
 /// Postgres brain P5 (OPS-023): the acknowledgement and push facts are append-only for the app
 /// role, and safe mode stays one row.
-#[sqlx::test(migrator = "askhava_core::api::MIGRATOR")]
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn the_app_role_cannot_rewrite_acknowledgements_or_add_a_safe_mode_row(pool: PgPool) {
     let mut db = pool.acquire().await.expect("conn");
-    sqlx::query("SET ROLE askhava_app")
+    sqlx::query("SET ROLE laftly_app")
         .execute(&mut *db)
         .await
         .expect("role");
@@ -362,4 +362,256 @@ async fn the_app_role_cannot_rewrite_acknowledgements_or_add_a_safe_mode_row(poo
     ] {
         assert!(sqlx::query(sql).execute(&mut *db).await.is_err(), "{sql}");
     }
+}
+
+/// L-2140: seed final texts in event-ID order with identical receipt times.
+/// The last SID can also represent an outbox row still awaiting its first final.
+async fn seed_line(pool: &PgPool, line: &str, first: i32, last: i32, failed_through: i32) {
+    sqlx::query(
+        "INSERT INTO messaging.outbox (idempotency_key, template_id, recipient_id,
+           recipient_kind, subject_ids, status, provider_sid, sent_at)
+         SELECT lpad(to_hex(n), 64, '0'), 'fake.text', gen_random_uuid(), $1, '{}',
+           'sent', 'SM' || lpad(n::text, 32, '0'), now()
+         FROM generate_series($2::int, $3::int) AS n",
+    )
+    .bind(line)
+    .bind(first)
+    .bind(last)
+    .execute(pool)
+    .await
+    .expect("audience");
+    sqlx::query(
+        "INSERT INTO messaging.delivery_event (provider_sid, status, received_at)
+         SELECT 'SM' || lpad(n::text, 32, '0'),
+           CASE WHEN n <= $3 THEN 'undelivered' ELSE 'delivered' END, now()
+         FROM generate_series($1::int, $2::int) AS n ORDER BY n",
+    )
+    .bind(first)
+    .bind(last - 1)
+    .bind(failed_through)
+    .execute(pool)
+    .await
+    .expect("ordered finals");
+}
+
+async fn final_callback(db: &mut PgConnection, n: i32, value: &str) {
+    let hook = status(&format!("SM{n:032}"), value);
+    receive_status(db, &hook, at(0)).await.expect("callback");
+}
+
+const OPEN_DELIVERY: &str =
+    "SELECT count(*) FROM ops.alert WHERE kind = 'ops.delivery_low' AND resolved_at IS NULL";
+
+/// L-2140, D-163: an old callback time still replaces the earlier final by ID.
+/// Apply the 200 limit after filtering unrelated events and superseded finals.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn latest_final_windows_skip_other_lines_and_count_each_sid_once(pool: PgPool) {
+    seed_line(&pool, "homeowner", 0, 201, 10).await;
+    seed_line(&pool, "business", 500, 1000, 999).await;
+    let mut db = pool.acquire().await.expect("callback");
+    // Eleven failures, but SID 0 is outside the last 200. A late non-final
+    // leaves SID 2 failed, and a replacement success for SID 11 occupies one slot.
+    final_callback(&mut db, 2, "sent").await;
+    final_callback(&mut db, 11, "read").await;
+    assert_eq!(scalar(&pool, OPEN_DELIVERY).await, 0);
+    final_callback(&mut db, 150, "failed").await;
+    assert_eq!(scalar(&pool, OPEN_DELIVERY).await, 1, "11 of 200");
+    for n in 1..=4 {
+        final_callback(&mut db, n, "delivered").await;
+    }
+    assert_eq!(scalar(&pool, OPEN_DELIVERY).await, 1, "7 of 200");
+    final_callback(&mut db, 5, "delivered").await;
+    assert_eq!(scalar(&pool, OPEN_DELIVERY).await, 0, "6 of 200");
+}
+
+/// Probe the locks from a separate connection without sleeping or waiting.
+async fn lock_available(pool: &PgPool, name: &str) -> bool {
+    sqlx::query_scalar("SELECT pg_try_advisory_xact_lock(hashtextextended($1, 21))")
+        .bind(name)
+        .fetch_one(pool)
+        .await
+        .expect("probe")
+}
+
+/// L-2140, D-3910: two simultaneous sixth failures can count separately, but
+/// the shared alert transition stays fenced until the outer transaction commits.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn line_counts_are_independent_and_publish_one_delivery_alert(pool: PgPool) {
+    seed_line(&pool, "homeowner", 1, 6, 5).await;
+    seed_line(&pool, "business", 11, 16, 15).await;
+    let mut held = pool.begin().await.expect("outer transaction");
+    final_callback(&mut held, 6, "failed").await;
+    assert!(!lock_available(&pool, "messaging.delivery_counts.homeowner").await);
+    assert!(lock_available(&pool, "messaging.delivery_counts.business").await);
+    assert!(!lock_available(&pool, "ops.delivery").await);
+    held.rollback().await.expect("undo probe");
+    let mut h = pool.acquire().await.expect("homeowner");
+    let mut b = pool.acquire().await.expect("business");
+    tokio::join!(
+        final_callback(&mut h, 6, "failed"),
+        final_callback(&mut b, 16, "failed")
+    );
+    drop((h, b));
+    assert_eq!(scalar(&pool, OPEN_DELIVERY).await, 1);
+}
+
+/// TXT-013, L-2140: a final received before its SID is linked counts on the
+/// next report for that line. A repeat of the same status stays deduplicated.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn early_final_joins_the_line_when_the_send_is_marked(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("callback");
+    final_callback(&mut db, 6, "failed").await;
+    assert_eq!(
+        scalar(&pool, "SELECT count(*) FROM ops.delivery_line").await,
+        0
+    );
+    seed_line(&pool, "homeowner", 1, 6, 5).await;
+    final_callback(&mut db, 6, "failed").await;
+    assert_eq!(scalar(&pool, OPEN_DELIVERY).await, 0);
+    final_callback(&mut db, 1, "failed").await;
+    assert_eq!(scalar(&pool, OPEN_DELIVERY).await, 1);
+}
+
+/// L-2141: use an independent connection while the carrier call is in flight.
+struct AcceptSeventh(Option<PgPool>);
+
+impl laftly_adapters::api::SmsAdapter for AcceptSeventh {
+    async fn send_text(
+        &self,
+        _: &laftly_adapters::api::IdempotencyKey,
+        _: &str,
+        _: &str,
+        _: &str,
+    ) -> Result<laftly_adapters::api::SentText, laftly_adapters::api::AdapterError> {
+        if let Some(pool) = &self.0 {
+            let mut db = pool.acquire().await.expect("callback");
+            final_callback(&mut db, 7, "failed").await;
+            assert_eq!(scalar(pool, OPEN_DELIVERY).await, 0);
+        }
+        Ok(laftly_adapters::api::SentText {
+            sid: format!("SM{:032}", 7),
+            status: "queued".to_owned(),
+        })
+    }
+}
+
+async fn associate_seventh(pool: &PgPool, early: bool) -> Uuid {
+    use laftly_messaging::api::{NewText, Relation, To, enqueue, send};
+    seed_line(pool, "business", 1, 6, 5).await;
+    let mut db = pool.acquire().await.expect("sender");
+    let text = NewText {
+        template_id: "fake.text",
+        subject: &[Uuid::new_v4()],
+        recipient: Uuid::new_v4(),
+        relation: Relation::Business,
+        body: "fake status text",
+    };
+    let secret = SecretString::from("test-only-sid-secret");
+    let (id, _) = enqueue(&mut db, &secret, &text).await.expect("queued");
+    let carrier = AcceptSeventh(early.then(|| pool.clone()));
+    let dest = (To::Business("+19285550142"), "+15005550006");
+    let sent = send(&mut db, (&secret, &carrier), id, dest).await;
+    assert!(sent.expect("persist acceptance").is_some());
+    if !early {
+        assert_eq!(scalar(pool, OPEN_DELIVERY).await, 0);
+        final_callback(&mut db, 7, "failed").await;
+    }
+    id
+}
+
+async fn assert_sixth_failure_and_recovery(pool: &PgPool) {
+    let mut db = pool.acquire().await.expect("callback");
+    assert_eq!(scalar(pool, OPEN_DELIVERY).await, 1);
+    final_callback(&mut db, 7, "failed").await;
+    let raised = "SELECT count(*) FROM ops.delivery_alert WHERE audience='business'";
+    assert_eq!(scalar(pool, raised).await, 1);
+    assert_eq!(scalar(pool, OPEN_DELIVERY).await, 1);
+    final_callback(&mut db, 7, "delivered").await;
+    assert_eq!(scalar(pool, OPEN_DELIVERY).await, 0);
+}
+
+/// TXT-013, OPS-004: a sixth failure is counted at association without another callback.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn final_before_acceptance_reports_on_association(pool: PgPool) {
+    associate_seventh(&pool, true).await;
+    assert_sixth_failure_and_recovery(&pool).await;
+}
+
+/// TXT-013, OPS-004: association first still waits for and counts the callback.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn final_after_acceptance_reports_on_callback(pool: PgPool) {
+    associate_seventh(&pool, false).await;
+    assert_sixth_failure_and_recovery(&pool).await;
+}
+
+/// L-2141: failed monitoring can retry without erasing the SID or resending the SMS.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn failed_early_report_retries_only_delivery_counts(pool: PgPool) {
+    use laftly_messaging::api::{DELIVERY_REFRESH_KIND, run_delivery_refresh};
+    sqlx::query(
+        "ALTER TABLE ops.alert ADD CONSTRAINT refuse_delivery CHECK (kind <> 'ops.delivery_low')",
+    )
+    .execute(&pool)
+    .await
+    .expect("defer delivery alert");
+    let id = associate_seventh(&pool, true).await;
+    let sent =
+        "SELECT count(*) FROM messaging.outbox WHERE status='sent' AND attempts=1 AND body IS NULL";
+    assert_eq!(scalar(&pool, sent).await, 1);
+    sqlx::query("ALTER TABLE ops.alert DROP CONSTRAINT refuse_delivery")
+        .execute(&pool)
+        .await
+        .expect("restore reports");
+    let (task_id, payload): (i64, serde_json::Value) =
+        sqlx::query_as("SELECT id,payload FROM core.task WHERE kind=$1")
+            .bind(DELIVERY_REFRESH_KIND)
+            .fetch_one(&pool)
+            .await
+            .expect("refresh");
+    assert_eq!(payload, serde_json::json!({"outbox":id}));
+    let task = laftly_core::api::Claimed {
+        id: task_id,
+        kind: DELIVERY_REFRESH_KIND.to_owned(),
+        payload,
+        attempts: 1,
+    };
+    for _ in 0..2 {
+        run_delivery_refresh(pool.clone(), task.clone())
+            .await
+            .expect("refresh");
+    }
+    assert_eq!(scalar(&pool, sent).await, 1);
+    assert_sixth_failure_and_recovery(&pool).await;
+}
+
+/// OPS-025: replaying an old final must not date a healthy line's current
+/// recovery before an acknowledgement that happened after the callback.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn early_report_uses_publication_time_for_recovery(pool: PgPool) {
+    use laftly_messaging::api::{DELIVERY_REFRESH_KIND, run_delivery_refresh};
+    seed_line(&pool, "business", 1, 6, 5).await;
+    let id: Uuid = sqlx::query_scalar("SELECT id FROM messaging.outbox WHERE provider_sid=$1")
+        .bind(format!("SM{:032}", 1))
+        .fetch_one(&pool)
+        .await
+        .expect("first text");
+    let check: jiff_sqlx::Timestamp = sqlx::query_scalar("SELECT clock_timestamp()")
+        .fetch_one(&pool)
+        .await
+        .expect("before publication");
+    let task = laftly_core::api::Claimed {
+        id: 1,
+        kind: DELIVERY_REFRESH_KIND.to_owned(),
+        payload: serde_json::json!({"outbox":id}),
+        attempts: 1,
+    };
+    run_delivery_refresh(pool.clone(), task)
+        .await
+        .expect("report");
+    let recovered: jiff_sqlx::Timestamp =
+        sqlx::query_scalar("SELECT recovered_at FROM ops.delivery_line WHERE audience='business'")
+            .fetch_one(&pool)
+            .await
+            .expect("current recovery");
+    assert!(recovered.to_jiff() >= check.to_jiff());
 }

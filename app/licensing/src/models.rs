@@ -1,9 +1,9 @@
-//! The records `licensing`'s rules read and return: the category's license kind, the other state
-//! agencies, the pest attestation, the city-list standing, the business's licenses and the outcome
-//! (LIC-011 to LIC-016, LIC-028 to LIC-031, LIC-047).
+//! The types the licensing rules read and return.
 //!
-//! Nothing here holds a homeowner's detail. A city-list record holds a business's own names, so it
-//! has no `Debug` and never reaches a log (PRIV-016).
+//! Nothing here holds a homeowner's detail. A city list record holds a business's own names, so it
+//! has no `Debug` and never reaches a log.
+//! Requirements: LIC-011, LIC-012, LIC-013, LIC-014, LIC-015, LIC-016, LIC-028, LIC-029, LIC-030,
+//! LIC-031, LIC-047, PRIV-016.
 
 use std::collections::BTreeSet;
 
@@ -133,7 +133,7 @@ pub enum PestRecordCategory {
 impl PestRecordCategory {
     /// The record category a pest job type needs; general pest service and scorpions need none
     /// (`record_category_needed` in the license map, LIC-012). The termite report for a sale or
-    /// loan needs the wood-destroying organism category like termites (LIC-015, D-5216).
+    /// loan needs the wood-destroying organism category like termites (LIC-015).
     #[must_use]
     pub fn needed_for(job_type: &str) -> Option<Self> {
         match job_type {
@@ -145,7 +145,7 @@ impl PestRecordCategory {
 }
 
 /// What a pest business stated at sign-up: the ticked box, its license number and the record
-/// categories it ticked (LIC-047). Self-reported and never checked by Ask Hava (D-417).
+/// categories it ticked (LIC-047). Self-reported and never checked by Laftly.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PestAttestation {
     number: String,
@@ -159,7 +159,7 @@ const MAX_NUMBER_LEN: usize = 20;
 
 impl PestAttestation {
     /// Builds the attestation from the sign-up form (LIC-047): the box must be ticked and the
-    /// number given (letters, digits and `-`, at most 20).
+    /// number given (letters, digits and `-`, at most 20, with at least one letter or digit).
     ///
     /// # Errors
     ///
@@ -175,7 +175,8 @@ impl PestAttestation {
             && number.len() <= MAX_NUMBER_LEN
             && number
                 .chars()
-                .all(|c| c.is_ascii_alphanumeric() || c == '-');
+                .all(|c| c.is_ascii_alphanumeric() || c == '-')
+            && number.chars().any(|c| c.is_ascii_alphanumeric());
         if !ticked || !well_formed {
             return Err(LicensingError::AttestationIncomplete);
         }
@@ -219,12 +220,12 @@ impl PestAttestation {
     }
 }
 
-/// Whether a no-license business matched the city business-license list (LIC-011, D-177).
+/// Whether a no-license business matched the city business-license list (LIC-011).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum CityListStanding {
     /// A daily list showed a name match.
     Matched,
-    /// No list has matched yet: the business waits and is never active (D-177).
+    /// No list has matched yet: the business waits and is never active.
     #[default]
     Pending,
 }
@@ -246,7 +247,7 @@ pub struct CityRecord {
 /// What the rules know about one business's licenses (LIC-011 to LIC-016).
 #[derive(Debug, Clone, Default)]
 pub struct Holder {
-    /// Whether its ROC classes cover this job type as the license map says (T153's class map).
+    /// Whether its ROC classes cover this job type as the license map says (the class map).
     pub roc_covers: bool,
     /// The non-pest agency licenses on its record (inspector, alarm, septage hauler).
     pub agencies: BTreeSet<Agency>,
@@ -288,7 +289,7 @@ pub enum Eligibility {
 /// Why a business may not receive a card.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NoCardReason {
-    /// A no-license business not yet matched on the city list (LIC-011, D-177).
+    /// A no-license business not yet matched on the city list (LIC-011).
     CityListPending,
     /// The category's agency license is not on its record or attested.
     AgencyMissing(Agency),
