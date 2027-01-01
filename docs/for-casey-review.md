@@ -4372,3 +4372,7 @@ The build restarts one task at a time instead of five, because most of the first
 ## The tree-on-a-power-line text (D-7748, January 1, 2027)
 
 The fix for the wider 911 words was one file too big, so the part that sends a homeowner "Stay away from the line and anything touching it. Call 911 now." is its own small task, T1311. Business phones still get it from the first task. The safety-texts fix that was stopped by a test problem goes back in the queue.
+
+## Five fixes re-cut before they start (D-7749, January 1, 2027)
+
+Five of the next ten fixes needed files they weren't allowed to touch, so they would have stopped halfway. They are corrected, and three pieces became small tasks of their own: telling a customer to try tomorrow when every business is paused, grouping repeat safety reports so your phone isn't pushed each time, and asking for a missing address on the page when a customer doesn't text. Until the second one is built, every safety report pushes your phone. Nothing you asked for was dropped.
