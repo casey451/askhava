@@ -1,6 +1,6 @@
 # Laftly build status
 
-Updated 2027-01-01T01:01:27Z by runner 11c0ab7c51e9 (actions).
+Updated 2027-01-01T01:02:25Z by runner 11c0ab7c51e9 (actions).
 
 **Idle since 15:54Z; 901 of 1277 done; week 77% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
@@ -8,13 +8,14 @@ Updated 2027-01-01T01:01:27Z by runner 11c0ab7c51e9 (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 15:54Z (no task in progress)
 - **Week:** 77% used, 40.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:14Z, 47 min before this update
+- **Last run:** 00:14Z, 48 min before this update
 - **Keeper:** last ran 14:50Z, next wake 15:10Z
 
 ## Needs attention
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
+- PLAN GAP T1023 (since 2027-01-01T01:00:59Z, no attempt used; a plan change fixes it): T1023: not in kit/tasks.json
 
 ## Last 24 hours
 - no attempt ended in the last 24 hours

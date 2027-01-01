@@ -172701,7 +172701,13 @@
    "attempts": 0,
    "slug": "ci-proven-train-name-flake",
    "type": "harness",
-   "stage": "checkpoint"
+   "stage": "checkpoint",
+   "plan_gap": {
+    "at": "2027-01-01T01:00:59Z",
+    "problems": [
+     "T1023: not in kit/tasks.json"
+    ]
+   }
   },
   {
    "id": "T1072",
@@ -189466,7 +189472,7 @@
    }
   }
  },
- "updated_at": "2027-01-01T01:01:27Z",
+ "updated_at": "2027-01-01T01:02:25Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -189567,13 +189573,6 @@
  "runner_sha": "11c0ab7c51e90171d874a4c5a6ec37e1a87e1760",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "88de336aeac76e49e076074d56d9657a7f104a46",
-   "ok": true,
-   "at": "2026-12-18T18:22:21Z",
-   "why": "start routine (pre-session)",
-   "seconds": 2597
-  },
   {
    "sha": "408b3e35ebae683089fa92547282fb581ae401e4",
    "ok": true,
@@ -189719,6 +189718,13 @@
    "why": "start routine (ancestry reuse of d0265e3b6dde, 2026-12-20T11:09:28Z)",
    "reused": "2026-12-20T11:09:28Z",
    "base": "d0265e3b6dde3a65de23bc01e14d6c33b377017e"
+  },
+  {
+   "sha": "11c0ab7c51e90171d874a4c5a6ec37e1a87e1760",
+   "ok": false,
+   "at": "2027-01-01T01:00:59Z",
+   "why": "start routine (pre-session)",
+   "seconds": 800
   }
  ],
  "main_red": null,
@@ -189805,11 +189811,6 @@
  "smoke_env_problems": [
   {
    "sha": "50d5013979270bbd1495718f920c2f8066d44d91",
-   "at": "2026-11-23T02:45:01Z",
-   "why": "smoke red while Ci, Twin and Ally were green on the head"
-  },
-  {
-   "sha": "50d5013979270bbd1495718f920c2f8066d44d91",
    "at": "2026-11-23T02:45:47Z",
    "why": "smoke red while Ci, Twin and Ally were green on the head"
   },
@@ -189851,6 +189852,11 @@
   {
    "sha": "44c252dc1a560e1b6b1147426f0d02a2e6d5f66d",
    "at": "2026-12-05T15:12:11Z",
+   "why": "smoke red while Ci, Twin and Ally were green on the head"
+  },
+  {
+   "sha": "11c0ab7c51e90171d874a4c5a6ec37e1a87e1760",
+   "at": "2027-01-01T01:00:59Z",
    "why": "smoke red while Ci, Twin and Ally were green on the head"
   }
  ],
