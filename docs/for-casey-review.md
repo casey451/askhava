@@ -4380,3 +4380,7 @@ Five of the next ten fixes needed files they weren't allowed to touch, so they w
 ## A danger warning is never held overnight (D-7750, January 1, 2027)
 
 When a customer says yes to "is anything sparking or smoking?", the warning to leave and call 911 now goes out at any hour. As first planned, a text at night would have waited until morning.
+
+## Stopped work is kept again (D-7751, January 1, 2027)
+
+When a task stops, its work is saved so the next try can carry on. A setting in the newer build tool had been blocking that since the build resumed, so the safety-texts fix (T1090) was built from scratch each time. Saving should work again if that setting is a plain on or off, which the next stopped task will show, and the check that keeps secrets out of the public repository is as strict as before.
