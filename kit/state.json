@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T1090",
+ "current": "T1092",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -173701,12 +173701,12 @@
    "deps": [
     "T126"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "wg-911-line-wider",
    "type": "harness",
    "stage": "6",
-   "attempt_started_at": "2027-01-01T10:56:05Z",
+   "attempt_started_at": "2027-01-01T19:56:37Z",
    "decision_ids": [
     7737,
     7738,
@@ -178318,7 +178318,7 @@
    "output_tokens": 48440,
    "cache_read_input_tokens": 7437769
   },
-  "source": "session_reading 2027-01-01T13:42:31Z (week)",
+  "source": "session_reading 2027-01-01T15:04:09Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -189693,7 +189693,7 @@
    }
   }
  },
- "updated_at": "2027-01-01T19:56:40Z",
+ "updated_at": "2027-01-01T19:58:26Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -189794,22 +189794,6 @@
  "runner_sha": "c12eac34b66ab987bff7f5eb72f8a125a8c32045",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "123740d86f20221bd54c848b90c57d7df2f490d2",
-   "ok": true,
-   "at": "2026-12-19T22:56:45Z",
-   "why": "start routine (ancestry reuse of c350a31dd0db, 2026-12-19T19:31:51Z)",
-   "reused": "2026-12-19T19:31:51Z",
-   "base": "c350a31dd0dbe0781706ec253e4493e57ed06c46"
-  },
-  {
-   "sha": "96a52a5b760a1a9e1c0393aad98321a47f13a1bd",
-   "ok": true,
-   "at": "2026-12-20T00:26:43Z",
-   "why": "start routine (ancestry reuse of c350a31dd0db, 2026-12-19T19:31:51Z)",
-   "reused": "2026-12-19T19:31:51Z",
-   "base": "c350a31dd0dbe0781706ec253e4493e57ed06c46"
-  },
   {
    "sha": "771ce5946537d953b701625d9695b9ac05b1d8b3",
    "ok": true,
@@ -189946,24 +189930,39 @@
    "at": "2027-01-01T14:13:30Z",
    "why": "start routine (reused 2027-01-01T10:56:05Z)",
    "reused": "2027-01-01T10:56:05Z"
+  },
+  {
+   "sha": "c12eac34b66ab987bff7f5eb72f8a125a8c32045",
+   "ok": true,
+   "at": "2027-01-01T19:56:13Z",
+   "why": "start routine (pre-session, ancestor of 96614ebfcdb4)",
+   "seconds": 4540
+  },
+  {
+   "sha": "96614ebfcdb41bb250f31c371980a8641c4b890a",
+   "ok": true,
+   "at": "2027-01-01T19:56:37Z",
+   "why": "start routine (ancestry reuse of c12eac34b66a, 2027-01-01T19:56:13Z)",
+   "reused": "2027-01-01T19:56:13Z",
+   "base": "c12eac34b66ab987bff7f5eb72f8a125a8c32045"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T1090 estimated 804k tokens (calibrated); week has 178.0M left (no five-hour budget, D-3056) (session_reading 2027-01-01T13:42:31Z (week)); claimed",
-  "at": "2027-01-01T14:13:30Z",
+  "last": "T1092 estimated 1.1M tokens (calibrated); week has 176.0M left (no five-hour budget, D-3056) (session_reading 2027-01-01T15:04:09Z (week)); claimed",
+  "at": "2027-01-01T19:56:37Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 16000000,
+    "used": 18000000,
     "budget": 194000000,
-    "left": 178000000,
+    "left": 176000000,
     "resets_at": "2027-01-07T17:00:00Z"
    }
   },
-  "remaining_estimate": 1441904160,
-  "projected_finish": "2027-02-22T14:53:03Z"
+  "remaining_estimate": 1442508005,
+  "projected_finish": "2027-02-22T21:07:33Z"
  },
  "main_red_history": [
   {
