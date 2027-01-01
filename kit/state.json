@@ -173725,7 +173725,7 @@
    "deps": [
     "T126"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 2,
    "slug": "wg-911-line-wider",
    "type": "harness",
@@ -173738,8 +173738,8 @@
     7740,
     7741
    ],
-   "reason": "plan gap reported: PLAN GAP: app/portals/src/data_download/tests.rs:331 is owned by no task T1092 can touch, and it builds laftly_catalog::api::Question field by field (no ..Default). T1092 rule 4 adds `danger: Vec<u32>` to Question in app/catalog/src/question_bank.rs, so that initializer fails E0063 (missing field `danger`) and breaks cargo clippy --workspace --all-targets. Smallest plan change: let T1092 change that file (share or own it) to add one line, `danger: Vec::new(),`. Reviewer confirmed: no in-ownership fix exists; only this one literal found by grep. Worker's other work (word lists moved, rules 1-5,; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T1092 --plan-fix D-### --reason \"...\"` (D-2859)",
-   "last_failure": "PLAN GAP: app/portals/src/data_download/tests.rs:331 is owned by no task T1092 can touch, and it builds laftly_catalog::api::Question field by field (no ..Default). T1092 rule 4 adds `danger: Vec<u32>` to Question in app/catalog/src/question_bank.rs, so that initializer fails E0063 (missing field `danger`) and breaks cargo clippy --workspace --all-targets. Smallest plan change: let T1092 change that file (share or own it) to add one line, `danger: Vec::new(),`. Reviewer confirmed: no in-ownership fix exists; only this one literal found by grep. Worker's other work (word lists moved, rules 1-5, tests) was written and passing but left uncommitted.",
+   "reason": null,
+   "last_failure": "PLAN GAP: app/portals/src/data_download/tests.rs:331 is owned by no task T1092 can touch, and it builds laftly_catalog::api::Question field by field (no ..Default). T1092 rule 4 adds `danger: Vec<u32>` to Question in app/catalog/src/question_bank.rs, so that initializer fails E0063 (missing field `danger`) and breaks cargo clippy --workspace --all-targets. Smallest plan change: let T1092 change that file (share or own it) to add one line, `danger: Vec::new(),`. Reviewer confirmed: no in-ownership fix exists; only this one literal found by grep. Worker's other work (word lists moved, rules 1-5, tests) was written and passing but left uncommitted.\nre-queued after plan fix D-7750: D-7750 (#2565): T1092 owns data_download/tests.rs and order_dispatch/sinks.rs, closing its second plan gap",
    "history": [
     {
      "attempt": 1,
@@ -173801,6 +173801,19 @@
      "plan_head": "96614ebfcdb41bb250f31c371980a8641c4b890a",
      "plan_then": "a22a362a2574a7c147aff329feebe39396cadb9a11c40210eaf0eb84485aa86f",
      "plan_now": "c238af97a021fbfc563d2855fd315b5cb38455b9eb888fd26debbd9657362787"
+    },
+    {
+     "at": "2027-01-01T21:29:48Z",
+     "reason": "D-7750 (#2565): T1092 owns data_download/tests.rs and order_dispatch/sinks.rs, closing its second plan gap",
+     "by": "manual-b4dcca581bfb",
+     "was": "plan gap reported: PLAN GAP: app/portals/src/data_download/tests.rs:331 is owned by no task T1092 can touch, and it builds laftly_catalog::api::Question field by field (no ..Default). T1092 rule 4 adds `danger: Vec<u32>` to Question in app/catalog/src/question_bank.rs, so that initializer fails E0063 (missing field `danger`) and breaks cargo clippy --workspace --all-targets. Smallest plan change: let T1092 change that file (share or own it) to add one line, `danger: Vec::new(),`. Reviewer confirmed: no in-ownership fix exists; only this one literal found by grep. Worker's other work (word lists moved, rules 1-5,; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T1092 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 2,
+     "plan_fix": "D-7750",
+     "plan_since": "2027-01-01T19:56:37Z",
+     "plan_base": "96614ebfcdb41bb250f31c371980a8641c4b890a",
+     "plan_head": "9075e9ec7f62d9fba795f83cd1b28091573ea1ce",
+     "plan_then": "c238af97a021fbfc563d2855fd315b5cb38455b9eb888fd26debbd9657362787",
+     "plan_now": "3db86804afbba67a9d15019aa3c2c1ebb69a7d70746ecb2abbdde6520881972f"
     }
    ],
    "progress": [
@@ -189804,7 +189817,7 @@
    }
   }
  },
- "updated_at": "2027-01-01T21:27:15Z",
+ "updated_at": "2027-01-01T21:29:49Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -189902,8 +189915,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "830d573c4005f69c0b32d5eb1c88e3888dd86e69",
- "starter": "actions",
+ "runner_sha": "9075e9ec7f62d9fba795f83cd1b28091573ea1ce",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "5a5af017fa6b9db0a524eed0c0d9e9356651bddb",
