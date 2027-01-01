@@ -75321,7 +75321,9 @@
    ],
    "tests": [],
    "decisions": [
-    "D-7730"
+    "D-7730",
+    "D-7747",
+    "D-7748"
    ],
    "cites": [],
    "budget": {
@@ -75414,7 +75416,7 @@
    "id": "T1092",
    "slug": "wg-911-line-wider",
    "title": "The 911 line for everyday Spanish, tree-on-power-line words, Laftly's own danger questions and business phones",
-   "goal": "Plan change D-7730 (war games W-320, W-322, W-419, W-371, W-477). Today:\n- `app/intake/src/emergency.rs:99-126` and `:189-216` miss \"guele a gas\", \"uele a gas\", \"huele a gaz\", \"tirando gas\", \"hay lumbre en la cocina\" and \"se quema mi cocina\": the person gets a ZIP question.\n- `app/intake/src/safety_text.rs` can match a Spanish report (\"no puede respirar\") and still answer in English.\n- `POWER_LINE` (`emergency.rs:333`) knows only downed, fallen and sparking lines, so \"my palm is touching the power line\" is Clear.\n- \"Yes\" to \"Is anything sparking, hot, buzzing or smoking?\" (`electrical.danger` in `docs/catalog/question_bank.yaml`) is stored and the next question asked. \"Gas\" or \"Burning\" to a smell question starts the SAFE hold (`BankTurn::Safety` to `sink.hold`, `order_dispatch/timing.rs` `question_turn`).\n- `handle` in `app/server/src/inbound_text/processing.rs:283` sends a business phone's text to `auto_reply` before any 911 step.\nChange:\n1. Spanish. Add the stems and phrases: gas word gaz; signs guel, uel; phrases tira gas, tirando gas, botando gas, echando gas, saliendo gas, saliendo el gas; fire phrases hay lumbre, agarro lumbre, con lumbre (never \"no hay lumbre\", never bare lumbre: it is also a stove flame); and \"se / me / esta\" + a `quem_word` or \"prendio\" + la, el, mi, su, nuestra, nuestro, un, una + a `BURNING_PLACES_ES` place. `emergency.rs` is at 800 lines, the limit: first move its word-list constants, unchanged, to `emergency/word_lists.rs`, then add. These stay Clear: \"el calenton de gas no prende\", \"se quema mi foco de la cocina\", \"se prendió la luz de la cocina\", \"tirar una pared\", \"instalar una linea de gas\", \"need lumber for a fence\".\n2. Language. `safety_language` answers Spanish whenever the phrase that made the match is a Spanish one and no English 911 word is there; add respirar and toque and the new words to its lists. A test walks every Spanish entry of the 911 lists and expects Spanish.\n3. Tree and power line, in the new `danger_line.rs`: tree, branch, limb, palm or frond together with power line, power lines, electric line, electrical wire, wire or cable (whole words, `NOT_POWER_LINE` phrases removed first), when `check` is Clear, sends \"Laftly: Stay away from the line and anything touching it. Call 911 now.\" The job goes on, with no `emergency_event`. \"Cable TV\" and \"tree near my phone line\" send nothing. A downed or sparking line keeps today's INT-004 text.\n4. Laftly's own questions. `Question` in `app/catalog/src/question_bank.rs` gains `danger: Vec<u32>` (default empty, each number a valid option, refused by `question_ok` otherwise). Mark `electrical.danger` [1] and every smell list [2]; option 1, gas, keeps today's INT-004 text, and bump those sets' `version`. Option 2 of the smell list in code (`SMELL_OPTIONS`) counts as marked. When a marked answer is stored, send \"Laftly: If anyone is in danger or you smell gas, leave and call 911 now. Otherwise keep going.\" and, in the same turn, the next question. Once per request (marker `danger_line`); the Burning answer stops calling `sink.hold`. \"Not sure\" sends nothing.\n5. Business phones. In `handle`, before the `Relation::Business` branch, a 911 match (or rule 3) from a business phone sends that phone \"Laftly: If anyone is in danger or you smell gas, leave and call 911 now.\" (rule 3's words for a tree on a line), once per inbound message, at any hour, to the line that wrote (`sender_line`, as `auto_reply` does). No request is opened, no homeowner record is written, and the normal business reply still follows.\nWhat must not change: a homeowner's own 911 words still get the INT-004 text; the code that waits for SAFE is left as it is and not added to, because T1230 deletes it; the AI never sends any of these; street names never match; the `emergency_911` and `emergency_hurt` words. `docs/catalog/gas_keywords.yaml` is the handyman list, not this one: leave it. After editing the bank run `python3 scripts/check_plan_lock.py --write`.\nNew tests in `emergency_words_wider.rs`, all failing today: `everyday_spanish_gets_the_spanish_911_text`, `spanish_match_is_never_answered_in_english`, `tree_on_a_power_line_warns_and_the_job_goes_on`, `yes_to_the_danger_question_warns_once_and_asks_on`, `burning_smell_answer_does_not_hold`, `business_phone_gas_text_gets_the_line_and_no_request`, `ordinary_repair_words_stay_clear`. New homeowner words live in code as `zip_step.rs`'s `TEXTS` do (template ID, English, draft Spanish; Spanish only while Spanish conversations are on), not in `en.json`; they start with the brand's short name and go through the existing sink, so text and web chat say the same. Plan change D-7731: no word of T1093's lists is on the 911 list: that text is never sent for attack, hit, stole, robbed or threat. `ordinary_repair_words_stay_clear` also holds 'can he also attack the wasps nest outside', 'stole the show lol', 'my fence got hit by a truck', 'fire ants in the yard', 'install a fire pit' and 'smoke detector keeps chirping'. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
+   "goal": "Plan change D-7730 (war games W-320, W-322, W-419, W-371, W-477). Today:\n- `app/intake/src/emergency.rs:99-126` and `:189-216` miss \"guele a gas\", \"uele a gas\", \"huele a gaz\", \"tirando gas\", \"hay lumbre en la cocina\" and \"se quema mi cocina\": the person gets a ZIP question.\n- `app/intake/src/safety_text.rs` can match a Spanish report (\"no puede respirar\") and still answer in English.\n- `POWER_LINE` (`emergency.rs:333`) knows only downed, fallen and sparking lines, so \"my palm is touching the power line\" is Clear.\n- \"Yes\" to \"Is anything sparking, hot, buzzing or smoking?\" (`electrical.danger` in `docs/catalog/question_bank.yaml`) is stored and the next question asked. \"Gas\" or \"Burning\" to a smell question starts the SAFE hold (`BankTurn::Safety` to `sink.hold`, `order_dispatch/timing.rs` `question_turn`).\n- `handle` in `app/server/src/inbound_text/processing.rs:283` sends a business phone's text to `auto_reply` before any 911 step.\nChange:\n1. Spanish. Add the stems and phrases: gas word gaz; signs guel, uel; phrases tira gas, tirando gas, botando gas, echando gas, saliendo gas, saliendo el gas; fire phrases hay lumbre, agarro lumbre, con lumbre (never \"no hay lumbre\", never bare lumbre: it is also a stove flame); and \"se / me / esta\" + a `quem_word` or \"prendio\" + la, el, mi, su, nuestra, nuestro, un, una + a `BURNING_PLACES_ES` place. `emergency.rs` is at 800 lines, the limit: first move its word-list constants, unchanged, to `emergency/word_lists.rs`, then add. These stay Clear: \"el calenton de gas no prende\", \"se quema mi foco de la cocina\", \"se prendió la luz de la cocina\", \"tirar una pared\", \"instalar una linea de gas\", \"need lumber for a fence\".\n2. Language. `safety_language` answers Spanish whenever the phrase that made the match is a Spanish one and no English 911 word is there; add respirar and toque and the new words to its lists. A test walks every Spanish entry of the 911 lists and expects Spanish.\n3. Tree and power line, in the new `danger_line.rs`: the matcher and the words only. It matches tree, branch, limb, palm or frond together with power line, power lines, electric line, electrical wire, wire or cable (whole words, `NOT_POWER_LINE` phrases removed first), only when `check` is Clear, and holds \"Laftly: Stay away from the line and anything touching it. Call 911 now.\" (template ID, English, draft Spanish, as below). Unit tests in `app/intake/src/tests/emergency.rs`: a palm or a branch on the line matches; \"Cable TV\" and \"tree near my phone line\" don't; a downed or sparking line is not Clear and keeps today's INT-004 text. Rule 5 uses it for business phones. Plan change D-7748: sending it to a homeowner is not this task; T1311 wires it.\n4. Laftly's own questions. `Question` in `app/catalog/src/question_bank.rs` gains `danger: Vec<u32>` (default empty, each number a valid option, refused by `question_ok` otherwise). Mark `electrical.danger` [1] and every smell list [2]; option 1, gas, keeps today's INT-004 text, and bump those sets' `version`. Option 2 of the smell list in code (`SMELL_OPTIONS`) counts as marked. When a marked answer is stored, send \"Laftly: If anyone is in danger or you smell gas, leave and call 911 now. Otherwise keep going.\" and, in the same turn, the next question. Once per request (marker `danger_line`); the Burning answer stops calling `sink.hold`. \"Not sure\" sends nothing.\n5. Business phones. In `handle`, before the `Relation::Business` branch, a 911 match (or rule 3) from a business phone sends that phone \"Laftly: If anyone is in danger or you smell gas, leave and call 911 now.\" (rule 3's words for a tree on a line), once per inbound message, at any hour, to the line that wrote (`sender_line`, as `auto_reply` does). No request is opened, no homeowner record is written, and the normal business reply still follows.\nWhat must not change: a homeowner's own 911 words still get the INT-004 text; the code that waits for SAFE is left as it is and not added to, because T1230 deletes it; the AI never sends any of these; street names never match; the `emergency_911` and `emergency_hurt` words. `docs/catalog/gas_keywords.yaml` is the handyman list, not this one: leave it. After editing the bank run `python3 scripts/check_plan_lock.py --write`.\nNew tests in `emergency_words_wider.rs`, all failing today: `everyday_spanish_gets_the_spanish_911_text`, `spanish_match_is_never_answered_in_english`, `yes_to_the_danger_question_warns_once_and_asks_on`, `burning_smell_answer_does_not_hold`, `business_phone_gas_text_gets_the_line_and_no_request`, `ordinary_repair_words_stay_clear`. New homeowner words live in code as `zip_step.rs`'s `TEXTS` do (template ID, English, draft Spanish; Spanish only while Spanish conversations are on), not in `en.json`; they start with the brand's short name and go through the existing sink, so text and web chat say the same. Plan change D-7731: no word of T1093's lists is on the 911 list: that text is never sent for attack, hit, stole, robbed or threat. `ordinary_repair_words_stay_clear` also holds 'can he also attack the wasps nest outside', 'stole the show lol', 'my fence got hit by a truck', 'fire ants in the yard', 'install a fire pit' and 'smoke detector keeps chirping'. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -75457,7 +75459,8 @@
    "decisions": [
     "D-7730",
     "D-7731",
-    "D-7732"
+    "D-7732",
+    "D-7748"
    ],
    "cites": [],
    "budget": {
@@ -75472,7 +75475,63 @@
    ],
    "branch": "claude/task/T1092-wg-911-line-wider",
    "prompt": "kit/prompts/T1092.md",
-   "acceptance": "The seven tests named in the goal pass; `scripts/check_catalog.py` and every existing 911-list, street-name and SAFE-hold test for a homeowner's own words pass unchanged; `emergency.rs` ends under 800 lines.",
+   "acceptance": "The six tests named in the goal pass; `scripts/check_catalog.py` and every existing 911-list, street-name and SAFE-hold test for a homeowner's own words pass unchanged; `emergency.rs` ends under 800 lines.",
+   "copy": true
+  },
+  {
+   "id": "T1311",
+   "slug": "wg-tree-line-homeowner",
+   "title": "A homeowner who reports a tree on a power line gets the stay-away text, and the job goes on",
+   "goal": "Plan change D-7748 (war games W-419; split from T1092, which keeps the matcher). Today a homeowner's \"my palm is touching the power line\", by text or on the web chat page, is Clear and gets only the next question. T1092 adds `app/intake/src/danger_line.rs`: the tree-on-a-line matcher (true only when `check` is Clear) and its words, \"Laftly: Stay away from the line and anything touching it. Call 911 now.\", used there only for business phones.\nChange:\n1. In `screen` (`app/intake/src/service/screening.rs`), when `check` is Clear and T1092's matcher matches the message, say the tree-on-a-line text through the existing sink (`say`), so text and web chat say the same, then go on as a Clear reply: the consent text when it is due and the next question in the same turn. No `emergency_event`, no SAFE hold, no `record_match`.\n2. By text it goes only when the consent guard allows it (`warning`, `request_text`, CON-021, with the step's safety kind, as the INT-004 text); a refusal is a value, not an error: no text, and the job still goes on. On the page it is shown.\n3. Once per inbound message, in the language `safety_language` picks; Spanish only while Spanish conversations are on.\n4. Change `app/intake/src/service.rs` only where the turn needs it (exports, or a Clear path that does not pass through `screen`).\nWhat must not change: a downed or sparking line keeps today's INT-004 text; every 911-list match; the code that waits for SAFE is left as it is and not added to, because T1230 deletes it; the AI never sends this; opt-out words still win; \"Cable TV\" and \"tree near my phone line\" send nothing. `service.rs` is at 754 lines: keep it under 800.\nNew test in `tests/integration/tests/tree_on_power_line.rs`, failing today: `tree_on_a_power_line_warns_and_the_job_goes_on` (by text and on the page: the line's words, then the next question in the same turn, no `emergency_event`, the request not held; with no text consent no text goes and the job goes on; \"tree near my phone line\" gets nothing). An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
+   "type": "harness",
+   "phase": 2,
+   "stage": "6",
+   "module": "intake",
+   "deps": [
+    "T126",
+    "T236",
+    "T1092"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "security"
+   ],
+   "owns": [
+    "app/intake/src/service/screening.rs",
+    "app/intake/src/service.rs",
+    "tests/integration/tests/tree_on_power_line.rs"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/code-docs.md",
+    "docs/spec/intake.md",
+    "app/intake/src/danger_line.rs"
+   ],
+   "requirements": [
+    "INT-002",
+    "INT-004"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-7748"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 220,
+    "context_pct": 12
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1311-wg-tree-line-homeowner",
+   "prompt": "kit/prompts/T1311.md",
+   "acceptance": "`cargo test -p laftly-integration --test tree_on_power_line` passes `tree_on_a_power_line_warns_and_the_job_goes_on`; every existing 911-list, SAFE-hold and consent test passes unchanged; `service.rs` ends under 800 lines.",
    "copy": true
   },
   {
@@ -85458,6 +85517,7 @@
     "T126",
     "T1156",
     "T1092",
+    "T1311",
     "T1093",
     "T1097",
     "T1165",
