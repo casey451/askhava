@@ -75539,7 +75539,7 @@
    "id": "T1093",
    "slug": "wg-reports-heard-after-the-pick",
    "title": "After the pick: a problem or safety words by text reach the owner at once and are always answered",
-   "goal": "Plan change D-7730.\nToday a report before day 3 gets no reply or alert.\nChange:\n1. New `app/businesses/src/safety_words.rs` holds the lists (folded with `fold_text`, apostrophes removed); `has_safety_word` moves there, same name in the API.\n - Always a report. Word starts: threat, assault, grop, molest, rape, rapist, burglar, strangl, harass, amenaz, robaron, agred. Whole words: gun, guns, knife, knives, weapon, weapons, robbed, robber, robbery, thief, thieves, theft, pistola, cuchillo, ladron. Phrases: \"refuses to leave\", \"refused to leave\", \"wont leave\", \"will not leave\", \"broke in\", \"me robo\", \"me golpeo\", \"me amenazo\", \"me pego\".\n - Only with a victim: attack, steal, stole, stolen, took, grabb, shov, punch, slapp, chok, stabb, stalk, hit, hits, hitting, hurt, kick, beat, kill, touched, touching, golpe. A victim is me, us, myself, or my or our and within two words a person (wife, husband, son, daughter, kid, kids, child, children, baby, mom, mother, dad, father, grandma, grandpa, roommate, tenant, partner, girlfriend, boyfriend, friend, neighbor, dog, cat, pet), or him, her, someone, somebody, within four words after the harm word; or I, we or such a person within four words before it with was, were, got or been. For steal, stole, stolen and took, \"from me\" or \"from us\" within four words after is enough; for steal, stole and stolen, so is my or our there; for stole, stolen and stealing, so is a worker word before it (\"he stole $200\"). \"Stole the show\" is taken out first.\n - Only with a worker word (he, she, they, him, her, his, their, guy, man, worker, crew, contractor, plumber, electrician, handyman, technician): police, cops, blood, drunk, scared, afraid, unsafe, and starts injur, bleed, danger. Fire and flood leave the list.\n injur, bleed and blood also count with I, we or such a person within four words. `has_safety_word` and the new `reports_a_person` are true only by these three rules. After the word PROBLEM, and on the problem page (T1135), no victim is needed: the new `problem_has_safety_word` is true for any word of the three lists or of today's `SAFETY_WORDS`, English or Spanish, \"stole the show\" taken out first.\n2. At a due check-in a text that `reports_a_person` files the report first, and its answer, if it holds one, still counts. From the release on, when no check-in is due: PROBLEM with or without words, at any time; or, within 90 days of the release, any text that `reports_a_person`, unless she has a job in Intake. Keep the words with `keep_words`, raise the alert with `flag_problem` (made public). The report is about the job whose number is in the text, else the newest release: new `picks::api::last_released(db, jobs)` in `app/picks/src/last_release.rs` returns job, business and time. A text without PROBLEM still goes on to intake; a PROBLEM ends there.\n3. A text on the 911 list gets that text and no second reply, and after a release the report is filed, on the check-in path too. Hook: `dispatch_reply`, `closed_reply` (`app/intake/src/replies.rs`).\n4. A safety report is raised Critical (a push at once, with the call button); a plain PROBLEM stays Normal.\n5. Replies, once per message, at any hour (`Exemption::DirectReply`):\n - new `problem_safety_reply`: \"{brand_short}: If you are in danger, call 911. We've told the {brand} owner about {business} and request {job}.\"\n - `problem_reply` loses \", usually within 7 days\"; the owner's page and digest promise no number of days.\n A PROBLEM at a due check-in closes the job as today and gets these replies, at once.\nThe new template joins `JOB_TEXT_TEMPLATES` (`app/intake/src/job_texts.rs`, 800 lines at most) and `NOT_UPDATE_TEXTS` (`app/quotes/src/update_texts.rs`).\nWhat must not change: a report changes no fee, refund or complaint count and, with no check-in due, no job status or check-in; words are scrubbed and kept 30 days, and the owner's page names no customer contact, as today. New or changed customer templates get Spanish entries in `es.json`, `\"draft\": true`. \nNo reply here says \"call 911 now\". While a job's Critical alert is unread, later reports are kept and shown under it, and raise no new one for an hour. A report after the owner has read it raises a new alert. So does, once, the first always-a-report text after a lesser one.\nTests in `after_pick_safety_words.rs`: day-1 PROBLEM kept, alerted and answered; the same after a no-show; \"he had a gun\" is Critical; two released jobs, one named by number; a text during intake raises nothing; no released pick means today's path; `work_words_are_not_reports` (\"can he also attack the wasps nest outside\", \"stole the show lol\", \"my fence got hit by a truck\", \"he punched a hole in my wall\", \"killer price\", \"he took my old water heater away\"); `a_victim_makes_it_a_report` (\"he hit me\", \"he hurt my son\", \"stole my wedding ring\", \"el plomero me robo el anillo\"); `a_safety_reply_at_night_is_not_held`; `gas_after_the_visit_reaches_the_owner`; `six_reports_in_an_hour_push_once`, `a_report_after_the_alert_was_read_pushes_again`, `problem_with_any_old_safety_word_is_critical` (all 34, and \"PROBLEM they stole tools from the garage\"), `a_worker_who_stole_is_a_report` (\"the plumber stole tools from the garage\", \"he stole $200\"), `a_threat_at_a_due_check_in_is_filed` (\"not yet, he threatened me\"). In the owned tests change only lines that pin the old reply, severity, day-3 silence or word list. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
+   "goal": "Plan change D-7730.\nToday a report before day 3 gets no reply or alert.\nChange:\n1. New `app/businesses/src/safety_words.rs` holds the lists (folded with `fold_text`, apostrophes removed); `has_safety_word` moves there, same name in the API.\n - Always a report. Word starts: threat, assault, grop, molest, rape, rapist, burglar, strangl, harass, amenaz, robaron, agred. Whole words: gun, guns, knife, knives, weapon, weapons, robbed, robber, robbery, thief, thieves, theft, pistola, cuchillo, ladron. Phrases: \"refuses to leave\", \"refused to leave\", \"wont leave\", \"will not leave\", \"broke in\", \"me robo\", \"me golpeo\", \"me amenazo\", \"me pego\".\n - Only with a victim: attack, steal, stole, stolen, took, grabb, shov, punch, slapp, chok, stabb, stalk, hit, hits, hitting, hurt, kick, beat, kill, touched, touching, golpe. A victim is me, us, myself, or my or our and within two words a person (wife, husband, son, daughter, kid, kids, child, children, baby, mom, mother, dad, father, grandma, grandpa, roommate, tenant, partner, girlfriend, boyfriend, friend, neighbor, dog, cat, pet), or him, her, someone, somebody, within four words after the harm word; or I, we or such a person within four words before it with was, were, got or been. For steal, stole, stolen and took, \"from me\" or \"from us\" within four words after is enough; for steal, stole and stolen, so is my or our there; for stole, stolen and stealing, so is a worker word before it (\"he stole $200\"). \"Stole the show\" is taken out first.\n - Only with a worker word (he, she, they, him, her, his, their, guy, man, worker, crew, contractor, plumber, electrician, handyman, technician): police, cops, blood, drunk, scared, afraid, unsafe, and starts injur, bleed, danger. Fire and flood leave the list.\n injur, bleed and blood also count with I, we or such a person within four words. `has_safety_word` and the new `reports_a_person` are true only by these three rules. After the word PROBLEM, and on the problem page (T1135), no victim is needed: the new `problem_has_safety_word` is true for any word of the three lists or of today's `SAFETY_WORDS`, English or Spanish, \"stole the show\" taken out first.\n2. At a due check-in a text that `reports_a_person` files the report first, and its answer, if it holds one, still counts. From the release on, when no check-in is due: PROBLEM with or without words, at any time; or, within 90 days of the release, any text that `reports_a_person`, unless she has a job in Intake. Keep the words with `keep_words`, raise the alert with `flag_problem(tx, job, inbound, always)` (made public; `always`: the words match the always-a-report list; `answer_check_in` passes `inbound.safety`; `Inbound` keeps its two fields). The report is about the job whose number is in the text, else the newest release: new `picks::api::last_released(db, jobs)` in `app/picks/src/last_release.rs` returns job, business and time. A text without PROBLEM still goes on to intake; a PROBLEM ends there.\n3. A text on the 911 list gets that text and no second reply, and after a release the report is filed, on the check-in path too. Hook: `dispatch_reply`, `closed_reply` (`app/intake/src/replies.rs`).\n4. A safety report is raised Critical (a push at once, with the call button); a plain PROBLEM stays Normal.\n5. Replies, once per message, at any hour (`Exemption::DirectReply`):\n - new `problem_safety_reply`: \"{brand_short}: If you are in danger, call 911. We've told the {brand} owner about {business} and request {job}.\"\n - `problem_reply` loses \", usually within 7 days\"; the owner's page and digest promise no number of days.\n A PROBLEM at a due check-in closes the job as today and gets these replies, at once.\nThe new template joins `JOB_TEXT_TEMPLATES` (`app/intake/src/job_texts.rs`, 800 lines at most) and `NOT_UPDATE_TEXTS` (`app/quotes/src/update_texts.rs`).\nWhat must not change: a report changes no fee, refund or complaint count and, with no check-in due, no job status or check-in; words are scrubbed and kept 30 days, and the owner's page names no customer contact, as today. New or changed customer templates get Spanish entries in `es.json`, `\"draft\": true`. \nNo reply here says \"call 911 now\". Plan change D-7749: every report raises its own alert and shows on the owner's page; none is ever merged or dropped. T1313 later gathers repeats.\nTests in `after_pick_safety_words.rs`: day-1 PROBLEM kept, alerted and answered; the same after a no-show; \"he had a gun\" is Critical; two released jobs, one named by number; a text during intake raises nothing; no released pick means today's path; `work_words_are_not_reports` (\"can he also attack the wasps nest outside\", \"stole the show lol\", \"my fence got hit by a truck\", \"he punched a hole in my wall\", \"killer price\", \"he took my old water heater away\"); `a_victim_makes_it_a_report` (\"he hit me\", \"he hurt my son\", \"stole my wedding ring\", \"el plomero me robo el anillo\"); `a_safety_reply_at_night_is_not_held`; `gas_after_the_visit_reaches_the_owner`; `every_report_raises_its_own_alert`, `problem_with_any_old_safety_word_is_critical` (all 34, and \"PROBLEM they stole tools from the garage\"), `a_worker_who_stole_is_a_report` (\"the plumber stole tools from the garage\", \"he stole $200\"), `a_threat_at_a_due_check_in_is_filed` (\"not yet, he threatened me\"). In the owned tests change only lines that pin the old reply, severity, day-3 silence or word list. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -75591,7 +75591,8 @@
    "tests": [],
    "decisions": [
     "D-7730",
-    "D-7731"
+    "D-7731",
+    "D-7749"
    ],
    "cites": [],
    "budget": {
@@ -75699,7 +75700,8 @@
    "deps": [
     "T126",
     "T1093",
-    "T1107"
+    "T1107",
+    "T1099"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -75737,7 +75739,8 @@
    ],
    "tests": [],
    "decisions": [
-    "D-7730"
+    "D-7730",
+    "D-7749"
    ],
    "cites": [],
    "budget": {
@@ -75759,7 +75762,7 @@
    "id": "T1096",
    "slug": "wg-second-request-own-type",
    "title": "A returning customer's second request keeps its own job type, and no request is sent to nobody in silence",
-   "goal": "Plan change D-7730 (war games W-370, W-369). Today `open_follow_up` (`app/intake/src/order_dispatch/follow_up.rs:193`) opens the new job but never stores the job types it just read (`order_dispatch.rs:235` does, with `store_pairs`). Stored pairs are kept per request and trade (`pairs.rs`: `job_type.<trade>`, `job_set.<trade>`), so `final_of` rebuilds `<trade>_other`, which no business holds: \"AC not cooling the house at all\" as a second request reaches 0 businesses, and the customer who pressed SEND hears nothing. A second job in the same trade takes the first job's type: a toilet request was stored as \"faucet replacement\". The sender (`cards_out.rs` `send_stored`) treats 0 recipients as sent.\nChange:\n1. Pairs per job. In `pairs.rs` add a scope keyed by the job: `job_set.j<job, 32 hex>` with its `job_set_pair.<generation>.<trade>` rows, written by `save_job_pairs(tx, conversation, job, pairs, at)` with the same generation counter as `save_scope` (question IDs hold at most 64 characters). Add `job_pairs(tx, conversation, (job, trade))`, which reads the job's own scope when it has one, else today's per-trade rows, so a request already open keeps working.\n2. `open_follow_up` stores `candidates(trade, ..).job_types` of the new message under the new job before it tells the coverage.\n3. Every reader that knows its job reads by job: `send_pairs` (now takes the stored card's job), `final_pairs`, and their callers in `cards.rs` (`refuse_card`, `card_in`, `timer_next`), `timing.rs` (`question_turn`), `coverage.rs` (`tell_also`, `linked_pairs`) and `cards_out.rs` (`matched_pool`). When a job with its own scope is narrowed (\"Which fits best?\", a clarification), `replace_pairs` replaces that job's scope only. A marker of the first job (`which_fits`, `fit_unsure.<trade>`, `job_set_final.<trade>`) never settles a job that has its own scope.\n4. Never to nobody. In `send_stored`, when the matched pool is empty and the job has no card holder yet, don't stamp the card and don't move the job to Open. In the same transaction take the path an uncovered job takes in intake (`routing::apply_job` with `Why::NobodyCovers`): job to Not covered, the INT-017 reply, the recruiting-demand row and the owner's `intake.not_covered` notice, once per job; the request closes only when no other job of it is live. The worker has no inbound message, so build the `TextIn` from the request's first inbox ID. Return a new `CardsSent::Nobody` so callers and logs can tell it apart. For a web-only request nothing is texted: her page already shows a job's Not covered state. `cards_out.rs` is at 798 lines, so this goes in the new `cards_nobody.rs`.\nWhat must not change: a first request (its rows, its cards, its counts); the ALSO and SPLIT second job; the licence rule that a business must cover every remaining job type (CARD-001); a retry after some businesses already hold the card still sends nothing twice. No words of hers are stored in these rows, codes only.\n5. The second job's questions start \"electrical: Laftly:\" today (`timing.rs` `question_turn` and `cards.rs:625` put the label before the brand). `Prompt::render` takes the label, and both places send \"Laftly, about your <trade> job: <question>\".\nNew tests in `second_request_own_job.rs`, through `receive_raw_reply` and the card sender, all failing today: `second_request_in_another_trade_reaches_its_business` (\"AC not cooling the house at all\" after a sent plumbing job), `second_request_in_the_same_trade_keeps_its_own_type` (faucet, then toilet), `first_job_keeps_its_type_after_the_second`, `a_card_with_no_business_tells_her_and_the_owner_once`, `a_rerun_after_nobody_sends_nothing_new`, `second_job_question_names_laftly_once`. Plan change D-7731: 'We don't cover that yet' is said only when no active business offers the job type she asked for, and it names that job type, never the whole trade; when the trade itself has an active business, T1124's \"We can't take this job yet.\" stands. When businesses offer it but all are paused: '{brand_short}: No business is taking <job type> jobs today. Please try again tomorrow.' Both count on the owner's turned-away list, and a number that can't be texted still raises the owner's call-back. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
+   "goal": "Plan change D-7730 (war games W-370, W-369). Today `open_follow_up` (`app/intake/src/order_dispatch/follow_up.rs:193`) opens the new job but never stores the job types it just read (`order_dispatch.rs:235` does, with `store_pairs`). Stored pairs are kept per request and trade (`pairs.rs`: `job_type.<trade>`, `job_set.<trade>`), so `final_of` rebuilds `<trade>_other`, which no business holds: \"AC not cooling the house at all\" as a second request reaches 0 businesses, and the customer who pressed SEND hears nothing. A second job in the same trade takes the first job's type: a toilet request was stored as \"faucet replacement\". The sender (`cards_out.rs` `send_stored`) treats 0 recipients as sent.\nChange:\n1. Pairs per job. In `pairs.rs` add a scope keyed by the job: `job_set.j<job, 32 hex>` with its `job_set_pair.<generation>.<trade>` rows, written by `save_job_pairs(tx, conversation, job, pairs, at)` with the same generation counter as `save_scope` (question IDs hold at most 64 characters). Add `job_pairs(tx, conversation, (job, trade))`, which reads the job's own scope when it has one, else today's per-trade rows, so a request already open keeps working.\n2. `open_follow_up` stores `candidates(trade, ..).job_types` of the new message under the new job before it tells the coverage.\n3. Every reader that knows its job reads by job: `send_pairs` (now takes the stored card's job), `final_pairs`, and their callers in `cards.rs` (`refuse_card`, `card_in`, `timer_next`), `timing.rs` (`question_turn`), `coverage.rs` (`tell_also`, `linked_pairs`) and `cards_out.rs` (`matched_pool`). When a job with its own scope is narrowed (\"Which fits best?\", a clarification), `replace_pairs` replaces that job's scope only. A marker of the first job (`which_fits`, `fit_unsure.<trade>`, `job_set_final.<trade>`) never settles a job that has its own scope.\n4. Never to nobody. In `send_stored`, when the matched pool is empty and the job has no card holder yet, don't stamp the card and don't move the job to Open. In the same transaction take the path an uncovered job takes in intake (`routing::apply_job` with `Why::NobodyCovers`): job to Not covered, the INT-017 reply, the recruiting-demand row and the owner's `intake.not_covered` notice, once per job; the request closes only when no other job of it is live. The worker has no inbound message, so build the `TextIn` from the request's first inbox ID. Return a new `CardsSent::Nobody` so callers and logs can tell it apart. For a web-only request nothing is texted: her page already shows a job's Not covered state. `cards_out.rs` is at 798 lines, so this goes in the new `cards_nobody.rs`.\nWhat must not change: a first request (its rows, its cards, its counts); the ALSO and SPLIT second job; the licence rule that a business must cover every remaining job type (CARD-001); a retry after some businesses already hold the card still sends nothing twice. No words of hers are stored in these rows, codes only.\n5. The second job's questions start \"electrical: Laftly:\" today (`timing.rs` `question_turn` and `cards.rs:625` put the label before the brand). `Prompt::render()` stays as it is, with no argument; add `render_labelled(label)`, and both places send \"Laftly, about your <trade> job: <question>\".\nNew tests in `second_request_own_job.rs`, through `receive_raw_reply` and the card sender, all failing today: `second_request_in_another_trade_reaches_its_business` (\"AC not cooling the house at all\" after a sent plumbing job), `second_request_in_the_same_trade_keeps_its_own_type` (faucet, then toilet), `first_job_keeps_its_type_after_the_second`, `a_card_with_no_business_tells_her_and_the_owner_once`, `a_rerun_after_nobody_sends_nothing_new`, `second_job_question_names_laftly_once`. Plan change D-7749: the words of a not-covered reply are not this task (T1124 and T1218 own them; T1312 adds the one for paused businesses). Use the INT-017 reply as it is. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -75802,7 +75805,8 @@
    "tests": [],
    "decisions": [
     "D-7730",
-    "D-7731"
+    "D-7731",
+    "D-7749"
    ],
    "cites": [],
    "budget": {
@@ -75950,14 +75954,15 @@
    "id": "T1099",
    "slug": "wg-address-before-money",
    "title": "No business is charged, and nothing is released, without a stored address",
-   "goal": "Plan change D-7730 (war games W-483, W-383). Today: an ordinary pick is released with no check that an address is stored: `plan_release` (`app/picks/src/release.rs:134`) waits for one only on an emergency job. The accept press (`pressed`, `app/portals/src/confirm_pay/press.rs`) never checks at all, so a business pays $25 and its page says \"We removed the homeowner's details\". On an emergency the business is charged first, she is asked once, no timer runs and nobody is told. Change. (1) Read: new `app/privacy/src/contact_on_file.rs` with `address_on_file(db, contact) -> bool` (`SELECT address IS NOT NULL FROM privacy.contact`; false for an unknown contact; it opens nothing), exported in `api.rs`. (2) Release: in `show` (`release.rs:425`) read it for every job, so `address_in` is `Some(false)` when there is none and `plan_release` answers `WaitForAddress` for ordinary jobs too: `(_, Some(false)) => WaitForAddress`, `(false, None) | (_, Some(true)) => Release`, `(true, None) => Read`. An ordinary `WaitForAddress` calls `ask_again` and returns `Released::WaitingForAddress`. `release.rs` has 797 lines and the limit is 800: move `ask_again` and `read_then_claim` to `app/picks/src/release/address.rs`. The old rule is pinned in `td_int_34_an_emergency_acceptance_before_the_address_waits` (`app/picks/src/tests/prop_release_only_paid.rs`): change that one assertion to the new rule. (3) Accept press: in `pressed`, straight after `recheck` and before `record_confirm_terms`, check the address of the job's customer (`intake::api::job_homeowner`). With none: roll the press back (so no fee, no used code, no used free first win, no recorded terms), then in a new transaction call the new `picks::api::need_address(tx, (pick, job), now)` and answer `said(\"try_later\", ..., None)` with: \"You haven't been charged. We're asking the customer for the address. We'll email you when you can accept.\" Applies to paid and $0 picks. Put the check in `app/portals/src/confirm_moves.rs`. (4) New `app/picks/src/address_first.rs`: `need_address` stores the `picks.address_wait` row and queues `picks.address_needed` (move that code here from `release.rs`), and queues one `picks.address_check` task per pick at 10, 30 and 60 minutes, keyed by pick and minute. Each run does nothing when the pick ended, was released or an address is stored. At 10 and 30 minutes it asks her again: `ask_again` in `app/intake/src/address_wait.rs` asks once per pick, so give it the round number and make the mark `address_wait.<round>` for rounds 2 and 3 (round 1 keeps `address_wait`, and `waiting_picks` reads all three). The words of rounds 2 and 3, a new template `address_needed_again` in `en.json` and `es.json`: \"Laftly: <Business> is ready to take your job but needs your first name and street address. Reply with both. Only they will see it.\" At 60 minutes with no address: end the pick the way a lapse does, without a strike for the business, and return the job to Quotes ready. If the pick was already charged, refund it through `payments::api::request_refund` with `RefundTrigger::LateSuccess`. (5) When the address arrives, `intake.address_in` runs `address_in` in `app/server/src/release_sink.rs`, which only re-releases a paid pick. For a pick that is still waiting to be accepted, make the accept time the later of its own and 60 minutes from now (write `confirm_due` with the statement in `handlers.rs:360`), and queue one business notice, template `address_is_in`: \"Laftly: The customer sent the address for job <n>. You can accept it now, until <time>.\" Must not change: details still leave the vault only through the release proof; a second Stripe event still releases once; an emergency with an address behaves as today; the business page never shows any part of the address before release. New tests in `tests/integration/tests/address_before_money.rs`, failing today: `ordinary_release_waits_for_an_address`; `press_without_an_address_charges_nothing_and_asks_her`; `free_first_win_is_not_used_up_by_a_refused_press`; `address_arrival_reopens_the_accept_and_tells_the_business`; `she_is_asked_again_at_10_and_30_minutes`; `a_charged_pick_with_no_address_is_refunded_and_reopened_at_60_minutes`. Plan change D-7731: a customer with no text line is asked on her quote page and in the web chat ('<Business> needs your first name and street address to start.'), and by her updates email when she gave one, at the same three times; `address_wait` is marked the same way. T1100 still asks at the pick, so this is rare. The business's email when the address arrives, and a test of the extra hour to accept, are part of this task. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
+   "goal": "Plan change D-7730 (war games W-483, W-383). Today: an ordinary pick is released with no check that an address is stored: `plan_release` (`app/picks/src/release.rs:134`) waits for one only on an emergency job. The accept press (`pressed`, `app/portals/src/confirm_pay/press.rs`) never checks at all, so a business pays $25 and its page says \"We removed the homeowner's details\". On an emergency the business is charged first, she is asked once, no timer runs and nobody is told. Change. (1) Read: new `app/privacy/src/contact_on_file.rs` with `address_on_file(db, contact) -> bool` (`SELECT address IS NOT NULL FROM privacy.contact`; false for an unknown contact; it opens nothing), exported in `api.rs`. (2) Release: in `show` (`release.rs:425`) read it for every job, so `address_in` is `Some(false)` when there is none and `plan_release` answers `WaitForAddress` for ordinary jobs too: `(_, Some(false)) => WaitForAddress`, `(false, None) | (_, Some(true)) => Release`, `(true, None) => Read`. An ordinary `WaitForAddress` calls `ask_again` and returns `Released::WaitingForAddress`. `release.rs` has 797 lines and the limit is 800: move `ask_again` and `read_then_claim` to `app/picks/src/release/address.rs`. The old rule is pinned in `td_int_34_an_emergency_acceptance_before_the_address_waits` (`app/picks/src/tests/prop_release_only_paid.rs`): change that one assertion to the new rule. (3) Accept press: in `pressed`, straight after `recheck` and before `record_confirm_terms`, check the address of the job's customer (`intake::api::job_homeowner`). When the job has a customer on record (`job_homeowner` is `Some`) and no address is stored: roll the press back (so no fee, no used code, no used free first win, no recorded terms), then in a new transaction call the new `picks::api::need_address(tx, (pick, job), now)` and answer `said(\"try_later\", ..., None)` with: \"You haven't been charged. We're asking the customer for the address. We'll email you when you can accept.\" Applies to paid and $0 picks. When `job_homeowner` is `None`, the press goes on as today; rule 2 still releases nothing, and every `WaitForAddress`, ordinary or emergency, goes through `need_address`, so the three checks and the 60-minute refund run. Put the check in `app/portals/src/confirm_moves.rs`. (4) New `app/picks/src/address_first.rs`: `need_address` stores the `picks.address_wait` row and queues `picks.address_needed` (move that code here from `release.rs`), and queues one `picks.address_check` task per pick at 10, 30 and 60 minutes, keyed by pick and minute. Each run does nothing when the pick ended, was released or an address is stored. At 10 and 30 minutes it asks her again: `ask_again` in `app/intake/src/address_wait.rs` asks once per pick, so give it the round number and make the mark `address_wait.<round>` for rounds 2 and 3 (round 1 keeps `address_wait`, and `waiting_picks` reads all three). The words of rounds 2 and 3, a new template `address_needed_again` in `en.json` and `es.json`: \"Laftly: <Business> is ready to take your job but needs your first name and street address. Reply with both. Only they will see it.\" `address_needed_again` joins `NOT_UPDATE_TEXTS` (`app/quotes/src/update_texts.rs`). At 60 minutes with no address: end the pick the way a lapse does, without a strike for the business, and return the job to Quotes ready. If the pick was already charged, refund it through `payments::api::request_refund` with `RefundTrigger::LateSuccess`. (5) When the address arrives, `intake.address_in` runs `address_in` in `app/server/src/release_sink.rs`, which only re-releases a paid pick. For a pick that is still waiting to be accepted, make the accept time the later of its own and 60 minutes from now (write `confirm_due` with the statement in `handlers.rs:360`), and queue one business notice, template `address_is_in`: \"Laftly: The customer sent the address for job <n>. You can accept it now, until <time>.\" Must not change: details still leave the vault only through the release proof; a second Stripe event still releases once; an emergency with an address behaves as today; the business page never shows any part of the address before release. New tests in `tests/integration/tests/address_before_money.rs`, failing today: `ordinary_release_waits_for_an_address`; `press_without_an_address_charges_nothing_and_asks_her`; `free_first_win_is_not_used_up_by_a_refused_press`; `address_arrival_reopens_the_accept_and_tells_the_business`; `she_is_asked_again_at_10_and_30_minutes`; `a_charged_pick_with_no_address_is_refunded_and_reopened_at_60_minutes`. Plan change D-7749: a request with no text line is asked by T1314; here `ask_again` sends it nothing and marks `address_wait` the same way. T1100 still asks at the pick, so this is rare. The business's email when the address arrives, and a test of the extra hour to accept, are part of this task. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
    "module": "picks",
    "deps": [
     "T126",
-    "T1098"
+    "T1098",
+    "T1093"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -75978,7 +75983,8 @@
     "app/portals/src/confirm_pay/press.rs",
     "app/intake/src/address_wait.rs",
     "app/server/src/release_sink.rs",
-    "tests/integration/tests/address_before_money.rs"
+    "tests/integration/tests/address_before_money.rs",
+    "app/quotes/src/update_texts.rs"
    ],
    "reads": [
     "docs/architecture.md",
@@ -75999,11 +76005,12 @@
    "tests": [],
    "decisions": [
     "D-7730",
-    "D-7731"
+    "D-7731",
+    "D-7749"
    ],
    "cites": [],
    "budget": {
-    "files": 9,
+    "files": 10,
     "lines": 560,
     "context_pct": 20
    },
@@ -76907,7 +76914,7 @@
    "id": "T1113",
    "slug": "wg-choice-answers-read",
    "title": "Choice questions read plain answers and are asked at most twice",
-   "goal": "Plan change D-7730 (war games W-390, W-391, W-394, W-524). Today `read_choice` (`app/intake/src/question_bank.rs:504`) takes a lone number only as the option's place, so \"3\" to \"How many items? 1) 1 2) 2 to 4 3) 5 or more\" stores \"5 or more\" for 3 cameras. It refuses \"its the kitchen faucet\" for \"Sink or faucet\", \"22 ft\" and \"just one story\". `bank_turn` (`app/intake/src/order.rs:640`) returns the same question on every `Heard::Again` with no count, so one question can repeat for ever, against INT-015. Several questions are asked where they can't fit.\nChange:\n1. \"How many\" questions. `Question` in `app/catalog/src/question_bank.rs` gains `count: bool` (default false; only with options that all read as numbers or ranges). Mark every \"How many ...\" question whose options are plain counts: items, spots, bedrooms, bathrooms, stories, dogs, bins, windows; bump each set's `version`. For these `Prompt::render` prints no option numbers: \"Laftly: How many items? Reply with a number, like 3.\" The reply's number is the count and is read into its band. The option's own words (\"5 or more\", \"a couple\" = 2, one to ten in words) work too.\n2. Ranges. New `question_bank/bands.rs` reads an option as a range from its English text: \"1\", \"2 to 4\", \"1 or 2\", \"Studio or 1\", \"Under 25 ft\", \"Over 3,000 sq ft\", \"5 or more\", \"Small (under 10000 gallons)\". On any other question with ranges, a number with a unit, or a number larger than the last option's place, is read into its band (\"22 ft\", \"1800 sq ft\", \"12 years\"); a small bare number stays the option's place. A number on a shared edge (\"2,000\") takes the lower band. An option set that doesn't parse is left as today.\n3. One telling word. When no option matches whole, one word that belongs to exactly one option and is no common word picks it (\"faucet\", \"shingles\" for \"Shingle\", \"ants\"), singular or plural. A negation within three words before it, two options named, or a question mark still reads as nothing.\n4. Say it back. When the stored option isn't what she typed word for word or by its number, the next message starts \"3. Got it.\" or \"Sink or faucet. Got it.\" before the next question, in the same text.\n5. Two misses. Count misses per question with `order_dispatch::count_miss` (question `bank.<id>` of that job). First: the question again, then \"Reply with the number, or say it your own way.\" (for a count question \"Reply with a number, like 3.\"). Second: store `not_sure`, keep her words for the card with `keep_words`, say \"Got it. We'll pass that on.\", and ask the next question. \"SEND\", \"skip\" and \"just have someone call me\" count as misses, so she always gets through.\n6. `replay` rebuilds the run from stored answers and her kept words. Words kept in rule 5 must not change an answer already stored: `BankRun::next` looks for a stored answer before the keyword skip.\n7. Questions that fit, in `docs/catalog/question_bank.yaml`: data only, each changed set's `version` up by one, both languages together. Options may be dropped only from the end of a list; otherwise keep the place and reword it, because stored answers are places.\n - `plumbing_repair`: after `fixture` add `leaking` (\"Is water leaking right now?\" / \"¿Está saliendo agua ahora?\", Yes / No, card field, emergency: true); ask `leak_where` and `shut_off` only on Yes (`ask_if`); drop `leak_where`'s last option, \"No leak\".\n - `boat_repair` `symptom`: only when `work` is Engine or drive, or Electrical or gauges.\n - `holiday_lights` `lights`: only when `service` is Hang lights or Both.\n - `pressure_washing` `size`: Small (1 car), Medium (2 to 3 cars) and Large become Under 500 sq ft, 500 to 1,500 sq ft and Over 1,500 sq ft.\n - `dryer_vent_cleaning` `where_vent`: drop \"Not sure where\"; the app already adds \"Not sure\".\nThe bank is a locked file: run `python3 scripts/check_plan_lock.py --write` and add the `docs/decisions.md` entry in this task.\n`order.rs` is at 788 lines: move `bank_turn`, `store_given`, `replay`, `turn` and their tests to the new `order/bank_turns.rs`, keeping their paths by re-export, before changing them. The page uses the same functions, so the web chat gets all of this.\nWhat must not change: \"Not sure\" and its Spanish forms; a gas or burning answer; at most 8 questions; answers stored as codes only, never her words; the data download, which reads the same `Question`.\nNew tests in `choice_answers.rs`, all failing today: `three_cameras_is_two_to_four`, `count_questions_show_no_option_numbers`, `a_number_with_a_unit_finds_its_band`, `one_telling_word_picks_the_option`, `negated_or_two_options_ask_again`, `the_answer_is_said_back`, `second_miss_keeps_her_words_and_moves_on`, `kept_words_never_change_a_stored_answer`, `a_faucet_swap_is_not_asked_where_the_water_is`. New homeowner words live in code as `zip_step.rs`'s `TEXTS` do (template ID, English, draft Spanish; Spanish only while Spanish conversations are on), not in `en.json`; they start with the brand's short name and go through the existing sink, so text and web chat say the same. Plan change D-7731: a day named in the first message ('by Saturday', 'tomorrow', 'this week') answers 'Which day do you need it by?'; it is not asked again. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
+   "goal": "Plan change D-7730 (war games W-390, W-391, W-394, W-524). Today `read_choice` (`app/intake/src/question_bank.rs:504`) takes a lone number only as the option's place, so \"3\" to \"How many items? 1) 1 2) 2 to 4 3) 5 or more\" stores \"5 or more\" for 3 cameras. It refuses \"its the kitchen faucet\" for \"Sink or faucet\", \"22 ft\" and \"just one story\". `bank_turn` (`app/intake/src/order.rs:640`) returns the same question on every `Heard::Again` with no count, so one question can repeat for ever, against INT-015. Several questions are asked where they can't fit.\nChange:\n1. \"How many\" questions. `Question` in `app/catalog/src/question_bank.rs` gains `count: bool` (default false; only with options that all read as numbers or ranges). Mark every \"How many ...\" question whose options are plain counts: items, spots, bedrooms, bathrooms, stories, dogs, bins, windows; bump each set's `version`. For these `Prompt::render` prints no option numbers: \"Laftly: How many items? Reply with a number, like 3.\" The reply's number is the count and is read into its band. The option's own words (\"5 or more\", \"a couple\" = 2, one to ten in words) work too.\n2. Ranges. New `question_bank/bands.rs` reads an option as a range from its English text: \"1\", \"2 to 4\", \"1 or 2\", \"Studio or 1\", \"Under 25 ft\", \"Over 3,000 sq ft\", \"5 or more\", \"Small (under 10000 gallons)\". On any other question with ranges, a number with a unit, or a number larger than the last option's place, is read into its band (\"22 ft\", \"1800 sq ft\", \"12 years\"); a small bare number stays the option's place. A number on a shared edge (\"2,000\") takes the lower band. An option set that doesn't parse is left as today.\n3. One telling word. When no option matches whole, one word that belongs to exactly one option and is no common word picks it (\"faucet\", \"shingles\" for \"Shingle\", \"ants\"), singular or plural. A negation within three words before it, two options named, or a question mark still reads as nothing.\n4. Say it back. When the stored option isn't what she typed word for word or by its number, the next message starts \"3. Got it.\" or \"Sink or faucet. Got it.\" before the next question, in the same text.\n5. Two misses. Count misses per question with `order_dispatch::count_miss` (question `bank.<id>` of that job). First: the question again, then \"Reply with the number, or say it your own way.\" (for a count question \"Reply with a number, like 3.\"). Second: store `not_sure`, keep her words for the card with `keep_words`, say \"Got it. We'll pass that on.\", and ask the next question. \"SEND\", \"skip\" and \"just have someone call me\" count as misses, so she always gets through.\n6. `replay` rebuilds the run from stored answers and her kept words. Words kept in rule 5 must not change an answer already stored: `BankRun::next` looks for a stored answer before the keyword skip.\n7. Questions that fit, in `docs/catalog/question_bank.yaml`: data only, each changed set's `version` up by one, both languages together. Options may be dropped only from the end of a list; otherwise keep the place and reword it, because stored answers are places.\n - `plumbing_repair`: after `fixture` add `leaking` (\"Is water leaking right now?\" / \"¿Está saliendo agua ahora?\", Yes / No, card field, emergency: true); ask `leak_where` and `shut_off` only on Yes (`ask_if`); drop `leak_where`'s last option, \"No leak\".\n - `boat_repair` `symptom`: only when `work` is Engine or drive, or Electrical or gauges.\n - `holiday_lights` `lights`: only when `service` is Hang lights or Both.\n - `pressure_washing` `size`: Small (1 car), Medium (2 to 3 cars) and Large become Under 500 sq ft, 500 to 1,500 sq ft and Over 1,500 sq ft.\n - `dryer_vent_cleaning` `where_vent`: drop \"Not sure where\"; the app already adds \"Not sure\".\nThe bank is a locked file: run `python3 scripts/check_plan_lock.py --write` and add the `docs/decisions.md` entry in this task.\n`order.rs` is at 788 lines: move `bank_turn`, `store_given`, `replay`, `turn` and their tests to the new `order/bank_turns.rs`, keeping their paths by re-export, before changing them. The page uses the same functions, so the web chat gets all of this.\nWhat must not change: \"Not sure\" and its Spanish forms; a gas or burning answer; at most 8 questions; answers stored as codes only, never her words; the data download, which reads the same `Question`.\nNew tests in `choice_answers.rs`, all failing today: `three_cameras_is_two_to_four`, `count_questions_show_no_option_numbers`, `a_number_with_a_unit_finds_its_band`, `one_telling_word_picks_the_option`, `negated_or_two_options_ask_again`, `the_answer_is_said_back`, `second_miss_keeps_her_words_and_moves_on`, `kept_words_never_change_a_stored_answer`, `a_faucet_swap_is_not_asked_where_the_water_is`. New homeowner words live in code as `zip_step.rs`'s `TEXTS` do (template ID, English, draft Spanish; Spanish only while Spanish conversations are on), not in `en.json`; they start with the brand's short name and go through the existing sink, so text and web chat say the same. Plan change D-7731: a day named in the first message ('by Saturday', 'tomorrow', 'this week') answers 'Which day do you need it by?'; it is not asked again (`a_day_in_the_first_message_is_not_asked_again`). It is sent at `service/urgency.rs:168`. D-7749: `question_bank_load.rs:66` pins the plumbing list; put `leaking` second there. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -76934,7 +76941,9 @@
     "docs/catalog/question_bank.yaml",
     "app/portals/src/data_download/tests.rs",
     "app/intake/src/tests/question_bank.rs",
-    "tests/integration/tests/choice_answers.rs"
+    "tests/integration/tests/choice_answers.rs",
+    "app/catalog/src/tests/question_bank_load.rs",
+    "app/intake/src/service/urgency.rs"
    ],
    "reads": [
     "docs/architecture.md",
@@ -76951,11 +76960,12 @@
    "tests": [],
    "decisions": [
     "D-7730",
-    "D-7731"
+    "D-7731",
+    "D-7749"
    ],
    "cites": [],
    "budget": {
-    "files": 8,
+    "files": 10,
     "lines": 600,
     "context_pct": 27
    },
@@ -76966,7 +76976,7 @@
    ],
    "branch": "claude/task/T1113-wg-choice-answers-read",
    "prompt": "kit/prompts/T1113.md",
-   "acceptance": "The nine tests named in the goal pass on the text path and the web chat path; a test walks every set in the bank and shows no question can be asked a third time; `scripts/check_catalog.py` passes.",
+   "acceptance": "The ten tests named in the goal pass on the text path and the web chat path; a test walks every set in the bank and shows no question can be asked a third time; `scripts/check_catalog.py` passes.",
    "copy": true
   },
   {
@@ -77268,14 +77278,15 @@
    "id": "T1118",
    "slug": "wg-updates-question-and-page-only",
    "title": "'Email', 'text' or 'both' is understood, and stopping emails never means silence",
-   "goal": "Plan change D-7730 (war games W-508, W-226, W-496). Today the web chat asks \"How should we send your quote updates? 1. Email 2. Text 3. Both. Or type SKIP.\" and `Choice::answer` (`app/intake/src/web_update_choice.rs:112`) understands only 1, 2, 3, SKIP or a bare address: \"email\", \"both\", \"email please\" and \"my email is ...\" close the question with no reply, and no email ever comes. On the quote page \"Get updates by text only\" (`set_text`, `app/portals/src/update_channel.rs`) promises texts to someone who never texted us, and `bounced` (`app/messaging/src/update_emails.rs:393`) switches a bounced address to texts the same way. Change. (1) Read the answer. New `read_choice(words)` in that file: fold case, drop punctuation, then: an address anywhere in the reply (exactly one, `UpdateAddress::parse` on each word stripped of trailing punctuation) is email to that address, or both when the reply also says \"both\" or \"text\"; \"email\", \"e-mail\" or \"mail\" is email; \"text\", \"texts\" or \"sms\" is text; \"both\", or email and text together, is both; 1, 2, 3 and SKIP as today. A reply holding \"no\", \"not\", \"don't\" or \"stop\", or two addresses, is not read as a choice. Each understood answer says what will be used: the existing `web_updates_saved`, `web_updates_email_ask`, `web_updates_text_how` and `web_updates_text_unavailable` lines. (2) A reply that can't be read closes the question as today and goes to the normal handler: T1238 replaces the website's question with a form, so build no re-ask and no new words for it. Card replies (SEND, EDIT), LIST, opt-out words, the 911 check and the age check still run first, exactly as now; no reply here ever holds the card. (3) Page-only. Add `UpdateChannel::Page`, stored as `page`: news shows on her quote page and nothing is sent. Migration `migrations/0293_messaging_update_channel_page.sql` replaces the CHECK on `messaging.update_channel.channel` with one that also allows `page`. Every `match` treats `Page` as: no email, no text, step skipped as `NoUpdateEmail`. (4) Stopping emails. On the quote page the button is \"Stop these emails\" (`choice=stop`). When her request has a text consent of its own (`intake::api::may_text_request`) it sets text, as today; otherwise it sets `page` and the page says: \"You'll see news on this page. We won't email you.\" Offer \"Get updates by text only\" and \"Get updates by text and email\" only when that consent exists. The old form value `text` from an open old page is handled as `stop`. The SEC-037 link replacement in `set_text` stays. (5) A second malformed address: \"That email still doesn't look right, so nothing changed.\" (6) A bounce: in `bounced`, set text only when the channel was Both and the number has texted in (pass the answer in from the caller; `messaging` may not call `intake`), else `page`, and keep the bounced mark. On the quote page, when an address bounced, show first in the updates section: \"We couldn't reach the email you gave us. Fix it here.\" with the address box open. Never print the address: whoever holds the link can read the page (PICK-010). (7) Hide \"or reply <n> YES\" and \"Can't open links? Reply LIST to get your quotes by text.\" on `quote_page.html` when she has no text consent. T659 connects bounces later; this task proves the rule by calling `bounced`. New tests in `tests/integration/tests/updates_answer_and_stop.rs`, failing today: `plain_words_are_read_as_choices` (a table of at least 12 replies), `an_address_inside_a_sentence_is_saved`, `stopping_emails_without_text_consent_means_page_only`, `a_bounce_never_starts_texts`, `the_page_offers_texts_only_to_someone_who_texted`. Plan change D-7732: put `read_choice` where a texted conversation and an account can use it too; website news goes by email only. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
+   "goal": "Plan change D-7730 (war games W-508, W-226, W-496). Today the web chat asks \"How should we send your quote updates? 1. Email 2. Text 3. Both. Or type SKIP.\" and `Choice::answer` (`app/intake/src/web_update_choice.rs:112`) understands only 1, 2, 3, SKIP or a bare address: \"email\", \"both\", \"email please\" and \"my email is ...\" close the question with no reply, and no email ever comes. On the quote page \"Get updates by text only\" (`set_text`, `app/portals/src/update_channel.rs`) promises texts to someone who never texted us, and `bounced` (`app/messaging/src/update_emails.rs:393`) switches a bounced address to texts the same way. Change. (1) Read the answer. New `read_choice(words)` in that file: fold case, drop punctuation, then: an address anywhere in the reply (exactly one, `UpdateAddress::parse` on each word stripped of trailing punctuation) is email to that address, or both when the reply also says \"both\" or \"text\"; \"email\", \"e-mail\" or \"mail\" is email; \"text\", \"texts\" or \"sms\" is text; \"both\", or email and text together, is both; 1, 2, 3 and SKIP as today. A reply holding \"no\", \"not\", \"don't\" or \"stop\", or two addresses, is not read as a choice. Each understood answer says what will be used: the existing `web_updates_saved`, `web_updates_email_ask`, `web_updates_text_how` and `web_updates_text_unavailable` lines. (2) A reply that can't be read closes the question as today and goes to the normal handler: T1238 replaces the website's question with a form, so build no re-ask and no new words for it. Card replies (SEND, EDIT), LIST, opt-out words, the 911 check and the age check still run first, exactly as now; no reply here ever holds the card. (3) Page-only. Add `UpdateChannel::Page`, stored as `page`: news shows on her quote page and nothing is sent. Migration `migrations/0293_messaging_update_channel_page.sql` replaces the CHECK on `messaging.update_channel.channel` with one that also allows `page`. Every `match` treats `Page` as: no email, no text, step skipped as `NoUpdateEmail`. (4) Stopping emails. On the quote page the button is \"Stop these emails\" (`choice=stop`). When her request has a text consent of its own (`intake::api::may_text_request`) it sets text, as today; otherwise it sets `page` and the page says: \"You'll see news on this page. We won't email you.\" Offer \"Get updates by text only\" and \"Get updates by text and email\" only when that consent exists. The old form value `text` from an open old page is handled as `stop`. The SEC-037 link replacement in `set_text` stays. (5) A second malformed address: \"That email still doesn't look right, so nothing changed.\" (6) A bounce: in `bounced`, set text only when the channel was Both and the number has texted in (`bounced(db, email, texted_in, now)`; its caller `receive_email_event`, `app/messaging/src/email/webhooks.rs:103`, reads `texted_in` from messaging's own `messaging.inbox_contact`, any row for her contact, so `messaging` never calls `intake`; a purged row counts as no), else `page`, and keep the bounced mark. On the quote page, when an address bounced, show first in the updates section: \"We couldn't reach the email you gave us. Fix it here.\" with the address box open. Never print the address: whoever holds the link can read the page (PICK-010). (7) Hide \"or reply <n> YES\" and \"Can't open links? Reply LIST to get your quotes by text.\" on `quote_page.html` when she has no text consent. Plan change D-7749: no route receives bounces until T659; the test posts a signed `email.bounced` event to `messaging::api::receive_email_event`, as `bounce` in `update_email_sends.rs:300` does. In `update_email_sends.rs` change only its bounce test, to `page` and no text. `way` (`app/intake/src/job_texts.rs:300`) answers `NoUpdateEmail` for `Page` before `text_gate`; that file is at the 800-line limit, so move `way` to the new `job_text_way.rs` if the arm doesn't fit. New tests in `tests/integration/tests/updates_answer_and_stop.rs`, failing today: `plain_words_are_read_as_choices` (a table of at least 12 replies), `an_address_inside_a_sentence_is_saved`, `stopping_emails_without_text_consent_means_page_only`, `a_bounce_never_starts_texts`, `the_page_offers_texts_only_to_someone_who_texted`. Plan change D-7732: put `read_choice` where a texted conversation and an account can use it too; website news goes by email only. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
    "module": "intake",
    "deps": [
     "T126",
-    "T632"
+    "T632",
+    "T1093"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -77295,9 +77306,12 @@
     "app/portals/templates/quote_page.html",
     "tests/integration/tests/update_email_choice.rs",
     "tests/integration/tests/web_update_choice.rs",
-    "tests/integration/tests/text_retries.rs",
+    "tests/integration/tests/update_email_sends.rs",
     "tests/integration/tests/quote_page.rs",
-    "tests/integration/tests/updates_answer_and_stop.rs"
+    "tests/integration/tests/updates_answer_and_stop.rs",
+    "app/messaging/src/email/webhooks.rs",
+    "app/intake/src/job_texts.rs",
+    "app/intake/src/job_text_way.rs"
    ],
    "reads": [
     "docs/architecture.md",
@@ -77319,13 +77333,14 @@
    "decisions": [
     "D-7730",
     "D-7731",
-    "D-7732"
+    "D-7732",
+    "D-7749"
    ],
    "cites": [],
    "budget": {
-    "files": 11,
+    "files": 14,
     "lines": 600,
-    "context_pct": 28
+    "context_pct": 33
    },
    "checks": [
     "Ci",
@@ -80025,10 +80040,198 @@
    "acceptance": "`python3 -m pytest tests/docs/test_account_checklist.py tests/docs/test_stage05.py tests/docs/test_campaign.py -q -p no:cacheprovider` passes with only the two named phrases changed in existing tests; `python3 scripts/pii_scan.py` passes; the brief makes sense with no other file open. Question 8 of the brief (plan change D-7732) also asks about these pairs, which later service tasks leave unclear: R-61 and R-62 on garage doors; R-37R Plumbing on gas lines; R-37R Sewers on sewer lines; R-6, B-5 and R-37 on gas pool heaters; B-10 on spa repair; R-6, B-5 and B-6 on pool lights; R-42 on skylights; R-48 on floor tile repair; R-8 on shower tile; R-60 on backsplashes; R-61 on flooring and ceiling texture; B-3 on new fences, driveways, additions and patio covers; R-21 on gates; B on pool fences, garden walls and landscaping; R-60 and R-65 on windows and sliding doors; R-7, B and B-3 on glass; R-62 on deck repair; R-9 and R-31 on retaining walls; R-9 on paver work; R-9, R-21 and R-48 on pool decks; R-8 and R-34 on concrete sealing; R-57 on concrete removal; R-36 on pool plaster; dual codes CR-3, CR-31 and CR-36. It asks too whether the project limits of $5,000 for R-62 and $50,000 for R-61 are current, and whether the $1,000 limit in A.R.S. 32-1121 applies only to work done without a license. Question 10 covers water damage drying, stump grinding and RV propane systems too, and whether an unlicensed handyman, under $1,000 in all, may repair a sprinkler or drip line, patch stucco or replace a plug-in garage door opener. The brief says that until a pair is answered that class gets no such job. Question 11 (plan change D-7732): does naming pest control on public pages make Laftly a pest-management business (A.R.S. 3-3615)? Until it is answered pest control is never advertised."
   },
   {
+   "id": "T1312",
+   "slug": "wg-all-paused-today",
+   "title": "When every business for her job type is paused, she is told to try tomorrow",
+   "goal": "Plan change D-7731 (moved from T1096 by D-7749). Today `tell_coverage_with` (`app/intake/src/routing.rs`) answers `Why::NobodyCovers` whether no business offers the job type or every business that offers it is paused, so she is told the work isn't covered when it is only paused.\nChange:\n1. New `app/quotes/src/paused_cover.rs`, exported as `quotes::api::all_paused`: for the same job types and place that `quotes::api::coverage` reads, true when coverage reaches nobody now but would reach at least one business with pauses ignored. It reads only; every other coverage rule (licence, distance, hidden or removed) still counts.\n2. New `Why::AllPaused` in `routing.rs`. When it is true the job goes to Not covered as `NobodyCovers` does, through the same `apply_job`, with the new template `nobody_today`: '{brand_short}: No business is taking <job type> jobs today. Please try again tomorrow.' Draft Spanish entry in `es.json`; the template joins `NOT_UPDATE_TEXTS`.\n3. It counts once per job on the owner's turned-away list, as `NobodyCovers` does, and for both reasons a number that can't be texted still raises the owner's call-back through the existing `queue_call_back`, which is called, not changed.\n4. The path T1096 added for a card with no business (`app/intake/src/cards_nobody.rs`, which calls `routing::apply_job`) gives the same answer: put the choice between the two reasons in `routing.rs`, where both pass.\nWhat must not change: every other not-covered reply (T1124 and T1218 own those words); the licence rules; a job with even one unpaused business.\nNew tests in `tests/integration/tests/nobody_today.rs`, failing today: `all_paused_says_try_tomorrow_and_names_the_job_type`, `nobody_offering_it_keeps_the_not_covered_reply`, `a_paused_turn_away_is_on_the_owners_list_once`, `an_untextable_number_still_gets_the_call_back`. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
+   "type": "harness",
+   "phase": 2,
+   "stage": "6",
+   "module": "intake",
+   "deps": [
+    "T126",
+    "T1124",
+    "T1112"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness"
+   ],
+   "owns": [
+    "app/intake/src/routing.rs",
+    "app/quotes/src/paused_cover.rs",
+    "app/quotes/src/update_texts.rs",
+    "tests/integration/tests/nobody_today.rs"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/code-docs.md",
+    "docs/spec/intake.md",
+    "docs/spec/ops-recovery.md",
+    "app/intake/src/cards_nobody.rs"
+   ],
+   "requirements": [
+    "INT-017",
+    "INT-032",
+    "OPS-041"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-7731",
+    "D-7749"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 4,
+    "lines": 320,
+    "context_pct": 12
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1312-wg-all-paused-today",
+   "prompt": "kit/prompts/T1312.md",
+   "acceptance": "`cargo test -p laftly-integration --test nobody_today` passes its four tests; every existing test of the changed files passes unchanged.",
+   "copy": true
+  },
+  {
+   "id": "T1313",
+   "slug": "wg-repeat-reports-gathered",
+   "title": "Repeat reports gather under an unread Critical alert",
+   "goal": "Plan change D-7731 (moved from T1093 by D-7749). After T1093 every safety report raises its own Critical alert, so six texts about one job in an hour push the owner's phone six times.\nChange:\n1. In `flag_problem` (`app/jobs/src/followups.rs`): while a job's Critical alert is unread and less than an hour old, a later report still keeps its words and still gets its own alert row, but at Normal, with no push. To find the job's earlier alerts, `flag_problem` writes in the same transaction one audit row `jobs.problem_flagged` on the job, field `always` or `lesser`; its `at` equals the alert's `raised_at` (both are the transaction's `now()`), so `ops::api::audit_subjects` and `digest_alerts` find them. No single match means Critical.\n2. The owner's problem page (`problem_reports`, `app/portals/src/owner_complaint.rs`, and its template) shows each such report under the Critical one it belongs to, with its time and its words.\n3. After the hour, or once the owner has read the Critical alert, the next safety report raises a new Critical alert. So does, once, the first always-a-report text (T1093's first list) after a lesser one.\nWhat must not change: every report is kept and shown, never merged or dropped; when in doubt (the alert can't be read, the job is unknown) the report is Critical; the page reports and `safety_wait` of T1135. No migration.\nNew tests in `tests/integration/tests/problem_reports_grouped.rs`, failing today: `six_reports_in_an_hour_push_once`, `a_report_after_the_alert_was_read_pushes_again`, `every_grouped_report_is_shown`, `a_report_after_the_hour_pushes_again`, `a_graver_report_after_a_lesser_one_pushes`. In `after_pick_safety_words.rs` only `every_report_raises_its_own_alert` may change, to expect Normal for a grouped repeat; it still expects one alert per report. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
+   "type": "harness",
+   "phase": 2,
+   "stage": "6",
+   "module": "portals",
+   "deps": [
+    "T126",
+    "T1135"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "security"
+   ],
+   "owns": [
+    "app/jobs/src/followups.rs",
+    "app/portals/src/owner_complaint.rs",
+    "app/portals/templates/owner_problem_reports.html",
+    "tests/integration/tests/after_pick_safety_words.rs",
+    "tests/integration/tests/problem_reports_grouped.rs"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/code-docs.md",
+    "docs/spec/lifecycle.md",
+    "docs/spec/ops-recovery.md",
+    "app/businesses/src/safety_words.rs"
+   ],
+   "requirements": [
+    "JOB-016",
+    "OPS-005"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-7731",
+    "D-7749"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 5,
+    "lines": 320,
+    "context_pct": 12
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1313-wg-repeat-reports-gathered",
+   "prompt": "kit/prompts/T1313.md",
+   "acceptance": "`cargo test -p laftly-integration --test problem_reports_grouped --test after_pick_safety_words` passes, the first with its five tests; every other existing test of the changed files passes unchanged.",
+   "copy": true
+  },
+  {
+   "id": "T1314",
+   "slug": "wg-address-asked-without-texts",
+   "title": "A customer with no text line is asked for her address on her page, in the chat and by email",
+   "goal": "Plan change D-7731 (moved from T1099 by D-7749). T1099 asks a customer for a missing address by text, at once and at 10 and 30 minutes. A request with no text line is only marked, so she is never asked and the pick ends at 60 minutes.\nChange:\n1. While the address wait is open and the request has no text line, her quote page and the web chat show '<Business> needs your first name and street address to start.' The page shows it with the two boxes T1100 built and stores them through the same `take_name_address_parts`; the chat line is added in `append_notices` (`app/intake/src/web_dispatch/replies.rs`), which also sets `NAME_ADDRESS_ASKED`, so her next message is read as the address.\n2. At the same three times (`address_wait` rounds 1, 2 and 3), one updates email per round says the same line with the link to her page, when she confirmed an updates address and her channel is not `page` (T1118). `address_wait` is marked as for a text, so a rerun sends nothing twice. Its new template is listed in `app/quotes/src/update_texts.rs`.\n3. When the address is stored, the release or the reopened accept goes on exactly as T1099 does for a texted answer.\nWhat must not change: the stored address is never printed on the page or in an email; a customer with a text line is asked by text only; the 60-minute end and refund of T1099; details still leave the vault only through the release proof.\nNew tests in `tests/integration/tests/address_asked_without_texts.rs`, failing today: `she_is_asked_on_her_page_and_in_the_chat`, `the_updates_email_asks_at_each_round`, `page_only_gets_no_email`, `the_boxes_store_it_and_release_goes_on`. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
+   "type": "harness",
+   "phase": 2,
+   "stage": "6",
+   "module": "portals",
+   "deps": [
+    "T126",
+    "T1100",
+    "T1118",
+    "T1135",
+    "T1126",
+    "T1312"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "security",
+    "privacy"
+   ],
+   "owns": [
+    "app/intake/src/address_wait.rs",
+    "app/picks/src/address_first.rs",
+    "app/portals/src/quote_page.rs",
+    "app/portals/templates/quote_page.html",
+    "app/messaging/src/update_emails.rs",
+    "app/intake/src/web_dispatch/replies.rs",
+    "app/quotes/src/update_texts.rs",
+    "tests/integration/tests/address_asked_without_texts.rs"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/code-docs.md",
+    "docs/spec/intake.md",
+    "docs/spec/messaging.md",
+    "docs/spec/quotes-pick.md",
+    "docs/spec/accessibility.md"
+   ],
+   "requirements": [
+    "INT-029",
+    "PICK-010",
+    "TXT-018",
+    "A11Y-030"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-7731",
+    "D-7749"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 8,
+    "lines": 420,
+    "context_pct": 18
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1314-wg-address-asked-without-texts",
+   "prompt": "kit/prompts/T1314.md",
+   "acceptance": "`cargo test -p laftly-integration --test address_asked_without_texts` passes its four tests; every existing test of the changed files passes unchanged.",
+   "copy": true
+  },
+  {
    "id": "T1156",
    "slug": "war-games-retest",
    "title": "Retest: every war-games fix, before the rest of the build",
-   "goal": "Plan change D-7730. Every war-games fix before this task has merged. Replay each fix's steps from its task's goal against main with the stand-ins and fake data only, and write `docs/reviews/war-games-retest.md`: one row per fix with its task, the steps run, what happened and pass or fail. Change no code and no test. The fixes are T1090 to T1155 and T1191 to T1194, all 70 of them; read each goal, one at a time, from its record in `kit/tasks.json` (allowed beyond the Scope list). A fix that fails is never patched here: finish the other rows, then don't hand in. Begin the report with one `PLAN GAP:` line naming each failed task and the files a follow-up needs. This task is done only when every row passes, because the rest of the build waits for it.",
+   "goal": "Plan change D-7730. Every war-games fix before this task has merged. Replay each fix's steps from its task's goal against main with the stand-ins and fake data only, and write `docs/reviews/war-games-retest.md`: one row per fix with its task, the steps run, what happened and pass or fail. Change no code and no test. The fixes are T1090 to T1155, T1191 to T1194 and T1312 to T1314, all 73 of them; read each goal, one at a time, from its record in `kit/tasks.json` (allowed beyond the Scope list). A fix that fails is never patched here: finish the other rows, then don't hand in. Begin the report with one `PLAN GAP:` line naming each failed task and the files a follow-up needs. This task is done only when every row passes, because the rest of the build waits for it.",
    "type": "audit",
    "phase": 2,
    "stage": "6",
@@ -80046,7 +80249,10 @@
     "T1191",
     "T1192",
     "T1193",
-    "T1194"
+    "T1194",
+    "T1312",
+    "T1313",
+    "T1314"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -80063,7 +80269,8 @@
    "tests": [],
    "decisions": [
     "D-7730",
-    "D-7731"
+    "D-7731",
+    "D-7749"
    ],
    "cites": [],
    "budget": {
@@ -80078,7 +80285,7 @@
    ],
    "branch": "claude/task/T1156-war-games-retest",
    "prompt": "kit/prompts/T1156.md",
-   "acceptance": "`docs/reviews/war-games-retest.md` has exactly one row for each task from T1090 to T1155 and T1191 to T1194, 70 rows, each with the command or steps run and its result, and every row says pass. With any fail this task is not done and is reported as a plan gap."
+   "acceptance": "`docs/reviews/war-games-retest.md` has exactly one row for each task from T1090 to T1155, T1191 to T1194 and T1312 to T1314, 73 rows, each with the command or steps run and its result, and every row says pass. With any fail this task is not done and is reported as a plan gap."
   },
   {
    "id": "T1157",
