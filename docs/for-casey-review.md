@@ -4376,3 +4376,7 @@ The fix for the wider 911 words was one file too big, so the part that sends a h
 ## Five fixes re-cut before they start (D-7749, January 1, 2027)
 
 Five of the next ten fixes needed files they weren't allowed to touch, so they would have stopped halfway. They are corrected, and three pieces became small tasks of their own: telling a customer to try tomorrow when every business is paused, grouping repeat safety reports so your phone isn't pushed each time, and asking for a missing address on the page when a customer doesn't text. Until the second one is built, every safety report pushes your phone. Nothing you asked for was dropped.
+
+## A danger warning is never held overnight (D-7750, January 1, 2027)
+
+When a customer says yes to "is anything sparking or smoking?", the warning to leave and call 911 now goes out at any hour. As first planned, a text at night would have waited until morning.
