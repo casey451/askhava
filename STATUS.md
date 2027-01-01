@@ -1,15 +1,16 @@
 # Laftly build status
 
-Updated 2027-01-01T09:20:39Z by runner 5c761bf4f9f4 (actions).
+Updated 2027-01-01T10:56:15Z by runner 5c761bf4f9f4 (actions).
 
-**Idle since 15:54Z; 901 of 1277 done; week 8% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
+**Building: T1092 in progress since 10:56Z; 901 of 1277 done; week 8% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 901 of 1277 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 15:54Z (no task in progress)
-- **Week:** 8% used, 40.0M tokens left; resets Thu 2027-01-07 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:20Z, 0 min before this update
+- **Lane:** lane 1: T1092 claimed 10:56Z, lease until 13:56Z
+- **Week:** 8% used, 178.0M tokens left; resets Thu 2027-01-07 17:00Z (10:00 am Phoenix)
+- **Last run:** 09:21Z, 94 min before this update
 - **Keeper:** last ran 09:20Z, next wake 09:40Z
+- **WARNING:** no runner cycle logged for over 90 minutes before this update
 
 ## Needs attention
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
@@ -54,7 +55,7 @@ Updated 2027-01-01T09:20:39Z by runner 5c761bf4f9f4 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2026-12-20T12:41:42Z (week)): week: 154.0M used, 40.0M left, resets 2026-12-24T17:00:00Z; projected finish 2027-01-03T22:46:49Z.
+- Pacing (session_reading 2027-01-01T09:19:22Z (week)): week: 16.0M used, 178.0M left, resets 2027-01-07T17:00:00Z; projected finish 2027-02-22T11:35:38Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -69,7 +70,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T1092 (lease until 2027-01-01T13:56:05Z)
 
 ## Last usage reading
 - {"task": "T1000", "at": "2026-12-20T14:46:52Z", "cache_read_input_tokens": 18557527, "cache_creation_input_tokens": 278963, "output_tokens": 88559, "input_tokens": 254}
