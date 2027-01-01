@@ -1,6 +1,6 @@
 # Laftly build status
 
-Updated 2027-01-01T20:25:21Z by runner c12eac34b66a (actions).
+Updated 2027-01-01T20:35:39Z by runner 830d573c4005 (actions).
 
 **Idle since 20:21Z; 901 of 1281 done; week 10% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2027-01-01T20:25:21Z by runner c12eac34b66a (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 20:21Z (no task in progress)
 - **Week:** 10% used, 176.0M tokens left; resets Thu 2027-01-07 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:24Z, 0 min before this update
+- **Last run:** 20:26Z, 9 min before this update
 - **Keeper:** last ran 20:25Z, next wake 20:45Z
 
 ## Needs attention
@@ -33,7 +33,7 @@ Updated 2027-01-01T20:25:21Z by runner c12eac34b66a (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 199 of 770 (25.8%) · partial 533 · unstarted 38
-**Tasks merged (throughput only):** 901 of 1277
+**Tasks merged (throughput only):** 901 of 1281
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -70,7 +70,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
 - stage 5: 510 of 510 done
-- stage 6: 21 of 408 done
+- stage 6: 21 of 411 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 13 of 18 done
 - stage kit: 14 of 15 done

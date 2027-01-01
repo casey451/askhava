@@ -173827,7 +173827,8 @@
    "deps": [
     "T126",
     "T1093",
-    "T1107"
+    "T1107",
+    "T1099"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -173876,7 +173877,8 @@
    "id": "T1099",
    "deps": [
     "T126",
-    "T1098"
+    "T1098",
+    "T1093"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -174132,7 +174134,8 @@
    "id": "T1118",
    "deps": [
     "T126",
-    "T632"
+    "T632",
+    "T1093"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -174657,7 +174660,10 @@
     "T1191",
     "T1192",
     "T1193",
-    "T1194"
+    "T1194",
+    "T1312",
+    "T1313",
+    "T1314"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -177284,6 +177290,47 @@
    "status": "QUEUED",
    "attempts": 0,
    "slug": "wg-tree-line-homeowner",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1312",
+   "deps": [
+    "T126",
+    "T1124",
+    "T1112"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-all-paused-today",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1313",
+   "deps": [
+    "T126",
+    "T1135"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-repeat-reports-gathered",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1314",
+   "deps": [
+    "T126",
+    "T1100",
+    "T1118",
+    "T1135",
+    "T1126",
+    "T1312"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-address-asked-without-texts",
    "type": "harness",
    "stage": "6"
   }
@@ -189733,7 +189780,7 @@
    }
   }
  },
- "updated_at": "2027-01-01T20:25:21Z",
+ "updated_at": "2027-01-01T20:35:39Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -189831,7 +189878,7 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "c12eac34b66ab987bff7f5eb72f8a125a8c32045",
+ "runner_sha": "830d573c4005f69c0b32d5eb1c88e3888dd86e69",
  "starter": "actions",
  "smoke_runs": [
   {
