@@ -1,6 +1,6 @@
 # Laftly build status
 
-Updated 2027-01-01T20:23:12Z by runner 96614ebfcdb4 (actions).
+Updated 2027-01-01T20:25:21Z by runner c12eac34b66a (actions).
 
 **Idle since 20:21Z; 901 of 1281 done; week 10% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2027-01-01T20:23:12Z by runner 96614ebfcdb4 (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 20:21Z (no task in progress)
 - **Week:** 10% used, 176.0M tokens left; resets Thu 2027-01-07 17:00Z (10:00 am Phoenix)
-- **Last run:** 20:22Z, 0 min before this update
-- **Keeper:** last ran 13:43Z, next wake 14:03Z
+- **Last run:** 20:24Z, 0 min before this update
+- **Keeper:** last ran 20:25Z, next wake 20:45Z
 
 ## Needs attention
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
@@ -17,7 +17,6 @@ Updated 2027-01-01T20:23:12Z by runner 96614ebfcdb4 (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T1023 (since 2027-01-01T01:00:59Z, no attempt used; a plan change fixes it): T1023: not in kit/tasks.json
-- Strict plan check red: 2 problem(s) on tasks still to run (+2 on DONE tasks); first: T1092: stored context_pct 27% but it measures 32%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -34,7 +33,7 @@ Updated 2027-01-01T20:23:12Z by runner 96614ebfcdb4 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 199 of 770 (25.8%) · partial 533 · unstarted 38
-**Tasks merged (throughput only):** 901 of 1278
+**Tasks merged (throughput only):** 901 of 1277
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
