@@ -83,7 +83,7 @@ A webhook is a message a vendor sends to the app, such as "this card was charged
 
 T numbers are queued tasks in `kit/tasks.json`.
 
-**Paused since December 19, 2026.** The nightly run on `main` is switched off with the automated build. Until it is back on, nothing compares the stored list of Stripe's addresses with the one Stripe publishes, and nothing repeats the full set of deliberate faults that prove the tests notice a broken rule. The checks on each change, and the 4-hourly library check, still run.
+**Off from December 19 to 31, 2026.** The nightly run on `main` was switched off with the automated build and comes back with it (D-7733). While it was off, nothing compared the stored list of Stripe's addresses with the one Stripe publishes, and nothing repeated the full set of deliberate faults that prove the tests notice a broken rule. The checks on each change, and the 4-hourly library check, kept running.
 
 ## More detail
 

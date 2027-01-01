@@ -133,7 +133,7 @@ The words below are on draft pages. Each must be made true, or changed, before a
 
 ## What it takes to finish
 
-Read from `STATUS.md` and `kit/state.json` on the branch `claude/kit-state`, December 25, 2026. The build is paused, and only the owner restarts it.
+Read from `STATUS.md` and `kit/state.json` on the branch `claude/kit-state`, December 25, 2026. The build was paused then; it was resumed on December 31, 2026 (D-7733).
 
 - **118 of the 1,019 tasks in `kit/tasks.json` were not done on that date.** On December 27, 40 more were added for contact sharing and accounts (D-7705, D-7706) and one (T403) was retired. The timing calculation and the full overload exercise then became separate tasks (T297 and T1071, D-7709). Of the 118, 51 build or connect parts of the product. The rest are tests and tools, documents, clean-up and approvals.
 - **By the build's own count, 481 of 737 written requirements are complete on paper**: every task that names them is finished and their planned tests pass. 251 are partly done and 5 not started. Privacy (11 of 32), fees (21 of 52) and security (24 of 55) are furthest behind. Read 481 as an upper bound. The count does not check that running code uses the feature, and the table below lists 6 counted requirements that running code does not fully meet. Nothing has been tested against a real outside service. The count can't move at present, because the nightly run it depends on has been off since December 19.

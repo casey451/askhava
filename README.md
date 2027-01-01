@@ -91,6 +91,6 @@ AI sessions built Laftly from a written plan, and their working papers are kept 
 | **The product** | `app/` (the code), `migrations/` (database), `tests/`, `docs/spec/` (requirements), `docs/catalog/` and `docs/legal/` (loaded by the app, so don't move them), `stand_ins/` (fake vendors), `twin/` (a simulation of the business), `dev/`, `perf/`, `schemas/`, `scripts/` and `requirements-dev.txt` (checks) |
 | **How it was built** | `kit/` and `runner/` (task plan and build robot), `sources/` (original documents), `BUILD_BRIEF.md`, `docs/decisions.md`, `docs/handoff/`, `docs/reviews/`, `docs/audit/`, `docs/pilot/`, `docs/archive/` (old papers), and `tests/test_*.py` (tests of the build robot and the checks) |
 
-The automated build is paused. [docs/CONTINUE-HERE.md](docs/CONTINUE-HERE.md) is its operator's log.
+The automated build was resumed on December 31, 2026. [docs/CONTINUE-HERE.md](docs/CONTINUE-HERE.md) is its operator's log.
 
 The GitHub repository keeps its old name, `askhava`, for now. It is public only to avoid build costs and becomes private when the build is done.
