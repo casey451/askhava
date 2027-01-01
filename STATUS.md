@@ -1,6 +1,6 @@
 # Laftly build status
 
-Updated 2026-12-31T18:49:32Z by runner eb4461c96f2f (manual).
+Updated 2027-01-01T00:13:17Z by runner 3877e67dc0e2 (manual).
 
 **Idle since 15:54Z; 901 of 1277 done; week 77% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-31T18:49:32Z by runner eb4461c96f2f (manual).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 15:54Z (no task in progress)
 - **Week:** 77% used, 40.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 15:09Z, 3 h 39 min before this update
+- **Last run:** 18:50Z, 5 h 22 min before this update
 - **Keeper:** last ran 14:50Z, next wake 15:10Z
 - **WARNING:** no runner cycle logged for over 90 minutes before this update
 
