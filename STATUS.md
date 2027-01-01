@@ -1,18 +1,21 @@
 # Laftly build status
 
-Updated 2027-01-01T21:22:43Z by runner 8df240f02e75 (actions).
+Updated 2027-01-01T21:23:51Z by runner 8df240f02e75 (actions).
 
-**Building: T1090 in progress since 20:35Z; 901 of 1281 done; week 10% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
+**Idle since 21:23Z; 901 of 1281 done; week 10% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 901 of 1281 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T1090 claimed 20:35Z, lease until 00:22Z
+- **Lane:** idle since 21:23Z (no task in progress)
 - **Week:** 10% used, 174.0M tokens left; resets Thu 2027-01-07 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:22Z, 0 min before this update
+- **Last run:** 21:23Z, 0 min before this update
 - **Keeper:** last ran 20:25Z, next wake 20:45Z
 
 ## Needs attention
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
+- BLOCKED T1090: review_missing on 8df240f02e75 (D-3728): not proven reviewed or worker-made
+(a) 8df240f02e75 T1090 review: keep the new NOTES.md line under 400 characters: no --reviewer-agent transcript on claude-opus-5-5 ends in `REVIEW-VERDICT: APPROVED 8df240f02e75d434be1f8cd51b904ee7f7d37798` with its own `git rev-parse HEAD` result
+(b) 8df240f02e75 T1090 review: keep the new NOTES.md line under 400 characters: no --worker-agent transcript holds Git's `[claude/task/T1090-wg-safety-text-sent-again <abbrev>]` line for it
 - BLOCKED T1092: plan gap reported: PLAN GAP: app/portals/src/data_download/tests.rs:331 is owned by no task T1092 can touch, and it builds laftly_catalog::api::Question field by field (no ..Default). T1092 rule 4 adds `danger: Vec<u32>` to Question in app/catalog/src/question_bank.rs, so that initializer fails E0063 (missing field `danger`) and breaks cargo clippy --workspace --all-targets. Smallest plan change: let T1092 change that file (share or own it) to add one line, `danger: Vec::new(),`. Reviewer confirmed: no in-ownership fix exists; only this one literal found by grep. Worker's other work (word lists moved, rules 1-5,; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T1092 --plan-fix D-### --reason "..."` (D-2859)
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
@@ -21,8 +24,9 @@ Updated 2027-01-01T21:22:43Z by runner 8df240f02e75 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T1090 | Safety texts: one that may not have gone is sent once more,  | BLOCKED | 4 | 48 min | 21:23Z | MAIN RED / environment: runner smoke on 52d85e684a39 red with 65 failures, all in untouched runner tests (tests/test_run |
 | T1092 | The 911 line for everyday Spanish, tree-on-power-line words, | BLOCKED | 2 | 24 min | 20:21Z | PLAN GAP: app/portals/src/data_download/tests.rs:331 is owned by no task T1092 can touch, and it builds laftly_catalog:: |
-| T1090 | Safety texts: one that may not have gone is sent once more,  | BLOCKED | 3 | 49 min | 15:03Z | MAIN RED / environment: runner smoke on 52d85e684a39 red with 65 failures, all in untouched runner tests (tests/test_run |
+| T1090 | Safety texts: one that may not have gone is sent once more,  | BLOCKED | 3 | 49 min | 15:03Z |  |
 | T1090 | Safety texts: one that may not have gone is sent once more,  | QUEUED | 2 | 45 min | 13:41Z |  |
 | T1090 | Safety texts: one that may not have gone is sent once more,  | QUEUED | 1 | 71 min | 12:44Z |  |
 | T1092 | The 911 line for everyday Spanish, tree-on-power-line words, | BLOCKED | 1 | 2 min | 10:59Z |  |
@@ -76,7 +80,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T1090 (lease until 2027-01-02T00:22:43Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T1092", "at": "2027-01-01T20:21:32Z", "input_tokens": 138, "output_tokens": 51814, "cache_creation_input_tokens": 180162, "cache_read_input_tokens": 6412778}
+- {"task": "T1090", "at": "2027-01-01T21:23:50Z", "input_tokens": 176, "output_tokens": 45129, "cache_read_input_tokens": 6517749, "cache_creation_input_tokens": 169036}

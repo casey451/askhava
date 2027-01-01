@@ -173546,8 +173546,8 @@
    "deps": [
     "T126"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 3,
+   "status": "BLOCKED",
+   "attempts": 4,
    "slug": "wg-safety-text-sent-again",
    "type": "harness",
    "stage": "6",
@@ -173662,9 +173662,33 @@
       }
      },
      "wip_skipped": "the clone's git config sets 'core.fsmonitor', which a WIP scan does not allow"
+    },
+    {
+     "attempt": 4,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 118,
+     "head_sha": "8df240f02e75d434be1f8cd51b904ee7f7d37798",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2027-01-01T20:35:35Z",
+     "ended_at": "2027-01-01T21:23:50Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 5697007,
+       "turns": 68
+      },
+      "reviewer": {
+       "tokens": 1035083,
+       "turns": 18
+      }
+     },
+     "wip_skipped": "the clone's git config sets 'core.fsmonitor', which a WIP scan does not allow"
     }
    ],
-   "reason": null,
+   "reason": "review_missing on 8df240f02e75 (D-3728): not proven reviewed or worker-made\n(a) 8df240f02e75 T1090 review: keep the new NOTES.md line under 400 characters: no --reviewer-agent transcript on claude-opus-5-5 ends in `REVIEW-VERDICT: APPROVED 8df240f02e75d434be1f8cd51b904ee7f7d37798` with its own `git rev-parse HEAD` result\n(b) 8df240f02e75 T1090 review: keep the new NOTES.md line under 400 characters: no --worker-agent transcript holds Git's `[claude/task/T1090-wg-safety-text-sent-again <abbrev>]` line for it",
    "requeues": [
     {
      "at": "2027-01-01T18:27:09Z",
@@ -173679,11 +173703,7 @@
      "plan_then": "c279172913539bf4659c5d3f37ce125402d71cd64bca7b3a54374f8f8bed8ef0",
      "plan_now": "9e74c4f2e6f5d30ae86883c6b1a00e1025854c235d5dab53be436829093f0829"
     }
-   ],
-   "wip_claim": {
-    "attempt": 4,
-    "remote_sha": ""
-   }
+   ]
   },
   {
    "id": "T1091",
@@ -178402,12 +178422,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T1092",
-   "at": "2027-01-01T20:21:32Z",
-   "input_tokens": 138,
-   "output_tokens": 51814,
-   "cache_creation_input_tokens": 180162,
-   "cache_read_input_tokens": 6412778
+   "task": "T1090",
+   "at": "2027-01-01T21:23:50Z",
+   "input_tokens": 176,
+   "output_tokens": 45129,
+   "cache_read_input_tokens": 6517749,
+   "cache_creation_input_tokens": 169036
   },
   "source": "session_reading 2027-01-01T20:23:11Z (week)",
   "by_task": {
@@ -189755,25 +189775,25 @@
     "estimated_bytes": 276863,
     "estimated_tokens": 806379,
     "usage_counting": "message_id",
-    "input_tokens": 560,
-    "cache_creation_input_tokens": 551367,
-    "output_tokens": 150405,
-    "cache_read_input_tokens": 20277441,
-    "worker_tokens": 17382991,
-    "worker_turns": 207,
-    "reviewer_tokens": 3596782,
-    "reviewer_turns": 67,
+    "input_tokens": 736,
+    "cache_creation_input_tokens": 720403,
+    "output_tokens": 195534,
+    "cache_read_input_tokens": 26795190,
+    "worker_tokens": 23079998,
+    "worker_turns": 275,
+    "reviewer_tokens": 4631865,
+    "reviewer_turns": 85,
     "last_model": "claude-opus-5-5"
    }
   },
   "windows": {
    "five_hour": {
     "start": "2027-01-01T20:21:32Z",
-    "tokens": 873391
+    "tokens": 1739506
    },
    "week": {
     "start": "2027-01-01T10:59:04Z",
-    "tokens": 3775004
+    "tokens": 4641119
    }
   },
   "session_reading": {
@@ -189784,7 +189804,7 @@
    }
   }
  },
- "updated_at": "2027-01-01T21:22:43Z",
+ "updated_at": "2027-01-01T21:23:51Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
