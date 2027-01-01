@@ -1,14 +1,14 @@
 # Laftly build status
 
-Updated 2027-01-01T11:01:14Z by runner 5c761bf4f9f4 (actions).
+Updated 2027-01-01T11:32:58Z by runner 5c761bf4f9f4 (actions).
 
-**Idle since 10:59Z; 901 of 1277 done; week 8% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
+**Building: T1090 in progress since 11:32Z; 901 of 1277 done; week 8% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 901 of 1277 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 10:59Z (no task in progress)
+- **Lane:** lane 1: T1090 claimed 11:32Z, lease until 14:32Z
 - **Week:** 8% used, 178.0M tokens left; resets Thu 2027-01-07 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:00Z, 0 min before this update
+- **Last run:** 11:02Z, 30 min before this update
 - **Keeper:** last ran 11:01Z, next wake 11:21Z
 
 ## Needs attention
@@ -59,7 +59,7 @@ Rule 3 (tree on a power line, check Clear, line sent through the existing sink f
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2027-01-01T09:19:22Z (week)): week: 16.0M used, 178.0M left, resets 2027-01-07T17:00:00Z; projected finish 2027-02-22T11:35:38Z.
+- Pacing (session_reading 2027-01-01T11:00:05Z (week)): week: 16.0M used, 178.0M left, resets 2027-01-07T17:00:00Z; projected finish 2027-02-22T12:12:18Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -74,7 +74,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T1090 (lease until 2027-01-01T14:32:45Z)
 
 ## Last usage reading
 - {"task": "T1092", "at": "2027-01-01T10:59:04Z", "cache_creation_input_tokens": 89235, "cache_read_input_tokens": 719319, "input_tokens": 46, "output_tokens": 10327}
