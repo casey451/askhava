@@ -1,4 +1,4 @@
--- intake (T1004): INT-032, CARD-023, PRIV-011, L-1338. T1004 owns
+-- intake: INT-032, CARD-023, PRIV-011, L-1338. The writer is
 -- order_dispatch.rs::open_job, which writes the dated link immediately
 -- before models::set_first_job. T745 owns 0213 and precedes T988 and T297.
 -- 0213 could keep the conversation start instead of the first job's time.

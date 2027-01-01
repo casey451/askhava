@@ -1,4 +1,4 @@
--- intake (T1024): the five-year clock with consent, opt-out and request dates (CON-022, CON-036; D-7672; Hermes L-1289).
+-- intake: the five-year clock with consent, opt-out and request dates (CON-022, CON-036; D-7672; Hermes L-1289).
 -- A fix outside any task: the header rule wants a task, so it names the newest one with a migration.
 -- intake.consent_last_event_at(contact) is the newest date intake holds for a number: its newest
 -- consent record, the opening of its newest request (a conversation, or a later job in one: a

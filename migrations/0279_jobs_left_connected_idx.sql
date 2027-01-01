@@ -1,4 +1,4 @@
--- jobs (T1024): find the jobs that left Connected in a window (D-7670; L-3107, BIZ-025, D-250).
+-- jobs: find the jobs that left Connected in a window (D-7670; L-3107, BIZ-025, D-250).
 -- A fix outside any task: the header rule wants a task, so it names the newest one with a migration.
 -- `left_connected` (app/jobs/src/business_numbers.rs) lists them for each business home page, so
 -- that `picks` reads a business's releases of those jobs only, not all it ever had. No index held

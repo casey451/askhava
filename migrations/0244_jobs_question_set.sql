@@ -1,4 +1,4 @@
--- jobs (T1004): OPS-040, L-0381. First set selected for the job at intake step 8.
+-- jobs: OPS-040, L-0381. First set selected for the job at intake step 8.
 -- Filed under the writer of the selection, order.rs::bank_turn, whose question
 -- selection and replay are scoped in kit/prompts/T1004.md:9,38,41. This repair
 -- is separate from that task's proposed project-file migration (0242).

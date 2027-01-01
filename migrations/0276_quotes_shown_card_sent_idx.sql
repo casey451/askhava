@@ -1,4 +1,4 @@
--- quotes (T1024): find the cards sent in a window (D-7670; L-3040, D-331, OPS-039).
+-- quotes: find the cards sent in a window (D-7670; L-3040, D-331, OPS-039).
 -- A fix outside any task: the header rule wants a task, so it names the newest one with a migration.
 -- `typical_quotes` (app/quotes/src/business_numbers.rs) reads one month's sent cards for each
 -- business home page, and `jobs_carded_in` (app/quotes/src/scorecard_inputs.rs) one window's for the
