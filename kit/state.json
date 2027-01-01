@@ -327,7 +327,7 @@
    "pr": null,
    "head_sha": null,
    "waits_on_owner": "Casey replies 'approved to build' on the Gate P issue",
-   "answer": "approved to build"
+   "answer": ""
   },
   {
    "id": "T002",
@@ -29113,7 +29113,8 @@
     "T1012",
     "T1013",
     "T1014",
-    "T1018"
+    "T1018",
+    "T1011"
    ],
    "status": "WAITING_FOR_OWNER",
    "attempts": 0,
@@ -29139,7 +29140,10 @@
     "T275",
     "T336",
     "T377",
-    "T794"
+    "T794",
+    "T1156",
+    "T1183",
+    "T1284"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -29167,7 +29171,9 @@
     "T414",
     "T751",
     "T129",
-    "T928"
+    "T928",
+    "T1088",
+    "T1233"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -29196,7 +29202,9 @@
     "T928",
     "T929",
     "T936",
-    "T567"
+    "T567",
+    "T1088",
+    "T1202"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -29213,7 +29221,10 @@
     "T751",
     "T542",
     "T812",
-    "T928"
+    "T928",
+    "T1030",
+    "T1088",
+    "T1171"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -29230,7 +29241,11 @@
     "T385",
     "T751",
     "T779",
-    "T928"
+    "T928",
+    "T1088",
+    "T976",
+    "T1000",
+    "T1285"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -29245,7 +29260,8 @@
     "T303",
     "T436",
     "T109",
-    "T648"
+    "T648",
+    "T1070"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -29262,7 +29278,11 @@
     "T664",
     "T676",
     "T130",
-    "T992"
+    "T992",
+    "T1044",
+    "T1062",
+    "T1068",
+    "T1069"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -29285,7 +29305,11 @@
   {
    "id": "T138",
    "deps": [
-    "T135"
+    "T135",
+    "T1044",
+    "T1062",
+    "T1068",
+    "T1069"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -29297,7 +29321,10 @@
    "id": "T139",
    "deps": [
     "T138",
-    "T137"
+    "T137",
+    "T1072",
+    "T1073",
+    "T136"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -29309,7 +29336,57 @@
    "id": "T140",
    "deps": [
     "T239",
-    "T392"
+    "T392",
+    "T1077",
+    "T1157",
+    "T1158",
+    "T1159",
+    "T1160",
+    "T1161",
+    "T1162",
+    "T1163",
+    "T1164",
+    "T1165",
+    "T1166",
+    "T1167",
+    "T1168",
+    "T1169",
+    "T1170",
+    "T1171",
+    "T1172",
+    "T1173",
+    "T1174",
+    "T1175",
+    "T1176",
+    "T1177",
+    "T1178",
+    "T1179",
+    "T1180",
+    "T1181",
+    "T1182",
+    "T1184",
+    "T1185",
+    "T1186",
+    "T1187",
+    "T1188",
+    "T1189",
+    "T1190",
+    "T1195",
+    "T1196",
+    "T1276",
+    "T1277",
+    "T1278",
+    "T1279",
+    "T1280",
+    "T1281",
+    "T1282",
+    "T1283",
+    "T1284",
+    "T1285",
+    "T1286",
+    "T1293",
+    "T1294",
+    "T1308"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -29370,7 +29447,6 @@
     "T394",
     "T395",
     "T402",
-    "T403",
     "T420",
     "T421",
     "T427",
@@ -29379,14 +29455,37 @@
     "T432",
     "T678",
     "T680",
-    "T683",
+    "T299",
+    "T407",
+    "T480",
+    "T573",
+    "T457",
+    "T670",
+    "T675",
+    "T714",
+    "T922",
     "T685",
-    "T689",
-    "T687",
+    "T663",
+    "T589",
+    "T541",
+    "T664",
+    "T380",
+    "T929",
+    "T568",
+    "T359",
+    "T623",
+    "T896",
+    "T867",
+    "T654",
+    "T657",
+    "T746",
     "T713",
     "T742",
     "T740",
-    "T731",
+    "T766",
+    "T813",
+    "T829",
+    "T734",
     "T735",
     "T743",
     "T744",
@@ -29398,13 +29497,16 @@
     "T760",
     "T899",
     "T821",
-    "T825",
-    "T867",
+    "T823",
+    "T716",
+    "T704",
+    "T790",
+    "T876",
+    "T1000",
     "T868",
     "T907",
     "T869",
     "T870",
-    "T876",
     "T879",
     "T900",
     "T926",
@@ -29444,7 +29546,27 @@
    "id": "T143",
    "deps": [
     "T142",
-    "T761"
+    "T761",
+    "T1024",
+    "T511",
+    "T1072",
+    "T1073",
+    "T1074",
+    "T1075",
+    "T1076",
+    "T1077",
+    "T1078",
+    "T1079",
+    "T1080",
+    "T1081",
+    "T1082",
+    "T1041",
+    "T1084",
+    "T1085",
+    "T1086",
+    "T1087",
+    "T1088",
+    "T1089"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -30960,7 +31082,8 @@
   {
    "id": "T159",
    "deps": [
-    "T239"
+    "T239",
+    "T1179"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -34559,7 +34682,12 @@
    "id": "T235",
    "deps": [
     "T234",
-    "T680"
+    "T680",
+    "T132",
+    "T953",
+    "T795",
+    "T796",
+    "T1210"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -34873,7 +35001,6 @@
     "T235",
     "T394",
     "T402",
-    "T403",
     "T420",
     "T421",
     "T422",
@@ -34890,14 +35017,36 @@
     "T659",
     "T678",
     "T680",
-    "T683",
+    "T407",
+    "T480",
+    "T573",
+    "T457",
+    "T670",
+    "T675",
+    "T714",
+    "T922",
     "T685",
-    "T689",
-    "T687",
+    "T663",
+    "T589",
+    "T541",
+    "T664",
+    "T132",
+    "T929",
+    "T568",
+    "T359",
+    "T623",
+    "T896",
+    "T867",
+    "T654",
+    "T657",
+    "T746",
     "T713",
     "T740",
     "T742",
-    "T731",
+    "T766",
+    "T813",
+    "T829",
+    "T734",
     "T735",
     "T743",
     "T744",
@@ -34911,18 +35060,23 @@
     "T784",
     "T785",
     "T791",
-    "T793",
+    "T994",
+    "T923",
+    "T977",
     "T795",
     "T797",
     "T899",
     "T821",
-    "T825",
-    "T867",
+    "T823",
+    "T716",
+    "T704",
+    "T790",
+    "T876",
+    "T1000",
     "T868",
     "T907",
     "T869",
     "T870",
-    "T876",
     "T879",
     "T900",
     "T901",
@@ -34948,7 +35102,6 @@
     "T962",
     "T975",
     "T976",
-    "T977",
     "T978",
     "T979",
     "T980",
@@ -34970,8 +35123,22 @@
     "T578",
     "T635",
     "T413",
-    "T1000",
-    "T1004"
+    "T1004",
+    "T1071",
+    "T1077",
+    "T1075",
+    "T1076",
+    "T1078",
+    "T1079",
+    "T1080",
+    "T1081",
+    "T1082",
+    "T1041",
+    "T1084",
+    "T1085",
+    "T1086",
+    "T1087",
+    "T1089"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -35405,7 +35572,11 @@
     "T989",
     "T991",
     "T992",
-    "T552"
+    "T552",
+    "T1044",
+    "T1062",
+    "T1068",
+    "T1069"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -44082,7 +44253,7 @@
   {
    "id": "T297",
    "deps": [
-    "T234",
+    "T135",
     "T416"
    ],
    "status": "QUEUED",
@@ -62242,7 +62413,7 @@
     "T889",
     "T887",
     "T888",
-    "T1020"
+    "T1025"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -82549,7 +82720,8 @@
    "deps": [
     "T499",
     "T662",
-    "T403"
+    "T867",
+    "T402"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -82950,7 +83122,6 @@
   {
    "id": "T514",
    "deps": [
-    "T511",
     "T512",
     "T513",
     "T558",
@@ -88992,14 +89163,7 @@
    "merged_at": "2026-12-13T18:43:20Z",
    "files": [
     "docs/reviews/doc-efficiency-plan.md"
-   ],
-   "owned_gap": {
-    "at": "2026-12-13T18:46:27Z",
-    "problems": [
-     "T552: docs/archive/for-casey-review-phase1.md missing on main",
-     "T552: docs/reviews/doc-maps/T552.json missing on main"
-    ]
-   }
+   ]
   },
   {
    "id": "T540",
@@ -108226,7 +108390,9 @@
     "T745",
     "T704",
     "T899",
-    "T906"
+    "T906",
+    "T1038",
+    "T1039"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -111958,7 +112124,8 @@
     "T470",
     "T661",
     "T923",
-    "T636"
+    "T636",
+    "T1095"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -115164,7 +115331,8 @@
     "T151",
     "T923",
     "T977",
-    "T636"
+    "T636",
+    "T1171"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -116821,7 +116989,8 @@
    "deps": [
     "T678",
     "T734",
-    "T994"
+    "T994",
+    "T1249"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -125423,7 +125592,9 @@
    "id": "T795",
    "deps": [
     "T754",
-    "T785"
+    "T785",
+    "T1038",
+    "T1064"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -129656,7 +129827,10 @@
    "id": "T821",
    "deps": [
     "T742",
-    "T793",
+    "T735",
+    "T994",
+    "T922",
+    "T923",
     "T977",
     "T988"
    ],
@@ -144745,9 +144919,10 @@
     "T379",
     "T678",
     "T735",
-    "T792",
-    "T793",
-    "T994"
+    "T994",
+    "T922",
+    "T923",
+    "T977"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -152097,7 +152272,8 @@
     "T870",
     "T132",
     "T977",
-    "T567"
+    "T567",
+    "T575"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -152484,11 +152660,22 @@
     "T582",
     "T654",
     "T664",
-    "T689",
-    "T927",
+    "T663",
+    "T589",
+    "T541",
+    "T132",
+    "T380",
+    "T929",
     "T568",
+    "T359",
+    "T623",
+    "T896",
+    "T867",
+    "T927",
     "T631",
-    "T636"
+    "T636",
+    "T1074",
+    "T1201"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -152532,14 +152719,23 @@
     "T589",
     "T654",
     "T681",
-    "T689",
+    "T663",
+    "T541",
+    "T664",
+    "T132",
+    "T380",
+    "T929",
+    "T568",
+    "T359",
+    "T623",
+    "T896",
+    "T867",
     "T728",
     "T741",
     "T854",
     "T863",
     "T942",
     "T978",
-    "T568",
     "T636"
    ],
    "status": "QUEUED",
@@ -152756,11 +152952,12 @@
     "T573",
     "T580",
     "T730",
-    "T793",
-    "T817",
+    "T735",
+    "T994",
     "T922",
     "T923",
-    "T977"
+    "T977",
+    "T817"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -152806,7 +153003,8 @@
     "T976",
     "T977",
     "T997",
-    "T1000"
+    "T1000",
+    "T1269"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -152890,21 +153088,25 @@
     "T623",
     "T663",
     "T664",
-    "T689",
+    "T589",
+    "T929",
+    "T568",
+    "T896",
+    "T867",
+    "T402",
     "T746",
     "T754",
     "T810",
     "T812",
     "T854",
-    "T867",
     "T871",
-    "T929",
     "T936",
     "T939",
     "T942",
     "T943",
     "T946",
-    "T567"
+    "T567",
+    "T1202"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -153182,12 +153384,32 @@
    "deps": [
     "T853",
     "T678",
-    "T687",
-    "T731",
+    "T654",
+    "T657",
+    "T746",
+    "T663",
+    "T589",
+    "T541",
+    "T664",
+    "T132",
+    "T380",
+    "T929",
+    "T568",
+    "T359",
+    "T623",
+    "T896",
+    "T867",
+    "T402",
+    "T766",
+    "T813",
+    "T829",
+    "T734",
     "T532",
     "T533",
     "T636",
-    "T807"
+    "T807",
+    "T1215",
+    "T1256"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -153204,14 +153426,17 @@
     "T533",
     "T532",
     "T735",
-    "T792",
-    "T793",
-    "T900",
     "T994",
+    "T922",
+    "T923",
+    "T977",
+    "T900",
     "T577",
     "T636",
     "T842",
-    "T855"
+    "T855",
+    "T1246",
+    "T1287"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -161143,7 +161368,8 @@
     "T653",
     "T838",
     "T916",
-    "T981"
+    "T981",
+    "T1253"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -161158,15 +161384,18 @@
     "T533",
     "T678",
     "T735",
-    "T792",
-    "T793",
+    "T994",
+    "T922",
+    "T923",
+    "T977",
     "T853",
     "T900",
     "T945",
     "T950",
     "T959",
-    "T994",
-    "T578"
+    "T578",
+    "T1246",
+    "T1287"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -161183,7 +161412,14 @@
     "T299",
     "T382",
     "T402",
-    "T683",
+    "T407",
+    "T480",
+    "T573",
+    "T457",
+    "T670",
+    "T675",
+    "T714",
+    "T922",
     "T632"
    ],
    "status": "QUEUED",
@@ -161209,7 +161445,14 @@
    "deps": [
     "T126",
     "T943",
-    "T825",
+    "T823",
+    "T716",
+    "T704",
+    "T236",
+    "T790",
+    "T876",
+    "T922",
+    "T1000",
     "T578"
    ],
    "status": "QUEUED",
@@ -162172,7 +162415,12 @@
     "T704",
     "T236",
     "T575",
-    "T825",
+    "T823",
+    "T716",
+    "T790",
+    "T876",
+    "T922",
+    "T1000",
     "T983",
     "T984",
     "T981",
@@ -162195,7 +162443,8 @@
     "T950",
     "T577",
     "T945",
-    "T809"
+    "T809",
+    "T1233"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -169098,7 +169347,13 @@
    "deps": [
     "T394",
     "T299",
-    "T825",
+    "T823",
+    "T716",
+    "T704",
+    "T236",
+    "T790",
+    "T876",
+    "T922",
     "T1000"
    ],
    "status": "QUEUED",
@@ -172447,6 +172702,4351 @@
    "slug": "ci-proven-train-name-flake",
    "type": "harness",
    "stage": "checkpoint"
+  },
+  {
+   "id": "T1072",
+   "deps": [
+    "T949"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "gap-mail-restore",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1073",
+   "deps": [
+    "T952"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "gap-release-hold",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1074",
+   "deps": [
+    "T713",
+    "T134"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "gap-pest-pause",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1075",
+   "deps": [
+    "T784",
+    "T943"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "gap-all-failed",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1076",
+   "deps": [
+    "T986",
+    "T1207"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "gap-charge-reply",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1077",
+   "deps": [
+    "T1072"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "gap-lease-expiry",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1078",
+   "deps": [
+    "T1051",
+    "T1263"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "gap-member-lifecycle",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1079",
+   "deps": [
+    "T960",
+    "T1246",
+    "T1287"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "gap-reply-matrix",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1080",
+   "deps": [
+    "T1051",
+    "T1261",
+    "T1260"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "gap-mail-actions",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1081",
+   "deps": [
+    "T659",
+    "T1080"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "gap-notice-history",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1082",
+   "deps": [
+    "T784",
+    "T1081"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "gap-report-totals",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1084",
+   "deps": [
+    "T1050",
+    "T1041",
+    "T1265",
+    "T1292"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "gap-record-changed",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1085",
+   "deps": [
+    "T1084",
+    "T1220",
+    "T1265",
+    "T1292"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "gap-trade-open",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1086",
+   "deps": [
+    "T1076",
+    "T1261",
+    "T1291",
+    "T1260"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "gap-sample-ok",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1087",
+   "deps": [
+    "T135",
+    "T1069"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "gap-ack-one",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1088",
+   "deps": [
+    "T127",
+    "T1156",
+    "T1183"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "gap-body-limit",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1089",
+   "deps": [
+    "T1062"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "gap-account-expiry",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1071",
+   "deps": [
+    "T234",
+    "T416",
+    "T297"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wargames-overload-scenario",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1024",
+   "deps": [
+    "T142"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "leave-reason-integrity",
+   "type": "cleanup",
+   "stage": "6"
+  },
+  {
+   "id": "T1030",
+   "deps": [
+    "T127",
+    "T469",
+    "T490",
+    "T1156",
+    "T1183"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "resend-test-allow-list",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1025",
+   "deps": [
+    "T1020",
+    "T1021",
+    "T445"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "hermes-intake-switch-on",
+   "type": "harness",
+   "stage": "checkpoint"
+  },
+  {
+   "id": "T1011",
+   "deps": [
+    "T1008",
+    "T1009",
+    "T1018"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "old-brand-guard",
+   "type": "harness",
+   "stage": "checkpoint"
+  },
+  {
+   "id": "T1031",
+   "deps": [
+    "T127",
+    "T947",
+    "T1004"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "privacy-a-sealed-copy-of-what-a-business-was-given",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1032",
+   "deps": [
+    "T1031",
+    "T943",
+    "T960",
+    "T961",
+    "T1070"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "picks-and-portals-the-pick-asks-phone-or-email-and-stores-it",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1033",
+   "deps": [
+    "T1031",
+    "T1032",
+    "T1063",
+    "T1066",
+    "T1035",
+    "T1184"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "picks-the-claim-and-the-sealed-copy-commit-together",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1034",
+   "deps": [
+    "T1033",
+    "T1064",
+    "T1134",
+    "T1135"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "picks-and-privacy-the-business-view-reads-the-copy-hidden-at",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1035",
+   "deps": [
+    "T1032",
+    "T575",
+    "T576",
+    "T1184"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "picks-text-picks-and-backup-picks-store-a-choice",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1036",
+   "deps": [
+    "T127",
+    "T1156",
+    "T1183"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "payments-refund-rules-without-calls",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1037",
+   "deps": [
+    "T1034",
+    "T1036",
+    "T663",
+    "T589",
+    "T541",
+    "T664",
+    "T132",
+    "T380",
+    "T929",
+    "T568",
+    "T359",
+    "T623",
+    "T896",
+    "T867",
+    "T402",
+    "T654",
+    "T657",
+    "T678",
+    "T746",
+    "T766",
+    "T813",
+    "T829",
+    "T734"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "portals-the-job-page-shows-the-contact-and-two-buttons",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1038",
+   "deps": [
+    "T1035",
+    "T1037",
+    "T867",
+    "T402"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "picks-reminder-96-hour-decision-held-refunds",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1039",
+   "deps": [
+    "T1038",
+    "T575"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "intake-and-calls-the-accepted-message-out-yes-and-no-in",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1040",
+   "deps": [
+    "T1039",
+    "T992",
+    "T1207",
+    "T1241",
+    "T1253",
+    "T1205"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "customer-words-free-for-you-and-the-new-sharing-line",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1041",
+   "deps": [
+    "T1038",
+    "T569",
+    "T735",
+    "T981"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "business-words-reaching-customers-refunds-sign-up",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1042",
+   "deps": [
+    "T1040",
+    "T1041",
+    "T133",
+    "T1207",
+    "T1253"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "legal-drafts-and-their-checks",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1043",
+   "deps": [
+    "T1034",
+    "T948",
+    "T1097",
+    "T1099"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "intake-a-new-request-starts-without-the-last-ones-details",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1044",
+   "deps": [
+    "T1043",
+    "T939",
+    "T946",
+    "T962"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "portals-h-hides-the-address-a-copy-needs-its-own-code",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1045",
+   "deps": [
+    "T1031",
+    "T1032"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "portals-shared-sign-in-methods",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1046",
+   "deps": [
+    "T1037",
+    "T1045",
+    "T382"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "portals-a-business-proves-itself-before-contact-details-show",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1047",
+   "deps": [
+    "T1046"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "privacy-account-values",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1048",
+   "deps": [
+    "T1047"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "messaging-security-notices-by-email",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1049",
+   "deps": [
+    "T1048",
+    "T382",
+    "T1157",
+    "T1257"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "portals-the-business-sign-in-methods-page",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1050",
+   "deps": [
+    "T1049",
+    "T569",
+    "T991",
+    "T1065",
+    "T1067",
+    "T1041"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "portals-second-step-at-sign-up-and-before-confirm",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1051",
+   "deps": [
+    "T1050"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "portals-businesses-use-their-methods",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1052",
+   "deps": [
+    "T1049"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "portals-the-account-and-its-list-of-requests",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1053",
+   "deps": [
+    "T1052",
+    "T1070"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "portals-account-sessions-and-the-full-check",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1054",
+   "deps": [
+    "T1053",
+    "T939"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "portals-account-sign-in-and-sign-up",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1055",
+   "deps": [
+    "T1040",
+    "T1054",
+    "T944",
+    "T1184"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "portals-save-this-request-and-the-offer",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1056",
+   "deps": [
+    "T1055",
+    "T1117"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "portals-account-home",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1057",
+   "deps": [
+    "T1043",
+    "T1052",
+    "T823",
+    "T716",
+    "T704",
+    "T236",
+    "T790",
+    "T876",
+    "T922",
+    "T1000",
+    "T950"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "intake-a-request-started-from-an-account",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1058",
+   "deps": [
+    "T1056",
+    "T1057",
+    "T635",
+    "T1117"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "portals-the-new-request-pages",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1059",
+   "deps": [
+    "T1056"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "portals-details-and-safety-pages",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1060",
+   "deps": [
+    "T1059",
+    "T1051",
+    "T1108",
+    "T1050"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "portals-changing-contacts-releasing-a-number-this-wasnt-me",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1061",
+   "deps": [
+    "T1044",
+    "T1060",
+    "T946",
+    "T680",
+    "T1101",
+    "T1184"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "portals-download-and-delete-h-leaves-saved-requests-alone",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1062",
+   "deps": [
+    "T1042",
+    "T1051",
+    "T1058",
+    "T1061"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "header-link-journey-cross-door-proof-policy-text",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1063",
+   "deps": [
+    "T1032",
+    "T1035"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "release-fixtures-store-a-choice-server",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1066",
+   "deps": [
+    "T1032",
+    "T1035"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "release-fixtures-store-a-choice-integration",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1064",
+   "deps": [
+    "T1033",
+    "T960",
+    "T961"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "release-opens-no-masked-line",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1065",
+   "deps": [
+    "T1049",
+    "T1064",
+    "T1066"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "confirm-fixtures-second-step-rust",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1067",
+   "deps": [
+    "T1049",
+    "T1064",
+    "T960"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "confirm-fixtures-second-step-journeys",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1068",
+   "deps": [
+    "T1042"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "rules-drop-earlier-wording",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1070",
+   "deps": [
+    "T127",
+    "T298",
+    "T958"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "core-switches-for-phone-sharing-and-accounts",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1069",
+   "deps": [
+    "T127",
+    "T1038",
+    "T984",
+    "T634",
+    "T981"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "owner-held-refund",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1090",
+   "deps": [
+    "T126"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-safety-text-sent-again",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1091",
+   "deps": [
+    "T126",
+    "T1090",
+    "T1106",
+    "T1107",
+    "T1151"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-texts-leave-at-once",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1092",
+   "deps": [
+    "T126"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-911-line-wider",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1093",
+   "deps": [
+    "T126",
+    "T978"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-reports-heard-after-the-pick",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1094",
+   "deps": [
+    "T126",
+    "T1093",
+    "T1147"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-feedback-help-deposit-page",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1095",
+   "deps": [
+    "T126",
+    "T1093",
+    "T1107"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-any-text-after-the-pick-is-answered",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1096",
+   "deps": [
+    "T126",
+    "T1092"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-second-request-own-type",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1097",
+   "deps": [
+    "T126",
+    "T1096",
+    "T299",
+    "T1006"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-second-message-always-answered",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1098",
+   "deps": [
+    "T126"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-request-ends-with-last-job",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1099",
+   "deps": [
+    "T126",
+    "T1098"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-address-before-money",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1100",
+   "deps": [
+    "T126",
+    "T1099",
+    "T1104",
+    "T978"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-pick-asks-name-and-address",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1101",
+   "deps": [
+    "T126",
+    "T1099",
+    "T1106",
+    "T1113"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-delete-closes-everything",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1102",
+   "deps": [
+    "T126",
+    "T1101"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-delete-page-and-paid-business",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1103",
+   "deps": [
+    "T126"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-water-heater-pick",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1104",
+   "deps": [
+    "T126",
+    "T1103"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-pick-state-races",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1105",
+   "deps": [
+    "T126",
+    "T1093"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-one-account-per-license",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1106",
+   "deps": [
+    "T126",
+    "T1090"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-email-queue-drains",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1107",
+   "deps": [
+    "T126",
+    "T632"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-read-count-no-queue",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1108",
+   "deps": [
+    "T126"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-one-fee-per-request",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1109",
+   "deps": [
+    "T126",
+    "T1108"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-stripe-down-holds-the-pick",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1110",
+   "deps": [
+    "T126",
+    "T1109",
+    "T1141",
+    "T1099",
+    "T1142"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-outage-time-added-back",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1111",
+   "deps": [
+    "T126",
+    "T1094",
+    "T1095",
+    "T1118",
+    "T1119",
+    "T1140",
+    "T1125"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-check-in-belongs-to-the-pick",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1112",
+   "deps": [
+    "T126",
+    "T1111",
+    "T1095",
+    "T1137"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-check-in-plain-answers",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1113",
+   "deps": [
+    "T126",
+    "T1092",
+    "T1096"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-choice-answers-read",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1114",
+   "deps": [
+    "T126",
+    "T1097",
+    "T1113"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-which-kind-of-job",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1115",
+   "deps": [
+    "T126",
+    "T1114",
+    "T1093",
+    "T1117",
+    "T1095",
+    "T1149",
+    "T1137"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-zip-step-answers",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1116",
+   "deps": [
+    "T126",
+    "T1115",
+    "T1100",
+    "T1125",
+    "T1127",
+    "T1154",
+    "T1000"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-name-address-as-typed",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1117",
+   "deps": [
+    "T126",
+    "T975",
+    "T976",
+    "T980",
+    "T977",
+    "T1000"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-web-chat-reload-and-code-step",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1118",
+   "deps": [
+    "T126",
+    "T632"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-updates-question-and-page-only",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1119",
+   "deps": [
+    "T126",
+    "T1118",
+    "T1093"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-email-customers-hear-all-news",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1120",
+   "deps": [
+    "T126",
+    "T1105"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-license-read-loosely",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1121",
+   "deps": [
+    "T126",
+    "T1120"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-signup-ends-at-job-list",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1122",
+   "deps": [
+    "T126",
+    "T1121",
+    "T1090",
+    "T1091",
+    "T1125"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-business-texts-ready",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1123",
+   "deps": [
+    "T126",
+    "T1113",
+    "T1115",
+    "T1110",
+    "T1130",
+    "T1153",
+    "T1124"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-card-carries-her-words",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1124",
+   "deps": [
+    "T126",
+    "T1097",
+    "T1114",
+    "T1139",
+    "T1130",
+    "T1115"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-one-problem-one-trade",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1125",
+   "deps": [
+    "T126",
+    "T1097",
+    "T1098",
+    "T1101"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-polite-stop-and-close-number",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1126",
+   "deps": [
+    "T126",
+    "T1125",
+    "T1115",
+    "T1154",
+    "T1116"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-start-over-and-delete-words",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1127",
+   "deps": [
+    "T126",
+    "T1100",
+    "T1118",
+    "T1140",
+    "T1125",
+    "T1111"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-pick-price-and-second-tap",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1128",
+   "deps": [
+    "T126",
+    "T1127",
+    "T1119",
+    "T1109",
+    "T1112"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-emergency-pick-words",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1129",
+   "deps": [
+    "T126",
+    "T1128"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-quote-page-says-where-things-stand",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1130",
+   "deps": [
+    "T126",
+    "T1113",
+    "T1103",
+    "T1131",
+    "T1119",
+    "T1101",
+    "T1137",
+    "T1102"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-regular-service-form",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1131",
+   "deps": [
+    "T126"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-quote-questions-fit",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1132",
+   "deps": [
+    "T126",
+    "T1131",
+    "T1101"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-job-page-true-state",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1133",
+   "deps": [
+    "T126",
+    "T1093",
+    "T1105"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-business-is-told-about-a-complaint",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1134",
+   "deps": [
+    "T126",
+    "T1133",
+    "T1136",
+    "T1094",
+    "T1142",
+    "T1145"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-owner-sees-who-a-report-is-about",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1135",
+   "deps": [
+    "T126",
+    "T1134",
+    "T1112",
+    "T1094",
+    "T1136",
+    "T1127",
+    "T1129"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-problem-button-and-waiting-report",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1136",
+   "deps": [
+    "T126",
+    "T1105",
+    "T1140"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-owner-pauses-or-ends-business",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1137",
+   "deps": [
+    "T126",
+    "T1095",
+    "T1147",
+    "T1119"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-list-always-answers-in-full",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1138",
+   "deps": [
+    "T126",
+    "T1106"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-business-email-look",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1139",
+   "deps": [
+    "T126"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-license-list-down",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1140",
+   "deps": [
+    "T126",
+    "T1139",
+    "T1118",
+    "T1133"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-license-lapse-renew",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1141",
+   "deps": [
+    "T126"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-owner-failure-pushes",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1142",
+   "deps": [
+    "T126",
+    "T1141",
+    "T1109"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-owner-dispute-pushes",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1143",
+   "deps": [
+    "T126",
+    "T1142"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-owner-alert-word-table",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1144",
+   "deps": [
+    "T126",
+    "T1143",
+    "T1147",
+    "T1125"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-owner-alerts-in-plain-words",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1145",
+   "deps": [
+    "T126",
+    "T1144",
+    "T1150"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-owner-call-list",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1146",
+   "deps": [
+    "T126",
+    "T1145",
+    "T1110"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-owner-home-true-state",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1147",
+   "deps": [
+    "T126"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-owner-help-emails",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1148",
+   "deps": [
+    "T126",
+    "T1146"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-owner-request-pages",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1149",
+   "deps": [
+    "T126",
+    "T1117"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-photo-step-plain-answers",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1150",
+   "deps": [
+    "T126",
+    "T1103",
+    "T1113",
+    "T1139",
+    "T1144"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-catalog-retire",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1151",
+   "deps": [
+    "T126"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-start-checks",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1152",
+   "deps": [
+    "T126",
+    "T1141"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-test-numbers",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1153",
+   "deps": [
+    "T126",
+    "T1130",
+    "T1138",
+    "T1110"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-accept-page-shows-the-quote",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1154",
+   "deps": [
+    "T126",
+    "T1102",
+    "T1105",
+    "T1117",
+    "T1120",
+    "T1149",
+    "T1110",
+    "T1153"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-stopped-number-still-served",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1155",
+   "deps": [
+    "T126",
+    "T1014"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-account-checklist",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1156",
+   "deps": [
+    "T126",
+    "T1122",
+    "T1123",
+    "T1126",
+    "T1132",
+    "T1135",
+    "T1148",
+    "T1152",
+    "T1155",
+    "T1191",
+    "T1192",
+    "T1193",
+    "T1194"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "war-games-retest",
+   "type": "audit",
+   "stage": "6"
+  },
+  {
+   "id": "T1157",
+   "deps": [
+    "T126",
+    "T1105",
+    "T127",
+    "T1156",
+    "T1183",
+    "T1034",
+    "T1259",
+    "T1290"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-owner-gets-back-in",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1158",
+   "deps": [
+    "T126",
+    "T1118",
+    "T1119",
+    "T127",
+    "T1156",
+    "T1183",
+    "T1089",
+    "T237",
+    "T238",
+    "T239",
+    "T1016"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-update-email-look",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1159",
+   "deps": [
+    "T126",
+    "T1120",
+    "T127",
+    "T1156",
+    "T1183",
+    "T1084",
+    "T237",
+    "T238",
+    "T239",
+    "T1015",
+    "T1017",
+    "T1016",
+    "T1259",
+    "T1290",
+    "T1253"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-code-sent-again",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1160",
+   "deps": [
+    "T126",
+    "T1126",
+    "T1116",
+    "T127",
+    "T1156",
+    "T1183",
+    "T704",
+    "T575",
+    "T237",
+    "T238",
+    "T239",
+    "T1016"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-stray-replies-answered",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1161",
+   "deps": [
+    "T126",
+    "T1137",
+    "T1136",
+    "T127",
+    "T1156",
+    "T1183",
+    "T1160",
+    "T1240",
+    "T1247"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-told-when-nobody-can-quote",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1162",
+   "deps": [
+    "T126",
+    "T1138",
+    "T127",
+    "T1156",
+    "T1183",
+    "T1158"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-open-requests-email-and-one-tap-off",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1163",
+   "deps": [
+    "T126",
+    "T1143",
+    "T127",
+    "T1156",
+    "T1183",
+    "T704",
+    "T237",
+    "T238",
+    "T239",
+    "T1016",
+    "T1218"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-owner-trade-quiet",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1164",
+   "deps": [
+    "T126",
+    "T1146",
+    "T127",
+    "T1156",
+    "T1183",
+    "T1163",
+    "T1265",
+    "T1275",
+    "T1292"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-owner-home-who-is-waiting",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1165",
+   "deps": [
+    "T126",
+    "T1150",
+    "T1113",
+    "T1193",
+    "T1156"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-job-type-flags",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1166",
+   "deps": [
+    "T126",
+    "T127",
+    "T1156",
+    "T1183",
+    "T237",
+    "T238",
+    "T239",
+    "T1016"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-replay-without-dump",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1167",
+   "deps": [
+    "T126",
+    "T1166",
+    "T127",
+    "T1156",
+    "T1183"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-replay-optouts-deletes",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1168",
+   "deps": [
+    "T126",
+    "T1167",
+    "T127",
+    "T1156",
+    "T1183",
+    "T1171"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-restore-money-photos",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1169",
+   "deps": [
+    "T126",
+    "T127",
+    "T1156",
+    "T1183",
+    "T1077",
+    "T237",
+    "T238",
+    "T239",
+    "T1015",
+    "T1017",
+    "T1016"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-unknown-tasks-wait",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1170",
+   "deps": [
+    "T126",
+    "T1167",
+    "T1151",
+    "T1169",
+    "T127",
+    "T1156",
+    "T1183"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-missed-texts",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1171",
+   "deps": [
+    "T126",
+    "T127",
+    "T1156",
+    "T1183",
+    "T632"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-customer-email-index",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1172",
+   "deps": [
+    "T126",
+    "T1110",
+    "T127",
+    "T1156",
+    "T1183",
+    "T1163",
+    "T1164"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-dispute-outcome",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1173",
+   "deps": [
+    "T126",
+    "T1172",
+    "T127",
+    "T1156",
+    "T1183"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-refund-emails",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1174",
+   "deps": [
+    "T126",
+    "T1153",
+    "T127",
+    "T1156",
+    "T1183",
+    "T237",
+    "T238",
+    "T239",
+    "T1015",
+    "T1017",
+    "T1016",
+    "T1199",
+    "T1207"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-bill-any-month",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1175",
+   "deps": [
+    "T126",
+    "T1154",
+    "T127",
+    "T1156",
+    "T1183",
+    "T1074",
+    "T962",
+    "T237",
+    "T238",
+    "T239",
+    "T1015",
+    "T1017",
+    "T1016"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-readable-data-copy",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1176",
+   "deps": [
+    "T126",
+    "T1132",
+    "T1136",
+    "T1121",
+    "T127",
+    "T1156",
+    "T1183",
+    "T1157",
+    "T1174",
+    "T1264"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-business-home-lists",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1177",
+   "deps": [
+    "T126",
+    "T127",
+    "T1156",
+    "T1183",
+    "T133",
+    "T237",
+    "T238",
+    "T239",
+    "T1015",
+    "T1017",
+    "T1016"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-owner-lost-method",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1178",
+   "deps": [
+    "T126",
+    "T1172",
+    "T127",
+    "T1156",
+    "T1183",
+    "T1207"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-scorecard-lines",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1179",
+   "deps": [
+    "T126",
+    "T1145",
+    "T1166",
+    "T1167",
+    "T1168",
+    "T1042",
+    "T1064",
+    "T127",
+    "T1156",
+    "T1183"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-runbook-steps",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1180",
+   "deps": [
+    "T126",
+    "T1129",
+    "T1119",
+    "T127",
+    "T1156",
+    "T1183",
+    "T1161",
+    "T1241",
+    "T1250",
+    "T1239"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-customer-pages-wording-sweep",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1181",
+   "deps": [
+    "T126",
+    "T1034",
+    "T1037",
+    "T1038",
+    "T1039",
+    "T127",
+    "T1156",
+    "T1183",
+    "T1180"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-reach-question-on-her-page",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1182",
+   "deps": [
+    "T126",
+    "T1038",
+    "T1039",
+    "T127",
+    "T1156",
+    "T1183",
+    "T1180",
+    "T1181"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-it-didnt-work-out",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1183",
+   "deps": [
+    "T1156",
+    "T1197",
+    "T1198",
+    "T1199",
+    "T1200",
+    "T1201",
+    "T1202",
+    "T1203",
+    "T1204",
+    "T1205",
+    "T1206",
+    "T1207",
+    "T1208",
+    "T1209",
+    "T1210",
+    "T1211",
+    "T1212",
+    "T1213",
+    "T1214",
+    "T1215",
+    "T1216",
+    "T1217",
+    "T1218",
+    "T1220",
+    "T1221",
+    "T1222",
+    "T1223",
+    "T1224",
+    "T1225",
+    "T1226",
+    "T1227",
+    "T1228",
+    "T1229",
+    "T1230",
+    "T1231",
+    "T1232",
+    "T1233",
+    "T1234",
+    "T1235",
+    "T1236",
+    "T1237",
+    "T1238",
+    "T1239",
+    "T1240",
+    "T1241",
+    "T1242",
+    "T1243",
+    "T1244",
+    "T1245",
+    "T1246",
+    "T1247",
+    "T1248",
+    "T1249",
+    "T1250",
+    "T1251",
+    "T1252",
+    "T1253",
+    "T1254",
+    "T1255",
+    "T1256",
+    "T1257",
+    "T1258",
+    "T1259",
+    "T1260",
+    "T1261",
+    "T1262",
+    "T1263",
+    "T1264",
+    "T1265",
+    "T1266",
+    "T1267",
+    "T1268",
+    "T1269",
+    "T1270",
+    "T1271",
+    "T1272",
+    "T1273",
+    "T1274",
+    "T1275",
+    "T1287",
+    "T1288",
+    "T1289",
+    "T1290",
+    "T1291",
+    "T1292",
+    "T1295",
+    "T1296",
+    "T1297",
+    "T1298",
+    "T1299",
+    "T1300",
+    "T1301",
+    "T1302",
+    "T1303",
+    "T1304",
+    "T1305",
+    "T1306",
+    "T1307",
+    "T1309",
+    "T1310"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "fix-packs-in-plan",
+   "type": "audit",
+   "stage": "6"
+  },
+  {
+   "id": "T1184",
+   "deps": [
+    "T126",
+    "T1127",
+    "T1129",
+    "T127",
+    "T1156",
+    "T1183",
+    "T1171",
+    "T578",
+    "T575",
+    "T939",
+    "T944",
+    "T947",
+    "T1032"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "pick-codes-confirmed-address",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1185",
+   "deps": [
+    "T126",
+    "T1123",
+    "T127",
+    "T1156",
+    "T1183",
+    "T1160",
+    "T1180",
+    "T1198"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "card-preview-last-clean-up",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1186",
+   "deps": [
+    "T126",
+    "T1148",
+    "T950",
+    "T127",
+    "T1156",
+    "T1183",
+    "T1161",
+    "T1190",
+    "T1269"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "daily-request-limits-per-phone",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1187",
+   "deps": [
+    "T126",
+    "T950",
+    "T1054",
+    "T1186",
+    "T127",
+    "T1156",
+    "T1183",
+    "T1164",
+    "T1172",
+    "T1181"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "sign-in-codes-by-the-hour",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1188",
+   "deps": [
+    "T126",
+    "T1187",
+    "T127",
+    "T1156",
+    "T1183",
+    "T1159",
+    "T1259",
+    "T1290",
+    "T1253"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "business-sign-up-limits",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1189",
+   "deps": [
+    "T126",
+    "T127",
+    "T1156",
+    "T1183",
+    "T237",
+    "T238",
+    "T239",
+    "T1016",
+    "T1254"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "website-name-counts-as-a-link",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1190",
+   "deps": [
+    "T126",
+    "T1149",
+    "T127",
+    "T1156",
+    "T1183",
+    "T1175"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "six-photos-a-request",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1191",
+   "deps": [
+    "T126",
+    "T1149",
+    "T1102",
+    "T1154"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-photo-link-saved",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1192",
+   "deps": [
+    "T126",
+    "T1117",
+    "T1118",
+    "T1149",
+    "T1154",
+    "T1094",
+    "T1116",
+    "T1126"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-request-page-while-texting-live",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1193",
+   "deps": [
+    "T126",
+    "T1120",
+    "T1121",
+    "T1130",
+    "T1105",
+    "T1122",
+    "T1123",
+    "T1154"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-sign-up-tells-the-truth",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1194",
+   "deps": [
+    "T126",
+    "T1132",
+    "T1153",
+    "T1123",
+    "T1154"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-accept-link-lives",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1195",
+   "deps": [
+    "T126",
+    "T1099",
+    "T1110",
+    "T1122",
+    "T1138",
+    "T1173",
+    "T127",
+    "T1156",
+    "T1183",
+    "T1162",
+    "T1249"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-text-business-gets-every-notice",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1196",
+   "deps": [
+    "T126",
+    "T1079",
+    "T1122",
+    "T1141",
+    "T1195",
+    "T127",
+    "T1156",
+    "T1183",
+    "T1170"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-business-text-not-delivered",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1197",
+   "deps": [
+    "T126",
+    "T1156",
+    "T620",
+    "T124",
+    "T1001",
+    "T1007",
+    "T1009"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-build-rules-check",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1198",
+   "deps": [
+    "T126",
+    "T1156",
+    "T1123"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-scrub-keeps-repair-words",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1199",
+   "deps": [
+    "T126",
+    "T1156",
+    "T1108",
+    "T1109",
+    "T1153",
+    "T1295",
+    "T1296",
+    "T1297",
+    "T1165",
+    "T1198",
+    "T1254",
+    "T1272",
+    "T1273",
+    "T1310",
+    "T1229",
+    "T1230",
+    "T1244",
+    "T508",
+    "T628",
+    "T985",
+    "T394"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-fee-monthly-limit-out",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1200",
+   "deps": [
+    "T126",
+    "T1199",
+    "T1242",
+    "T1250",
+    "T1274"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-auto-confirm-box-out",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1201",
+   "deps": [
+    "T126",
+    "T1200",
+    "T1231",
+    "T1241"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-auto-confirm-picks-out",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1202",
+   "deps": [
+    "T126",
+    "T1201"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-no-charge-without-a-press",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1203",
+   "deps": [
+    "T126",
+    "T1202",
+    "T1146",
+    "T1234",
+    "T1301",
+    "T1232",
+    "T1235",
+    "T1013"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-flat-fee-switch-out",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1204",
+   "deps": [
+    "T126",
+    "T1203",
+    "T1165",
+    "T1233",
+    "T1236",
+    "T1245"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-tier-flag-and-stored-visit-fee-out",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1205",
+   "deps": [
+    "T126",
+    "T1156",
+    "T1204"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-customers-never-hear-the-fee",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1206",
+   "deps": [
+    "T126",
+    "T1204",
+    "T1205",
+    "T1197",
+    "T1130",
+    "T1131",
+    "T1138",
+    "T1298",
+    "T1303",
+    "T1309",
+    "T1211",
+    "T1270",
+    "T1212",
+    "T1246",
+    "T1271",
+    "T1213",
+    "T1247",
+    "T1260",
+    "T1214",
+    "T1248",
+    "T1261",
+    "T1287",
+    "T1289",
+    "T1291",
+    "T1263"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-fee-switch-7-percent",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1207",
+   "deps": [
+    "T126",
+    "T1206",
+    "T1303"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-fee-words-for-businesses",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1208",
+   "deps": [
+    "T126",
+    "T1207",
+    "T1104",
+    "T1264"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-quote-keeps-shown-fee",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1209",
+   "deps": [
+    "T126",
+    "T1207",
+    "T1214",
+    "T1131",
+    "T1264",
+    "T1208",
+    "T1288"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-visit-first-list-and-free-visit",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1210",
+   "deps": [
+    "T126",
+    "T1209",
+    "T1130",
+    "T1137",
+    "T1251"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-price-it-your-way",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1211",
+   "deps": [
+    "T126",
+    "T1204",
+    "T1150",
+    "T1114",
+    "T1124",
+    "T1130"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-service-words-from-data",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1212",
+   "deps": [
+    "T126",
+    "T1211"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-service-questions-from-data",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1213",
+   "deps": [
+    "T126",
+    "T1212",
+    "T1103"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-water-heaters-gas-lines",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1214",
+   "deps": [
+    "T126",
+    "T1213"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-missing-jobs-in-open-trades",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1215",
+   "deps": [
+    "T126",
+    "T1209",
+    "T1193",
+    "T1210"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-licensed-firm-gets-its-jobs",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1216",
+   "deps": [
+    "T126",
+    "T1215"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-license-map-missing-classes",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1217",
+   "deps": [
+    "T126",
+    "T1216"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-handyman-list-and-garage-doors",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1218",
+   "deps": [
+    "T126",
+    "T1217",
+    "T1114",
+    "T1115",
+    "T1124",
+    "T1252"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-honest-answer-for-every-job",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1220",
+   "deps": [
+    "T126",
+    "T1212",
+    "T1193",
+    "T1215"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-new-jobs-you-can-get",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1221",
+   "deps": [
+    "T126",
+    "T1237",
+    "T1092",
+    "T1218"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-junk-removal-and-tree-work",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1222",
+   "deps": [
+    "T126",
+    "T1221"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-locksmith-carpet-water-damage",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1223",
+   "deps": [
+    "T126",
+    "T1222"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-flooring-and-fencing",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1224",
+   "deps": [
+    "T126",
+    "T1223",
+    "T1238"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-drywall-windows-doors",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1225",
+   "deps": [
+    "T126",
+    "T1224"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-remodeling-cabinets-stucco",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1226",
+   "deps": [
+    "T126",
+    "T1225"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-concrete-and-landscaping",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1227",
+   "deps": [
+    "T126",
+    "T1226"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-patio-covers-and-pools",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1228",
+   "deps": [
+    "T126",
+    "T1227",
+    "T1210"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-car-rv-golf-cart",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1229",
+   "deps": [
+    "T126",
+    "T1197",
+    "T1165",
+    "T1307"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-wording-checks-fail-or-warn",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1230",
+   "deps": [
+    "T126",
+    "T1156",
+    "T1092",
+    "T1093",
+    "T1097",
+    "T1165",
+    "T1191",
+    "T1192",
+    "T1193",
+    "T1194",
+    "T1240",
+    "T1299",
+    "T1269",
+    "T1243"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-911-line-no-hold-text",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1231",
+   "deps": [
+    "T126",
+    "T1230",
+    "T1300",
+    "T1305",
+    "T1303",
+    "T1199",
+    "T1242",
+    "T1250",
+    "T1274",
+    "T1298",
+    "T1200"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-911-line-no-hold-web",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1232",
+   "deps": [
+    "T126",
+    "T1231",
+    "T1011",
+    "T1301",
+    "T1241",
+    "T1201",
+    "T1234"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-safety-call-out-intake",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1233",
+   "deps": [
+    "T126",
+    "T1232",
+    "T1203"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-safety-call-out-calls",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1234",
+   "deps": [
+    "T126",
+    "T1231",
+    "T1115",
+    "T1117",
+    "T1192"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-coverage-before-phone-number",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1235",
+   "deps": [
+    "T126",
+    "T1234",
+    "T1241",
+    "T1232"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-home-box-always-open",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1236",
+   "deps": [
+    "T126",
+    "T1235",
+    "T1113",
+    "T1114",
+    "T1203"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-real-buttons",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1237",
+   "deps": [
+    "T126",
+    "T1236",
+    "T1217",
+    "T1252",
+    "T1253"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-three-questions-one-page",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1238",
+   "deps": [
+    "T126",
+    "T1237",
+    "T1100",
+    "T1116",
+    "T1118",
+    "T1222",
+    "T1223"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-one-form-name-address-email",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1239",
+   "deps": [
+    "T126",
+    "T1238"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-sent-page-says-who-has-it",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1240",
+   "deps": [
+    "T126",
+    "T1156",
+    "T1098",
+    "T1119"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-fourteen-days-to-choose",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1241",
+   "deps": [
+    "T126",
+    "T1156",
+    "T1129",
+    "T1229",
+    "T1165",
+    "T1302",
+    "T1303",
+    "T1240",
+    "T1254",
+    "T1269",
+    "T1243",
+    "T1230",
+    "T1244",
+    "T1199",
+    "T1242",
+    "T1250",
+    "T1274",
+    "T1200",
+    "T1231"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-quote-page-names-not-numbers",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1242",
+   "deps": [
+    "T126",
+    "T1156",
+    "T1125",
+    "T1126",
+    "T1098",
+    "T1165",
+    "T1230",
+    "T1199"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-cancel-says-still-open",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1243",
+   "deps": [
+    "T126",
+    "T1156",
+    "T1127",
+    "T1128",
+    "T1138",
+    "T1153",
+    "T1110",
+    "T1269",
+    "T1304"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-accept-by-8pm-next-day",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1244",
+   "deps": [
+    "T126",
+    "T1243",
+    "T1305",
+    "T1307",
+    "T1310",
+    "T1229"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-accept-time-words",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1245",
+   "deps": [
+    "T126",
+    "T1244",
+    "T1136",
+    "T1242",
+    "T1250",
+    "T1200",
+    "T1241",
+    "T1201",
+    "T1203"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-one-pause-button",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1246",
+   "deps": [
+    "T126",
+    "T1245",
+    "T1309",
+    "T1204"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-hold-away-busy-out",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1247",
+   "deps": [
+    "T126",
+    "T1240",
+    "T1132",
+    "T1246",
+    "T1205",
+    "T1270",
+    "T1271"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-quote-until-hired",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1248",
+   "deps": [
+    "T126",
+    "T1247"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-quote-until-hired-emails-figures",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1249",
+   "deps": [
+    "T126",
+    "T1243",
+    "T1260",
+    "T1239",
+    "T1304",
+    "T1267"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-email-at-once-day-or-night",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1250",
+   "deps": [
+    "T126",
+    "T1156",
+    "T1147",
+    "T1192",
+    "T1229",
+    "T1011",
+    "T1165",
+    "T1191",
+    "T1193",
+    "T1194",
+    "T1305",
+    "T1240",
+    "T1269",
+    "T1272",
+    "T1273",
+    "T1243",
+    "T1296",
+    "T1303",
+    "T1230",
+    "T1244",
+    "T1199",
+    "T1242"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-no-promised-reply-times",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1251",
+   "deps": [
+    "T126",
+    "T1250",
+    "T1235",
+    "T1205",
+    "T1270",
+    "T1248",
+    "T1289",
+    "T1207",
+    "T1208",
+    "T1209"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-national-look",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1252",
+   "deps": [
+    "T126",
+    "T1251",
+    "T1306",
+    "T1210",
+    "T1215",
+    "T1275",
+    "T1220"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-say-customer-not-homeowner",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1253",
+   "deps": [
+    "T126",
+    "T1252",
+    "T1307"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-spanish-pages-off",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1254",
+   "deps": [
+    "T126",
+    "T1156"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-quote-notes-ordinary-words",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1255",
+   "deps": [
+    "T126",
+    "T1210",
+    "T1215",
+    "T1252"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-quote-form-three-things",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1256",
+   "deps": [
+    "T126",
+    "T1255"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-trip-fee-box-less-homework",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1257",
+   "deps": [
+    "T126",
+    "T1156",
+    "T1105",
+    "T1120",
+    "T1193",
+    "T1199",
+    "T1200",
+    "T1231",
+    "T1241",
+    "T1250",
+    "T1210",
+    "T1239",
+    "T1310",
+    "T1224",
+    "T1256"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-signup-code-to-typed-phone",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1258",
+   "deps": [
+    "T126",
+    "T1257"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-signup-match-says-what-failed",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1259",
+   "deps": [
+    "T126",
+    "T1258",
+    "T1136",
+    "T1140",
+    "T1146"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-signup-record-contact-told",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1260",
+   "deps": [
+    "T126",
+    "T1246",
+    "T1247"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-night-emergencies-yes-or-no",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1261",
+   "deps": [
+    "T126",
+    "T1260",
+    "T1248"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-emergency-retests-out",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1262",
+   "deps": [
+    "T126",
+    "T1241",
+    "T1258",
+    "T1290"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-quote-card-about-the-business",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1263",
+   "deps": [
+    "T126",
+    "T1246",
+    "T1199",
+    "T1247"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-invite-an-office-manager",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1264",
+   "deps": [
+    "T126",
+    "T1263",
+    "T1207"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-business-menu",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1265",
+   "deps": [
+    "T126",
+    "T1259",
+    "T1290",
+    "T1120",
+    "T1121",
+    "T1136"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-signup-says-why-lists-go",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1266",
+   "deps": [
+    "T126",
+    "T1252",
+    "T1241",
+    "T1218",
+    "T1253"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-public-pages-open-and-where",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1267",
+   "deps": [
+    "T126",
+    "T1266",
+    "T1220",
+    "T1237",
+    "T1238",
+    "T1239"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-saved-request-answered-later",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1268",
+   "deps": [
+    "T126",
+    "T1156",
+    "T1110",
+    "T1141",
+    "T1146"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-unread-alert-never-stops-charges",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1269",
+   "deps": [
+    "T126",
+    "T1156",
+    "T1240"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-limits-a-launch-would-hit",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1270",
+   "deps": [
+    "T126",
+    "T1268",
+    "T1269",
+    "T1235",
+    "T1146",
+    "T1203",
+    "T1236",
+    "T1204",
+    "T1205"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-pause-new-requests",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1271",
+   "deps": [
+    "T126",
+    "T1270"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-pause-everything-is-three-switches",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1272",
+   "deps": [
+    "T126",
+    "T1156"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-no-blank-pages",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1273",
+   "deps": [
+    "T126",
+    "T1156",
+    "T1144"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-alarms-fit-a-small-business",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1274",
+   "deps": [
+    "T126",
+    "T1268",
+    "T1243",
+    "T1110",
+    "T1230",
+    "T1199",
+    "T1242",
+    "T1250"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-unpaid-pick-ends-while-charging-off",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1275",
+   "deps": [
+    "T126",
+    "T1271",
+    "T1203",
+    "T1233",
+    "T1148",
+    "T1247",
+    "T1207",
+    "T1208",
+    "T1209",
+    "T1251",
+    "T1210"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-owner-home-and-one-settings-page",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1276",
+   "deps": [
+    "T126",
+    "T1207",
+    "T1235",
+    "T1240",
+    "T1249",
+    "T1042",
+    "T1183",
+    "T1062",
+    "T1176"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-customer-papers-match",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1277",
+   "deps": [
+    "T126",
+    "T950",
+    "T1154",
+    "T1187",
+    "T1183",
+    "T1156",
+    "T127"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-call-me-with-the-code",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1278",
+   "deps": [
+    "T126",
+    "T1032",
+    "T1100",
+    "T1127",
+    "T1043",
+    "T1183",
+    "T1156",
+    "T127",
+    "T1187",
+    "T1182"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-pick-on-one-screen",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1279",
+   "deps": [
+    "T126",
+    "T1276",
+    "T1039",
+    "T1042",
+    "T1062",
+    "T1183",
+    "T1156",
+    "T127",
+    "T1179"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-last-pass-papers-and-registration",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1280",
+   "deps": [
+    "T126",
+    "T1036",
+    "T1037",
+    "T1038",
+    "T1039",
+    "T1040",
+    "T1041",
+    "T1064",
+    "T1068",
+    "T1183",
+    "T1156",
+    "T127",
+    "T1293",
+    "T1277",
+    "T1278",
+    "T1158",
+    "T1159",
+    "T1162",
+    "T1167",
+    "T1168",
+    "T1169",
+    "T1170",
+    "T1173",
+    "T1174",
+    "T1176",
+    "T1177",
+    "T1178",
+    "T1185",
+    "T1188",
+    "T1195",
+    "T1196"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-private-line-out-server",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1281",
+   "deps": [
+    "T126",
+    "T1280",
+    "T1183",
+    "T1156",
+    "T127",
+    "T625"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-private-line-out-pool",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1282",
+   "deps": [
+    "T126",
+    "T1281",
+    "T1183",
+    "T1156",
+    "T127"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-private-line-out-jobs-picks",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1283",
+   "deps": [
+    "T126",
+    "T1282",
+    "T1183",
+    "T1156",
+    "T127"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-private-line-out-rest",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1284",
+   "deps": [
+    "T126",
+    "T1011",
+    "T1183"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-stand-in-behaviour-table",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1285",
+   "deps": [
+    "T126",
+    "T1284",
+    "T1183"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-license-list-without-account",
+   "type": "build",
+   "stage": "6"
+  },
+  {
+   "id": "T1286",
+   "deps": [
+    "T126",
+    "T1283",
+    "T1279",
+    "T1246",
+    "T1261",
+    "T1259",
+    "T1265",
+    "T1208",
+    "T1293",
+    "T1183"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-clear-out-what-was-replaced",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1287",
+   "deps": [
+    "T126",
+    "T1246",
+    "T1248"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-hold-away-code-out",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1288",
+   "deps": [
+    "T126",
+    "T1247",
+    "T1270",
+    "T1207",
+    "T1208"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-all-quotes-in-out",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1289",
+   "deps": [
+    "T126",
+    "T1248"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-quote-window-figures-words",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1290",
+   "deps": [
+    "T126",
+    "T1259",
+    "T1255",
+    "T1256"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-signup-one-job-until-confirmed",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1291",
+   "deps": [
+    "T126",
+    "T1261"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-sample-pick-out",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1292",
+   "deps": [
+    "T126",
+    "T1265",
+    "T1266"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-trade-waitlist-out",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1293",
+   "deps": [
+    "T126",
+    "T1271",
+    "T1183",
+    "T1079",
+    "T634",
+    "T237",
+    "T238",
+    "T239",
+    "T1015",
+    "T1017",
+    "T1016",
+    "T1167",
+    "T1196"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-old-pause-names-out",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1294",
+   "deps": [
+    "T126",
+    "T1286",
+    "T1183"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-old-fee-papers-and-pilot-archive",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1295",
+   "deps": [
+    "T126",
+    "T1156"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-fee-tests-one-table",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1296",
+   "deps": [
+    "T126",
+    "T1295",
+    "T1268",
+    "T1304",
+    "T1305",
+    "T1306",
+    "T1243"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-fee-tests-charges",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1297",
+   "deps": [
+    "T126",
+    "T1296",
+    "T1309"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-fee-tests-words",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1298",
+   "deps": [
+    "T126",
+    "T1297",
+    "T1303",
+    "T1199",
+    "T1250"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-fee-tests-browser",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1299",
+   "deps": [
+    "T126",
+    "T1156",
+    "T1092",
+    "T1097",
+    "T1295"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-911-tests-one-step",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1300",
+   "deps": [
+    "T126",
+    "T1230"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-911-web-tests-one-step",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1301",
+   "deps": [
+    "T126",
+    "T1231"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-intake-settings-one-maker",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1302",
+   "deps": [
+    "T126",
+    "T1156",
+    "T1295",
+    "T1299"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-quote-card-tests-words",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1303",
+   "deps": [
+    "T126",
+    "T1302"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-quote-card-browser-words",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1304",
+   "deps": [
+    "T126",
+    "T1156",
+    "T1240",
+    "T1295",
+    "T1299",
+    "T1302"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-email-hour-tests-one-answer",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1305",
+   "deps": [
+    "T126",
+    "T1156"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-help-words-tests-one-file",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1306",
+   "deps": [
+    "T126",
+    "T1156",
+    "T1295",
+    "T1299",
+    "T1302",
+    "T1304"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-reader-word-tests-one-place",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1307",
+   "deps": [
+    "T126",
+    "T1156",
+    "T1305"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-spanish-pages-tests-one-answer",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1308",
+   "deps": [
+    "T126",
+    "T1068",
+    "T1286",
+    "T1183",
+    "T1294"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-rules-drop-earlier-words",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1309",
+   "deps": [
+    "T126",
+    "T1295",
+    "T1296"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-old-link-tests-in-one-file",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1310",
+   "deps": [
+    "T126",
+    "T1156",
+    "T1105",
+    "T1120",
+    "T1193"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "cs-signup-route-tests-split",
+   "type": "harness",
+   "stage": "6"
   }
  ],
  "owner_waits": [],
@@ -172475,6 +177075,861 @@
    "file": "1977-7573745668.md",
    "outbox_id": "advisory-yanked-serde-1.0.229",
    "note": "Update on this advisory (checked 2026-12-09):\n\n- A non-yanked release now exists: **serde 1.0.230** (1.0.228 is also not yanked), so this is fixable now.\n- A lock update alone won't do it: `Cargo.toml"
+  },
+  {
+   "file": "1025-closed-51887455454.md",
+   "outbox_id": "T563-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1028-closed-51887429557.md",
+   "outbox_id": "T583-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1035-closed-51887404647.md",
+   "outbox_id": "T671-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1044-closed-51887378294.md",
+   "outbox_id": "T645-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1053-closed-51887353269.md",
+   "outbox_id": "T205-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1062-closed-51887333750.md",
+   "outbox_id": "T715-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1102-closed-51887313489.md",
+   "outbox_id": "T216-owned-gap",
+   "note": ""
+  },
+  {
+   "file": "1103-closed-51887293912.md",
+   "outbox_id": "T161-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1105-closed-51887274492.md",
+   "outbox_id": "T536-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1107-closed-51887253472.md",
+   "outbox_id": "T652-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1116-closed-51887233043.md",
+   "outbox_id": "T109-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1148-closed-51887212573.md",
+   "outbox_id": "T663-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1166-closed-51887192913.md",
+   "outbox_id": "T672-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1169-closed-51887171759.md",
+   "outbox_id": "T648-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1170-closed-51887150765.md",
+   "outbox_id": "T617-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1186-closed-51887130198.md",
+   "outbox_id": "T573-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1202-closed-51887109920.md",
+   "outbox_id": "T614-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1214-closed-51887089517.md",
+   "outbox_id": "T771-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1217-closed-51887068240.md",
+   "outbox_id": "T684-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1218-closed-51887047544.md",
+   "outbox_id": "T664-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1245-closed-51887027360.md",
+   "outbox_id": "T674-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1249-closed-51887006865.md",
+   "outbox_id": "T777-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1252-closed-51886987079.md",
+   "outbox_id": "T654-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1254-closed-51886966670.md",
+   "outbox_id": "T754-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1258-closed-51886944701.md",
+   "outbox_id": "T776-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1261-closed-51886923845.md",
+   "outbox_id": "T304-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1292-closed-51886902713.md",
+   "outbox_id": "T675-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1310-closed-51886880389.md",
+   "outbox_id": "T609-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1311-closed-51886857623.md",
+   "outbox_id": "T725-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1312-closed-51886836412.md",
+   "outbox_id": "T121-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1313-closed-51886816121.md",
+   "outbox_id": "T397-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1318-closed-51886795946.md",
+   "outbox_id": "T810-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1324-closed-51886774936.md",
+   "outbox_id": "T729-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1331-closed-51886754118.md",
+   "outbox_id": "T829-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1337-closed-51886732658.md",
+   "outbox_id": "T828-owned-gap",
+   "note": ""
+  },
+  {
+   "file": "1339-closed-51886711824.md",
+   "outbox_id": "T118-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1384-closed-51886691119.md",
+   "outbox_id": "T716-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1385-closed-51886669621.md",
+   "outbox_id": "T730-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1413-closed-51886647467.md",
+   "outbox_id": "T836-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1425-closed-51886625828.md",
+   "outbox_id": "T119-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1440-closed-51886604500.md",
+   "outbox_id": "T801-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1442-closed-51886583954.md",
+   "outbox_id": "T305-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1461-closed-51886562685.md",
+   "outbox_id": "T799-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1471-closed-51888510097.md",
+   "outbox_id": "smoke-timeouts",
+   "note": ""
+  },
+  {
+   "file": "1474-closed-51886540990.md",
+   "outbox_id": "T612-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1486-closed-51886519226.md",
+   "outbox_id": "T856-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1499-closed-51886498131.md",
+   "outbox_id": "T849-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1508-closed-51886476677.md",
+   "outbox_id": "T734-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1509-closed-51886454830.md",
+   "outbox_id": "T862-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1536-closed-51886434186.md",
+   "outbox_id": "T881-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1580-closed-52328329189.md",
+   "outbox_id": "advisory-RUSTSEC-2026-0620",
+   "note": ""
+  },
+  {
+   "file": "1620-closed-51886412939.md",
+   "outbox_id": "T919-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1634-closed-51886390373.md",
+   "outbox_id": "T923-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1643-closed-51886367507.md",
+   "outbox_id": "T941-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1647-closed-51886341764.md",
+   "outbox_id": "T923-over-budget-a2",
+   "note": ""
+  },
+  {
+   "file": "1686-closed-51886321333.md",
+   "outbox_id": "T891-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1690-closed-51886301457.md",
+   "outbox_id": "T932-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1729-closed-51886280347.md",
+   "outbox_id": "T873-over-budget-a1",
+   "note": ""
+  },
+  {
+   "file": "1740-closed-51886259413.md",
+   "outbox_id": "T851-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1744-closed-51886236821.md",
+   "outbox_id": "T222-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1754-closed-51886216106.md",
+   "outbox_id": "T874-over-budget-a2",
+   "note": ""
+  },
+  {
+   "file": "1770-closed-51886196016.md",
+   "outbox_id": "T899-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1774-closed-51886175369.md",
+   "outbox_id": "T859-over-budget-a1",
+   "note": ""
+  },
+  {
+   "file": "1782-closed-51886154200.md",
+   "outbox_id": "T996-chance-rerun-47297627121",
+   "note": ""
+  },
+  {
+   "file": "1787-closed-51886131089.md",
+   "outbox_id": "T996-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1792-closed-51886110831.md",
+   "outbox_id": "T894-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1804-closed-51886089279.md",
+   "outbox_id": "T718-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1821-closed-51886066712.md",
+   "outbox_id": "T718-over-budget-a3",
+   "note": ""
+  },
+  {
+   "file": "1829-closed-51886045566.md",
+   "outbox_id": "T860-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1842-closed-51886022838.md",
+   "outbox_id": "T878-over-budget-a1",
+   "note": ""
+  },
+  {
+   "file": "1848-closed-51886001334.md",
+   "outbox_id": "T994-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1850-closed-51885979442.md",
+   "outbox_id": "T545-over-budget-a1",
+   "note": ""
+  },
+  {
+   "file": "1860-closed-51885959874.md",
+   "outbox_id": "T801-over-budget-a2",
+   "note": ""
+  },
+  {
+   "file": "1867-closed-51885937751.md",
+   "outbox_id": "T222-over-budget-a5",
+   "note": ""
+  },
+  {
+   "file": "1868-closed-51885916041.md",
+   "outbox_id": "T851-over-budget-a2",
+   "note": ""
+  },
+  {
+   "file": "1874-closed-51885894000.md",
+   "outbox_id": "T901-over-budget-a1",
+   "note": ""
+  },
+  {
+   "file": "1878-closed-51885870591.md",
+   "outbox_id": "T568-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1879-closed-51885847115.md",
+   "outbox_id": "T567-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1880-closed-51885822126.md",
+   "outbox_id": "T119-over-budget-a2",
+   "note": ""
+  },
+  {
+   "file": "1890-closed-51885802822.md",
+   "outbox_id": "T863-over-budget-a3",
+   "note": ""
+  },
+  {
+   "file": "1901-closed-51885779453.md",
+   "outbox_id": "T119-over-budget-a4",
+   "note": ""
+  },
+  {
+   "file": "1908-closed-51885757980.md",
+   "outbox_id": "T823-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1910-closed-51885738309.md",
+   "outbox_id": "T119-over-budget-a6",
+   "note": ""
+  },
+  {
+   "file": "1914-closed-51885717269.md",
+   "outbox_id": "T568-over-budget-a2",
+   "note": ""
+  },
+  {
+   "file": "1919-closed-51885696726.md",
+   "outbox_id": "T906-chance-rerun-47878394405",
+   "note": ""
+  },
+  {
+   "file": "1921-closed-51885676006.md",
+   "outbox_id": "T119-over-budget-a8",
+   "note": ""
+  },
+  {
+   "file": "1922-closed-51885655016.md",
+   "outbox_id": "T222-over-budget-a7",
+   "note": ""
+  },
+  {
+   "file": "1923-closed-51885634266.md",
+   "outbox_id": "T851-over-budget-a4",
+   "note": ""
+  },
+  {
+   "file": "1931-closed-51885613222.md",
+   "outbox_id": "T222-over-budget-a9",
+   "note": ""
+  },
+  {
+   "file": "1933-closed-51885592505.md",
+   "outbox_id": "T851-over-budget-a7",
+   "note": ""
+  },
+  {
+   "file": "1934-closed-51885571636.md",
+   "outbox_id": "T633-over-budget-a1",
+   "note": ""
+  },
+  {
+   "file": "1939-closed-51885550825.md",
+   "outbox_id": "T633-over-budget-a4",
+   "note": ""
+  },
+  {
+   "file": "1951-closed-51885530240.md",
+   "outbox_id": "T633-over-budget-a5",
+   "note": ""
+  },
+  {
+   "file": "1957-closed-51885507852.md",
+   "outbox_id": "T965-over-budget-a1",
+   "note": ""
+  },
+  {
+   "file": "1959-closed-51885486550.md",
+   "outbox_id": "T853-over-budget-a3",
+   "note": ""
+  },
+  {
+   "file": "1964-closed-51885466116.md",
+   "outbox_id": "T533-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1967-closed-51885444112.md",
+   "outbox_id": "T532-over-budget-a2",
+   "note": ""
+  },
+  {
+   "file": "1970-closed-51885422145.md",
+   "outbox_id": "T970-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1975-closed-51885399155.md",
+   "outbox_id": "T970-over-budget-a2",
+   "note": ""
+  },
+  {
+   "file": "1977-closed-51888416258.md",
+   "outbox_id": "advisory-yanked-serde-1.0.229",
+   "note": ""
+  },
+  {
+   "file": "1978-closed-51888437322.md",
+   "outbox_id": "advisory-yanked-serde_core-1.0.229",
+   "note": ""
+  },
+  {
+   "file": "1979-closed-51888458647.md",
+   "outbox_id": "advisory-yanked-serde_derive-1.0.229",
+   "note": ""
+  },
+  {
+   "file": "1984-closed-51885378023.md",
+   "outbox_id": "T970-over-budget-a3",
+   "note": ""
+  },
+  {
+   "file": "1995-closed-51885356430.md",
+   "outbox_id": "T636-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1997-closed-51885334207.md",
+   "outbox_id": "T969-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "1998-closed-51885311989.md",
+   "outbox_id": "T968-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "2003-closed-51885286359.md",
+   "outbox_id": "T636-chance-rerun-48302082601",
+   "note": ""
+  },
+  {
+   "file": "2023-closed-51885266318.md",
+   "outbox_id": "T809-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "2025-closed-51885246364.md",
+   "outbox_id": "T806-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "2037-closed-51885225538.md",
+   "outbox_id": "T296-chance-rerun-48502900208",
+   "note": ""
+  },
+  {
+   "file": "2041-closed-51885204358.md",
+   "outbox_id": "T818-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "2068-closed-51885183021.md",
+   "outbox_id": "T550-over-budget-a1",
+   "note": ""
+  },
+  {
+   "file": "2072-closed-51885162555.md",
+   "outbox_id": "T125-over-budget-a1",
+   "note": ""
+  },
+  {
+   "file": "2094-closed-51885141584.md",
+   "outbox_id": "T552-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "2098-closed-51885119788.md",
+   "outbox_id": "T552-owned-gap",
+   "note": ""
+  },
+  {
+   "file": "2102-closed-51885098595.md",
+   "outbox_id": "T236-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "2106-closed-51885077705.md",
+   "outbox_id": "T978-chance-rerun-49165494193",
+   "note": ""
+  },
+  {
+   "file": "2111-closed-51885056533.md",
+   "outbox_id": "T236-over-budget-a3",
+   "note": ""
+  },
+  {
+   "file": "2118-closed-51885035444.md",
+   "outbox_id": "T299-over-budget-a1",
+   "note": ""
+  },
+  {
+   "file": "2120-closed-51885014277.md",
+   "outbox_id": "T394-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "2123-closed-51884992095.md",
+   "outbox_id": "T685-over-budget-a1",
+   "note": ""
+  },
+  {
+   "file": "2124-closed-51884967880.md",
+   "outbox_id": "T299-over-budget-a2",
+   "note": ""
+  },
+  {
+   "file": "2158-closed-51888395898.md",
+   "outbox_id": "advisory-GHSA-rfgr-cjwv-66j6",
+   "note": ""
+  },
+  {
+   "file": "2159-closed-51884946921.md",
+   "outbox_id": "T1018-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "2203-closed-51884924133.md",
+   "outbox_id": "T299-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "2218-closed-51884900814.md",
+   "outbox_id": "T1021-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "2226-closed-51887469097.md",
+   "outbox_id": "T1020-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "24-closed-52189622387.md",
+   "outbox_id": "gate-p",
+   "note": ""
+  },
+  {
+   "file": "462-closed-51884742228.md",
+   "outbox_id": "T337-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "466-closed-51888374199.md",
+   "outbox_id": "T164-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "467-closed-51888353021.md",
+   "outbox_id": "T295-owned-gap",
+   "note": ""
+  },
+  {
+   "file": "472-closed-51888331407.md",
+   "outbox_id": "T316-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "481-closed-51888311685.md",
+   "outbox_id": "T332-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "485-closed-51888289511.md",
+   "outbox_id": "T333-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "486-closed-51888267038.md",
+   "outbox_id": "T214-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "508-closed-51888245381.md",
+   "outbox_id": "T345-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "522-closed-51888223999.md",
+   "outbox_id": "T317-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "545-closed-51888201464.md",
+   "outbox_id": "T401-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "566-closed-51888178950.md",
+   "outbox_id": "T251-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "579-closed-51888155268.md",
+   "outbox_id": "T280-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "592-closed-51888132345.md",
+   "outbox_id": "T362-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "594-closed-51888484694.md",
+   "outbox_id": "lanes-fallback",
+   "note": ""
+  },
+  {
+   "file": "637-closed-51888110593.md",
+   "outbox_id": "T255-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "658-closed-51888089608.md",
+   "outbox_id": "T428-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "672-closed-51888069354.md",
+   "outbox_id": "T386-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "695-closed-51888046206.md",
+   "outbox_id": "T438-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "718-closed-51888023609.md",
+   "outbox_id": "T328-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "719-closed-51888000801.md",
+   "outbox_id": "T341-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "728-closed-51887978913.md",
+   "outbox_id": "T302-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "757-closed-51887956770.md",
+   "outbox_id": "T359-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "761-closed-51887930272.md",
+   "outbox_id": "T300-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "763-closed-51887909606.md",
+   "outbox_id": "T301-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "767-closed-51887889149.md",
+   "outbox_id": "T329-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "786-closed-51887866971.md",
+   "outbox_id": "T261-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "805-closed-51887844602.md",
+   "outbox_id": "T460-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "826-closed-51887820753.md",
+   "outbox_id": "T461-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "836-closed-51887799648.md",
+   "outbox_id": "T462-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "846-closed-51887779186.md",
+   "outbox_id": "T099-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "850-closed-51887757121.md",
+   "outbox_id": "T515-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "881-closed-51887736757.md",
+   "outbox_id": "T111-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "887-closed-51887712909.md",
+   "outbox_id": "T361-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "900-closed-51887689476.md",
+   "outbox_id": "T307-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "902-closed-51887667520.md",
+   "outbox_id": "T408-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "904-closed-51887645333.md",
+   "outbox_id": "T523-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "922-closed-51887622403.md",
+   "outbox_id": "T584-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "938-closed-51887598719.md",
+   "outbox_id": "T489-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "955-closed-51887577568.md",
+   "outbox_id": "T113-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "959-closed-51887556327.md",
+   "outbox_id": "T594-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "971-closed-51887532754.md",
+   "outbox_id": "T528-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "979-closed-51887508173.md",
+   "outbox_id": "T115-plan-gap",
+   "note": ""
+  },
+  {
+   "file": "991-closed-51887481590.md",
+   "outbox_id": "T203-plan-gap",
+   "note": ""
   }
  ],
  "inbox_processed": [
@@ -172482,7 +177937,178 @@
   "24-6502264289.md",
   "24-6503056930.md",
   "1580-7573749760.md",
-  "1977-7573745668.md"
+  "1977-7573745668.md",
+  "1025-closed-51887455454.md",
+  "1028-closed-51887429557.md",
+  "1035-closed-51887404647.md",
+  "1044-closed-51887378294.md",
+  "1053-closed-51887353269.md",
+  "1062-closed-51887333750.md",
+  "1102-closed-51887313489.md",
+  "1103-closed-51887293912.md",
+  "1105-closed-51887274492.md",
+  "1107-closed-51887253472.md",
+  "1116-closed-51887233043.md",
+  "1148-closed-51887212573.md",
+  "1166-closed-51887192913.md",
+  "1169-closed-51887171759.md",
+  "1170-closed-51887150765.md",
+  "1186-closed-51887130198.md",
+  "1202-closed-51887109920.md",
+  "1214-closed-51887089517.md",
+  "1217-closed-51887068240.md",
+  "1218-closed-51887047544.md",
+  "1245-closed-51887027360.md",
+  "1249-closed-51887006865.md",
+  "1252-closed-51886987079.md",
+  "1254-closed-51886966670.md",
+  "1258-closed-51886944701.md",
+  "1261-closed-51886923845.md",
+  "1292-closed-51886902713.md",
+  "1310-closed-51886880389.md",
+  "1311-closed-51886857623.md",
+  "1312-closed-51886836412.md",
+  "1313-closed-51886816121.md",
+  "1318-closed-51886795946.md",
+  "1324-closed-51886774936.md",
+  "1331-closed-51886754118.md",
+  "1337-closed-51886732658.md",
+  "1339-closed-51886711824.md",
+  "1384-closed-51886691119.md",
+  "1385-closed-51886669621.md",
+  "1413-closed-51886647467.md",
+  "1425-closed-51886625828.md",
+  "1440-closed-51886604500.md",
+  "1442-closed-51886583954.md",
+  "1461-closed-51886562685.md",
+  "1471-closed-51888510097.md",
+  "1474-closed-51886540990.md",
+  "1486-closed-51886519226.md",
+  "1499-closed-51886498131.md",
+  "1508-closed-51886476677.md",
+  "1509-closed-51886454830.md",
+  "1536-closed-51886434186.md",
+  "1580-closed-52328329189.md",
+  "1620-closed-51886412939.md",
+  "1634-closed-51886390373.md",
+  "1643-closed-51886367507.md",
+  "1647-closed-51886341764.md",
+  "1686-closed-51886321333.md",
+  "1690-closed-51886301457.md",
+  "1729-closed-51886280347.md",
+  "1740-closed-51886259413.md",
+  "1744-closed-51886236821.md",
+  "1754-closed-51886216106.md",
+  "1770-closed-51886196016.md",
+  "1774-closed-51886175369.md",
+  "1782-closed-51886154200.md",
+  "1787-closed-51886131089.md",
+  "1792-closed-51886110831.md",
+  "1804-closed-51886089279.md",
+  "1821-closed-51886066712.md",
+  "1829-closed-51886045566.md",
+  "1842-closed-51886022838.md",
+  "1848-closed-51886001334.md",
+  "1850-closed-51885979442.md",
+  "1860-closed-51885959874.md",
+  "1867-closed-51885937751.md",
+  "1868-closed-51885916041.md",
+  "1874-closed-51885894000.md",
+  "1878-closed-51885870591.md",
+  "1879-closed-51885847115.md",
+  "1880-closed-51885822126.md",
+  "1890-closed-51885802822.md",
+  "1901-closed-51885779453.md",
+  "1908-closed-51885757980.md",
+  "1910-closed-51885738309.md",
+  "1914-closed-51885717269.md",
+  "1919-closed-51885696726.md",
+  "1921-closed-51885676006.md",
+  "1922-closed-51885655016.md",
+  "1923-closed-51885634266.md",
+  "1931-closed-51885613222.md",
+  "1933-closed-51885592505.md",
+  "1934-closed-51885571636.md",
+  "1939-closed-51885550825.md",
+  "1951-closed-51885530240.md",
+  "1957-closed-51885507852.md",
+  "1959-closed-51885486550.md",
+  "1964-closed-51885466116.md",
+  "1967-closed-51885444112.md",
+  "1970-closed-51885422145.md",
+  "1975-closed-51885399155.md",
+  "1977-closed-51888416258.md",
+  "1978-closed-51888437322.md",
+  "1979-closed-51888458647.md",
+  "1984-closed-51885378023.md",
+  "1995-closed-51885356430.md",
+  "1997-closed-51885334207.md",
+  "1998-closed-51885311989.md",
+  "2003-closed-51885286359.md",
+  "2023-closed-51885266318.md",
+  "2025-closed-51885246364.md",
+  "2037-closed-51885225538.md",
+  "2041-closed-51885204358.md",
+  "2068-closed-51885183021.md",
+  "2072-closed-51885162555.md",
+  "2094-closed-51885141584.md",
+  "2098-closed-51885119788.md",
+  "2102-closed-51885098595.md",
+  "2106-closed-51885077705.md",
+  "2111-closed-51885056533.md",
+  "2118-closed-51885035444.md",
+  "2120-closed-51885014277.md",
+  "2123-closed-51884992095.md",
+  "2124-closed-51884967880.md",
+  "2158-closed-51888395898.md",
+  "2159-closed-51884946921.md",
+  "2203-closed-51884924133.md",
+  "2218-closed-51884900814.md",
+  "2226-closed-51887469097.md",
+  "24-closed-52189622387.md",
+  "462-closed-51884742228.md",
+  "466-closed-51888374199.md",
+  "467-closed-51888353021.md",
+  "472-closed-51888331407.md",
+  "481-closed-51888311685.md",
+  "485-closed-51888289511.md",
+  "486-closed-51888267038.md",
+  "508-closed-51888245381.md",
+  "522-closed-51888223999.md",
+  "545-closed-51888201464.md",
+  "566-closed-51888178950.md",
+  "579-closed-51888155268.md",
+  "592-closed-51888132345.md",
+  "594-closed-51888484694.md",
+  "637-closed-51888110593.md",
+  "658-closed-51888089608.md",
+  "672-closed-51888069354.md",
+  "695-closed-51888046206.md",
+  "718-closed-51888023609.md",
+  "719-closed-51888000801.md",
+  "728-closed-51887978913.md",
+  "757-closed-51887956770.md",
+  "761-closed-51887930272.md",
+  "763-closed-51887909606.md",
+  "767-closed-51887889149.md",
+  "786-closed-51887866971.md",
+  "805-closed-51887844602.md",
+  "826-closed-51887820753.md",
+  "836-closed-51887799648.md",
+  "846-closed-51887779186.md",
+  "850-closed-51887757121.md",
+  "881-closed-51887736757.md",
+  "887-closed-51887712909.md",
+  "900-closed-51887689476.md",
+  "902-closed-51887667520.md",
+  "904-closed-51887645333.md",
+  "922-closed-51887622403.md",
+  "938-closed-51887598719.md",
+  "955-closed-51887577568.md",
+  "959-closed-51887556327.md",
+  "971-closed-51887532754.md",
+  "979-closed-51887508173.md",
+  "991-closed-51887481590.md"
  ],
  "usage": {
   "last_reading": {
@@ -183840,7 +189466,7 @@
    }
   }
  },
- "updated_at": "2027-01-01T00:13:17Z",
+ "updated_at": "2027-01-01T01:01:27Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -183938,8 +189564,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "3877e67dc0e220c001bedf1ff022f9c6faeb6417",
- "starter": "manual",
+ "runner_sha": "11c0ab7c51e90171d874a4c5a6ec37e1a87e1760",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "88de336aeac76e49e076074d56d9657a7f104a46",

@@ -1,6 +1,6 @@
 # Laftly build status
 
-Updated 2027-01-01T00:13:17Z by runner 3877e67dc0e2 (manual).
+Updated 2027-01-01T01:01:27Z by runner 11c0ab7c51e9 (actions).
 
 **Idle since 15:54Z; 901 of 1277 done; week 77% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
@@ -8,15 +8,13 @@ Updated 2027-01-01T00:13:17Z by runner 3877e67dc0e2 (manual).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 15:54Z (no task in progress)
 - **Week:** 77% used, 40.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 18:50Z, 5 h 22 min before this update
+- **Last run:** 00:14Z, 47 min before this update
 - **Keeper:** last ran 14:50Z, next wake 15:10Z
-- **WARNING:** no runner cycle logged for over 90 minutes before this update
 
 ## Needs attention
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
-- OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
 
 ## Last 24 hours
 - no attempt ended in the last 24 hours
@@ -64,9 +62,9 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
 - stage 5: 510 of 510 done
-- stage 6: 21 of 127 done
+- stage 6: 21 of 407 done
 - stage 7: 0 of 2 done
-- stage checkpoint: 13 of 16 done
+- stage checkpoint: 13 of 18 done
 - stage kit: 14 of 15 done
 
 ## Running
