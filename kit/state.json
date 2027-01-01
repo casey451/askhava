@@ -175948,6 +175948,7 @@
     "T126",
     "T1156",
     "T1092",
+    "T1311",
     "T1093",
     "T1097",
     "T1165",
@@ -177230,6 +177231,19 @@
    "status": "QUEUED",
    "attempts": 0,
    "slug": "cs-signup-route-tests-split",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1311",
+   "deps": [
+    "T126",
+    "T236",
+    "T1092"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-tree-line-homeowner",
    "type": "harness",
    "stage": "6"
   }
@@ -189679,7 +189693,7 @@
    }
   }
  },
- "updated_at": "2027-01-01T19:04:06Z",
+ "updated_at": "2027-01-01T19:56:40Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -189777,8 +189791,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "96614ebfcdb41bb250f31c371980a8641c4b890a",
- "starter": "manual",
+ "runner_sha": "c12eac34b66ab987bff7f5eb72f8a125a8c32045",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "123740d86f20221bd54c848b90c57d7df2f490d2",
