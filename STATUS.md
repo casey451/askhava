@@ -1,25 +1,29 @@
 # Laftly build status
 
-Updated 2027-01-01T10:57:01Z by runner 5c761bf4f9f4 (actions).
+Updated 2027-01-01T10:59:05Z by runner 5c761bf4f9f4 (actions).
 
-**Building: T1092 in progress since 10:56Z; 901 of 1277 done; week 8% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
+**Idle since 10:59Z; 901 of 1277 done; week 8% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 901 of 1277 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T1092 claimed 10:56Z, lease until 13:56Z
+- **Lane:** idle since 10:59Z (no task in progress)
 - **Week:** 8% used, 178.0M tokens left; resets Thu 2027-01-07 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:21Z, 95 min before this update
+- **Last run:** 10:57Z, 2 min before this update
 - **Keeper:** last ran 09:20Z, next wake 09:40Z
-- **WARNING:** no runner cycle logged for over 90 minutes before this update
 
 ## Needs attention
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
+- BLOCKED T1092: plan gap reported: PLAN GAP: outside ownership: app/intake/src/service/screening.rs, app/intake/src/service.rs
+Rule 3 (tree on a power line, check Clear, line sent through the existing sink for text and web chat, consent guard) can only be wired in the Check::Clear arm of screen (screening.rs:123-133, clear_reply at :132) and in the first-message path (service.rs:441-450, Check::Clear => Screened::Clear). Neither file is owned or shared by T1092. A new Check variant would break the exhaustive matches in both; a new Hazard would write emergency_event and start a SAFE hold, which rule 3 forbids. processing.rs is t; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T1092 --plan-fix D-### --reason "..."` (D-2859)
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T1023 (since 2027-01-01T01:00:59Z, no attempt used; a plan change fixes it): T1023: not in kit/tasks.json
+- PLAN GAP T1092 (since 2027-01-01T10:59:04Z, no attempt used; a plan change fixes it): outside ownership: app/intake/src/service/screening.rs, app/intake/src/service.rs
 
 ## Last 24 hours
-- no attempt ended in the last 24 hours
+| Task | Title | Result | Attempt | Took | Ended | Retry reason |
+|---|---|---|---|---|---|---|
+| T1092 | The 911 line for everyday Spanish, tree-on-power-line words, | BLOCKED | 1 | 2 min | 10:59Z | PLAN GAP: outside ownership: app/intake/src/service/screening.rs, app/intake/src/service.rs / Rule 3 (tree on a power li |
 
 ### Plan and harness merges on main
 - none
@@ -70,7 +74,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T1092 (lease until 2027-01-01T13:56:05Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T1000", "at": "2026-12-20T14:46:52Z", "cache_read_input_tokens": 18557527, "cache_creation_input_tokens": 278963, "output_tokens": 88559, "input_tokens": 254}
+- {"task": "T1092", "at": "2027-01-01T10:59:04Z", "cache_creation_input_tokens": 89235, "cache_read_input_tokens": 719319, "input_tokens": 46, "output_tokens": 10327}

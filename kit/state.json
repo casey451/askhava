@@ -173572,8 +173572,8 @@
    "deps": [
     "T126"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 0,
+   "status": "BLOCKED",
+   "attempts": 1,
    "slug": "wg-911-line-wider",
    "type": "harness",
    "stage": "6",
@@ -173585,10 +173585,43 @@
     7740,
     7741
    ],
-   "wip_claim": {
-    "attempt": 1,
-    "remote_sha": ""
-   }
+   "reason": "plan gap reported: PLAN GAP: outside ownership: app/intake/src/service/screening.rs, app/intake/src/service.rs\nRule 3 (tree on a power line, check Clear, line sent through the existing sink for text and web chat, consent guard) can only be wired in the Check::Clear arm of screen (screening.rs:123-133, clear_reply at :132) and in the first-message path (service.rs:441-450, Check::Clear => Screened::Clear). Neither file is owned or shared by T1092. A new Check variant would break the exhaustive matches in both; a new Hazard would write emergency_event and start a SAFE hold, which rule 3 forbids. processing.rs is t; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T1092 --plan-fix D-### --reason \"...\"` (D-2859)",
+   "last_failure": "PLAN GAP: outside ownership: app/intake/src/service/screening.rs, app/intake/src/service.rs\nRule 3 (tree on a power line, check Clear, line sent through the existing sink for text and web chat, consent guard) can only be wired in the Check::Clear arm of screen (screening.rs:123-133, clear_reply at :132) and in the first-message path (service.rs:441-450, Check::Clear => Screened::Clear). Neither file is owned or shared by T1092. A new Check variant would break the exhaustive matches in both; a new Hazard would write emergency_event and start a SAFE hold, which rule 3 forbids. processing.rs is text-only and has no request id, sink or consent guard; timing.rs only runs at the question stage. Reviewer confirmed.",
+   "plan_gap": {
+    "at": "2027-01-01T10:59:04Z",
+    "problems": [
+     "outside ownership: app/intake/src/service/screening.rs, app/intake/src/service.rs"
+    ],
+    "paths": [
+     "app/intake/src/service/screening.rs",
+     "app/intake/src/service.rs"
+    ]
+   },
+   "history": [
+    {
+     "attempt": 1,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 23,
+     "head_sha": "5c761bf4f9f4bdad6cd46719befbd0644c4f831e",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2027-01-01T10:56:05Z",
+     "ended_at": "2027-01-01T10:59:04Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 588768,
+       "turns": 13
+      },
+      "reviewer": {
+       "tokens": 230159,
+       "turns": 8
+      }
+     }
+    }
+   ]
   },
   {
    "id": "T1093",
@@ -178130,12 +178163,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T1000",
-   "at": "2026-12-20T14:46:52Z",
-   "cache_read_input_tokens": 18557527,
-   "cache_creation_input_tokens": 278963,
-   "output_tokens": 88559,
-   "input_tokens": 254
+   "task": "T1092",
+   "at": "2027-01-01T10:59:04Z",
+   "cache_creation_input_tokens": 89235,
+   "cache_read_input_tokens": 719319,
+   "input_tokens": 46,
+   "output_tokens": 10327
   },
   "source": "session_reading 2027-01-01T09:19:22Z (week)",
   "by_task": {
@@ -189467,17 +189500,27 @@
    },
    "T1092": {
     "estimated_bytes": 361699,
-    "estimated_tokens": 1053469
+    "estimated_tokens": 1053469,
+    "usage_counting": "message_id",
+    "cache_creation_input_tokens": 89235,
+    "cache_read_input_tokens": 719319,
+    "input_tokens": 46,
+    "output_tokens": 10327,
+    "worker_tokens": 588768,
+    "worker_turns": 13,
+    "reviewer_tokens": 230159,
+    "reviewer_turns": 8,
+    "last_model": "claude-opus-5-5"
    }
   },
   "windows": {
    "five_hour": {
-    "start": "2026-12-20T10:01:24Z",
-    "tokens": 7188345
+    "start": "2027-01-01T10:59:04Z",
+    "tokens": 171539
    },
    "week": {
-    "start": "2026-12-18T18:24:37Z",
-    "tokens": 13088000
+    "start": "2027-01-01T10:59:04Z",
+    "tokens": 171539
    }
   },
   "session_reading": {
@@ -189488,7 +189531,7 @@
    }
   }
  },
- "updated_at": "2027-01-01T10:57:01Z",
+ "updated_at": "2027-01-01T10:59:05Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
