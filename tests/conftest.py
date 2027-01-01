@@ -1,5 +1,6 @@
 """Puts the repository root and scripts/ on sys.path for the K8 harness tests."""
 
+import os
 import sys
 from pathlib import Path
 
@@ -29,3 +30,14 @@ def _no_live_smoke_job(monkeypatch: pytest.MonkeyPatch) -> None:
     for name in ("RUNNER_SMOKE_BACKGROUND", "RUNNER_PRE_SMOKE_HEAD", "RUNNER_PRE_SMOKE_STATE",
                  "GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT"):
         monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _no_session_git_config(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A Claude Code session can hand every child process git settings through GIT_CONFIG_COUNT, GIT_CONFIG_KEY_n,
+    GIT_CONFIG_VALUE_n and GIT_CONFIG_PARAMETERS. One of them, `safe.bareRepository=explicit`, makes git refuse the
+    bare repositories these tests build in their own temporary folders (D-7747). Tests start without them, as for
+    the tokens above (D-510); the session's and the runner's own git calls keep them."""
+    for name in [n for n in os.environ if n in ("GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS")
+                 or n.startswith(("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_"))]:
+        monkeypatch.delenv(name)
