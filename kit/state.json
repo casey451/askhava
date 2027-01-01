@@ -173725,8 +173725,8 @@
    "deps": [
     "T126"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 2,
+   "status": "BLOCKED",
+   "attempts": 3,
    "slug": "wg-911-line-wider",
    "type": "harness",
    "stage": "6",
@@ -173738,8 +173738,8 @@
     7740,
     7741
    ],
-   "reason": null,
-   "last_failure": "PLAN GAP: app/portals/src/data_download/tests.rs:331 is owned by no task T1092 can touch, and it builds laftly_catalog::api::Question field by field (no ..Default). T1092 rule 4 adds `danger: Vec<u32>` to Question in app/catalog/src/question_bank.rs, so that initializer fails E0063 (missing field `danger`) and breaks cargo clippy --workspace --all-targets. Smallest plan change: let T1092 change that file (share or own it) to add one line, `danger: Vec::new(),`. Reviewer confirmed: no in-ownership fix exists; only this one literal found by grep. Worker's other work (word lists moved, rules 1-5, tests) was written and passing but left uncommitted.\nre-queued after plan fix D-7750: D-7750 (#2565): T1092 owns data_download/tests.rs and order_dispatch/sinks.rs, closing its second plan gap",
+   "reason": "over budget: Reviewer findings at head dc6b47d36860f57d172f69dd222cc8519ac11bb5: app/intake/src/danger_line.rs:46 LINE_WORDS has \"power line\" but not \"powerline\"/\"powerlines\", so \"the palm is touching the powerline\" gets no tree line. Fix: add both spellings to LINE_WORDS and a test case in app/intake/src/tests/emergency.rs:1089 (a_tree_on_a_power_line_is_the_tree_line_only_when_the_list_is_clear). Minor, not findings: a retried business text in quiet hours returns before business_danger; \"cocino con lumbre de le\u00f1a\" matches fire. Otherwise work complete, tests/clippy/fmt green. Worker hit budget: stop.; split the task or fix the plan, then run `python3 -m runner --requeue T1092 --plan-fix D-### --reason \"...\"` (D-6028)",
+   "last_failure": "Reviewer findings at head dc6b47d36860f57d172f69dd222cc8519ac11bb5: app/intake/src/danger_line.rs:46 LINE_WORDS has \"power line\" but not \"powerline\"/\"powerlines\", so \"the palm is touching the powerline\" gets no tree line. Fix: add both spellings to LINE_WORDS and a test case in app/intake/src/tests/emergency.rs:1089 (a_tree_on_a_power_line_is_the_tree_line_only_when_the_list_is_clear). Minor, not findings: a retried business text in quiet hours returns before business_danger; \"cocino con lumbre de le\u00f1a\" matches fire. Otherwise work complete, tests/clippy/fmt green. Worker hit budget: stop.",
    "history": [
     {
      "attempt": 1,
@@ -173786,6 +173786,31 @@
        "turns": 3
       }
      }
+    },
+    {
+     "attempt": 3,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 163,
+     "head_sha": "dc6b47d36860f57d172f69dd222cc8519ac11bb5",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2027-01-01T21:39:33Z",
+     "ended_at": "2027-01-01T23:19:27Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 12544087,
+       "turns": 96
+      },
+      "reviewer": {
+       "tokens": 2097600,
+       "turns": 34
+      }
+     },
+     "over_budget": true,
+     "wip_skipped": "the clone's git config sets 'core.fsmonitor', which a WIP scan does not allow"
     }
    ],
    "requeues": [
@@ -173847,11 +173872,7 @@
      "attempt": 3,
      "note": "T1092 review: tests green, running clippy"
     }
-   ],
-   "wip_claim": {
-    "attempt": 3,
-    "remote_sha": ""
-   }
+   ]
   },
   {
    "id": "T1093",
@@ -178454,12 +178475,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T1090",
-   "at": "2027-01-01T21:23:50Z",
-   "input_tokens": 176,
-   "output_tokens": 45129,
-   "cache_read_input_tokens": 6517749,
-   "cache_creation_input_tokens": 169036
+   "task": "T1092",
+   "at": "2027-01-01T23:19:27Z",
+   "input_tokens": 268,
+   "output_tokens": 72844,
+   "cache_read_input_tokens": 14318767,
+   "cache_creation_input_tokens": 249808
   },
   "source": "session_reading 2027-01-01T21:25:53Z (week)",
   "by_task": {
@@ -189793,14 +189814,14 @@
     "estimated_bytes": 389905,
     "estimated_tokens": 1135621,
     "usage_counting": "message_id",
-    "cache_creation_input_tokens": 269397,
-    "cache_read_input_tokens": 7132097,
-    "input_tokens": 184,
-    "output_tokens": 62141,
-    "worker_tokens": 7160643,
-    "worker_turns": 77,
-    "reviewer_tokens": 303176,
-    "reviewer_turns": 11,
+    "cache_creation_input_tokens": 519205,
+    "cache_read_input_tokens": 21450864,
+    "input_tokens": 452,
+    "output_tokens": 134985,
+    "worker_tokens": 19704730,
+    "worker_turns": 173,
+    "reviewer_tokens": 2400776,
+    "reviewer_turns": 45,
     "last_model": "claude-opus-5-5"
    },
    "T1090": {
@@ -189821,11 +189842,11 @@
   "windows": {
    "five_hour": {
     "start": "2027-01-01T20:21:32Z",
-    "tokens": 1739506
+    "tokens": 3494302
    },
    "week": {
     "start": "2027-01-01T10:59:04Z",
-    "tokens": 4641119
+    "tokens": 6395915
    }
   },
   "session_reading": {
@@ -189836,7 +189857,7 @@
    }
   }
  },
- "updated_at": "2027-01-01T22:55:05Z",
+ "updated_at": "2027-01-01T23:19:28Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

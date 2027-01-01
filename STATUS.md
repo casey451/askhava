@@ -1,14 +1,14 @@
 # Laftly build status
 
-Updated 2027-01-01T22:55:05Z by runner dc6b47d36860 (actions).
+Updated 2027-01-01T23:19:28Z by runner dc6b47d36860 (actions).
 
-**Building: T1092 in progress since 21:39Z; 901 of 1281 done; week 10% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
+**Idle since 23:19Z; 901 of 1281 done; week 10% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 901 of 1281 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T1092 claimed 21:39Z, lease until 01:55Z
+- **Lane:** idle since 23:19Z (no task in progress)
 - **Week:** 10% used, 174.0M tokens left; resets Thu 2027-01-07 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:53Z, 1 min before this update
+- **Last run:** 22:56Z, 23 min before this update
 - **Keeper:** last ran 21:27Z, next wake 21:47Z
 
 ## Needs attention
@@ -16,6 +16,7 @@ Updated 2027-01-01T22:55:05Z by runner dc6b47d36860 (actions).
 - BLOCKED T1090: review_missing on 8df240f02e75 (D-3728): not proven reviewed or worker-made
 (a) 8df240f02e75 T1090 review: keep the new NOTES.md line under 400 characters: no --reviewer-agent transcript on claude-opus-5-5 ends in `REVIEW-VERDICT: APPROVED 8df240f02e75d434be1f8cd51b904ee7f7d37798` with its own `git rev-parse HEAD` result
 (b) 8df240f02e75 T1090 review: keep the new NOTES.md line under 400 characters: no --worker-agent transcript holds Git's `[claude/task/T1090-wg-safety-text-sent-again <abbrev>]` line for it
+- BLOCKED T1092: over budget: Reviewer findings at head dc6b47d36860f57d172f69dd222cc8519ac11bb5: app/intake/src/danger_line.rs:46 LINE_WORDS has "power line" but not "powerline"/"powerlines", so "the palm is touching the powerline" gets no tree line. Fix: add both spellings to LINE_WORDS and a test case in app/intake/src/tests/emergency.rs:1089 (a_tree_on_a_power_line_is_the_tree_line_only_when_the_list_is_clear). Minor, not findings: a retried business text in quiet hours returns before business_danger; "cocino con lumbre de leña" matches fire. Otherwise work complete, tests/clippy/fmt green. Worker hit budget: stop.; split the task or fix the plan, then run `python3 -m runner --requeue T1092 --plan-fix D-### --reason "..."` (D-6028)
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T1023 (since 2027-01-01T01:00:59Z, no attempt used; a plan change fixes it): T1023: not in kit/tasks.json
@@ -24,8 +25,9 @@ Updated 2027-01-01T22:55:05Z by runner dc6b47d36860 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T1092 | The 911 line for everyday Spanish, tree-on-power-line words, | BLOCKED | 3 | 99 min | 23:19Z | Reviewer findings at head dc6b47d36860f57d172f69dd222cc8519ac11bb5: app/intake/src/danger_line.rs:46 LINE_WORDS has "pow |
 | T1090 | Safety texts: one that may not have gone is sent once more,  | BLOCKED | 4 | 48 min | 21:23Z | MAIN RED / environment: runner smoke on 52d85e684a39 red with 65 failures, all in untouched runner tests (tests/test_run |
-| T1092 | The 911 line for everyday Spanish, tree-on-power-line words, | BLOCKED | 2 | 24 min | 20:21Z | PLAN GAP: app/portals/src/data_download/tests.rs:331 is owned by no task T1092 can touch, and it builds laftly_catalog:: |
+| T1092 | The 911 line for everyday Spanish, tree-on-power-line words, | BLOCKED | 2 | 24 min | 20:21Z |  |
 | T1090 | Safety texts: one that may not have gone is sent once more,  | BLOCKED | 3 | 49 min | 15:03Z |  |
 | T1090 | Safety texts: one that may not have gone is sent once more,  | QUEUED | 2 | 45 min | 13:41Z |  |
 | T1090 | Safety texts: one that may not have gone is sent once more,  | QUEUED | 1 | 71 min | 12:44Z |  |
@@ -80,7 +82,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T1092 (lease until 2027-01-02T01:55:05Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T1090", "at": "2027-01-01T21:23:50Z", "input_tokens": 176, "output_tokens": 45129, "cache_read_input_tokens": 6517749, "cache_creation_input_tokens": 169036}
+- {"task": "T1092", "at": "2027-01-01T23:19:27Z", "input_tokens": 268, "output_tokens": 72844, "cache_read_input_tokens": 14318767, "cache_creation_input_tokens": 249808}
