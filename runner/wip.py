@@ -13,7 +13,8 @@ missing tool, a non-zero exit, a gitleaks exit 0 that logged an error or scanned
 The clone itself is the worker's: every git and scanner call runs with no system or global git config, no
 replace objects or grafts, no hooks, no fsmonitor, no colour and no signature checks forced through the
 environment (`git_env`), and the scan refuses a clone whose own `.git/config` sets any key outside
-LOCAL_CONFIG_KEYS or whose `info/attributes` says anything (`repo_refusal`, D-4799), so a local setting can
+LOCAL_CONFIG_KEYS, a `core.fsmonitor` that is no plain boolean (it could name a program; D-7751), or whose
+`info/attributes` says anything (`repo_refusal`, D-4799), so a local setting can
 neither hide a line from a scanner nor run worker code. Every read a `.gitattributes` could change takes its
 attributes from main's tree (`attr_source`), never the working tree (D-4800); gitleaks reads a fresh worktree of the
 head, which holds no untracked file.
@@ -59,7 +60,8 @@ SAFE_GIT_CONFIG = (("core.hooksPath", os.devnull), ("core.fsmonitor", "false"), 
 # The only keys the clone's own .git/config may set (an actions/checkout clone plus the runner's identity, D-4799).
 LOCAL_CONFIG_KEYS = ("core.repositoryformatversion", "core.filemode", "core.bare", "core.logallrefupdates",
                      "core.ignorecase", "core.precomposeunicode", "remote.origin.url", "remote.origin.fetch", "gc.auto",
-                     "branch.*.remote", "branch.*.merge", "user.name", "user.email")
+                     "branch.*.remote", "branch.*.merge", "user.name", "user.email", "core.fsmonitor")
+GIT_BOOLS = ("true", "false", "yes", "no", "on", "off", "1", "0", "")  # a `core.fsmonitor` naming no program (D-7751)
 NO_COLOR = ("--no-color", "--no-show-signature", "--no-textconv", "--no-ext-diff")  # on every git log (D-4799)
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 GITLEAKS_ERROR = re.compile(r"(?:^|\s)(?:ERR|FTL|error=)", re.MULTILINE)  # gitleaks' error and fatal log levels
@@ -151,13 +153,20 @@ def repo_refusal(root: Path) -> str:
 
 def _repo(bounded: Callable[[list[str], Path], tuple[int, str, str]], root: Path) -> None:
     """Refused unless the clone's `.git/config`, read without includes, sets only LOCAL_CONFIG_KEYS (so no colour,
-    textconv, external diff, hook path, fsmonitor, signature program, include, worktree config or sparse
-    checkout), it is not shallow (a planted `shallow` file cuts history) and its `info/attributes` says nothing
-    (D-4799)."""
-    listed = _git(bounded, root, "config", "--local", "--no-includes", "--name-only", "--list", "-z")
-    odd = [k for k in listed.split("\0") if k and not any(fnmatch.fnmatchcase(k.lower(), p) for p in LOCAL_CONFIG_KEYS)]
+    textconv, external diff, hook path, signature program, include, worktree config or sparse checkout), every
+    `core.fsmonitor` in it is a plain boolean (the session's tool writes one; a boolean names no program and
+    `git_env` forces it off anyway, D-7751), it is not shallow (a planted `shallow` file cuts history) and its
+    `info/attributes` says nothing (D-4799)."""
+    listed = _git(bounded, root, "config", "--local", "--no-includes", "--list", "-z")
+    records = [record.partition("\n") for record in listed.split("\0") if record]  # key, newline, value; no value, no newline
+    odd = [k for k, _, _ in records if not any(fnmatch.fnmatchcase(k.lower(), p) for p in LOCAL_CONFIG_KEYS)]
     if odd:
         raise Refused(f"the clone's git config sets {odd[0][:80]!r}, which a WIP scan does not allow")
+    for key, has_value, value in records:
+        if key.lower() == "core.fsmonitor" and (not has_value or value.lower() not in GIT_BOOLS):
+            # Never the value: it could be a secret. Its length and shape are enough to look further.
+            shape = f"{len(value)} characters, {'a path' if '/' in value else 'no slash'}" if has_value else "no value"
+            raise Refused(f"the clone's git config sets 'core.fsmonitor' to no plain boolean ({shape}), which a WIP scan does not allow")
     if _git(bounded, root, "rev-parse", "--is-shallow-repository").strip() != "false":
         raise Refused("the clone is shallow, which a WIP scan does not allow")
     common = _git(bounded, root, "rev-parse", "--git-common-dir").removesuffix("\n")  # a path, never stripped

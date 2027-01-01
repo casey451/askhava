@@ -342,7 +342,7 @@ def middle_leak(w: dict[str, Any]) -> str:
 
 
 @pytest.mark.parametrize("key, value", [("color.ui", "always"), ("log.showSignature", "true"), ("core.hooksPath", "hooks"),
-                                        ("diff.fake.textconv", "cat"), ("include.path", "extra"), ("core.fsmonitor", "true"),
+                                        ("diff.fake.textconv", "cat"), ("include.path", "extra"), ("core.fsmonitor", "/tmp/x/fsm-hook"),
                                         ("core.sparseCheckout", "true"), ("extensions.worktreeConfig", "true")])
 def test_a_local_config_key_outside_the_allow_list_is_refused(world: dict[str, Any], key: str, value: str) -> None:
     head = commit(world["root"], {"app/demo/notes.txt": "start\nok\n"})
@@ -350,6 +350,44 @@ def test_a_local_config_key_outside_the_allow_list_is_refused(world: dict[str, A
     assert "does not allow" in world["env"].wip_check(head)
     assert "does not allow" in wip.scan(world["root"], world["main"], head)
     assert scanned(world) == []
+
+
+@pytest.mark.parametrize("value", ["false", "true", "TRUE", "yes", "0", ""])
+def test_a_boolean_fsmonitor_is_allowed(world: dict[str, Any], value: str) -> None:
+    """D-7751: the session's tool writes the key; a boolean names no program."""
+    head = commit(world["root"], {"app/demo/notes.txt": "start\nok\n"})
+    git(world["root"], "config", "core.fsmonitor", value)
+    assert world["env"].wip_check(head) == ""
+    assert wip.scan(world["root"], world["main"], head) == ""
+
+
+def test_a_boolean_fsmonitor_hides_no_leak(world: dict[str, Any]) -> None:
+    head = middle_leak(world)
+    git(world["root"], "config", "core.fsmonitor", "true")
+    assert "gitleaks" in world["env"].wip_check(head) + wip.scan(world["root"], world["main"], head)
+
+
+@pytest.mark.parametrize("lines", ["fsmonitor = hooks/fsm-secret-name", "fsmonitor = 2", "fsmonitor",
+                                   "fsmonitor = false\n\tfsmonitor = hooks/fsm-secret-name",
+                                   "fsmonitor = hooks/fsm-secret-name\n\tfsmonitor = false"])
+def test_a_fsmonitor_that_is_no_plain_boolean_is_refused_without_its_value(world: dict[str, Any], lines: str) -> None:
+    head = commit(world["root"], {"app/demo/notes.txt": "start\nok\n"})
+    with (world["root"] / ".git/config").open("a", encoding="utf-8") as config:
+        config.write(f"[core]\n\t{lines}\n")
+    why = wip.repo_refusal(world["root"])
+    assert "'core.fsmonitor' to no plain boolean" in why and "does not allow" in why
+    assert "fsm-secret-name" not in why
+    assert "does not allow" in wip.scan(world["root"], world["main"], head)
+    assert scanned(world) == []
+
+
+def test_a_planted_fsmonitor_program_never_runs_under_git_env(world: dict[str, Any], tmp_path: Path) -> None:
+    hook, marker = tmp_path / "fsm-hook", tmp_path / "ran"
+    hook.write_text(f"#!/bin/sh\ntouch {marker}\n", encoding="utf-8")
+    hook.chmod(0o755)
+    git(world["root"], "config", "core.fsmonitor", str(hook))
+    wip.run_bounded(["git", "status"], world["root"], 30)
+    assert not marker.exists()
 
 
 def test_local_attributes_are_refused(world: dict[str, Any]) -> None:
