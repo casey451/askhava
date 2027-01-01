@@ -189774,7 +189774,7 @@
    }
   }
  },
- "updated_at": "2027-01-01T21:00:56Z",
+ "updated_at": "2027-01-01T21:06:26Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -189872,8 +189872,8 @@
    "P1 and P2 were in flight together; P2 could never merge, so no branch could fall behind"
   ]
  },
- "runner_sha": "a5be1fd4787ba2b52195c604a2ebf4ef2726b2b0",
- "starter": "actions",
+ "runner_sha": "830d573c4005f69c0b32d5eb1c88e3888dd86e69",
+ "starter": "manual",
  "smoke_runs": [
   {
    "sha": "5a5af017fa6b9db0a524eed0c0d9e9356651bddb",
@@ -190162,7 +190162,7 @@
    "why": "smoke red while Ci, Twin and Ally were green on the head"
   }
  ],
- "next_decision": 7750,
+ "next_decision": 7751,
  "stage_proofs": {
   "1": {
    "evidence": "Recorded by the runner (D-551): nightly-main green (Ci, Twin, Ally) on main 5d45d8ef0bee8d8e290462e58aa81c580bf57c1e, which contains every stage-1 merge (T002 739f29a31cec, T003 7161be09784c, T004 36b13e66ddf4, T172 189cfe54c716, T005 f55fa02095c0, T006 1e9c2dbb261b, T007 d57693ea8e79, T008 d57693ea8e79, T170 1cdbd960f712, T154 b4f7265f01d2, T167 5d45d8ef0bee); the exit row's tests ran in it (tests/twin/test_gate.py, tests/test_check_catalog.py, tests/test_matching_examples.py, tests/contract/test_stand_in_server.py); every requirement owned only by tasks of stage 1 or earlier is verified (OPS-053).",
@@ -196130,6 +196130,12 @@
    "at": "2027-01-01T19:04:06Z",
    "reason": "plan-next-ten-gaps",
    "session": "manual-331c8673b225"
+  },
+  {
+   "number": 7750,
+   "at": "2027-01-01T21:06:26Z",
+   "reason": "T1092 plan gap 2: own data_download/tests.rs; log the mid-cycle merge of #2563",
+   "session": "manual-54f9412c2c3b"
   }
  ],
  "lanes_fallback_history": [
