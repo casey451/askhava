@@ -4368,3 +4368,7 @@ The four integration drafts now use minimatch 11.0.25 for linting. The earlier v
 ## Build resumed (D-7733, December 31, 2026)
 
 The build restarts one task at a time instead of five, because most of the first 70 fixes touch the same files. After 10 finished tasks we measure and may go to two. You can ask for more at any time.
+
+## The tree-on-a-power-line text (D-7748, January 1, 2027)
+
+The fix for the wider 911 words was one file too big, so the part that sends a homeowner "Stay away from the line and anything touching it. Call 911 now." is its own small task, T1311. Business phones still get it from the first task. The safety-texts fix that was stopped by a test problem goes back in the queue.
