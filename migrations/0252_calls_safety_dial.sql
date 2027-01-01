@@ -1,4 +1,4 @@
--- calls (T635): preserve safety call evidence across audit failures (CALL-019, CALL-022, L-2432).
+-- calls: preserve safety call evidence across audit failures (CALL-019, CALL-022, L-2432).
 -- No phone, SID or message content. Old claims alone cannot prove placement.
 CREATE TABLE calls.safety_dial (
     alert_id uuid PRIMARY KEY,

@@ -1,4 +1,4 @@
--- intake (T1024): an old web chat session can lose its key (PRIV-010, CON-022; D-7658; Hermes L-1282).
+-- intake: an old web chat session can lose its key (PRIV-010, CON-022; D-7658; Hermes L-1282).
 -- A fix outside any task: the header rule wants a task, so it names the newest one with a migration.
 -- A session's binding ends at most a day after its code (0227), yet its row stayed for good. The
 -- daily purge (intake::purge_chat_sessions) deletes a session 7 days after it started. One that an

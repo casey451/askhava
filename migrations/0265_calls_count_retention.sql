@@ -1,4 +1,4 @@
--- calls (T1024): old PIN and LINK counts can be deleted (PRIV-010, CALL-025; D-7658; Hermes L-1177, L-1259).
+-- calls: old PIN and LINK counts can be deleted (PRIV-010, CALL-025; D-7658; Hermes L-1177, L-1259).
 -- A fix outside any task: the header rule wants a task, so it names the newest one with a migration.
 -- calls.pin_try and calls.link_reply_refusal are read for the current Arizona day only, and
 -- calls.pin_call only while its call is on. 0151 and 0185 granted no DELETE, so callers' keyed

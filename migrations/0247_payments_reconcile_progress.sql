@@ -1,4 +1,4 @@
--- payments (T797): L-0715, FEE-029, FEE-030. Keep one unfinished
+-- payments: L-0715, FEE-029, FEE-030. Keep one unfinished
 -- retry pass across worker leases. Only the next step's UUID goes in core.task.
 -- The report contains counts and aggregate cents only, never charge or contact
 -- data. Start empty. A null step means the pass finished and its slot is reusable.

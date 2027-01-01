@@ -1,4 +1,4 @@
--- payments (T1024): the mark that a pick's PaymentIntent create was started (FEE-047, SEC-018;
+-- payments: the mark that a pick's PaymentIntent create was started (FEE-047, SEC-018;
 -- L-0620, D-7671). A fix outside any task: the header names the newest task with a migration.
 -- open_intent writes one row before it first calls Stripe for the pick, and never changes it.
 -- Stripe forgets an idempotency key after about 24 hours, so a pick with an earlier mark and no

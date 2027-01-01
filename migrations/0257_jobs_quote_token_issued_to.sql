@@ -1,4 +1,4 @@
--- jobs (T1024): the browser a replacement quote-page link was made for (D-7605, SEC-037, TXT-018).
+-- jobs: the browser a replacement quote-page link was made for (D-7605, SEC-037, TXT-018).
 -- A fix outside any task: the header rule wants a task, so it names the newest one with a migration.
 -- When she replaces an address her links went to, the live token is replaced so whoever reads the
 -- old address loses the page. issued_to is the browser that asked (SHA256 of its page CSRF token,

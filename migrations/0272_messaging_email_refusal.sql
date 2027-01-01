@@ -1,4 +1,4 @@
--- messaging (T1024): why an email row was dropped, when the provider refused it (D-4327, D-7494; Hermes L-2117).
+-- messaging: why an email row was dropped, when the provider refused it (D-4327, D-7494; Hermes L-2117).
 -- A fix outside any task: the header rule wants a task, so it names the newest one with a migration.
 -- The refusal is stored before its alert, so a failed alert never puts the email back in the queue
 -- (D-7494), but nothing could then find the refused row again: a row is `dropped` for a missing

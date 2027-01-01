@@ -1,4 +1,4 @@
--- ai (T1024): recognize a retry of one owner's terms form (AI-008, SEC-006).
+-- ai: recognize a retry of one owner's terms form (AI-008, SEC-006).
 -- Outside the runner, following 0274 through 0280 for the migration ordering anchor.
 -- Existing records predate submission IDs. Leave them intact. Each new review can
 -- repeat the same terms, but the same owner and submission cannot insert twice.

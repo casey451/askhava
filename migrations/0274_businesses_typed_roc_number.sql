@@ -1,4 +1,4 @@
--- businesses (T1024): keep the ROC number typed before any ROC list exists (BIZ-001, LIC-007; Hermes L-3452).
+-- businesses: keep the ROC number typed before any ROC list exists (BIZ-001, LIC-007; Hermes L-3452).
 -- A fix outside any task: the header rule wants a task, so it names the newest one with a migration.
 -- typed_roc_number is the number the sign-up form posted while no ROC list had been imported, stored
 -- with the sign-up and in the form licensing compares numbers in (no spaces, upper case). It is not a

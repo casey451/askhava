@@ -1,4 +1,4 @@
--- intake (T1024): find a web chat session by its request or its contact (D-7670; L-1277, SEC-019, PRIV-007).
+-- intake: find a web chat session by its request or its contact (D-7670; L-1277, SEC-019, PRIV-007).
 -- A fix outside any task: the header rule wants a task, so it names the newest one with a migration.
 -- `originating_photo_session` (app/intake/src/web_dispatch.rs) looks for another session on the same
 -- request at each photo turn, and the under-18 purge (app/intake/src/age_purge.rs) deletes a

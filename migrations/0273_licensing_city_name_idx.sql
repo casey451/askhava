@@ -1,4 +1,4 @@
--- licensing (T1024): find one business on the day's city list without reading the whole list (LIC-010, LIC-011; Hermes L-1948).
+-- licensing: find one business on the day's city list without reading the whole list (LIC-010, LIC-011; Hermes L-1948).
 -- A fix outside any task: the header rule wants a task, so it names the newest one with a migration.
 -- Each index holds one of a row's three names cut down to its ASCII letters and digits in lower
 -- case, after NFC and with U+0130 as `i`. Two names LIC-011's comparison calls equal always have
