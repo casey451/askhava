@@ -1,14 +1,14 @@
 # Laftly build status
 
-Updated 2027-01-01T13:31:20Z by runner 52d85e684a39 (actions).
+Updated 2027-01-01T13:41:31Z by runner 52d85e684a39 (actions).
 
-**Building: T1090 in progress since 12:55Z; 901 of 1277 done; week 8% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
+**Idle since 13:41Z; 901 of 1277 done; week 8% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 901 of 1277 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T1090 claimed 12:55Z, lease until 16:31Z
+- **Lane:** idle since 13:41Z (no task in progress)
 - **Week:** 8% used, 178.0M tokens left; resets Thu 2027-01-07 17:00Z (10:00 am Phoenix)
-- **Last run:** 13:25Z, 5 min before this update
+- **Last run:** 13:41Z, 0 min before this update
 - **Keeper:** last ran 12:47Z, next wake 13:07Z
 
 ## Needs attention
@@ -23,7 +23,8 @@ Rule 3 (tree on a power line, check Clear, line sent through the existing sink f
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T1090 | Safety texts: one that may not have gone is sent once more,  | QUEUED | 1 | 71 min | 12:44Z | runner smoke red on fbab8c7c1fe2 (bash scripts/smoke.sh, D-3530): / en_fails[b] - subprocess.CalledProcessError: Command |
+| T1090 | Safety texts: one that may not have gone is sent once more,  | QUEUED | 2 | 45 min | 13:41Z | MAIN RED / environment: runner smoke on 52d85e684a39 red with 65 failures, all in untouched runner tests (tests/test_run |
+| T1090 | Safety texts: one that may not have gone is sent once more,  | QUEUED | 1 | 71 min | 12:44Z |  |
 | T1092 | The 911 line for everyday Spanish, tree-on-power-line words, | BLOCKED | 1 | 2 min | 10:59Z | PLAN GAP: outside ownership: app/intake/src/service/screening.rs, app/intake/src/service.rs / Rule 3 (tree on a power li |
 
 ### Plan and harness merges on main
@@ -75,7 +76,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T1090 (lease until 2027-01-01T16:31:20Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T1090", "at": "2027-01-01T12:44:43Z", "input_tokens": 200, "cache_creation_input_tokens": 197772, "output_tokens": 53233, "cache_read_input_tokens": 6481207}
+- {"task": "T1090", "at": "2027-01-01T13:41:30Z", "output_tokens": 48732, "cache_creation_input_tokens": 166174, "input_tokens": 170, "cache_read_input_tokens": 6358465}
