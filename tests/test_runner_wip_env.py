@@ -354,7 +354,7 @@ def test_a_local_config_key_outside_the_allow_list_is_refused(world: dict[str, A
 
 @pytest.mark.parametrize("value", ["false", "true", "TRUE", "yes", "0", ""])
 def test_a_boolean_fsmonitor_is_allowed(world: dict[str, Any], value: str) -> None:
-    """D-7751: the session's tool writes the key; a boolean names no program."""
+    """D-7751: a session may leave the key; a boolean names no program."""
     head = commit(world["root"], {"app/demo/notes.txt": "start\nok\n"})
     git(world["root"], "config", "core.fsmonitor", value)
     assert world["env"].wip_check(head) == ""
@@ -386,7 +386,9 @@ def test_a_planted_fsmonitor_program_never_runs_under_git_env(world: dict[str, A
     hook.write_text(f"#!/bin/sh\ntouch {marker}\n", encoding="utf-8")
     hook.chmod(0o755)
     git(world["root"], "config", "core.fsmonitor", str(hook))
-    wip.run_bounded(["git", "status"], world["root"], 30)
+    git(world["root"], "update-index", "--fsmonitor")  # plain git runs the program here, unless a session's own git blocks it
+    marker.unlink(missing_ok=True)
+    wip.run_bounded(["git", "update-index", "--refresh"], world["root"], 30)
     assert not marker.exists()
 
 

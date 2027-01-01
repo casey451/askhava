@@ -154,7 +154,7 @@ def repo_refusal(root: Path) -> str:
 def _repo(bounded: Callable[[list[str], Path], tuple[int, str, str]], root: Path) -> None:
     """Refused unless the clone's `.git/config`, read without includes, sets only LOCAL_CONFIG_KEYS (so no colour,
     textconv, external diff, hook path, signature program, include, worktree config or sparse checkout), every
-    `core.fsmonitor` in it is a plain boolean (the session's tool writes one; a boolean names no program and
+    `core.fsmonitor` in it is a plain boolean (a session may leave one; a boolean names no program and
     `git_env` forces it off anyway, D-7751), it is not shallow (a planted `shallow` file cuts history) and its
     `info/attributes` says nothing (D-4799)."""
     listed = _git(bounded, root, "config", "--local", "--no-includes", "--list", "-z")
