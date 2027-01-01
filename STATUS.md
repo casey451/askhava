@@ -1,14 +1,14 @@
 # Laftly build status
 
-Updated 2027-01-01T21:35:32Z by runner 9075e9ec7f62 (manual).
+Updated 2027-01-01T21:39:56Z by runner 9075e9ec7f62 (actions).
 
-**Idle since 21:23Z; 901 of 1281 done; week 10% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
+**Building: T1092 in progress since 21:39Z; 901 of 1281 done; week 10% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 901 of 1281 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 21:23Z (no task in progress)
+- **Lane:** lane 1: T1092 claimed 21:39Z, lease until 00:39Z
 - **Week:** 10% used, 174.0M tokens left; resets Thu 2027-01-07 17:00Z (10:00 am Phoenix)
-- **Last run:** 21:30Z, 4 min before this update
+- **Last run:** 21:36Z, 3 min before this update
 - **Keeper:** last ran 21:27Z, next wake 21:47Z
 
 ## Needs attention
@@ -35,36 +35,36 @@ Updated 2027-01-01T21:35:32Z by runner 9075e9ec7f62 (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 0 of 770 (0.0%) · partial 732 · unstarted 38
+**Requirements verified:** 199 of 770 (25.8%) · partial 533 · unstarted 38
 **Tasks merged (throughput only):** 901 of 1281
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 0 | 35 | 1 | 36 |
-| ai | 0 | 28 | 1 | 29 |
-| businesses | 0 | 57 | 4 | 61 |
-| calls | 0 | 25 | 1 | 26 |
-| consent | 0 | 35 | 1 | 36 |
-| fees | 0 | 52 | 3 | 55 |
-| intake | 0 | 44 | 1 | 45 |
-| job-cards | 0 | 24 | 0 | 24 |
-| licensing | 0 | 48 | 0 | 48 |
-| lifecycle | 0 | 28 | 0 | 28 |
-| messaging | 0 | 45 | 3 | 48 |
-| ops-recovery | 0 | 53 | 2 | 55 |
-| privacy | 0 | 32 | 6 | 38 |
-| quiet-hours | 0 | 9 | 0 | 9 |
-| quotes-pick | 0 | 56 | 2 | 58 |
-| recurring | 0 | 11 | 0 | 11 |
-| security | 0 | 53 | 10 | 63 |
-| terms | 0 | 35 | 0 | 35 |
-| website | 0 | 30 | 2 | 32 |
-| wording | 0 | 32 | 1 | 33 |
+| accessibility | 22 | 13 | 1 | 36 |
+| ai | 10 | 18 | 1 | 29 |
+| businesses | 14 | 43 | 4 | 61 |
+| calls | 17 | 8 | 1 | 26 |
+| consent | 8 | 27 | 1 | 36 |
+| fees | 2 | 50 | 3 | 55 |
+| intake | 8 | 36 | 1 | 45 |
+| job-cards | 7 | 17 | 0 | 24 |
+| licensing | 10 | 38 | 0 | 48 |
+| lifecycle | 7 | 21 | 0 | 28 |
+| messaging | 19 | 26 | 3 | 48 |
+| ops-recovery | 9 | 44 | 2 | 55 |
+| privacy | 5 | 27 | 6 | 38 |
+| quiet-hours | 4 | 5 | 0 | 9 |
+| quotes-pick | 5 | 51 | 2 | 58 |
+| recurring | 2 | 9 | 0 | 11 |
+| security | 11 | 42 | 10 | 63 |
+| terms | 19 | 16 | 0 | 35 |
+| website | 9 | 21 | 2 | 32 |
+| wording | 11 | 21 | 1 | 33 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2027-01-01T20:23:11Z (week)): week: 20.0M used, 174.0M left, resets 2027-01-07T17:00:00Z; projected finish 2027-02-22T23:59:05Z.
+- Pacing (session_reading 2027-01-01T21:25:53Z (week)): week: 20.0M used, 174.0M left, resets 2027-01-07T17:00:00Z; projected finish 2027-02-23T01:07:56Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -79,7 +79,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T1092 (lease until 2027-01-02T00:39:33Z)
 
 ## Last usage reading
 - {"task": "T1090", "at": "2027-01-01T21:23:50Z", "input_tokens": 176, "output_tokens": 45129, "cache_read_input_tokens": 6517749, "cache_creation_input_tokens": 169036}
