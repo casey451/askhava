@@ -173546,12 +173546,12 @@
    "deps": [
     "T126"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 1,
    "slug": "wg-safety-text-sent-again",
    "type": "harness",
    "stage": "6",
-   "attempt_started_at": "2027-01-01T11:32:45Z",
+   "attempt_started_at": "2027-01-01T12:55:52Z",
    "decision_ids": [
     7742,
     7743,
@@ -173559,33 +173559,7 @@
     7745,
     7746
    ],
-   "progress": [
-    {
-     "at": "2027-01-01T11:51:15Z",
-     "attempt": 1,
-     "note": "implement+tests; done: resend, alerts, tests, docs; next: regression tests, commit, prehandin; tests: safety_text_resend 7 pass; turns: 40"
-    },
-    {
-     "at": "2027-01-01T12:12:04Z",
-     "attempt": 1,
-     "note": "worker done; done: T1090 committed; next: suites then review; tests: new 7 pass; turns: 3"
-    },
-    {
-     "at": "2027-01-01T12:18:07Z",
-     "attempt": 1,
-     "note": "Reviewed T1090 diff and tests; running neighbouring integration suites."
-    },
-    {
-     "at": "2027-01-01T12:31:15Z",
-     "attempt": 1,
-     "note": "after smoke_red; done: review approved; next: inspect red smoke; tests: smoke 65 failed runner py tests; turns: 6"
-    },
-    {
-     "at": "2027-01-01T12:33:45Z",
-     "attempt": 1,
-     "note": "triage smoke red; done: cause found (~/.gitconfig safe.barerepository=explicit), update_merge 47/47 pass on head+main with override; next: full python suite on head; tests: 47 pass; turns: 8"
-    }
-   ],
+   "progress": [],
    "last_failure": "runner smoke red on fbab8c7c1fe2 (bash scripts/smoke.sh, D-3530):\nen_fails[b] - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/kit-state']' returned non-ze\nFAILED tests/test_runner_update_merge.py::test_update_branch_merges_main_into_the_reviewed_head_and_pushes_a_fast_forward - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/task/K1\nFAILED tests/test_runner_update_merge.py::test_a_reused_decision_number_or_a_real_conflict_is_reported_and_nothing_is_pushed - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/task\nFAILED tests/test_runner_update_merge.py::test_a_stale_lock_on_either_side_is_never_papered_over - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/task/K10-practice']' returned no\nFAILED tests/test_runner_update_merge.py::test_a_changed_lock_tool_on_either_side_makes_a_rewritten_lock_a_real_conflict - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/task/K10\nFAILED tests/test_runner_update_merge.py::test_a_doubled_cargo_key_or_an_edited_line_stays_a_real_conflict - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/task/K10-practice']' r\nFAILED tests/test_runner_update_merge.py::test_an_architecture_insertion_into_a_locked_section_stays_a_real_conflict - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/task/K10-pra\nFAILED tests/test_runner_update_merge.py::test_insertions_into_one_architecture_part_merge_mains_first_and_an_edit_stays_a_conflict - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'clau\nFAILED tests/test_runner_update_merge.py::test_dotted_keys_from_both_sides_stay_a_real_conflict - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/task/K10-practice']' returned non\nFAILED tests/test_runner_update_merge.py::test_a_setext_heading_inside_an_insertion_stays_a_real_conflict_end_to_end - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/task/K10-pra\nFAILED tests/test_runner_update_merge.py::test_a_hand_in_behind_main_pushes_the_reviewed_head_and_stage_cs_own_merge_in_one_push - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/\nFAILED tests/test_runner_update_merge.py::test_a_hand_in_that_conflicts_with_main_pushes_the_reviewed_head_unmerged_as_before - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/tas\nFAILED tests/test_runner_update_merge.py::test_a_hand_in_not_behind_main_is_pushed_as_before - subprocess.CalledProcessError: Command '['git', 'show', 'claude/kit-state:kit/state.json']' returned non-\nFAILED tests/test_runner_update_merge.py::test_the_hand_in_merge_passes_the_same_reviewed_plus_main_checks_and_a_tampered_one_does_not - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'c\nFAILED tests/test_runner_update_merge.py::test_a_refused_hand_in_merge_leaves_the_push_to_the_reviewed_head - subprocess.CalledProcessError: Command '['git', 'show', 'claude/kit-state:kit/state.json']\n65 failed, 7445 passed, 21 skipped, 5 subtests passed in 417.39s (0:06:57)",
    "history": [
     {
@@ -178231,7 +178205,7 @@
    "output_tokens": 53233,
    "cache_read_input_tokens": 6481207
   },
-  "source": "session_reading 2027-01-01T11:00:05Z (week)",
+  "source": "session_reading 2027-01-01T12:46:00Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -189606,7 +189580,7 @@
    }
   }
  },
- "updated_at": "2027-01-01T12:47:24Z",
+ "updated_at": "2027-01-01T12:56:04Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -189707,13 +189681,6 @@
  "runner_sha": "5c761bf4f9f4bdad6cd46719befbd0644c4f831e",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "c350a31dd0dbe0781706ec253e4493e57ed06c46",
-   "ok": true,
-   "at": "2026-12-19T19:31:51Z",
-   "why": "start routine (pre-session, ancestor of b493d96794f1)",
-   "seconds": 2747
-  },
   {
    "sha": "b493d96794f172ccc0124067cf0ec479e40fc71c",
    "ok": true,
@@ -189860,12 +189827,19 @@
    "at": "2027-01-01T11:32:45Z",
    "why": "start routine (reused 2027-01-01T10:56:05Z)",
    "reused": "2027-01-01T10:56:05Z"
+  },
+  {
+   "sha": "5c761bf4f9f4bdad6cd46719befbd0644c4f831e",
+   "ok": true,
+   "at": "2027-01-01T12:55:52Z",
+   "why": "start routine (reused 2027-01-01T10:56:05Z)",
+   "reused": "2027-01-01T10:56:05Z"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T1090 estimated 804k tokens (calibrated); week has 178.0M left (no five-hour budget, D-3056) (session_reading 2027-01-01T11:00:05Z (week)); claimed",
-  "at": "2027-01-01T11:32:45Z",
+  "last": "T1090 estimated 804k tokens (calibrated); week has 178.0M left (no five-hour budget, D-3056) (session_reading 2027-01-01T12:46:00Z (week)); claimed",
+  "at": "2027-01-01T12:55:52Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
@@ -189877,7 +189851,7 @@
    }
   },
   "remaining_estimate": 1441904160,
-  "projected_finish": "2027-02-22T12:12:18Z"
+  "projected_finish": "2027-02-22T13:35:26Z"
  },
  "main_red_history": [
   {
