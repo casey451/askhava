@@ -1,6 +1,6 @@
 # Laftly build status
 
-Updated 2027-01-01T11:32:58Z by runner 5c761bf4f9f4 (actions).
+Updated 2027-01-01T11:34:00Z by runner 5c761bf4f9f4 (actions).
 
 **Building: T1090 in progress since 11:32Z; 901 of 1277 done; week 8% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2027-01-01T11:32:58Z by runner 5c761bf4f9f4 (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** lane 1: T1090 claimed 11:32Z, lease until 14:32Z
 - **Week:** 8% used, 178.0M tokens left; resets Thu 2027-01-07 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:02Z, 30 min before this update
+- **Last run:** 11:02Z, 32 min before this update
 - **Keeper:** last ran 11:01Z, next wake 11:21Z
 
 ## Needs attention
