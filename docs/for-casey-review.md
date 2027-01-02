@@ -4396,3 +4396,7 @@ The tool that runs each build session was upgraded on December 25, during the pa
 ## Reviewers are told not to change the work (D-7754, January 2, 2027)
 
 One try of the safety-texts fix (T1090) was lost because, it seems, its reviewer made a small correction itself, which the build's safety check refuses. Every reviewer is now told to write such things down instead, and if it still happens, the build can usually say what went wrong and how to fix it. A test that failed when it ran across the top of the hour, and held up T1092 by about an hour and a half, is fixed too.
+
+## A pick is not stuck when card payments go down (D-7755, January 2, 2027)
+
+Checking the next fixes before they are built found that five could not be finished as planned. The one that mattered: if Stripe went down while a business was accepting a pick, the plan could have left that pick held for good, or ended it within minutes of Stripe coming back. That fix is now two tasks (T1109, then T1316). Laftly keeps trying to open the payment by itself, and the business gets its time back; only a press ever charges.
