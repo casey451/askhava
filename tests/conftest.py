@@ -40,7 +40,7 @@ def session_git_config(tmp_path_factory: pytest.TempPathFactory) -> Path:
     xdg = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "git" / "config"
     real = [Path(named)] if named is not None else [xdg, Path.home() / ".gitconfig"]  # git's own order
     path = tmp_path_factory.mktemp("git-config") / "global"
-    lines = [f"[include]\n\tpath = {json.dumps(str(p))}\n" for p in real if p.is_file()]
+    lines = [f"[include]\n\tpath = {json.dumps(str(p.absolute()), ensure_ascii=False)}\n" for p in real if p.is_file()]
     path.write_text("".join(lines) + "[safe]\n\tbareRepository = all\n", encoding="utf-8")
     return path
 

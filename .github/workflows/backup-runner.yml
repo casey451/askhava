@@ -52,7 +52,7 @@ jobs:
     name: gate
     if: >-
       (github.event_name != 'pull_request' || (github.event.pull_request.merged == true && github.event.pull_request.base.ref == 'main'))
-      && (github.event_name != 'workflow_run' || startsWith(github.event.workflow_run.head_branch, 'claude/task/'))
+      && (github.event_name != 'workflow_run' || (startsWith(github.event.workflow_run.head_branch, 'claude/task/') && github.event.workflow_run.head_repository.full_name == github.repository))
       && (github.event_name != 'workflow_dispatch' || github.event.inputs.wake_after == '')
     runs-on: ubuntu-latest
     permissions:

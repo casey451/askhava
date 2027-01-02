@@ -4391,4 +4391,4 @@ It was too much for one go and ran out of room with one small fix left. The new 
 
 ## Why nothing could finish on January 1 (D-7753)
 
-The tool that runs each build session was upgraded on December 25, during the pause. The new version changes some git settings, which broke 65 of the build's own checks at the end of every task and stopped unfinished work from being saved. We are back on the version that built everything up to December 20, and the checks no longer depend on those settings.
+The tool that runs each build session was upgraded on December 25, during the pause. The new version changes some git settings, which broke 65 of the build's own checks at the end of every task and stopped unfinished work from being saved. We are back on the version the build used from November 12 to December 20, and the checks no longer depend on those settings.
