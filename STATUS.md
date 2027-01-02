@@ -1,14 +1,14 @@
 # Laftly build status
 
-Updated 2027-01-02T10:59:57Z by runner 09219436fb57 (manual).
+Updated 2027-01-02T11:11:08Z by runner ad27870bbee6 (actions).
 
-**Idle since 09:26Z; 902 of 1282 done; week 12% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
+**Idle since 10:46Z; 903 of 1282 done; week 12% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 902 of 1282 build tasks (owner gates not counted)
+- **Tasks done:** 903 of 1282 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 09:26Z (no task in progress)
+- **Lane:** idle since 10:46Z (no task in progress)
 - **Week:** 12% used, 172.0M tokens left; resets Thu 2027-01-07 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:30Z, 89 min before this update
+- **Last run:** 11:00Z, 10 min before this update
 - **Keeper:** last ran 09:29Z, next wake 09:49Z
 
 ## Needs attention
@@ -22,7 +22,7 @@ Updated 2027-01-02T10:59:57Z by runner 09219436fb57 (manual).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
-| T1090 | Safety texts: one that may not have gone is sent once more,  | MERGE_PENDING | 6 | 105 min | 09:26Z | MAIN RED / environment: runner smoke on 52d85e684a39 red with 65 failures, all in untouched runner tests (tests/test_run |
+| T1090 | Safety texts: one that may not have gone is sent once more,  | done | 6 | 105 min | 09:26Z | MAIN RED / environment: runner smoke on 52d85e684a39 red with 65 failures, all in untouched runner tests (tests/test_run |
 | T1092 | The 911 line for everyday Spanish, and the tree-on-power-lin | done | 4 | 2 h 15 min | 05:21Z | Reviewer findings at head dc6b47d36860f57d172f69dd222cc8519ac11bb5: app/intake/src/danger_line.rs:46 LINE_WORDS has "pow |
 | T1090 | Safety texts: one that may not have gone is sent once more,  | BLOCKED | 5 | 56 min | 00:31Z |  |
 | T1092 | The 911 line for everyday Spanish, and the tree-on-power-lin | BLOCKED | 3 | 99 min | 23:19Z |  |
@@ -38,7 +38,7 @@ Updated 2027-01-02T10:59:57Z by runner 09219436fb57 (manual).
 ## Progress (requirements verified)
 
 **Requirements verified:** 199 of 770 (25.8%) · partial 533 · unstarted 38
-**Tasks merged (throughput only):** 902 of 1283
+**Tasks merged (throughput only):** 903 of 1282
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
@@ -75,7 +75,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
 - stage 5: 510 of 510 done
-- stage 6: 22 of 412 done
+- stage 6: 23 of 412 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 13 of 18 done
 - stage kit: 14 of 15 done
