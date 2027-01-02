@@ -25,6 +25,9 @@ const EVERYDAY: &[(&str, Hazard)] = &[
     ("se prendió la casa", Hazard::SmokeFire),
     ("me quemó el cuarto", Hazard::SmokeFire),
     ("esta quemando nuestra sala", Hazard::SmokeFire),
+    ("tengo la cocina con lumbre", Hazard::SmokeFire),
+    ("mi cocina con lumbre", Hazard::SmokeFire),
+    ("la cocina con lumbre, ayuda", Hazard::SmokeFire),
 ];
 
 /// One message for each Spanish entry of the 911 lists, gas, alarm, fire, electric part, line and
@@ -58,6 +61,64 @@ const SPANISH_ENTRIES: &[&str] = &[
     "mi papá está atrapado",
     "se cayó de la escalera y está herido",
     "no puede respirar",
+    "huelo gaz",
+    "el gas sale con olor",
+    "hay una fuga en la tuberia de gas",
+    "algo se quema y hay olor",
+    "se estan quemando las cortinas",
+    "se quema algo",
+    "se quema la casa",
+    "se quema la cocina",
+    "huele a quemada",
+    "el cable de la toma de corriente echa humo",
+];
+
+/// Every Spanish harm word of the person-hurt list, each said of a person.
+const HURT_ES: &[&str] = &[
+    "atrapado",
+    "atrapada",
+    "atrapados",
+    "atrapadas",
+    "herido",
+    "herida",
+    "heridos",
+    "heridas",
+    "lastimado",
+    "lastimada",
+    "lastimados",
+    "lesionado",
+    "lesionada",
+    "sangrando",
+    "desangrando",
+    "desangrandose",
+    "inconsciente",
+    "inconsiente",
+    "inconciente",
+    "desmayado",
+    "desmayada",
+    "electrocutado",
+    "electrocutada",
+    "ahogando",
+    "ahogandose",
+    "asfixiando",
+    "aplastado",
+    "aplastada",
+    "prensado",
+    "prensada",
+];
+
+/// Every Spanish word of harm done to a person, each said of one.
+const STRUCK_ES: &[&str] = &[
+    "golpeado",
+    "golpeada",
+    "atropellado",
+    "atropellada",
+    "mordido",
+    "mordida",
+    "quemado",
+    "quemada",
+    "picado",
+    "picada",
 ];
 
 /// INT-002, INT-004: the everyday Spanish words match and get the Spanish text.
@@ -84,6 +145,18 @@ fn spanish_match_is_never_answered_in_english() {
     }
 }
 
+/// INT-002, INT-004: every Spanish harm word of the person-hurt list matches and is answered in
+/// Spanish.
+#[test]
+fn every_spanish_person_hurt_word_is_answered_in_spanish() {
+    let hurt = HURT_ES.iter().map(|w| format!("mi vecino esta {w}"));
+    let struck = STRUCK_ES.iter().map(|w| format!("mi vecino fue {w}"));
+    for words in hurt.chain(struck) {
+        assert!(matches!(check(&words, false), Check::Match(_)), "{words}");
+        assert_eq!(safety_language(&words, None, None), Language::Es, "{words}");
+    }
+}
+
 /// INT-002: repair words, a stove flame and the words of T1093's lists stay clear.
 #[test]
 fn ordinary_repair_words_stay_clear() {
@@ -95,6 +168,9 @@ fn ordinary_repair_words_stay_clear() {
         "instalar una linea de gas",
         "need lumber for a fence",
         "cocino con lumbre de leña",
+        "le estoy echando gasolina a la podadora",
+        "estoy tirando gasolina vieja",
+        "esta saliendo gasolina del carro",
         "la estufa no prende, no hay lumbre",
         "can he also attack the wasps nest outside",
         "stole the show lol",

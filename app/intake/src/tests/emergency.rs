@@ -1084,7 +1084,8 @@ fn smoke_equipment_exclusions_stop_at_clause_boundaries() {
 }
 
 /// INT-002: a tree, branch, limb, palm or frond on a power line, wire or cable gets the tree line,
-/// only when the 911 list is clear; phone, internet and TV lines and street names never do.
+/// only when the 911 list is clear; phone, internet and TV lines and cables and street names never
+/// do.
 #[test]
 fn a_tree_on_a_power_line_is_the_tree_line_only_when_the_list_is_clear() {
     use crate::api::{danger_line, danger_line_body};
@@ -1104,6 +1105,8 @@ fn a_tree_on_a_power_line_is_the_tree_line_only_when_the_list_is_clear() {
         "Cable TV is out",
         "a branch knocked out my cable tv",
         "tree near my phone line",
+        "a branch is on the internet cable",
+        "the palm is touching the tv cable",
         "trim the palm trees please",
         "the power line needs a new meter",
         "a wire on Palm Dr",

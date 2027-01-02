@@ -166,7 +166,9 @@ fn power_line(text: &Folded) -> bool {
 
 /// A gas word with a sign anywhere in the message, or a gas phrase (INT-002).
 fn gas(text: &Folded) -> bool {
-    (text.any_word(GAS_WORDS) && text.any_stem(GAS_SIGNS)) || text.any_phrase(GAS_PHRASES)
+    (text.any_word(GAS_WORDS) && text.any_stem(GAS_SIGNS))
+        || text.any_phrase(GAS_PHRASES)
+        || text.any_whole_phrase(GAS_PHRASES_WHOLE)
 }
 
 /// INT-002: spark plugs, smoke equipment names, stove burners and the verb "tomar" alone do not
@@ -227,13 +229,15 @@ fn smoke_fire(text: &Folded) -> bool {
 
 /// "Lumbre" after a [`LUMBRE_LEADS`] word ("hay lumbre", "agarro lumbre", "con lumbre"), never
 /// "no hay lumbre" nor a "cocinar" word before "con lumbre": alone it is a stove flame (INT-002).
+/// "Cocina" after an article or owner ("mi cocina con lumbre") is the kitchen, a fire.
 fn lumbre(text: &Folded) -> bool {
     let words: Vec<&str> = text.words().collect();
-    let before = |i: usize| i.checked_sub(1).map_or("", |j| words[j]);
+    let back = |i: usize, n: usize| i.checked_sub(n).map_or("", |j| words[j]);
     (1..words.len()).any(|i| {
         let lead = words[i - 1];
-        let no_fire = (lead == "hay" && before(i - 1) == NOT_LUMBRE_HAY)
-            || (lead == "con" && before(i - 1).starts_with(COOK_STEM_ES));
+        let kitchen = back(i, 2) == KITCHEN_ES && PLACE_ARTICLES_ES.contains(&back(i, 3));
+        let cooking = back(i, 2).starts_with(COOK_STEM_ES) && !kitchen;
+        let no_fire = (lead == "hay" && back(i, 2) == NOT_LUMBRE_HAY) || (lead == "con" && cooking);
         words[i] == LUMBRE && LUMBRE_LEADS.contains(&lead) && !no_fire
     })
 }

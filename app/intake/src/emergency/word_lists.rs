@@ -20,6 +20,9 @@ pub(super) const GAS_PHRASES: &[&str] = &[
     "olor a gas",
     "sale gas",
     "huevo podrido",
+];
+/// Gas phrases read as whole words only, so "echando gasolina a la podadora" names no gas leak.
+pub(super) const GAS_PHRASES_WHOLE: &[&str] = &[
     "tira gas",
     "tirando gas",
     "botando gas",
@@ -111,6 +114,9 @@ pub(super) const LUMBRE_LEADS: &[&str] = &["hay", "agarro", "con"];
 pub(super) const NOT_LUMBRE_HAY: &str = "no";
 /// The stem of a "cocinar" word before "con lumbre" that makes it cooking ("cocino con lumbre").
 pub(super) const COOK_STEM_ES: &str = "cocin";
+/// The kitchen, a noun, not a "cocinar" word, after a [`PLACE_ARTICLES_ES`] word ("mi cocina con
+/// lumbre").
+pub(super) const KITCHEN_ES: &str = "cocina";
 /// The words before a burning word in a Spanish place fire ("se quema mi cocina").
 pub(super) const BURN_LEADS_ES: &[&str] = &["se", "me", "esta"];
 /// The Spanish catching-fire word read as a [`BURN_STEM_ES`] word there ("se prendio la casa").
@@ -368,6 +374,7 @@ pub(crate) const WORD_LISTS: &[&[&str]] = &[
     GAS_WORDS,
     GAS_SIGNS,
     GAS_PHRASES,
+    GAS_PHRASES_WHOLE,
     ALARM_WORDS,
     GOING_OFF,
     CHIRP_WORDS,

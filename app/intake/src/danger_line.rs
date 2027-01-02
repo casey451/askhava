@@ -41,11 +41,25 @@ const LINE_WORDS: &[&str] = &[
     "cables",
 ];
 /// Cables that are no power line, removed with the 911 list's phone and internet lines.
-const NOT_LINE: &[&str] = &["cable tv", "cables tv"];
+const NOT_LINE: &[&str] = &[
+    "cable tv",
+    "cables tv",
+    "tv cable",
+    "tv cables",
+    "internet cable",
+    "internet cables",
+    "phone cable",
+    "phone cables",
+    "telephone cable",
+    "telephone cables",
+    "fiber cable",
+    "fiber cables",
+];
 
 /// Whether the message names a tree touching a power line and is not on the 911 list (INT-002):
 /// a `TREE_WORDS` word and a `LINE_WORDS` word or phrase, whole words, after street addresses and
-/// the phone, internet and TV lines are taken out. "Palm Dr" is a street, never a palm.
+/// the phone, internet, fiber and TV lines and cables are taken out. "Palm Dr" is a street, never
+/// a palm.
 #[must_use]
 pub fn danger_line(words: &str) -> bool {
     if check(words, false) != Check::Clear {
