@@ -1,14 +1,14 @@
 # Laftly build status
 
-Updated 2027-01-02T09:26:21Z by runner 84554cd456c5 (actions).
+Updated 2027-01-02T09:27:27Z by runner 84554cd456c5 (actions).
 
-**Building: T1090 in progress since 07:41Z; 902 of 1282 done; week 11% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
+**Idle since 09:26Z; 902 of 1282 done; week 11% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 902 of 1282 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T1090 claimed 07:41Z, lease until 12:05Z
+- **Lane:** idle since 09:26Z (no task in progress)
 - **Week:** 11% used, 172.0M tokens left; resets Thu 2027-01-07 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:07Z, 19 min before this update
+- **Last run:** 09:07Z, 20 min before this update
 - **Keeper:** last ran 07:11Z, next wake 07:31Z
 
 ## Needs attention
@@ -22,8 +22,9 @@ Updated 2027-01-02T09:26:21Z by runner 84554cd456c5 (actions).
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
+| T1090 | Safety texts: one that may not have gone is sent once more,  | MERGE_PENDING | 6 | 105 min | 09:26Z | MAIN RED / environment: runner smoke on 52d85e684a39 red with 65 failures, all in untouched runner tests (tests/test_run |
 | T1092 | The 911 line for everyday Spanish, and the tree-on-power-lin | done | 4 | 2 h 15 min | 05:21Z | Reviewer findings at head dc6b47d36860f57d172f69dd222cc8519ac11bb5: app/intake/src/danger_line.rs:46 LINE_WORDS has "pow |
-| T1090 | Safety texts: one that may not have gone is sent once more,  | BLOCKED | 5 | 56 min | 00:31Z | MAIN RED / environment: runner smoke on 52d85e684a39 red with 65 failures, all in untouched runner tests (tests/test_run |
+| T1090 | Safety texts: one that may not have gone is sent once more,  | BLOCKED | 5 | 56 min | 00:31Z |  |
 | T1092 | The 911 line for everyday Spanish, and the tree-on-power-lin | BLOCKED | 3 | 99 min | 23:19Z |  |
 | T1090 | Safety texts: one that may not have gone is sent once more,  | BLOCKED | 4 | 48 min | 21:23Z |  |
 | T1092 | The 911 line for everyday Spanish, and the tree-on-power-lin | BLOCKED | 2 | 24 min | 20:21Z |  |
@@ -81,7 +82,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T1090 (lease until 2027-01-02T12:05:52Z)
+- nothing
 
 ## Last usage reading
-- {"task": "T1092", "at": "2027-01-02T05:21:29Z", "output_tokens": 60180, "cache_creation_input_tokens": 234788, "cache_read_input_tokens": 6614835, "input_tokens": 240}
+- {"task": "T1090", "at": "2027-01-02T09:26:20Z", "cache_creation_input_tokens": 169632, "output_tokens": 45536, "cache_read_input_tokens": 6786534, "input_tokens": 177}
