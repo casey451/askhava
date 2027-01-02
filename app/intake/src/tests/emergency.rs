@@ -1082,3 +1082,56 @@ fn smoke_equipment_exclusions_stop_at_clause_boundaries() {
     assert_eq!(check(report, false), Check::Match(Hazard::SmokeFire));
     assert!(crate::emergency::safety_call_trigger(report));
 }
+
+/// INT-002: a tree, branch, limb, palm or frond on a power line, wire or cable gets the tree line,
+/// only when the 911 list is clear; phone, internet and TV lines and cables and street names never
+/// do.
+#[test]
+fn a_tree_on_a_power_line_is_the_tree_line_only_when_the_list_is_clear() {
+    use crate::api::{danger_line, danger_line_body};
+    for words in [
+        "my palm is touching the power line",
+        "the palm is touching the powerline",
+        "palm fronds are in the powerlines",
+        "a branch is resting on the wire by the street",
+        "tree limb hanging on the electric line",
+        "the tree grew into the electrical wire",
+        "a big branch is on the cable to the house",
+    ] {
+        assert_eq!(check(words, false), Check::Clear, "{words}");
+        assert!(danger_line(words), "{words}");
+    }
+    for words in [
+        "Cable TV is out",
+        "a branch knocked out my cable tv",
+        "tree near my phone line",
+        "a branch is on the internet cable",
+        "the palm is touching the tv cable",
+        "trim the palm trees please",
+        "the power line needs a new meter",
+        "a wire on Palm Dr",
+        "the palmetto is by the wire",
+    ] {
+        assert!(!danger_line(words), "{words}");
+    }
+    for words in [
+        "a tree took the power line down",
+        "the branch is on a sparking wire",
+    ] {
+        assert_eq!(
+            check(words, false),
+            Check::Match(Hazard::PowerLine),
+            "{words}"
+        );
+        assert_eq!(Hazard::PowerLine.template(), SAFETY_TEMPLATE, "{words}");
+        assert!(!danger_line(words), "{words}");
+    }
+    let body = danger_line_body(Language::En, false);
+    let short = laftly_core::api::brand().short_name();
+    assert_eq!(
+        body,
+        format!("{short}: Stay away from the line and anything touching it. Call 911 now.")
+    );
+    assert_eq!(danger_line_body(Language::Es, false), body);
+    assert_ne!(danger_line_body(Language::Es, true), body);
+}

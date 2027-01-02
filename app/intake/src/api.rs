@@ -45,6 +45,7 @@ pub use crate::conversation::{BUSINESS_SIGNUP_TEMPLATE, shows_business_intent};
 pub use crate::conversation::{
     ask_name_address_for_page, name_address_open, stop_if_under_18_for_page,
 };
+pub use crate::danger_line::{DANGER_LINE_TEMPLATE, danger_line, danger_line_body};
 pub use crate::design::{
     CONCEPT_OFFER_TEMPLATE, CONCEPT_QUESTION, ConceptStep, LOOK_ASK_TEMPLATE,
     LOOK_DESCRIBE_TEMPLATE, concept_step, is_design_category,
