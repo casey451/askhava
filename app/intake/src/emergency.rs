@@ -222,7 +222,20 @@ fn alarm_going_off(text: &Folded) -> bool {
 fn smoke_fire(text: &Folded) -> bool {
     let fire = Folded::new(&text.without_equipment(&[]));
     let burning = fire.any_word(&["fire", "fires"]) || fire.any_phrase(FIRE_PHRASES);
-    burning || fire.smoke_or(FIRE_STEMS) || burning_smell(&fire)
+    burning || fire.smoke_or(FIRE_STEMS) || burning_smell(&fire) || lumbre(&fire)
+}
+
+/// "Lumbre" after a [`LUMBRE_LEADS`] word ("hay lumbre", "agarro lumbre", "con lumbre"), never
+/// "no hay lumbre" nor a "cocinar" word before "con lumbre": alone it is a stove flame (INT-002).
+fn lumbre(text: &Folded) -> bool {
+    let words: Vec<&str> = text.words().collect();
+    let before = |i: usize| i.checked_sub(1).map_or("", |j| words[j]);
+    (1..words.len()).any(|i| {
+        let lead = words[i - 1];
+        let no_fire = (lead == "hay" && before(i - 1) == NOT_LUMBRE_HAY)
+            || (lead == "con" && before(i - 1).starts_with(COOK_STEM_ES));
+        words[i] == LUMBRE && LUMBRE_LEADS.contains(&lead) && !no_fire
+    })
 }
 
 /// Whether the folded message names something burning with no electric part (INT-002):
@@ -260,6 +273,19 @@ fn place_burning(text: &Folded) -> bool {
         || words
             .windows(3)
             .any(|w| BURNING_PLACES_ES.contains(&w[0]) && w[1] == "se" && quem_word(w[2]))
+        || spanish_place_burning(&words)
+}
+
+/// A [`BURN_LEADS_ES`] word, a [`quem_word`] or "prendio", a [`PLACE_ARTICLES_ES`] word and a
+/// [`BURNING_PLACES_ES`] place ("se quema mi cocina", "se prendio la casa"); never a bulb, so
+/// "se quema mi foco de la cocina" stays clear (INT-002).
+fn spanish_place_burning(words: &[&str]) -> bool {
+    words.windows(4).any(|w| {
+        BURN_LEADS_ES.contains(&w[0])
+            && (quem_word(w[1]) || w[1] == CAUGHT_FIRE_ES)
+            && PLACE_ARTICLES_ES.contains(&w[2])
+            && BURNING_PLACES_ES.contains(&w[3])
+    })
 }
 
 /// INT-002: strip a street name and suffix in any case.

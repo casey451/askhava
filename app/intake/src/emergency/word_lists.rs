@@ -2,12 +2,13 @@
 //! in `emergency.rs`. Every list is folded text: lower case, no accents.
 //! Requirements: INT-002, INT-037.
 
-pub(super) const GAS_WORDS: &[&str] = &["gas", "propane", "propano"];
+/// The gas words, with the Spanish spelling slip "gaz".
+pub(super) const GAS_WORDS: &[&str] = &["gas", "gaz", "propane", "propano"];
 /// The signs a gas word needs, English and Spanish stems, anywhere in the message ("huelo gas en
 /// la cocina", "hay una fuga en la tuberia de gas"; "el medidor de gas silba").
 pub(super) const GAS_SIGNS: &[&str] = &[
     "leak", "hiss", "whistl", "smell", "odor", "odour", "stink", "fume", "huel", "olor", "fuga",
-    "escap", "silb", "sise", "chifl",
+    "escap", "silb", "sise", "chifl", "guel", "uel",
 ];
 pub(super) const GAS_PHRASES: &[&str] = &[
     "rotten egg",
@@ -19,6 +20,12 @@ pub(super) const GAS_PHRASES: &[&str] = &[
     "olor a gas",
     "sale gas",
     "huevo podrido",
+    "tira gas",
+    "tirando gas",
+    "botando gas",
+    "echando gas",
+    "saliendo gas",
+    "saliendo el gas",
 ];
 pub(super) const ALARM_WORDS: &[&str] = &["alarm", "detector", "alarma"];
 pub(super) const GOING_OFF: &[&str] = &[
@@ -46,7 +53,7 @@ pub(super) const BATTERY_CLUES: &[&str] = &[
     "cada minuto",
 ];
 /// Phrases that never count as smoke or fire by themselves (INT-002): the detectors and alarms,
-/// the fire features INT-002 names, a fire extinguisher, "no smoking" and smoked food.
+/// the fire features INT-002 names, a fire extinguisher, fire ants, "no smoking" and smoked food.
 /// A bare "smoked" ("the dryer smoked") still counts.
 pub(super) const NOT_SMOKE: &[&str] = &[
     "smoke detector",
@@ -71,6 +78,8 @@ pub(super) const NOT_SMOKE: &[&str] = &[
     "fire sprinklers",
     "fire extinguisher",
     "fire extinguishers",
+    "fire ant",
+    "fire ants",
     "non smoking",
     "no smoking",
     "smoked brisket",
@@ -93,6 +102,22 @@ pub(super) const NOT_SMOKE: &[&str] = &[
 /// Words beginning with a smoke stem that name no smoke.
 pub(super) const NOT_SMOKE_WORDS: &[&str] = &["smoker", "smokers", "smokeless", "nonsmoker"];
 pub(super) const FIRE_PHRASES: &[&str] = &["en llamas"];
+/// The everyday Spanish fire word, read only after a [`LUMBRE_LEADS`] word.
+pub(super) const LUMBRE: &str = "lumbre";
+/// "Lumbre", a fire only after one of these words ("hay lumbre en la cocina"): alone it is also a
+/// stove flame.
+pub(super) const LUMBRE_LEADS: &[&str] = &["hay", "agarro", "con"];
+/// The word before "hay lumbre" that makes it no fire ("no hay lumbre", the stove won't light).
+pub(super) const NOT_LUMBRE_HAY: &str = "no";
+/// The stem of a "cocinar" word before "con lumbre" that makes it cooking ("cocino con lumbre").
+pub(super) const COOK_STEM_ES: &str = "cocin";
+/// The words before a burning word in a Spanish place fire ("se quema mi cocina").
+pub(super) const BURN_LEADS_ES: &[&str] = &["se", "me", "esta"];
+/// The Spanish catching-fire word read as a [`BURN_STEM_ES`] word there ("se prendio la casa").
+pub(super) const CAUGHT_FIRE_ES: &str = "prendio";
+/// The words between that burning word and a [`BURNING_PLACES_ES`] place.
+pub(super) const PLACE_ARTICLES_ES: &[&str] =
+    &["la", "el", "mi", "su", "nuestra", "nuestro", "un", "una"];
 pub(super) const FIRE_STEMS: &[&str] = &["smok", "flame", "humo", "fuego", "incendi"];
 /// Something burning with no electric part named, a smoke or fire report: these phrases,
 /// or a burning word beside a smell word ("burning smell", "burnt toast smell": any burning smell
@@ -351,6 +376,9 @@ pub(crate) const WORD_LISTS: &[&[&str]] = &[
     NOT_SMOKE,
     NOT_SMOKE_WORDS,
     FIRE_PHRASES,
+    LUMBRE_LEADS,
+    BURN_LEADS_ES,
+    PLACE_ARTICLES_ES,
     FIRE_STEMS,
     BURNING_PHRASES,
     BURNT_ES,
