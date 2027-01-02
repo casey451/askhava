@@ -109,7 +109,8 @@ async fn copy_recipient(
 
 /// TXT-011, TXT-014: settle an unknown outcome, clear the body,
 /// record the portal notice, queue any email copy and raise one Normal alert
-/// in one transaction. The vault read must precede that transaction.
+/// in one transaction. The vault read must precede that transaction. A safety text's first
+/// unknown outcome instead keeps its body and goes once more ([`resend_safety`]).
 pub(super) async fn settle_unknown<C, G, P>(
     db: &mut PgConnection,
     s: &OutboxSender<C, G, P>,
@@ -125,6 +126,9 @@ pub(super) async fn settle_unknown<C, G, P>(
     if crate::send_cleanup::known(&mut tx, id).await? {
         return Ok(());
     }
+    if resend_safety(&mut tx, (id, stale_before), now).await? {
+        return tx.commit().await.map_err(dberr(OutboxError::Database));
+    }
     let Some((text, language)) = models::mark_unknown(&mut tx, id, stale_before).await? else {
         return Ok(());
     };
@@ -135,16 +139,8 @@ pub(super) async fn settle_unknown<C, G, P>(
         if text.kind != "homeowner" || text.recipient != recipient {
             return Err(OutboxError::RecipientKind);
         }
-        let email = NewEmail {
-            template_id: TEXT_FAILED_EMAIL,
-            subject: &[id],
-            class: EmailClass::Notice,
-            notice: Notice::TextFailed(&text.body),
-        };
         let to = email_to(text.recipient, language.as_deref());
-        queue_email(&mut tx, (&s.secret, postal), &to, &email, now)
-            .await
-            .map_err(|_| OutboxError::Database)?;
+        copy_email(&mut tx, (&s.secret, postal), (id, &to, &text.body), now).await?;
     }
     let alert = NewAlert {
         kind: OUTCOME_UNKNOWN_ALERT,
@@ -155,4 +151,42 @@ pub(super) async fn settle_unknown<C, G, P>(
         .await
         .map_err(|_| OutboxError::Database)?;
     tx.commit().await.map_err(dberr(OutboxError::Database))
+}
+
+/// TXT-014: queues the email copy `body` of unknown-outcome text `id` to `to`.
+async fn copy_email(
+    db: &mut PgConnection,
+    keys: (&SecretString, &PostalAddress),
+    (id, to, body): (Uuid, &Recipient<'_>, &str),
+    now: Timestamp,
+) -> Result<(), OutboxError> {
+    let email = NewEmail {
+        template_id: TEXT_FAILED_EMAIL,
+        subject: &[id],
+        class: EmailClass::Notice,
+        notice: Notice::TextFailed(body),
+    };
+    queue_email(db, keys, to, &email, now)
+        .await
+        .map(|_| ())
+        .map_err(|_| OutboxError::Database)
+}
+
+/// TXT-011, INT-004: how long a safety text with an unknown outcome waits before its one more try.
+const SAFETY_RESEND_AFTER: SignedDuration = SignedDuration::from_mins(5);
+
+/// TXT-011, TXT-024: the first unknown outcome of a safety text (the send itself, or a row left
+/// `sending` past `stale_before`) keeps its body and puts it back in the queue for
+/// [`SAFETY_RESEND_AFTER`], with no unknown-outcome alert yet, and raises the critical alert at
+/// once. A double is accepted for these two templates only. False for every other row.
+async fn resend_safety(
+    db: &mut PgConnection,
+    (id, stale_before): (Uuid, Option<Timestamp>),
+    now: Timestamp,
+) -> Result<bool, OutboxError> {
+    if !models::requeue_safety(db, id, stale_before, now + SAFETY_RESEND_AFTER).await? {
+        return Ok(false);
+    }
+    crate::safety_timing::alert_not_sent(db, id).await?;
+    Ok(true)
 }
