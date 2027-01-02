@@ -370,6 +370,30 @@ pub(crate) async fn mark_unknown(
     }))
 }
 
+/// TXT-011, INT-004: puts safety text `id`, still `sending` (and claimed before `stale_before`, as
+/// [`mark_unknown`] tests it) after its first try, back to `queued` with its body kept, due at
+/// `again`, in one guarded statement; false when it is not such a row, which then settles as any.
+pub(crate) async fn requeue_safety(
+    db: &mut PgConnection,
+    id: Uuid,
+    stale_before: Option<Timestamp>,
+    again: Timestamp,
+) -> Result<bool, OutboxError> {
+    sqlx::query!(
+        "UPDATE messaging.outbox SET status = 'queued', not_before = $3 \
+         WHERE id = $1 AND status = 'sending' AND template_id = ANY($4::text[]) AND attempts < 2 \
+         AND ($2::timestamptz IS NULL OR sending_since IS NULL OR sending_since < $2)",
+        id,
+        stale_before.map(|t| t.to_sqlx()) as _,
+        again.to_sqlx() as _,
+        &crate::safety_timing::SAFETY_TEMPLATES[..] as &[&str]
+    )
+    .execute(db)
+    .await
+    .map(|done| done.rows_affected() == 1)
+    .map_err(database_failure(OutboxError::Database))
+}
+
 /// Sets queued row `id`'s `not_before` to `until`: held by quiet hours or waiting for a retry
 /// (QH-006, QH-008, TXT-014).
 pub(crate) async fn hold(

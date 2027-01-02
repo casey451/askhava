@@ -5,11 +5,14 @@
 //! row queued while texting was off is expired, never sent late.
 //! A definite refusal is retried, then given up (`retries`). An unknown outcome is never sent
 //! again: the row becomes `unknown`, an important text goes by email, and the owner's digest shows
-//! it. Asking Twilio's log about such a row happens only in a restore.
+//! it. Asking Twilio's log about such a row happens only in a restore. The two 911 texts are the
+//! one exception: the first unknown outcome puts one back in the queue for 5 minutes (a double is
+//! accepted), and an unknown outcome, a refusal or an expiry while texting is off raises the
+//! critical alert at once (`safety_timing`).
 //! Business texts wait until their line is open ([`OutboxSender::with_business`]). A phone number
 //! is read last, goes only to the area-code check and the carrier, and is never logged.
 //! Requirements: BIZ-037, CON-009, CON-019, CON-030, INT-023, OPS-017, QH-001, QH-003, QH-004,
-//! QH-006, QH-007, QH-008, TXT-011, TXT-014, TXT-015, TXT-021, TXT-035.
+//! QH-006, QH-007, QH-008, TXT-011, TXT-014, TXT-015, TXT-021, TXT-024, TXT-035.
 
 // Check the line, consent and any required role before reading the number.
 // A refusal expires the row. A failed check holds it for another attempt.
@@ -51,6 +54,7 @@ use crate::rules::{
     self, AreaCodes, CONFIRM_WITHIN, CONFIRMATION_TEMPLATE, Channel, Decision, HELP_TEMPLATE, Kind,
     Outgoing, QuietHoursError,
 };
+use crate::safety_timing::{alert_not_sent, is_safety};
 use crate::service::{Relation, To};
 use crate::templates::{Audience, Language};
 
@@ -345,6 +349,9 @@ async fn send_one<C: SmsAdapter + Sync, G: SendChecks, P: LinePhones>(
     now: Timestamp,
 ) -> Result<(), OutboxError> {
     if must_expire(db, row, now).await? {
+        if is_safety(&row.template_id) {
+            alert_not_sent(db, row.id).await?;
+        }
         return expire(db, row.id).await;
     }
     if row.business {
@@ -620,13 +627,16 @@ async fn after_error<C, G, P>(
 /// TXT-014, TXT-015, QH-008, INT-023: a refused row waits for its next retry; after the last, with
 /// the footer's postal line, it is given up (email copy and portal line, or the owner's call-back,
 /// due as her job's urgency sets). A business row's last refusal expires it: its notice has its
-/// own email (BIZ-037).
+/// own email (BIZ-037). A refused safety text raises the critical alert at once (TXT-011).
 pub(crate) async fn refused<C, G, P>(
     db: &mut PgConnection,
     s: &OutboxSender<C, G, P>,
     row: &Due,
     now: Timestamp,
 ) -> Result<(), OutboxError> {
+    if is_safety(&row.template_id) {
+        alert_not_sent(db, row.id).await?;
+    }
     match (retries::record_failure(db, row.id, now).await?, &s.postal) {
         (Step::RetryAt(at), _) => models::hold(db, row.id, at).await,
         (Step::GiveUp, _) if row.business => expire(db, row.id).await,
