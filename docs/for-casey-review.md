@@ -4392,3 +4392,15 @@ It was too much for one go and ran out of room with one small fix left. The new 
 ## Why nothing could finish on January 1 (D-7753)
 
 The tool that runs each build session was upgraded on December 25, during the pause. The new version changes some git settings, which broke 65 of the build's own checks at the end of every task and stopped unfinished work from being saved. We are back on the version the build used from November 12 to December 20, and the checks no longer depend on those settings.
+
+## Reviewers are told not to change the work (D-7754, January 2, 2027)
+
+One try of the safety-texts fix (T1090) was lost because, it seems, its reviewer made a small correction itself, which the build's safety check refuses. Every reviewer is now told to write such things down instead, and if it still happens, the build can usually say what went wrong and how to fix it. A test that failed when it ran across the top of the hour, and held up T1092 by about an hour and a half, is fixed too.
+
+## A pick is not stuck when card payments go down (D-7755, January 2, 2027)
+
+Checking the next fixes before they are built found that five could not be finished as planned. The one that mattered: if Stripe went down while a business was accepting a pick, the plan could have left that pick held for good, or ended it within minutes of Stripe coming back. That fix is now two tasks (T1109, then T1316). Laftly keeps trying to open the payment by itself, and the business gets its time back; only a press ever charges.
+
+## Small fixes to the build's own speed (D-7756, January 2, 2027)
+
+About an hour of testing runs before most tasks start. Most of that is the tests themselves, so there is no quick way to halve it. Three small jobs are planned: reuse more of the last build, make sure no task runs into GitHub's six-hour limit, and catch a bad plan change before it reaches the main copy. Two bigger ideas were looked at and dropped because they would cost more than they save.

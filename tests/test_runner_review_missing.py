@@ -75,6 +75,81 @@ def test_an_omitted_worker_id_holds_and_a_rerun_naming_it_passes(handoff: Path) 
     assert rp.authorship_problems(branch, HEAD, ["e" * 40], [worker(BELOW), worker(HEAD)], git) == []
 
 
+BRANCH = "claude/task/K10-fake"
+
+
+def reviewer_log(*shas: str) -> str:
+    """The log `check` writes when a reviewer's transcript, and no worker's, shows each commit."""
+    def git(*args: str) -> str | None:
+        if args[0] == "rev-list":
+            return f"{HEAD} {BELOW}\n{BELOW} {'f' * 40}"
+        if args[0] == "log":
+            return "Fake subject: with a colon"
+        return next(s for s in (HEAD, BELOW) if s.startswith(args[1].split("=", 1)[1]))
+
+    def made(sha: str) -> rp.Transcript:
+        return rp.Transcript(path=f"agent-{sha[:4]}.jsonl", models=[], texts=[], results=[f"[{BRANCH} {sha[:9]}] x"])
+
+    workers = [made(s) for s in (HEAD, BELOW) if s not in shas]
+    found = rp.authorship_problems(BRANCH, HEAD, ["e" * 40], workers, git, reviewers=[made(s) for s in shas])
+    assert [sha for sha, _, _ in found] == [s for s in (HEAD, BELOW) if s in shas], "a reviewer's commit is still refused"
+    rows = [f"({rule}) {rp._named(sha, git)}: {why}" for sha, rule, why in found]
+    return f"{rp.REVIEW_MISSING} on {HEAD[:12]} (D-3728): not proven reviewed or worker-made\n" + "\n".join(rows)
+
+
+def test_a_reviewers_head_commit_is_named_and_amended_by_a_new_worker(handoff: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    res = cycle.WorkerResult(outcome="submitted", log=reviewer_log(HEAD))
+    assert entry.reviewer_commits(res.log) == [HEAD[:12]]
+    assert entry.hold_review(res) == entry.REVIEW_HELD
+    first = capsys.readouterr().out.splitlines()[0]
+    assert f"a reviewer made commit {HEAD[:12]}" in first and "git commit --amend -m" in first
+    assert entry.hold_review(res) == "", "the second refusal fails the attempt"
+
+
+def test_a_reviewers_commit_below_the_head_ends_the_attempt(handoff: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    res = cycle.WorkerResult(outcome="submitted", log=reviewer_log(BELOW))
+    assert entry.reviewer_commits(res.log) == entry.buried_commits(res.log) == [BELOW[:12]]
+    assert entry.hold_review(res) == entry.REVIEW_HELD
+    out = capsys.readouterr().out.splitlines()
+    assert f"a reviewer made commit(s) {BELOW[:12]}" in out[0] and "--outcome tests_failed" in out[0]
+    assert "--amend" not in out[0] and out[1].startswith(rp.REVIEW_MISSING), "no advice to re-run follows"
+
+
+def test_two_reviewer_commits_end_the_attempt_with_one_line(handoff: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    res = cycle.WorkerResult(outcome="submitted", log=reviewer_log(HEAD, BELOW))
+    assert entry.reviewer_commits(res.log) == [HEAD[:12], BELOW[:12]]
+    assert entry.hold_review(res) == entry.REVIEW_HELD
+    out = capsys.readouterr().out
+    assert "cannot be fixed in this session" in out and "--amend" not in out and "no worker's id was passed" in out
+
+
+def test_a_reviewers_head_over_an_omitted_worker_amends_before_one_rerun() -> None:
+    rows = reviewer_log(HEAD) + f"\n(b) {BELOW[:12]} Fake: no --worker-agent transcript holds Git's line"
+    lines = entry.review_advice(rows, {"b"})
+    assert len(lines) == 3 and "before any re-run" in lines[0] and "--amend" in lines[0]
+    assert BELOW[:12] in lines[1] and "naming every --worker-agent id" in lines[1] and "again, once," in lines[2]
+
+
+def test_step_5b_amends_the_head_and_adds_no_commit_on_top() -> None:
+    step = _steps()["5b."]
+    assert "`git commit --amend -m <message>`" in step and "redo each named commit" not in step
+
+
+def test_a_subject_quoting_the_reason_names_no_reviewer() -> None:
+    row = f"(b) {HEAD[:12]} Fix: {rp.REVIEWER_MADE}, really: no --worker-agent transcript holds Git's line"
+    assert entry.reviewer_commits(f"{rp.REVIEW_MISSING} on {HEAD[:12]} (D-3728): x\n{row}") == []
+    assert entry.reviewer_commits(f"prehandin_red\n(b) {HEAD[:12]} x: {rp.REVIEWER_MADE}, y") == []
+
+
+def test_every_reviewer_is_told_never_to_commit() -> None:
+    step = _steps()["4."]
+    rule = ('Tell every reviewer also, word for word: "Never edit, stage or commit anything on the task branch, however small: '
+            "write it as a finding in your report. The only exception is the tagged DOC-ONLY fix, and only when this prompt "
+            'tells you how to make it."')
+    assert step.count(rule) == 1
+    assert step.index(rule) < step.index("Tell the reviewer of the findings round")
+
+
 def test_other_logs_name_no_buried_commit() -> None:
     assert entry.buried_commits("prehandin_red\n(b) 0f1e2d3c4b5a x") == []
     assert entry.buried_commits(f"{rp.REVIEW_MISSING} on {HEAD[:12]} (D-3728): x\n(a) {BELOW[:12]} y") == []
@@ -85,7 +160,7 @@ def _steps() -> dict[str, str]:
     found: dict[str, str] = {}
     for line in text.splitlines():
         head = line.strip().split(" ", 1)[0]
-        if head in ("3.", "4c.", "5a.", "5b."):
+        if head in ("3.", "4.", "4c.", "5a.", "5b."):
             found[head] = line
     return found
 

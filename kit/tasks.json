@@ -37768,7 +37768,8 @@
     "T914",
     "T627",
     "T628",
-    "T629"
+    "T629",
+    "T1319"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -44042,7 +44043,10 @@
     "T1086",
     "T1087",
     "T1088",
-    "T1089"
+    "T1089",
+    "T1317",
+    "T1318",
+    "T1319"
    ],
    "model": null,
    "effort": null,
@@ -54482,7 +54486,7 @@
    "budget": {
     "files": 2,
     "lines": 200,
-    "context_pct": 18
+    "context_pct": 14
    },
    "checks": [
     "Ci",
@@ -66410,8 +66414,8 @@
    ],
    "cites": [
     "runner/cli_settings.py:253",
-    "runner/__main__.py:564",
-    "runner/__main__.py:576",
+    "runner/__main__.py:559",
+    "runner/__main__.py:571",
     "scripts/task_schema.py:28",
     ".github/workflows/backup-runner.yml:559",
     ".github/workflows/backup-runner.yml:560",
@@ -75766,7 +75770,8 @@
     "T126",
     "T1093",
     "T1107",
-    "T1099"
+    "T1099",
+    "T1104"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -75805,7 +75810,8 @@
    "tests": [],
    "decisions": [
     "D-7730",
-    "D-7749"
+    "D-7749",
+    "D-7755"
    ],
    "cites": [],
    "budget": {
@@ -75892,7 +75898,7 @@
    "id": "T1097",
    "slug": "wg-second-message-always-answered",
    "title": "A second message is never joined in silence: she is asked, told it was added, or gets a new request",
-   "goal": "Plan change D-7730 (war games W-368, W-212, W-152, W-385). Today `follow_up_action` (`app/intake/src/order_dispatch/follow_up.rs:87-106`) joins any message within 2 hours to the open job, even one about another trade, keeps the words where no business looks, and returns no text. A hazard text about a new trade gets the 911 text and opens no job. On the web page `page_steps` (`order_dispatch/page.rs:39`) never calls `follow_up` at all, so a second message there is silence.\nChange, all in `follow_up`'s place in the order (only after every card is approved, INT-043):\n1. Another trade. When the message names a trade and it is not the open job's (`joins_prior_job`'s `same_trade` is false), at any age of that job, don't join. Hold the scrubbed words under the message's own ID, write marker `job_or_new` with the job, and send \"Laftly: About your <trade of the first job> request, or a new job? Reply 1 for that request, 2 for a new job.\" 1 adds the words to that job (rule 2). 2 opens the new job through `open_follow_up`. Two readable trades, neither the open one: the first is used. Any other reply asks once more; a second miss opens the new job, so nothing is lost. The question lapses after 24 hours.\n2. Same trade or no trade named: the words are added. They go to every business holding the card the way `no_quotes.rs` `save` does it: kept with `keep_words`, marked with `message_key`, shown on the job page as details added later, and one `job_details_notice` email per business per message. Today `later_details` returns only the newest marked message and `notify`'s dedupe key allows one email per job: return every marked message, oldest first, and put the message ID in the key. She gets \"Laftly: Added to request <n>. The businesses can see it.\" With no card holder yet, the words simply join the description and she still gets that text without its second sentence. After a pick was accepted the words are not sent on: \"Laftly: Request <n> already has a business. Tell them directly, or reply NEW for a new job.\" A reply that is only NEW in the next 24 hours opens a new job, as 2 does in rule 1, and asks what needs doing.\n3. Nothing is built for SAFE: T1230 deletes the wait for it.\n4. A hazard text about another trade, after the first job's card went out, opens that trade's job at once with the words kept, after the INT-004 text, and its first question is asked as soon as the order allows. Add no waiting of your own.\n5. The web page takes the same path: make `follow_up` generic over the sink, as `trade_check` is, and call it from `page_steps` where the text path does.\n6. After a no-show. When the newest job of the same trade was answered as a no-show in the last 7 days (`jobs/src/followups.rs`), a same-trade message asks \"Laftly: Is this still request <n>? Reply YES, or NEW for a new request.\" YES adds the words to it; NEW opens a new job.\nThe new questions and their readers go in the new `job_or_new.rs`; `rules.rs` `follow_up_joins` loses the \"whatever its trade\" half.\nWhat must not change: LIST, CLOSE, \"<n> YES\", the open name-and-address question and the \"no quotes yet\" menu are read first, as now; a repeat of one message does nothing twice; words are scrubbed and pass the final gate before a business sees them.\nNew tests in `second_message_answered.rs`, all failing today: `another_trade_is_asked_about`, `one_adds_two_opens`, `added_words_reach_every_card_holder_and_she_is_told`, `two_additions_both_show`, `hazard_in_another_trade_opens_its_job`, `after_a_no_show_she_is_asked`. New homeowner words live in code as `zip_step.rs`'s `TEXTS` do (template ID, English, draft Spanish; Spanish only while Spanish conversations are on), not in `en.json`; they start with the brand's short name and go through the existing sink, so text and web chat say the same. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
+   "goal": "Plan change D-7730 (war games W-368, W-212, W-152, W-385). Today `follow_up_action` (`app/intake/src/order_dispatch/follow_up.rs:87-106`) joins any message within 2 hours to the open job, even one about another trade, keeps the words where no business looks, and returns no text. A hazard text about a new trade gets the 911 text and opens no job. On the web page `page_steps` (`order_dispatch/page.rs:39`) never calls `follow_up` at all, so a second message there is silence.\nChange, all in `follow_up`'s place in the order (only after every card is approved, INT-043):\n1. Another trade. When the message names a trade and it is not the open job's (`joins_prior_job`'s `same_trade` is false), at any age of that job, don't join. Hold the scrubbed words under the message's own ID, write marker `job_or_new` with the job, and send \"Laftly: About your <trade of the first job> request, or a new job? Reply 1 for that request, 2 for a new job.\" 1 adds the words to that job (rule 2). 2 opens the new job through `open_follow_up`. Two readable trades, neither the open one: the first is used. Any other reply asks once more; a second miss opens the new job, so nothing is lost. The question lapses after 24 hours.\n2. Same trade or no trade named: the words are added. They go to every business holding the card the way `no_quotes.rs` `save` does it: kept with `keep_words`, marked with `message_key`, shown on the job page as details added later, and one `job_details_notice` email per business per message. Today `later_details` returns only the newest marked message and `notify`'s dedupe key allows one email per job: return every marked message, oldest first, and put the message ID in the key. She gets \"Laftly: Added to request <n>. The businesses can see it.\" With no card holder yet, the words simply join the description and she still gets that text without its second sentence. After a pick was accepted the words are not sent on: \"Laftly: Request <n> already has a business. Tell them directly, or reply NEW for a new job.\" A reply that is only NEW in the next 24 hours opens a new job, as 2 does in rule 1, and asks what needs doing.\n3. Nothing is built for SAFE: T1230 deletes the wait for it.\n4. A hazard text about another trade, after the first job's card went out, opens that trade's job at once with the words kept, after the INT-004 text, and its first question is asked as soon as the order allows. Add no waiting of your own.\n5. The web page takes the same path: make `follow_up` generic over the sink, as `trade_check` is, and call it from `page_steps` where the text path does.\n6. After a no-show. When the newest job of the same trade was answered as a no-show in the last 7 days (`jobs/src/followups.rs`), a same-trade message asks \"Laftly: Is this still request <n>? Reply YES, or NEW for a new request.\" YES adds the words to it; NEW opens a new job.\nThe new questions and their readers go in the new `job_or_new.rs`; `rules.rs` `follow_up_joins` loses the \"whatever its trade\" half.\nWhat must not change: LIST, CLOSE, \"<n> YES\", the open name-and-address question and the \"no quotes yet\" menu are read first, as now; a repeat of one message does nothing twice; words are scrubbed and pass the final gate before a business sees them.\nNew tests in `second_message_answered.rs`, all failing today: `another_trade_is_asked_about`, `one_adds_two_opens`, `added_words_reach_every_card_holder_and_she_is_told`, `two_additions_both_show`, `hazard_in_another_trade_opens_its_job`, `after_a_no_show_she_is_asked`. New homeowner words live in code as `zip_step.rs`'s `TEXTS` do (template ID, English, draft Spanish; Spanish only while Spanish conversations are on), not in `en.json`; they start with the brand's short name and go through the existing sink, so text and web chat say the same. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.\nPlan change D-7755: rule 2 keeps INT-010's limit. A same-trade message 2 hours or more after her last one that shares too few words (`shares_words`) opens a new job, as today. A message that names no trade is added at any age. Rule 6 reads the no-show from the `CHECK_IN_ANSWER` audit rows (`day3_no`, `day14_no`) through `ops::api::audit_subjects`. Spec change to tests: in `trade_question.rs`, `intake_follow_up_joins.rs` and `trade_second_opinion.rs`, only the cases where a message about another trade joined or opened a job by itself change: each now expects the question, then replies 1 or 2 and expects the old result. Same-trade cases stay as they are.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -75918,7 +75924,10 @@
     "app/intake/src/rules.rs",
     "app/intake/src/no_quotes.rs",
     "app/intake/src/tests/conversation.rs",
-    "tests/integration/tests/second_message_answered.rs"
+    "tests/integration/tests/second_message_answered.rs",
+    "app/intake/src/tests/trade_question.rs",
+    "tests/integration/tests/intake_follow_up_joins.rs",
+    "tests/integration/tests/trade_second_opinion.rs"
    ],
    "reads": [
     "docs/architecture.md",
@@ -75936,13 +75945,14 @@
    "tests": [],
    "decisions": [
     "D-7730",
-    "D-7732"
+    "D-7732",
+    "D-7755"
    ],
    "cites": [],
    "budget": {
-    "files": 8,
+    "files": 11,
     "lines": 580,
-    "context_pct": 20
+    "context_pct": 30
    },
    "checks": [
     "Ci",
@@ -76093,7 +76103,7 @@
    "id": "T1100",
    "slug": "wg-pick-asks-name-and-address",
    "title": "The pick step asks for a first name and street address when none is stored",
-   "goal": "Plan change D-7730 (war games W-383, W-483). T1099 makes the accept press refuse a pick with no stored address. This task asks for it at the pick, before the business hears about it, so that refusal stays rare. Today: an emergency customer can press Pick, get her code and finish with no address stored (`final_pick`, `app/portals/src/pick_flow/review.rs`), and \"1 YES\" by text (`text_pick_reply`, `app/intake/src/text_pick_reply.rs`) does the same. Change on the web: the review step (`review_view`, template `app/portals/templates/pick_review.html`) reads `privacy::api::address_on_file` for the job's customer. When there is none, show two boxes above the share box, for every job, emergency or not: \"First name\" (field `first_name`, `autocomplete=\"given-name\"`) and \"Street address\" (field `street`, `autocomplete=\"street-address\"`), with one hint: \"Only the business you pick gets this, after it accepts.\" Add both as optional fields to `PickForm` (`pick_flow.rs`), which refuses unknown fields. On the final Pick, if no address is stored and a box is empty, or `street` has no digit, show the review again as the unticked share box does today (`refused`): \"Error: \" in the title, the focused summary linking to the box, both values and the backup kept, nothing sent. The words: \"Enter your first name.\" and \"Enter your street address, like 1200 Sample Ave.\" With both good, store them before the code is sent, through a new `take_name_address_parts(db, vault, conversation, (first_name, street), at)` in `app/intake/src/conversation/address.rs`: the body of `take_name_address` after its `split_name_address` line, so both share the homeowner lock, the retention check, the `address_contact` answer row and `address_arrived`. The answer row needs an inbox ID: use a fresh UUID, as page answers do. At most 80 characters for the name and 200 for the street. When an address is already stored the page is as today and never prints any part of it (PICK-010). Change by text: when a text pick would be stored and no address is on file, store the pick as today and add the existing `name_address` question to the same reply (`ask_name_address`), so nobody repeats \"1 YES\". T1099 already holds the accept until it arrives. Must not change: the page keeps the Terms line directly after the final button; every field has a visible label; nothing typed here is logged, put in a URL or sent to the AI; a finished pick with a stored address needs no new field, so an open old page still works. New tests: `app/server/tests/pick_asks_name_address.rs`: `review_shows_the_two_boxes_only_without_an_address`, `empty_or_numberless_street_sends_no_code_and_keeps_her_words`, `good_boxes_store_the_address_then_send_the_code`, `the_page_never_prints_a_stored_address`; and `tests/integration/tests/text_pick_asks_address.rs`: `one_yes_without_an_address_stores_the_pick_and_asks_once`. All fail today. Add the new review state to `PAGE_STATES` in the shared `tests/a11y/page_states.ts`. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
+   "goal": "Plan change D-7730 (war games W-383, W-483). T1099 makes the accept press refuse a pick with no stored address. This task asks for it at the pick, before the business hears about it, so that refusal stays rare. Today: an emergency customer can press Pick, get her code and finish with no address stored (`final_pick`, `app/portals/src/pick_flow/review.rs`), and \"1 YES\" by text (`text_pick_reply`, `app/intake/src/text_pick_reply.rs`) does the same. Change on the web: the review step (`review_view`, template `app/portals/templates/pick_review.html`) reads `privacy::api::address_on_file` for the job's customer. When there is none, show two boxes above the share box, for every job, emergency or not: \"First name\" (field `first_name`, `autocomplete=\"given-name\"`) and \"Street address\" (field `street`, `autocomplete=\"street-address\"`), with one hint: \"Only the business you pick gets this, after it accepts.\" Add both as optional fields to `PickForm` (`pick_flow.rs`), which refuses unknown fields. On the final Pick, if no address is stored and a box is empty, or `street` has no digit, show the review again as the unticked share box does today (`refused`): \"Error: \" in the title, the focused summary linking to the box, both values and the backup kept, nothing sent. The words: \"Enter your first name.\" and \"Enter your street address, like 1200 Sample Ave.\" With both good, store them before the code is sent, through a new `take_name_address_parts(db, vault, conversation, (first_name, street), at)` in `app/intake/src/conversation/address.rs`: the body of `take_name_address` after its `split_name_address` line, so both share the homeowner lock, the retention check, the `address_contact` answer row and `address_arrived`. The answer row needs an inbox ID: use a fresh UUID, as page answers do. At most 80 characters for the name and 200 for the street. When an address is already stored the page is as today and never prints any part of it (PICK-010). Change by text: when a text pick would be stored and no address is on file, store the pick as today and add the existing `name_address` question to the same reply (`ask_name_address`), so nobody repeats \"1 YES\". T1099 already holds the accept until it arrives. Must not change: the page keeps the Terms line directly after the final button; every field has a visible label; nothing typed here is logged, put in a URL or sent to the AI; a finished pick with a stored address needs no new field, so an open old page still works. New tests: `app/server/tests/pick_asks_name_address.rs`: `review_shows_the_two_boxes_only_without_an_address`, `empty_or_numberless_street_sends_no_code_and_keeps_her_words`, `good_boxes_store_the_address_then_send_the_code`, `the_page_never_prints_a_stored_address`; and `tests/integration/tests/text_pick_asks_address.rs`: `one_yes_without_an_address_stores_the_pick_and_asks_once`. All fail today. Add the new review state to `PAGE_STATES` in the shared `tests/a11y/page_states.ts`. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.\nPlan change D-7755: the boxes and the refusal apply only when the job's homeowner has a property row (`latest_property`, written by the ZIP and area check), the condition `name_address_due` already uses, as every job sent to a business does. With none, the page and the pick are as today and T1099's press check still holds. Put both conditions in one new function in `address.rs`, `pick_needs_address(db, job)`, used by the page and the text pick. `conversation.rs` changes only its re-export list. The new `PAGE_STATES` entry and the new tests seed the property row.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -76120,7 +76130,8 @@
     "app/intake/src/conversation/address.rs",
     "app/intake/src/text_pick_reply.rs",
     "app/server/tests/pick_asks_name_address.rs",
-    "tests/integration/tests/text_pick_asks_address.rs"
+    "tests/integration/tests/text_pick_asks_address.rs",
+    "app/intake/src/conversation.rs"
    ],
    "reads": [
     "docs/architecture.md",
@@ -76139,11 +76150,12 @@
    ],
    "tests": [],
    "decisions": [
-    "D-7730"
+    "D-7730",
+    "D-7755"
    ],
    "cites": [],
    "budget": {
-    "files": 6,
+    "files": 7,
     "lines": 420,
     "context_pct": 12
    },
@@ -76370,14 +76382,15 @@
    "id": "T1104",
    "slug": "wg-pick-state-races",
    "title": "A pick can't be switched while the business accepts, a backup survives a late worker, and 'accepting now' has its own words",
-   "goal": "Plan change D-7730 (war games W-360, W-377, W-378). Three faults around a pick that is changing hands.\nA. Today `moved_pick` (`app/picks/src/service/fees.rs:167`) locks the job (`lock_for_quote_change`) but then uses `job.stage`, read before the lock. A customer who switches quotes in the same instant the business accepts can end with the first business told it won and a second pick nobody is told about.\nChange: `lock_for_quote_change` already returns the job's status under the lock; use it. When it is not Quotes ready or Awaiting confirm, answer `PicksError::MovedOn` (the caller rolls back) and store nothing; when it is, take the move from that fresh status, not from the old view. The page already turns `MovedOn` into `PagePick::Taken` (`pick_flow/submission.rs:144`) and the next load shows where the job stands; by text the status reply below goes.\nB. Today `own_window` (`app/picks/src/backup_choice.rs:367`) restarts the job's timer only on an emergency job. On any other job the old timer, one minute past the first business's window, can run right after the pick moved to the backup: the job goes back to Quotes ready and the backup is dropped before it was ever told.\nChange: drop the `!row.emergency` test, so every move to a backup on a job still in Awaiting confirm restarts the job's timer from `at`. The backup's own window still starts when its notice is sent.\nC. Today `stage` (`app/picks/src/status.rs:168`) puts Payment pending and Connected in `Stage::Accepted`, so while the business is still paying the customer reads \"The business accepted your pick\", then an hour later that it fell through.\nChange: new `Stage::Accepting` for Payment pending (`app/picks/src/rules.rs`), Connected stays `Accepted`. `status_reply` (`app/picks/src/service.rs:675`) sends the new template `text_pick_accepting` (`en.json`, audience homeowner): \"{brand_short}: {business} is accepting request {job} now. If they don't finish by {time}, you can pick another quote.\" `{business}` is the waiting pick's public name (`public_names`); `{time}` is the end of the job's Payment pending wait from `jobs::api::rules::timeout`, written as the other customer texts write a time, with the day when it isn't today. If either can't be read, send \"{brand_short}: The business is accepting request {job} now. We'll tell you as soon as it's done.\" as `text_pick_accepting_plain`. Add the Spanish drafts to `es.json` as every key has one.\nThe page: `pickable` (`app/portals/src/pick_flow/delivery.rs:207`) treats `Accepting` as it treats `Accepted` (no second pick), and `CodeView::line_only` shows, for Payment pending, the new line in `app/portals/src/pick_code_words.rs`: \"That business is accepting your pick now. If they don't finish in time, you can pick another quote here.\" `Pickable::Confirmed` carries which of the two it is; `review.rs` and `codes.rs` pick the line.\nWhat must not change: `text_pick_confirmed` for a Connected job; the 1 business hour and 60 minutes; which quotes can be picked in every other status; no fee is named to the customer.\n`tests/integration/tests/text_pick.rs:288` pins the old words for a Payment pending job; this task owns that file and changes only that assertion to the new template and its CLOSE check to a Connected job.\nNew tests in `tests/integration/tests/pick_changing_hands.rs`, all failing today: `a_switch_during_the_accept_stores_no_second_pick` (two connections: one holds the job row and moves it to Payment pending, the other switches; one pick waits, no withdrawal notice, the same by page and by text), `a_backup_survives_a_worker_that_is_late` (both the window's end and the job timer overdue, run in either order: the backup still waits and its notice goes), `payment_pending_says_accepting_not_accepted` (text and page, then Connected says accepted). An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
+   "goal": "Plan change D-7730 (war games W-360, W-377, W-378). Three faults around a pick that is changing hands.\nA. Today `moved_pick` (`app/picks/src/service/fees.rs:167`) locks the job (`lock_for_quote_change`) but then uses `job.stage`, read before the lock. A customer who switches quotes in the same instant the business accepts can end with the first business told it won and a second pick nobody is told about.\nChange: `lock_for_quote_change` already returns the job's status under the lock; use it. When it is not Quotes ready or Awaiting confirm, answer `PicksError::MovedOn` (the caller rolls back) and store nothing; when it is, take the move from that fresh status, not from the old view. The page already turns `MovedOn` into `PagePick::Taken` (`pick_flow/submission.rs:144`) and the next load shows where the job stands; by text the status reply below goes.\nB. Today `own_window` (`app/picks/src/backup_choice.rs:367`) restarts the job's timer only on an emergency job. On any other job the old timer, one minute past the first business's window, can run right after the pick moved to the backup: the job goes back to Quotes ready and the backup is dropped before it was ever told.\nChange: drop the `!row.emergency` test, so every move to a backup on a job still in Awaiting confirm restarts the job's timer from `at`. The backup's own window still starts when its notice is sent.\nC. Today `stage` (`app/picks/src/status.rs:168`) puts Payment pending and Connected in `Stage::Accepted`, so while the business is still paying the customer reads \"The business accepted your pick\", then an hour later that it fell through.\nChange: new `Stage::Accepting` for Payment pending (`app/picks/src/rules.rs`), Connected stays `Accepted`. `status_reply` (`app/picks/src/service.rs:675`) sends the new template `text_pick_accepting` (`en.json`, audience homeowner): \"{brand_short}: {business} is accepting request {job} now. If they don't finish by {time}, you can pick another quote.\" `{business}` is the waiting pick's public name (`public_names`); `{time}` is the end of the job's Payment pending wait from `jobs::api::rules::timeout`, written as the other customer texts write a time, with the day when it isn't today. If either can't be read, send \"{brand_short}: The business is accepting request {job} now. We'll tell you as soon as it's done.\" as `text_pick_accepting_plain`. Add the Spanish drafts to `es.json` as every key has one.\nThe page: `pickable` (`app/portals/src/pick_flow/delivery.rs:207`) treats `Accepting` as it treats `Accepted` (no second pick), and `CodeView::line_only` shows, for Payment pending, the new line in `app/portals/src/pick_code_words.rs`: \"That business is accepting your pick now. If they don't finish in time, you can pick another quote here.\" `Pickable::Confirmed` carries which of the two it is; `review.rs` and `codes.rs` pick the line.\nWhat must not change: `text_pick_confirmed` for a Connected job; the 1 business hour and 60 minutes; which quotes can be picked in every other status; no fee is named to the customer.\n`tests/integration/tests/text_pick.rs:288` pins the old words for a Payment pending job; this task owns that file and changes only that assertion to the new template and its CLOSE check to a Connected job.\nNew tests in `tests/integration/tests/pick_changing_hands.rs`, all failing today: `a_switch_during_the_accept_stores_no_second_pick` (two connections: one holds the job row and moves it to Payment pending, the other switches; one pick waits, no withdrawal notice, the same by page and by text), `a_backup_survives_a_worker_that_is_late` (both the window's end and the job timer overdue, run in either order: the backup still waits and its notice goes), `payment_pending_says_accepting_not_accepted` (text and page, then Connected says accepted). An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.\nPlan change D-7755: both new templates join `NOT_UPDATE_TEXTS` (`app/quotes/src/update_texts.rs`). `service.rs` has 766 lines and the limit is 800: put the code that builds the \"accepting\" reply in the shared `app/picks/src/status.rs`. In `tests/integration/tests/page_pick.rs`, `td_pick_45_after_the_business_confirmed_nothing_is_picked` changes only its one line of words to the new Payment pending line.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
    "module": "picks",
    "deps": [
     "T126",
-    "T1103"
+    "T1103",
+    "T1099"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -76398,7 +76411,9 @@
     "app/portals/src/pick_flow/codes.rs",
     "app/portals/src/pick_code_words.rs",
     "tests/integration/tests/text_pick.rs",
-    "tests/integration/tests/pick_changing_hands.rs"
+    "tests/integration/tests/pick_changing_hands.rs",
+    "app/quotes/src/update_texts.rs",
+    "tests/integration/tests/page_pick.rs"
    ],
    "reads": [
     "docs/architecture.md",
@@ -76415,13 +76430,14 @@
    ],
    "tests": [],
    "decisions": [
-    "D-7730"
+    "D-7730",
+    "D-7755"
    ],
    "cites": [],
    "budget": {
-    "files": 10,
+    "files": 12,
     "lines": 380,
-    "context_pct": 25
+    "context_pct": 30
    },
    "checks": [
     "Ci",
@@ -76686,8 +76702,8 @@
   {
    "id": "T1109",
    "slug": "wg-stripe-down-holds-the-pick",
-   "title": "When Stripe can't open the payment, the pick is held up to 4 hours and Laftly tries again by itself",
-   "goal": "Plan change D-7730 (war games W-260; FR-107). Today `confirm_and_pay` (`app/payments/src/charge.rs:179`) calls `open_intent` before any `charge_attempt` row exists. When Stripe is down the create fails, `record` never runs, so the 4-hour `stripe-down` timer (`handlers.rs`, `effects`) never starts; `payment_held` (`payment_hold.rs`) reads only picks with a `payments.pick_intent` row and answers Free. The job, already in Payment pending, returns after 1 business hour and the pick ends as `payment_failed`, as if the business had let it lapse. When only the page load fails, the Confirm window runs out the same way.\nChange:\n1. `migrations/0292_payments_outage_timer.sql`: drop the foreign key from `payments.pay_timer.pick_id` to `payments.pick_intent`, so a timer can run before the intent exists. Nothing else changes.\n2. New `app/payments/src/outage.rs` holds the code below: `handlers.rs` is at 784 lines and stays under 800.\n3. `open_intent` (`intent_open.rs`): when the create or the lookup answers `ChargeError::Stripe` and the pick has no stored intent, call `outage::started(pool, pick, at)`: start the `stripe-down` timer (4 clock hours, through `start_timer`, so a charging pause stops it as FEE-038 says) unless one runs or ever ran for this pick, and queue one `payments.intent_retry` task 5 minutes on. The error still goes back to the caller. When an intent is opened later, by a press or by the retry, end that timer.\n4. `payments.intent_retry` (added to `KINDS` and `run` in `app/server/src/payment_jobs.rs`): if the timer has ended, do nothing. Else call `open_intent` with a press built from the stored `pick_fee` (business, job, cents) and no card. Still down: queue the next try 5 minutes on, one dedupe key per try. Opened: end the timer and queue one `payments.back_up` event `{pick, business, job}`; when the job is in Payment pending also start the card-fix timer from now (1 business hour, 60 minutes on an emergency), so the business has its full time. It never confirms a payment: only a press charges.\n5. At 4 hours with no intent `run_pay_timer` gets no answer from `ask_stripe` and reaches `end_due_timer`, where `end_pick` finds no intent and does nothing. Add `outage::end_unopened`: with no `pick_intent` row, end the timer and call `announce_end` with `EndReason::StripeDown` and the business and job of `pick_fee`, once. `picks` then ends the pick and offers her other quotes, as it does today for an attempt that was sent.\n6. `payment_held`: a running or stopped timer holds the pick whether or not a `pick_intent` row exists.\n7. `run_confirm_ends_at` (`app/picks/src/handlers.rs:573`): before the lapse, when `payment_held` answers Held for a pick still in Awaiting confirm, do not lapse: queue the same task again 5 minutes on and restart the job's backstop past it (`restart_backstop`). After `payments.back_up` the window has at least 60 minutes left: extend `confirm_due` when it has less.\n8. A small `picks` handler for `payments.back_up` does step 7's extension. Register it in the shared `app/server/src/registry.rs`. The words to the business are T1110's.\nWhat must not change: a decline, a bank check and an attempt already sent keep today's timers; `intent_start` stays append-only and one intent per pick; no connection or lock is held across a Stripe call; a pick that isn't waiting for payment lapses as today.\nNew tests in `tests/integration/tests/stripe_down_holds_pick.rs`, with the Stripe stand-in refusing creates and the clock moved, failing today: `a_failed_create_starts_the_four_hours_and_holds_the_pick` (90 minutes down, then up: same pick, paid once), `the_retry_opens_the_intent_and_never_confirms`, `four_hours_down_ends_it_as_stripe_down_once`, `a_failed_page_load_never_lapses_the_window`, `a_charging_pause_stops_this_timer_too`. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
+   "title": "When Stripe can't open the payment, the pick is held up to 4 hours",
+   "goal": "Plan change D-7730 (war games W-260; FR-107). Today `confirm_and_pay` (`app/payments/src/charge.rs:179`) calls `open_intent` before any `charge_attempt` row exists. When Stripe is down the create fails, `record` never runs, so the 4-hour `stripe-down` timer (`handlers.rs`, `effects`) never starts; `payment_held` (`payment_hold.rs`) reads only picks with a `payments.pick_intent` row and answers Free. The job, already in Payment pending, returns after 1 business hour and the pick ends as `payment_failed`, as if the business had let it lapse. When only the page load fails, the Confirm window runs out the same way.\nPlan change D-7755: split. This task adds the timer and the hold; T1316 adds the retry Laftly makes by itself and gives the business its time back.\nChange:\n1. `migrations/0292_payments_outage_timer.sql`: drop the foreign key from `payments.pay_timer.pick_id` to `payments.pick_intent`, so a timer can run before the intent exists. Nothing else changes.\n2. New `app/payments/src/outage.rs` holds the code below: `handlers.rs` is at 784 lines and stays under 800. Move `CardFixWindow` and `card_fix_window` there too, exported from `payments::api` under the same names.\n3. `open_intent` (`intent_open.rs`): when the create or the lookup answers `ChargeError::Stripe`, the pick has no stored intent and the press carries a card (T1316 adds the page), call `outage::started(pool, pick, at)`: start the `stripe-down` timer (4 clock hours, through `start_timer`, so a charging pause stops it as FEE-038 says) unless one runs or ever ran for this pick. The error still goes back to the caller. Any `open_intent` that later stores the intent ends that timer.\n4. At 4 hours with no intent `run_pay_timer` gets no answer from `ask_stripe` and reaches `end_due_timer`, where `end_pick` finds no intent and does nothing. Add `outage::end_unopened`: with no `pick_intent` row, end the timer and call `announce_end` with `EndReason::StripeDown` and the business and job of `pick_fee`, once; it announces nothing when `payment_held` answers Success. `picks` then ends the pick and offers her other quotes, as it does today for an attempt that was sent. If an intent exists and no attempt was ever made (one tab's create failed while another's went through), end only the timer.\n5. `payment_held`: a running or stopped timer holds the pick whether or not a `pick_intent` row exists.\n6. `end_intent_unless_charging` (`app/payments/src/pick_fee.rs:223`) and `end_pick` return early with no intent row: `end_pick` also ends the pick's timers then, so a pick that ended another way keeps none. If that needs `pick_fee.rs`, you own it.\nWhat must not change: a decline, a bank check and an attempt already sent keep today's timers; `intent_start` stays append-only and one intent per pick; no connection or lock is held across a Stripe call; a pick that isn't waiting for payment lapses as today.\nNew tests in `tests/integration/tests/stripe_down_holds_pick.rs`, with the Stripe stand-in refusing creates and the clock moved, failing today: `a_failed_create_starts_the_four_hours_and_holds_the_pick` (90 minutes down, then up and the business presses again: same pick, paid once), `four_hours_down_ends_it_as_stripe_down_once`, `a_charging_pause_stops_this_timer_too`. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -76702,7 +76718,8 @@
    "review_areas": [
     "harness",
     "money",
-    "privacy"
+    "privacy",
+    "security"
    ],
    "owns": [
     "migrations/0292_payments_outage_timer.sql",
@@ -76710,9 +76727,7 @@
     "app/payments/src/intent_open.rs",
     "app/payments/src/handlers.rs",
     "app/payments/src/payment_hold.rs",
-    "app/server/src/payment_jobs.rs",
-    "app/picks/src/handlers.rs",
-    "app/picks/src/payment_back.rs",
+    "app/payments/src/pick_fee.rs",
     "tests/integration/tests/stripe_down_holds_pick.rs"
    ],
    "reads": [
@@ -76730,12 +76745,13 @@
    ],
    "tests": [],
    "decisions": [
-    "D-7730"
+    "D-7730",
+    "D-7755"
    ],
    "cites": [],
    "budget": {
-    "files": 9,
-    "lines": 520,
+    "files": 7,
+    "lines": 360,
     "context_pct": 17
    },
    "checks": [
@@ -76745,20 +76761,246 @@
    ],
    "branch": "claude/task/T1109-wg-stripe-down-holds-the-pick",
    "prompt": "kit/prompts/T1109.md",
-   "acceptance": "The five tests in `stripe_down_holds_pick.rs` pass; every existing charge, timer, hold and lapse test passes unchanged; `app/payments/` keeps its 95% branch floor and `handlers.rs` stays under 800 lines."
+   "acceptance": "The three tests in `stripe_down_holds_pick.rs` pass; every existing charge, timer, hold and lapse test passes unchanged; `app/payments/` keeps its 95% branch floor and `handlers.rs` stays under 800 lines."
+  },
+  {
+   "id": "T1316",
+   "slug": "wg-stripe-back-up-retries",
+   "title": "Laftly opens a held payment by itself when Stripe is back, and the business gets its time back",
+   "goal": "Plan change D-7755 (war games W-260; FR-107; split from T1109, which adds `app/payments/src/outage.rs`, the 4-hour `stripe-down` timer that runs before an intent exists, and the hold). After T1109 nobody but a person opens the payment again, and a pick still in Awaiting confirm lapses while Stripe is down.\nChange:\n1. A Stripe failure of `open_intent` with no card, or of `ensure_customer` in `app/portals/src/confirm_pay/show_page.rs:225`, calls `outage::started` too. When `outage::started` starts the timer, it also queues one `payments.intent_retry` task 5 minutes on. Add the kind to `KINDS` and `run` in `app/server/src/payment_jobs.rs`. Its run lives in `app/picks/src/payment_back.rs`, as `run_ended_open` lives in `picks`, because `payments` can read neither picks nor jobs. If the timer has ended or an intent is stored, it does nothing. If the pick has ended, or `payment_held` answers Success, it ends the stripe-down timer and calls nothing at Stripe. Else it calls `ensure_customer`, then `open_intent` with the stored `pick_fee` (business, job, cents), the job's own `emergency` and no card, then `finish_confirm_open` and, when that says the pick ended meanwhile, `run_ended_open`, as `show_page.rs` does. A Stripe failure of `ensure_customer` or `open_intent` is \"still down\": queue the next try 5 minutes on, one dedupe key per try. It never confirms a payment: only a press charges.\n2. `open_intent` with a card ends the timer when it stores the intent, as T1109 made it. With no card (the page or the retry), the transaction that inserts the intent leaves the timer running, so the pick stays held, and queues one `payments.back_up` event `{pick, business, job}`, only when its insert wrote the row. A due stripe-down timer whose pick has an intent and no attempt never ends the pick: it is re-timed 5 minutes on (this replaces T1109's \"end only the timer\").\n3. A due card-fix timer whose pick has no `charge_attempt` row ends the pick: nothing was ever sent. Today `ask_stripe` (`charge.rs:653`) returns None there and `verdict` answers Retime forever. Check again under the intent lock; if an attempt exists by then, ask again in 5 minutes as today. `begin_attempt` refuses under the same lock when the pick has ended, as today.\n4. `run_confirm_ends_at` (`app/picks/src/handlers.rs:573`): before the lapse, for a pick still in Awaiting confirm, when `payment_held` answers Held, do not lapse: restart the job's backstop past it (`restart_backstop`) and queue the window task 5 minutes on with the NEW `from` that stored, as `move_window_end` does, since the handler ignores a task whose `from` is old. On an emergency job the 5 minutes are clock time, and the jobs timer is due at the same instant and may run first: when the job is already back in Quotes ready, the pick still waits and `payment_held` answers Held, move the job back to Awaiting confirm, then hold as above.\n5. A small `picks` handler for `payments.back_up` locks the pick, then the job, in one transaction. If the pick no longer waits or has an attempt, it does nothing. In Payment pending it calls the new `payments::api::start_card_fix(tx, pick, emergency, now)` (in `outage.rs`): the card-fix timer from now, 1 business hour or 60 minutes on an emergency. In Awaiting confirm it extends `confirm_due` as step 4 does when less than 60 minutes are left. Both end the stripe-down timer in that transaction. Register it in the shared `app/server/src/registry.rs`. The words to the business are T1110's.\nWhat must not change: a decline, a bank check and an attempt already sent keep today's timers; one intent per pick; no connection or lock is held across a Stripe call; a pick that isn't waiting for payment lapses as today. `tests/integration/tests/payment_jobs.rs` changes only its count of kinds, 8 to 9.\nNew tests in `tests/integration/tests/stripe_back_up_retries.rs`, with the Stripe stand-in refusing creates and the clock moved, failing today: `the_retry_opens_the_intent_and_never_confirms`, `a_failed_page_load_never_lapses_the_window`, `an_ended_pick_opens_no_payment`, `an_opened_payment_nobody_presses_ends_after_its_hour`, `a_page_load_that_opens_it_gives_the_window_back` (the window task due before the `payments.back_up` handler runs does not lapse it); `a_failed_page_load_never_lapses_the_window` runs an emergency with the jobs timer first and with it second. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
+   "type": "harness",
+   "phase": 2,
+   "stage": "6",
+   "module": "payments",
+   "deps": [
+    "T126",
+    "T1109"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "money",
+    "privacy",
+    "security"
+   ],
+   "owns": [
+    "app/payments/src/outage.rs",
+    "app/payments/src/intent_open.rs",
+    "app/payments/src/handlers.rs",
+    "app/payments/src/charge.rs",
+    "app/server/src/payment_jobs.rs",
+    "app/picks/src/handlers.rs",
+    "app/picks/src/payment_back.rs",
+    "app/portals/src/confirm_pay/show_page.rs",
+    "tests/integration/tests/payment_jobs.rs",
+    "tests/integration/tests/stripe_back_up_retries.rs"
+   ],
+   "reads": [
+    "docs/architecture.md",
+    "docs/code-docs.md",
+    "docs/spec/fees.md",
+    "docs/spec/lifecycle.md"
+   ],
+   "requirements": [
+    "FEE-018",
+    "FEE-019",
+    "FEE-038",
+    "FEE-047",
+    "JOB-014"
+   ],
+   "tests": [],
+   "decisions": [
+    "D-7730",
+    "D-7755"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 10,
+    "lines": 460,
+    "context_pct": 23
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1316-wg-stripe-back-up-retries",
+   "prompt": "kit/prompts/T1316.md",
+   "acceptance": "The five tests in `stripe_back_up_retries.rs` pass; every existing charge, timer, hold and lapse test passes unchanged; `app/payments/` keeps its 95% branch floor and `handlers.rs` stays under 800 lines."
+  },
+  {
+   "id": "T1317",
+   "slug": "smoke-cache-new-layout",
+   "title": "runner (harness): the saved smoke build works with the new Cargo folders and leaves out the test programs",
+   "goal": "Plan change D-7756 (D-7736, D-3143, D-4071, D-6075, D-1890). Since Cargo 1.100 there is no `target/debug/deps` or `.fingerprint`: each unit is `build/<package>/<16-hex hash>/` with `fingerprint/`, `out/` and sometimes `run/`. Today (run 53232313768, January 2):\n- `cache.seed` and `_seed_smoke_target` look for `deps` and stop (\"the smoke build has no deps folder\"), so the worker builds every dependency again.\n- `bound` measures 33.4 GiB against `SMOKE_CAP` 24 GiB, so the smoke build is never saved. Most of it is linked test programs in member `out/` folders.\n- Run 53212294108 saved an entry holding only `smoke-mtimes.json`: `_start_after_smoke` marks `smoke-ran` before Cargo runs. The drop step deletes older entries whatever `bound` says, so once entries are saved such a run would replace a good one.\nChange:\n1. `runner/smoke_process.py`: one helper says whether a profile folder holds a build (the old layout's `deps/*`, or any `build/*/<hash>/fingerprint`). `cache.seed` and `_seed_smoke_target` use it for both sides. `seed_files` also returns, for the new layout, each whole `build/<package>` folder whose package is not a workspace package or target (`-` and `_` spellings, as now). The old layout gives exactly what it gives today. When neither layout holds a build, `cache.seed` keeps today's message. Copies stay real copies, never links.\n2. `bound` (`runner/cache.py`), before it measures again, deletes each test program's unit in `<profile>/build` and `<triple>/<profile>/build`: the whole `<hash>` folder when its `fingerprint/` has a file named `test-*` and its `out/` holds an executable regular file with no extension. Deleting the whole folder makes Cargo see a missing unit and build it again, never a fresh one with no program. Keep units with only `.rmeta` (clippy's), every `lib-*` and `bin-*` unit, build scripts and their `run/` output, and trybuild's folder. Links are never followed or deleted. A folder that cannot be deleted leaves the size check to decide. Log how many were deleted and their bytes.\n3. `bound` prints a second line, `drop=yes` or `drop=no`. It is `drop=no` with `save=no` when the tree is missing or no profile holds a build; else `drop=yes`, also over the cap, as D-4071 wants. In `backup-runner.yml` the step \"Drop the superseded smoke build entries\" gains `steps.smoke-bound.outputs.drop == 'yes'`, and the save step follows it.\n4. `file_class` counts a test or server program in a new-layout `out/` as an executable, not as `build`. Build scripts stay `build`.\nWhat must not change: `SMOKE_CAP`; the cache keys, paths and restore keys; the worker entry holds the registry alone; only `key=value` lines on standard output; nothing in `runner/cache.py` ever fails the job; what the smoke runs and its verdict. The prune runs only in `bound`, after the last smoke of the job.\nNew tests in `tests/test_runner_cache.py`, on small fake trees, failing today: `test_the_new_layout_seeds_whole_dependency_folders_and_no_member`, `test_the_smoke_target_is_seeded_from_a_new_layout_worker_build`, `test_bound_deletes_test_programs_and_keeps_clippy_units_and_the_servers`, `test_a_tree_with_no_cargo_build_is_neither_saved_nor_drops_the_good_entry`, `test_programs_in_the_new_layout_count_as_executables`. The tests there that pin the drop step's `if` and `bound`'s output change only for rule 3.\nDone also means: in the report, run `python3 -m runner.cache bound` on a copy of a real new-layout build, then `cargo test --no-run` for one test program in that copy, and say that it was built again and ran. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
+   "type": "harness",
+   "phase": 2,
+   "stage": "6",
+   "module": null,
+   "deps": [
+    "T126",
+    "T1005"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "security"
+   ],
+   "owns": [
+    "runner/cache.py",
+    "runner/smoke_process.py",
+    "runner/github_smoke.py",
+    ".github/workflows/backup-runner.yml",
+    "tests/test_runner_cache.py"
+   ],
+   "reads": [
+    "docs/code-docs.md"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-1890",
+    "D-3143",
+    "D-4071",
+    "D-6075",
+    "D-7736",
+    "D-7756"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 5,
+    "lines": 320,
+    "context_pct": 30
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1317-smoke-cache-new-layout",
+   "prompt": "kit/prompts/T1317.md",
+   "acceptance": "The five tests named in the goal pass; every other `tests/test_runner_*.py` passes unchanged, `tests/test_runner_keeper.py` (the old layout) included; `SMOKE_CAP` and every cache key are unchanged; the report shows the prune and rebuild on a real new-layout build."
+  },
+  {
+   "id": "T1318",
+   "slug": "job-time-limit",
+   "title": "runner (harness): a task hands in before GitHub's six-hour limit ends its job",
+   "goal": "Plan change D-7756 (Fable's ruling; D-7736, D-3530, D-6021). Today the `backup` job in `.github/workflows/backup-runner.yml` has no time limit of its own, so GitHub stops it at 360 minutes. The session step has no cap, and `hand_in_by` (`runner/cli_settings.py`) looks only at the lease. A job stopped there loses reviewed work. No run has hit it yet; the longest of those checked took 213 minutes.\nChange:\n1. The step \"Note when this job started\" already writes `JOB_START` (UTC, after a checkout of 6 to 8 minutes). `hand_in_by` becomes the earlier of today's value and `JOB_START` + 200 minutes. A missing or unreadable `JOB_START` means today's value. No existing test may start to depend on the live job's `JOB_START`: clear it where the new test file needs it, and say in the report how the others stay free of it.\n2. A step just before the session writes the whole minutes left until `JOB_START` + 325 (at least 1; 325 when unknown) to `$GITHUB_OUTPUT`, and the session step gets it as `timeout-minutes` as `fromJSON(steps.<id>.outputs.minutes || '325')`; the new step has `continue-on-error: true`. The `always()` steps after it run the cache saves first, then the hand-in of a session that stopped; they have about 27 minutes before GitHub's limit.\n3. Check the sum in the test: 200 + 30 (hand-in suites) + 90 (`PRE_SMOKE_TIMEOUT`, one hand-in smoke) is under 325, and 8 (checkout) + 325 is under 360 with 25 minutes to spare. If a number has changed by then, lower 200, never raise a limit.\nWhat must not change: no smoke, suite, review or gate is skipped, shortened or let through for lack of time. An attempt that no longer fits ends as an unfinished session does today, with its work kept on a `claude/wip` branch. `runner/cycle.py`, `runner/__main__.py` and `runner/github_handoff.py` stay as they are, and so do every cache step and the keeper job.\nNew tests in `tests/test_runner_job_clock.py`, failing today where they can: `test_hand_in_by_is_the_earlier_of_the_lease_and_the_job`, `test_an_unknown_job_start_changes_nothing`, `test_the_session_step_ends_before_the_jobs_limit_with_room_to_hand_in`, `test_nothing_is_let_through_for_lack_of_time` (a red or missing hand-in smoke answers as today, whatever the clock says). An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
+   "type": "harness",
+   "phase": 2,
+   "stage": "6",
+   "module": null,
+   "deps": [
+    "T126",
+    "T1005",
+    "T1317"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "security"
+   ],
+   "owns": [
+    ".github/workflows/backup-runner.yml",
+    "runner/cli_settings.py",
+    "tests/test_runner_job_clock.py"
+   ],
+   "reads": [
+    "docs/code-docs.md"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-3530",
+    "D-6021",
+    "D-7736",
+    "D-7756"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 100,
+    "context_pct": 19
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1318-job-time-limit",
+   "prompt": "kit/prompts/T1318.md",
+   "acceptance": "The four tests named in the goal pass; every other `tests/test_runner_*.py` passes unchanged. No smoke, suite, review or gate is skipped or let through for lack of time: an attempt that no longer fits ends as an unfinished one does today."
+  },
+  {
+   "id": "T1319",
+   "slug": "ci-plan-tests",
+   "title": "Ci (harness): a plan change runs the two Rust tests that read the plan",
+   "goal": "Plan change D-7756 (D-5682, D-489, D-5554). `route_wiring` (`app/server/tests/route_wiring.rs`) and `architecture_migrations` (`tests/integration/tests/architecture_migrations.rs`) read `kit/tasks.json` at run time, but the Rust rule in `.github/workflows/ci.yml` does not name that file. A plan change that breaks one is green in `Ci` and turns `main` red in the next smoke. Adding the file to the Rust rule would start the full Rust jobs (45 to 70 minutes) on every plan change, so it is not added.\nChange, in the `checks` job only:\n1. The `changes` step sets a third output, `plan`. After the two path rules and before the proven-parent pass: `plan=true` when `rust` is false and the captured diff has the exact line `kit/tasks.json`; else `plan=false`. Use `grep -qx` on the captured file, not `grep -Eq`: `tests/test_prehandin.py` compares every `grep -Eq` rule of this step with the pre-hand-in gate's. A failed merge-base or diff already sets `rust=true`, which runs both tests. The proven-parent pass never changes `plan`. The early exit for a scheduled run, a dispatched run or `main` stays as it is, since it runs everything.\n2. The steps \"Rust toolchain\" and \"Rust build cache\" also run when `plan` is true. The cache is still saved on `main` only.\n3. One new step, only when `plan` is true: `cargo test --workspace --locked --test route_wiring --test architecture_migrations`, the command of `plan_tests` in `scripts/smoke.sh` word for word. Every other Rust step stays on `rust`.\nWhat must not change: the three Rust path rules, the npm rule and the pre-hand-in gate; the `lint`, `coverage` and `e2e` jobs; the job names and what `Ci` needs; `scripts/ci_proven.py` and its tests; `scripts/smoke.sh`. A change to docs or prompts alone still compiles nothing.\nNew tests in `tests/test_ci_workflow.py`, run through the real step script as its neighbours are, failing today: `test_a_plan_only_change_sets_plan_and_not_rust`, `test_a_rust_change_with_the_plan_sets_only_rust`, `test_a_docs_or_prompt_change_sets_neither`, `test_the_plan_step_runs_smokes_own_command_and_only_when_plan_is_set` (reads `plan_tests` from `scripts/smoke.sh`). Existing tests there that count this step's flags or its `cargo test` steps change only for the new output and step. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
+   "type": "harness",
+   "phase": 2,
+   "stage": "6",
+   "module": null,
+   "deps": [
+    "T126",
+    "T499",
+    "T954"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "security"
+   ],
+   "owns": [
+    ".github/workflows/ci.yml",
+    "tests/test_ci_workflow.py"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "scripts/smoke.sh"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-489",
+    "D-5554",
+    "D-5682",
+    "D-7756"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 120,
+    "context_pct": 20
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1319-ci-plan-tests",
+   "prompt": "kit/prompts/T1319.md",
+   "acceptance": "The four tests named in the goal pass; `tests/test_prehandin.py` and `tests/test_ci_proven.py` pass unchanged; the three Rust path rules are byte for byte as on `main`."
   },
   {
    "id": "T1110",
    "slug": "wg-outage-time-added-back",
    "title": "Time lost while charging was paused is added back, nothing lapses right after a restart, and the business is told the wait is ours",
-   "goal": "Plan change D-7730 (war games W-071, W-430, W-260). Today:\n- The Confirm window's end (`run_confirm_ends_at`, `app/picks/src/handlers.rs:573`) looks at no pause. While charging is paused (safe mode, or the owner's charging or \"all\" switch) every press is refused, yet the pick expires. FEE-038 stops only the payment timers.\n- After an outage the worker starts first and at once ends every window that ran out meanwhile.\n- A business that presses Confirm while payments are down reads \"Try again in a few minutes.\" and is never told when they are back.\nChange:\n1. `migrations/0297_ops_charging_pause.sql`: `ops.charging_pause(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, started_at timestamptz NOT NULL, ended_at timestamptz CHECK (ended_at >= started_at))`, at most one open row (partial unique index), and `ops.window_credit(window_id uuid PRIMARY KEY, counted_to timestamptz NOT NULL)`. SELECT, INSERT and UPDATE for the app role. No personal data.\n2. New `app/ops/src/charging_pause.rs`: `note_pause(conn, paused, now)` opens or closes the row, and a repeat changes nothing; `lost_time(tx, window, start, now) -> Lost`: `Paused` while a row is open, else the paused time between the later of `start` and `counted_to`, and `now`, overlaps counted once; `count_to(tx, window, now)` stores `counted_to`, so no minute is given twice. `run_safe_mode_check` (`app/ops/src/safe_mode.rs`, every minute) calls `note_pause` with: charging switch, \"all\" switch or safe mode on.\n3. `run_confirm_ends_at`, before it ends anything, in its own transaction, window ID the pick: `Paused` queues the same task again 5 minutes on and moves the job's backstop past it (`restart_backstop`). With lost time it moves the window end by that much through `move_window_end`'s steps, counted in business minutes, or clock time for an emergency pick, calls `count_to` and ends nothing. With none it goes on as today. The payment timers already get a pause back (`sync_pause`); don't touch them.\n4. `remind` (`app/picks/src/reminder_run.rs`) sends nothing while a pause row is open and queues its next run 5 minutes on.\n5. Start grace. New `app/server/src/start_grace.rs`: `START_GRACE`, 30 minutes, and a wrapper for a task handler. A task that was due before this worker started answers `Ran::WaitUntil(start + 30 minutes)` until then; later ones run at once. The shared `registry.rs` and `payment_jobs.rs` wrap four kinds: `CONFIRM_ENDS_KIND`, the payment timer, `WINDOWS_KIND` (quote windows) and the job timer when its payload's status is Awaiting confirm or Payment pending; the job timer waits 1 minute longer, so the pick's own end runs first. `bin/worker.rs` passes its start time; tests that build the registry pass none and see no grace. A press during the grace is taken as in time. No table and no measure of how long the site was down.\n6. Words. For `ChargeOutcome::StripeDown` and `Paused` the press answers: \"Our payment system is down. Nothing was charged. You don't need to do anything; we'll email you when you can accept.\" (`PAYMENTS_DOWN_LINE`, `confirm_pay/wording.rs`). The state stays `try_later` and a new press ID still comes back. The page shows the same line when it could not open the payment because Stripe failed (`show_page.rs:246`) or charging is paused; `CARD_OFF_LINE` stays for a page with no card settings.\n7. One email per pick when payments work again, to the people who get pick notices, template `payments_back` in the shared `en.json`: \"{brand_short}: Our payment system is working again. You can accept job {job} until {time}: {link}\", with a Spanish draft. It is sent by the handler of `payments.back_up` (`app/picks/src/payment_back.rs`, T1109) and by step 3 the first time it gives time back. `{link}` is the recipient's own link; quiet hours as for the pick notice. The customer gets no message.\nWhat must not change: a window with nothing lost ends as today; the time a HOLD adds; her time to choose, check-ins and every other timer; the words of a decline or a bank check. `tests/e2e/j3.ts:385` pins the old press words: change only that line.\nNew tests in `tests/integration/tests/outage_keeps_pick.rs`, clock moved, failing today: `a_paused_window_never_lapses_and_gets_its_time_back`; `a_pause_that_ended_before_the_window_still_counts`; `no_minute_is_given_twice` (two pauses and a HOLD); `no_reminder_while_charging_is_paused`; `nothing_past_due_ends_for_30_minutes_after_a_start`; `a_second_restart_never_adds_more`; `a_press_while_payments_are_down_says_do_nothing`, by press and on the page; `the_business_is_emailed_once_when_payments_are_back`. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
+   "goal": "Plan change D-7730 (war games W-071, W-430, W-260). Today:\n- The Confirm window's end (`run_confirm_ends_at`, `app/picks/src/handlers.rs:573`) looks at no pause. While charging is paused (safe mode, or the owner's charging or \"all\" switch) every press is refused, yet the pick expires. FEE-038 stops only the payment timers.\n- After an outage the worker starts first and at once ends every window that ran out meanwhile.\n- A business that presses Confirm while payments are down reads \"Try again in a few minutes.\" and is never told when they are back.\nChange:\n1. `migrations/0297_ops_charging_pause.sql`: `ops.charging_pause(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, started_at timestamptz NOT NULL, ended_at timestamptz CHECK (ended_at >= started_at))`, at most one open row (partial unique index), and `ops.window_credit(window_id uuid PRIMARY KEY, counted_to timestamptz NOT NULL)`. SELECT, INSERT and UPDATE for the app role. No personal data.\n2. New `app/ops/src/charging_pause.rs`: `note_pause(conn, paused, now)` opens or closes the row, and a repeat changes nothing; `lost_time(tx, window, start, now) -> Lost`: `Paused` while a row is open, else the paused time between the later of `start` and `counted_to`, and `now`, overlaps counted once; `count_to(tx, window, now)` stores `counted_to`, so no minute is given twice. `run_safe_mode_check` (`app/ops/src/safe_mode.rs`, every minute) calls `note_pause` with: charging switch, \"all\" switch or safe mode on.\n3. `run_confirm_ends_at`, before it ends anything, in its own transaction, window ID the pick: `Paused` queues the same task again 5 minutes on and moves the job's backstop past it (`restart_backstop`). With lost time it moves the window end by that much through `move_window_end`'s steps, counted in business minutes, or clock time for an emergency pick, calls `count_to` and ends nothing. With none it goes on as today. The payment timers already get a pause back (`sync_pause`); don't touch them.\n4. `remind` (`app/picks/src/reminder_run.rs`) sends nothing while a pause row is open and queues its next run 5 minutes on.\n5. Start grace. New `app/server/src/start_grace.rs`: `START_GRACE`, 30 minutes, and a wrapper for a task handler. A task that was due before this worker started answers `Ran::WaitUntil(start + 30 minutes)` until then; later ones run at once. The shared `registry.rs` and `payment_jobs.rs` wrap four kinds: `CONFIRM_ENDS_KIND`, the payment timer, `WINDOWS_KIND` (quote windows) and the job timer when its payload's status is Awaiting confirm or Payment pending; the job timer waits 1 minute longer, so the pick's own end runs first. `bin/worker.rs` passes its start time; tests that build the registry pass none and see no grace. A press during the grace is taken as in time. No table and no measure of how long the site was down.\n6. Words. For `ChargeOutcome::StripeDown` and `Paused` the press answers: \"Our payment system is down. Nothing was charged. You don't need to do anything; we'll email you when you can accept.\" (`PAYMENTS_DOWN_LINE`, `confirm_pay/wording.rs`). The state stays `try_later` and a new press ID still comes back. The page shows the same line when it could not open the payment because Stripe failed (`show_page.rs:246`) or charging is paused; `CARD_OFF_LINE` stays for a page with no card settings.\n7. One email per pick when payments work again, to the people who get pick notices, template `payments_back` in the shared `en.json`: \"{brand_short}: Our payment system is working again. You can accept job {job} until {time}: {link}\", with a Spanish draft. It is sent by the handler of `payments.back_up` (`app/picks/src/payment_back.rs`, T1316) and by step 3 the first time it gives time back. `{link}` is the recipient's own link; quiet hours as for the pick notice. The customer gets no message.\nWhat must not change: a window with nothing lost ends as today; the time a HOLD adds; her time to choose, check-ins and every other timer; the words of a decline or a bank check. `tests/e2e/j3.ts:385` pins the old press words: change only that line.\nNew tests in `tests/integration/tests/outage_keeps_pick.rs`, clock moved, failing today: `a_paused_window_never_lapses_and_gets_its_time_back`; `a_pause_that_ended_before_the_window_still_counts`; `no_minute_is_given_twice` (two pauses and a HOLD); `no_reminder_while_charging_is_paused`; `nothing_past_due_ends_for_30_minutes_after_a_start`; `a_second_restart_never_adds_more`; `a_press_while_payments_are_down_says_do_nothing`, by press and on the page; `the_business_is_emailed_once_when_payments_are_back`. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
    "module": "picks",
    "deps": [
     "T126",
-    "T1109",
+    "T1316",
     "T1141",
     "T1099",
     "T1142"
@@ -78104,7 +78346,7 @@
     "T126",
     "T1127",
     "T1119",
-    "T1109",
+    "T1316",
     "T1112"
    ],
    "model": "claude-opus-5-5",
@@ -79045,7 +79287,7 @@
    "id": "T1141",
    "slug": "wg-owner-failure-pushes",
    "title": "The owner's phone hears about failing texts, emails, payments and codes, by email and a call",
-   "goal": "Plan change D-7730 (war games W-080, W-201, W-204). Today `PUSH_AT_ONCE` (`app/ops/src/alerts.rs:391`) leaves out `ops.delivery_low` (texts failing) and `ops.vendor_errors` (Stripe or webhook errors), so they wait in the portal while the owner's page looks calm. When email itself fails nothing pushes at all, because every push is an email (`push_one`, `app/messaging/src/alert_emails.rs:324`). Change. (1) `alerts.rs` is 777 lines, so move `PUSH_AT_ONCE`, `DAYTIME_KINDS`, `CLEARING_KINDS` and their doc comments to the new `app/ops/src/push_kinds.rs`, exported from `ops::api` under the same names. Add to `PUSH_AT_ONCE`: `DELIVERY_ALERT`, `VENDOR_ALERT` and one new kind, `EMAIL_FAILING_ALERT` = `messaging.email_queue_failing`. (2) Once a day. New `DAILY_KINDS` = those three. `alerts_to_push` skips an alert of a daily kind when any alert of the same kind has an `ops.alert_push` row less than 24 hours before `now`. The skipped alert stays open and listed. (3) Not safe mode. Take `VENDOR_ALERT` out of `SAFE_MODE_KINDS` (`app/ops/src/safe_mode.rs:43`), now 3 kinds: this alert never pushed before, so it never started safe mode, and a push must not start a pause of charging a day later. Correct that constant's comment. (4) Email failing. In `run_alert_push`, before the pushes, a new check in `app/messaging/src/email_failing.rs`: raise one High `EMAIL_FAILING_ALERT` (`raise_kind_once`) when some email in `messaging.email_outbox` has a try that failed at least 30 minutes ago (`first_unsure_at`, or `lease_count` above 0 with a back-off `not_before`, and not held by a sending limit: `waiting_for IS NULL`), is still not sent, and no email at all has `sent_at` in the last 30 minutes. Not when one was raised in the last 24 hours. Clear it with `acknowledge_cleared` as soon as an email is sent after it was raised (add the kind to `CLEARING_KINDS`). A queue that only waits for the daily limit never raises it. (5) A call beside the email. New `CALL_TOO` list in `push_kinds.rs`: `DELIVERY_ALERT`, `VENDOR_ALERT`, `EMAIL_FAILING_ALERT`, `NUMBER_SUSPENDED_ALERT`. `queue_call` (`app/messaging/src/alert_emails.rs:300`) queues the one automated call for an alert of these kinds too, as it does for a critical one: before the email is tried, alert ID only, one call per alert by its dedupe key, with the same rule for an unknown outcome. The owner never gets a text (OPS-035). `owner_alert_words` (`app/calls/src/owner_calls.rs`) says \"Critical safety alert\" only for a critical alert; for these four it says one plain sentence from `ops::api::call_words(kind)` in `push_kinds.rs`: `Many texts to customers are failing.`, `Payments, incoming messages or sign-in codes are failing.`, `No email has gone out for 30 minutes.`, `Our text number was suspended.`, then `Open the owner portal.` No job or person is named. (6) Codes. Five code sends in a row that the code service fails raise `VENDOR_ALERT` at once. `TwilioVerify::send_code` (`app/adapters/src/verify.rs`) reports each outcome, sent or failed, to an optional hook the server installs once at start; a refused number is not a failure. The hook writes the audit rows `server.verify_error` or, once per 5 minutes, `server.verify_ok`, the way webhook outcomes are written, never waiting in the request. `app/server/src/vendor_alerts.rs` reads them as a third source, `verify`: five errors with no success between them; the other sources keep their 30 minutes, and it clears by the same quiet rule. Must not change: which critical alerts call the owner, the 9 a.m. and 3 p.m. list, OPS-025's one open delivery alert, any text to a customer or business. Tests, new `tests/integration/tests/owner_push_kinds.rs`: `failing_texts_and_payments_push_once_a_day`; `an_email_outage_calls_the_owner_once_and_clears`; `a_queue_waiting_for_the_daily_limit_is_quiet`; `the_call_is_queued_even_when_the_email_fails`; `no_alert_ever_texts_the_owner`; `five_failed_code_sends_raise_one_alert`; `a_payment_alert_never_starts_safe_mode`. In `alert_routing.rs` move the two kinds to the pushing list of `td_ops_08_only_the_ops_029_kinds_push`; in `safe_mode_kinds.rs` add `VENDOR_ALERT` to `NEVER`. Both are the spec change of D-7730 (OPS-029, OPS-035, OPS-001). Update `docs/architecture.md` and the crate notes. Plan change D-7731: a customer's report alert pushes as Critical but is not on OPS-001's list. It is about one business, so left unopened it holds that business only (T1136's unread-report hold) and never starts safe mode. Test: `a_report_alert_never_starts_safe_mode`, which also shows that safe mode's own query leaves the kind out. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only. Plan change D-7732: build item (3) as written. T1268 follows and leaves the ledger difference as the only alert that starts safe mode, so add no other kind to that list here.",
+   "goal": "Plan change D-7730 (war games W-080, W-201, W-204). Today `PUSH_AT_ONCE` (`app/ops/src/alerts.rs:391`) leaves out `ops.delivery_low` (texts failing) and `ops.vendor_errors` (Stripe or webhook errors), so they wait in the portal while the owner's page looks calm. When email itself fails nothing pushes at all, because every push is an email (`push_one`, `app/messaging/src/alert_emails.rs:324`). Change. (1) `alerts.rs` is 777 lines, so move `PUSH_AT_ONCE`, `DAYTIME_KINDS`, `CLEARING_KINDS` and their doc comments to the new `app/ops/src/push_kinds.rs`, exported from `ops::api` under the same names. Add to `PUSH_AT_ONCE`: `DELIVERY_ALERT`, `VENDOR_ALERT` and one new kind, `EMAIL_FAILING_ALERT` = `messaging.email_queue_failing`. (2) Once a day. New `DAILY_KINDS` = those three. `alerts_to_push` skips an alert of a daily kind when any alert of the same kind has an `ops.alert_push` row less than 24 hours before `now`. The skipped alert stays open and listed. (3) Not safe mode. Take `VENDOR_ALERT` out of `SAFE_MODE_KINDS` (`app/ops/src/safe_mode.rs:43`), now 3 kinds: this alert never pushed before, so it never started safe mode, and a push must not start a pause of charging a day later. Correct that constant's comment. (4) Email failing. In `run_alert_push`, before the pushes, a new check in `app/messaging/src/email_failing.rs`: raise one High `EMAIL_FAILING_ALERT` (`raise_kind_once`) when some email in `messaging.email_outbox` has a try that failed at least 30 minutes ago (`first_unsure_at`, or `lease_count` above 0 with a back-off `not_before`, and not held by a sending limit: `waiting_for IS NULL`), is still not sent, and no email at all has `sent_at` in the last 30 minutes. Not when one was raised in the last 24 hours. Clear it with `acknowledge_cleared` as soon as an email is sent after it was raised (add the kind to `CLEARING_KINDS`). A queue that only waits for the daily limit never raises it. (5) A call beside the email. New `CALL_TOO` list in `push_kinds.rs`: `DELIVERY_ALERT`, `VENDOR_ALERT`, `EMAIL_FAILING_ALERT`, `NUMBER_SUSPENDED_ALERT`. `queue_call` (`app/messaging/src/alert_emails.rs:300`) queues the one automated call for an alert of these kinds too, as it does for a critical one: before the email is tried, alert ID only, one call per alert by its dedupe key, with the same rule for an unknown outcome. The owner never gets a text (OPS-035). `owner_alert_words` (`app/calls/src/owner_calls.rs`) says \"Critical safety alert\" only for a critical alert; for these four it says one plain sentence from `ops::api::call_words(kind)` in `push_kinds.rs`: `Many texts to customers are failing.`, `Payments, incoming messages or sign-in codes are failing.`, `No email has gone out for 30 minutes.`, `Our text number was suspended.`, then `Open the owner portal.` No job or person is named. (6) Codes. Five code sends in a row that the code service fails raise `VENDOR_ALERT` at once. `TwilioVerify::send_code` (`app/adapters/src/verify.rs`) reports each outcome, sent or failed, to an optional hook the server installs once at start; a refused number is not a failure. The hook writes the audit rows `server.verify_error` or, once per 5 minutes, `server.verify_ok`, the way webhook outcomes are written, never waiting in the request. `app/server/src/vendor_alerts.rs` reads them as a third source, `verify`: five errors with no success between them; the other sources keep their 30 minutes, and it clears by the same quiet rule. Must not change: which critical alerts call the owner, the 9 a.m. and 3 p.m. list, OPS-025's one open delivery alert, any text to a customer or business. Tests, new `tests/integration/tests/owner_push_kinds.rs`: `failing_texts_and_payments_push_once_a_day`; `an_email_outage_calls_the_owner_once_and_clears`; `a_queue_waiting_for_the_daily_limit_is_quiet`; `the_call_is_queued_even_when_the_email_fails`; `no_alert_ever_texts_the_owner`; `five_failed_code_sends_raise_one_alert`; `a_payment_alert_never_starts_safe_mode`. In `alert_routing.rs` move the two kinds to the pushing list of `td_ops_08_only_the_ops_029_kinds_push`; in `safe_mode_kinds.rs` add `VENDOR_ALERT` to `NEVER`. Both are the spec change of D-7730 (OPS-029, OPS-035, OPS-001). Update `docs/architecture.md` and the crate notes. Plan change D-7731: a customer's report alert pushes as Critical but is not on OPS-001's list. It is about one business, so left unopened it holds that business only (T1136's unread-report hold) and never starts safe mode. Test: `a_report_alert_never_starts_safe_mode`, which also shows that safe mode's own query leaves the kind out. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only. Plan change D-7732: build item (3) as written. T1268 follows and leaves the ledger difference as the only alert that starts safe mode, so add no other kind to that list here.\nPlan change D-7755: `tests/e2e/j3.ts` starts safe mode with a pushed `ops.vendor_errors` alert, which item (3) ends. Change only `raiseHighAlert`, `safeModeStarts` and their comments: plant a High `payments.ledger_mismatch`, raised and pushed 24 hours before the app clock, and drop the 24-hour clock move, since the 3 a.m. ledger check would close the alert. If the app clock is between 1 a.m. and 3:10 a.m. Arizona time, `raiseHighAlert` first moves it to 3:10 and waits for that night's `payments.reconcile` to finish. The file's header comment changes too. Every other J3 step stays.",
    "type": "harness",
    "phase": 2,
    "stage": "6",
@@ -79072,7 +79314,8 @@
     "app/messaging/src/email_failing.rs",
     "app/calls/src/owner_calls.rs",
     "app/adapters/src/verify.rs",
-    "app/server/src/vendor_alerts.rs"
+    "app/server/src/vendor_alerts.rs",
+    "tests/e2e/j3.ts"
    ],
    "reads": [
     "docs/architecture.md",
@@ -79094,13 +79337,14 @@
    "decisions": [
     "D-7730",
     "D-7731",
-    "D-7732"
+    "D-7732",
+    "D-7755"
    ],
    "cites": [],
    "budget": {
-    "files": 11,
+    "files": 12,
     "lines": 520,
-    "context_pct": 27
+    "context_pct": 31
    },
    "checks": [
     "Ci",
@@ -79123,7 +79367,7 @@
    "deps": [
     "T126",
     "T1141",
-    "T1109"
+    "T1316"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -80296,7 +80540,7 @@
    "id": "T1156",
    "slug": "war-games-retest",
    "title": "Retest: every war-games fix, before the rest of the build",
-   "goal": "Plan change D-7730. Every war-games fix before this task has merged. Replay each fix's steps from its task's goal against main with the stand-ins and fake data only, and write `docs/reviews/war-games-retest.md`: one row per fix with its task, the steps run, what happened and pass or fail. Change no code and no test. The fixes are T1090 to T1155, T1191 to T1194 and T1312 to T1315, all 74 of them; read each goal, one at a time, from its record in `kit/tasks.json` (allowed beyond the Scope list). A fix that fails is never patched here: finish the other rows, then don't hand in. Begin the report with one `PLAN GAP:` line naming each failed task and the files a follow-up needs. This task is done only when every row passes, because the rest of the build waits for it.",
+   "goal": "Plan change D-7730. Every war-games fix before this task has merged. Replay each fix's steps from its task's goal against main with the stand-ins and fake data only, and write `docs/reviews/war-games-retest.md`: one row per fix with its task, the steps run, what happened and pass or fail. Change no code and no test. The fixes are T1090 to T1155, T1191 to T1194 and T1312 to T1316, all 75 of them; read each goal, one at a time, from its record in `kit/tasks.json` (allowed beyond the Scope list). A fix that fails is never patched here: finish the other rows, then don't hand in. Begin the report with one `PLAN GAP:` line naming each failed task and the files a follow-up needs. This task is done only when every row passes, because the rest of the build waits for it.",
    "type": "audit",
    "phase": 2,
    "stage": "6",
@@ -80318,7 +80562,8 @@
     "T1312",
     "T1313",
     "T1314",
-    "T1315"
+    "T1315",
+    "T1316"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -80351,7 +80596,7 @@
    ],
    "branch": "claude/task/T1156-war-games-retest",
    "prompt": "kit/prompts/T1156.md",
-   "acceptance": "`docs/reviews/war-games-retest.md` has exactly one row for each task from T1090 to T1155, T1191 to T1194 and T1312 to T1315, 74 rows, each with the command or steps run and its result, and every row says pass. With any fail this task is not done and is reported as a plan gap."
+   "acceptance": "`docs/reviews/war-games-retest.md` has exactly one row for each task from T1090 to T1155, T1191 to T1194 and T1312 to T1316, 75 rows, each with the command or steps run and its result, and every row says pass. With any fail this task is not done and is reported as a plan gap."
   },
   {
    "id": "T1157",
@@ -83541,7 +83786,7 @@
     "T126",
     "T1156",
     "T1108",
-    "T1109",
+    "T1316",
     "T1153",
     "T1295",
     "T1296",

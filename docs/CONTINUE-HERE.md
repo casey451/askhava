@@ -6,7 +6,7 @@ For whoever restarts or runs the automated build. If you want to know what the p
 
 **Resumed on December 31, 2026 (D-7733).** Casey's words, 10:58 am: "Schedule a new session to resume the build". That is his go for `backup-runner` and `nightly-main` only; every stop in section 8 still waits for him. Where this page and D-7730 to D-7733 differ, those decisions win.
 
-- **Order:** the 74 early war-games fixes (T1090 to T1155, T1191 to T1194, T1312 to T1315), then the retest T1156, then the rebuilt December 27 packs, then the check T1183, then the rest.
+- **Order:** the 75 early war-games fixes (T1090 to T1155, T1191 to T1194, T1312 to T1316), then the retest T1156, then the rebuilt December 27 packs, then the check T1183, then the rest.
 - **One lane** at first, measured again after 10 merges (`lanes_note` in `kit/runner.json`).
 - **T1020** is queued, so skip the requeue in section 4. **T1023** is retired. **T511** is blocked on purpose.
 - To see whether the build is paused now, look at whether those two workflows are enabled in GitHub Actions. This page can lag.
