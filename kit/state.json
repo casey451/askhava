@@ -173546,8 +173546,8 @@
    "deps": [
     "T126"
    ],
-   "status": "IN_PROGRESS",
-   "attempts": 4,
+   "status": "BLOCKED",
+   "attempts": 5,
    "slug": "wg-safety-text-sent-again",
    "type": "harness",
    "stage": "6",
@@ -173681,9 +173681,33 @@
       }
      },
      "wip_skipped": "the clone's git config sets 'core.fsmonitor', which a WIP scan does not allow"
+    },
+    {
+     "attempt": 5,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 103,
+     "head_sha": "7c2f96c7ba5e8168a7bc0d35b8f2bf4cc623f560",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": null,
+     "started_at": "2027-01-01T23:34:29Z",
+     "ended_at": "2027-01-02T00:31:04Z",
+     "result": "BLOCKED",
+     "usage": {
+      "worker": {
+       "tokens": 5065029,
+       "turns": 60
+      },
+      "reviewer": {
+       "tokens": 1262832,
+       "turns": 23
+      }
+     },
+     "wip_skipped": "the clone's git config sets 'credential.https://github.com.helper', which a WIP scan does not allow"
     }
    ],
-   "reason": null,
+   "reason": "MAIN RED / environment again: runner smoke on 7c2f96c7ba5e red with 65 failures, all in untouched runner tests (tests/test_runner_update_merge.py etc.): git rev-parse claude/kit-state and claude/task/K10-practice fail because the clone has only origin/claude/kit-state, no local branch. Same 65 failures as the two earlier attempts; D-7747 did not fix it. Not fixable inside T1090's ownership. T1090 itself: 7/7 new tests pass, reviewer APPROVED 7c2f96c7ba5e. Suites e2e/ally unavailable on this runner.; the last pre-hand-in gate before it: runner smoke red on 7c2f96c7ba5e (bash scripts/smoke.sh, D-3530):\nen_fails[b] - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/kit-state']' returned non-ze\nFAILED tests/test_runner_update_merge.py::test_update_branch_merges_main_into_the_reviewed_head_and_pushes_a_fast_forward - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/task/K1\nFAILED tests/test_runner_update_merge.py::test_a_reused_decision_number_or_a_real_conflict_is_reported_and_nothing_is_pushed - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/task\nFAILED tests/test_runner_update_merge.py::test_a_stale_lock_on_either_side_is_never_papered_over - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/task/K10-practice']' returned no\nFAILED tests/test_runner_update_merge.py::test_a_changed_lock_tool_on_either_side_makes_a_rewritten_lock_a_real_conflict - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/task/K10\nFAILED tests/test_runner_update_merge.py::test_a_doubled_cargo_key_or_an_edited_line_stays_a_real_conflict - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/task/K10-practice']' r\nFAILED tests/test_runner_update_merge.py::test_an_architecture_insertion_into_a_locked_section_stays_a_real_conflict - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/task/K10-pra\nFAILED tests/test_runner_update_merge.py::test_insertions_into_one_architecture_part_merge_mains_first_and_an_edit_stays_a_conflict - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'clau\nFAILED tests/test_runner_update_merge.py::test_dotted_keys_from_both_sides_stay_a_real_conflict - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/task/K10-practice']' returned non\nFAILED tests/test_runner_update_merge.py::test_a_setext_heading_inside_an_insertion_stays_a_real_conflict_end_to_end - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/task/K10-pra\nFAILED tests/test_runner_update_merge.py::test_a_hand_in_behind_main_pushes_the_reviewed_head_and_stage_cs_own_merge_in_one_push - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/\nFAILED tests/test_runner_update_merge.py::test_a_hand_in_that_conflicts_with_main_pushes_the_reviewed_head_unmerged_as_before - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/tas\nFAILED tests/test_runner_update_merge.py::test_a_hand_in_not_behind_main_is_pushed_as_before - subprocess.CalledProcessError: Command '['git', 'show', 'claude/kit-state:kit/state.json']' returned non-\nFAILED tests/test_runner_update_merge.py::test_the_hand_in_merge_passes_the_same_reviewed_plus_main_checks_and_a_tampered_one_does_not - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'c\nFAILED tests/test_runner_update_merge.py::test_a_refused_hand_in_merge_leaves_the_push_to_the_reviewed_head - subprocess.CalledProcessError: Command '['git', 'show', 'claude/kit-state:kit/state.json']\n65 failed, 7458 passed, 21 skipped, 5 subtests passed in 349.11s (0:05:49)",
    "requeues": [
     {
      "at": "2027-01-01T18:27:09Z",
@@ -173711,11 +173735,7 @@
      "plan_then": "9e74c4f2e6f5d30ae86883c6b1a00e1025854c235d5dab53be436829093f0829",
      "plan_now": "322f4b8ef2e2226b74944221fb3a563e892c8e08dee56d5aead9917f67619765"
     }
-   ],
-   "wip_claim": {
-    "attempt": 5,
-    "remote_sha": ""
-   }
+   ]
   },
   {
    "id": "T1091",
@@ -178487,12 +178507,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T1092",
-   "at": "2027-01-01T23:19:27Z",
-   "input_tokens": 268,
-   "output_tokens": 72844,
-   "cache_read_input_tokens": 14318767,
-   "cache_creation_input_tokens": 249808
+   "task": "T1090",
+   "at": "2027-01-02T00:31:04Z",
+   "cache_read_input_tokens": 6106657,
+   "cache_creation_input_tokens": 174540,
+   "input_tokens": 170,
+   "output_tokens": 46494
   },
   "source": "session_reading 2027-01-01T23:21:04Z (week)",
   "by_task": {
@@ -189840,25 +189860,25 @@
     "estimated_bytes": 277656,
     "estimated_tokens": 808689,
     "usage_counting": "message_id",
-    "input_tokens": 736,
-    "cache_creation_input_tokens": 720403,
-    "output_tokens": 195534,
-    "cache_read_input_tokens": 26795190,
-    "worker_tokens": 23079998,
-    "worker_turns": 275,
-    "reviewer_tokens": 4631865,
-    "reviewer_turns": 85,
+    "input_tokens": 906,
+    "cache_creation_input_tokens": 894943,
+    "output_tokens": 242028,
+    "cache_read_input_tokens": 32901847,
+    "worker_tokens": 28145027,
+    "worker_turns": 335,
+    "reviewer_tokens": 5894697,
+    "reviewer_turns": 108,
     "last_model": "claude-opus-5-5"
    }
   },
   "windows": {
    "five_hour": {
     "start": "2027-01-01T20:21:32Z",
-    "tokens": 3494302
+    "tokens": 4326171
    },
    "week": {
     "start": "2027-01-01T10:59:04Z",
-    "tokens": 6395915
+    "tokens": 7227784
    }
   },
   "session_reading": {
@@ -189869,7 +189889,7 @@
    }
   }
  },
- "updated_at": "2027-01-02T00:18:46Z",
+ "updated_at": "2027-01-02T00:31:05Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
