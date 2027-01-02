@@ -1,5 +1,6 @@
 """Puts the repository root and scripts/ on sys.path for the K8 harness tests."""
 
+import json
 import os
 import sys
 from pathlib import Path
@@ -32,12 +33,27 @@ def _no_live_smoke_job(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv(name, raising=False)
 
 
+@pytest.fixture(scope="session")
+def session_git_config(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A global git config that reads what git would read here, then sets `safe.bareRepository=all` (D-7753)."""
+    named = os.environ.get("GIT_CONFIG_GLOBAL")
+    xdg = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "git" / "config"
+    real = [Path(named)] if named is not None else [xdg, Path.home() / ".gitconfig"]  # git's own order
+    path = tmp_path_factory.mktemp("git-config") / "global"
+    lines = [f"[include]\n\tpath = {json.dumps(str(p))}\n" for p in real if p.is_file()]
+    path.write_text("".join(lines) + "[safe]\n\tbareRepository = all\n", encoding="utf-8")
+    return path
+
+
 @pytest.fixture(autouse=True)
-def _no_session_git_config(monkeypatch: pytest.MonkeyPatch) -> None:
+def _no_session_git_config(monkeypatch: pytest.MonkeyPatch, session_git_config: Path) -> None:
     """A Claude Code session can hand every child process git settings through GIT_CONFIG_COUNT, GIT_CONFIG_KEY_n,
-    GIT_CONFIG_VALUE_n and GIT_CONFIG_PARAMETERS. One of them, `safe.bareRepository=explicit`, makes git refuse the
-    bare repositories these tests build in their own temporary folders (D-7747). Tests start without them, as for
-    the tokens above (D-510); the session's and the runner's own git calls keep them."""
+    GIT_CONFIG_VALUE_n and GIT_CONFIG_PARAMETERS, or write them to the global git config. One of them,
+    `safe.bareRepository=explicit`, makes git refuse the bare repositories these tests build in their own temporary
+    folders (D-7747, D-7753). Tests start without the variables, as for the tokens above (D-510), and with a global
+    config that includes the real one and then allows bare repositories; the session's and the runner's own git
+    calls keep the session's settings."""
     for name in [n for n in os.environ if n in ("GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS")
                  or n.startswith(("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_"))]:
         monkeypatch.delenv(name)
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(session_git_config))

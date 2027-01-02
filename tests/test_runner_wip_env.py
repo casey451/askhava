@@ -827,3 +827,10 @@ def test_no_push_workflow_can_start_on_a_wip_ref() -> None:
             assert "!claude/wip/**" in branches, path.name
     auto = yaml.safe_load((ROOT / ".github/workflows/auto-pr.yml").read_text(encoding="utf-8"))[True]["push"]["branches"]
     assert auto == ["claude/task/**"] and not _matches(auto[0], "claude/wip/x")
+
+
+def test_a_bare_repository_works_whatever_the_sessions_global_git_config_says(tmp_path: Path) -> None:
+    """D-7753: a session's global `safe.bareRepository=explicit` broke 65 runner tests; `tests/conftest.py` overrides it."""
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(tmp_path / "bare.git")], check=True)
+    assert git(tmp_path / "bare.git", "rev-parse", "--is-bare-repository").strip() == "true"
+    assert git(tmp_path, "config", "--global", "--includes", "--get", "safe.bareRepository").strip() == "all"
