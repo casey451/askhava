@@ -173975,7 +173975,7 @@
    "id": "T1096",
    "deps": [
     "T126",
-    "T1092"
+    "T1315"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -174193,7 +174193,7 @@
    "id": "T1113",
    "deps": [
     "T126",
-    "T1092",
+    "T1315",
     "T1096"
    ],
    "status": "QUEUED",
@@ -174798,7 +174798,8 @@
     "T1194",
     "T1312",
     "T1313",
-    "T1314"
+    "T1314",
+    "T1315"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -176014,7 +176015,7 @@
    "deps": [
     "T126",
     "T1237",
-    "T1092",
+    "T1315",
     "T1218"
    ],
    "status": "QUEUED",
@@ -176140,7 +176141,8 @@
     "T1240",
     "T1299",
     "T1269",
-    "T1243"
+    "T1243",
+    "T1315"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -177257,7 +177259,8 @@
     "T1156",
     "T1092",
     "T1097",
-    "T1295"
+    "T1295",
+    "T1315"
    ],
    "status": "QUEUED",
    "attempts": 0,
@@ -177466,6 +177469,18 @@
    "status": "QUEUED",
    "attempts": 0,
    "slug": "wg-address-asked-without-texts",
+   "type": "harness",
+   "stage": "6"
+  },
+  {
+   "id": "T1315",
+   "deps": [
+    "T126",
+    "T1092"
+   ],
+   "status": "QUEUED",
+   "attempts": 0,
+   "slug": "wg-danger-questions",
    "type": "harness",
    "stage": "6"
   }
@@ -189915,7 +189930,7 @@
    }
   }
  },
- "updated_at": "2027-01-02T01:53:15Z",
+ "updated_at": "2027-01-02T03:05:54Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -190014,7 +190029,7 @@
   ]
  },
  "runner_sha": "8e1e552bd5f1bdb3ed22bc380f8dd062713636ac",
- "starter": "manual",
+ "starter": "actions",
  "smoke_runs": [
   {
    "sha": "1fd51c82af79cfd23177cb865e9ff09e30898cde",

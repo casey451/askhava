@@ -1,6 +1,6 @@
 # Laftly build status
 
-Updated 2027-01-02T01:53:15Z by runner 8e1e552bd5f1 (manual).
+Updated 2027-01-02T03:05:54Z by runner 8e1e552bd5f1 (actions).
 
 **Idle since 00:31Z; 901 of 1282 done; week 11% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2027-01-02T01:53:15Z by runner 8e1e552bd5f1 (manual).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 00:31Z (no task in progress)
 - **Week:** 11% used, 172.0M tokens left; resets Thu 2027-01-07 17:00Z (10:00 am Phoenix)
-- **Last run:** 01:53Z, 0 min before this update
+- **Last run:** 01:54Z, 71 min before this update
 - **Keeper:** last ran 00:33Z, next wake 00:53Z
 
 ## Needs attention
@@ -34,31 +34,31 @@ Updated 2027-01-02T01:53:15Z by runner 8e1e552bd5f1 (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 0 of 770 (0.0%) · partial 732 · unstarted 38
+**Requirements verified:** 199 of 770 (25.8%) · partial 533 · unstarted 38
 **Tasks merged (throughput only):** 901 of 1282
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 0 | 35 | 1 | 36 |
-| ai | 0 | 28 | 1 | 29 |
-| businesses | 0 | 57 | 4 | 61 |
-| calls | 0 | 25 | 1 | 26 |
-| consent | 0 | 35 | 1 | 36 |
-| fees | 0 | 52 | 3 | 55 |
-| intake | 0 | 44 | 1 | 45 |
-| job-cards | 0 | 24 | 0 | 24 |
-| licensing | 0 | 48 | 0 | 48 |
-| lifecycle | 0 | 28 | 0 | 28 |
-| messaging | 0 | 45 | 3 | 48 |
-| ops-recovery | 0 | 53 | 2 | 55 |
-| privacy | 0 | 32 | 6 | 38 |
-| quiet-hours | 0 | 9 | 0 | 9 |
-| quotes-pick | 0 | 56 | 2 | 58 |
-| recurring | 0 | 11 | 0 | 11 |
-| security | 0 | 53 | 10 | 63 |
-| terms | 0 | 35 | 0 | 35 |
-| website | 0 | 30 | 2 | 32 |
-| wording | 0 | 32 | 1 | 33 |
+| accessibility | 22 | 13 | 1 | 36 |
+| ai | 10 | 18 | 1 | 29 |
+| businesses | 14 | 43 | 4 | 61 |
+| calls | 17 | 8 | 1 | 26 |
+| consent | 8 | 27 | 1 | 36 |
+| fees | 2 | 50 | 3 | 55 |
+| intake | 8 | 36 | 1 | 45 |
+| job-cards | 7 | 17 | 0 | 24 |
+| licensing | 10 | 38 | 0 | 48 |
+| lifecycle | 7 | 21 | 0 | 28 |
+| messaging | 19 | 26 | 3 | 48 |
+| ops-recovery | 9 | 44 | 2 | 55 |
+| privacy | 5 | 27 | 6 | 38 |
+| quiet-hours | 4 | 5 | 0 | 9 |
+| quotes-pick | 5 | 51 | 2 | 58 |
+| recurring | 2 | 9 | 0 | 11 |
+| security | 11 | 42 | 10 | 63 |
+| terms | 19 | 16 | 0 | 35 |
+| website | 9 | 21 | 2 | 32 |
+| wording | 11 | 21 | 1 | 33 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
@@ -72,7 +72,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage 3: 29 of 29 done
 - stage 4: 237 of 238 done
 - stage 5: 510 of 510 done
-- stage 6: 21 of 411 done
+- stage 6: 21 of 412 done
 - stage 7: 0 of 2 done
 - stage checkpoint: 13 of 18 done
 - stage kit: 14 of 15 done
