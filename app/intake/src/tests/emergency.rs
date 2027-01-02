@@ -1106,7 +1106,7 @@ fn a_tree_on_a_power_line_is_the_tree_line_only_when_the_list_is_clear() {
         "tree near my phone line",
         "trim the palm trees please",
         "the power line needs a new meter",
-        "wire at 12 Palm Dr",
+        "a wire on Palm Dr",
         "the palmetto is by the wire",
     ] {
         assert!(!danger_line(words), "{words}");
