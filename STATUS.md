@@ -1,6 +1,6 @@
 # Laftly build status
 
-Updated 2027-01-02T09:29:49Z by runner 8e1e552bd5f1 (actions).
+Updated 2027-01-02T10:59:57Z by runner 09219436fb57 (manual).
 
 **Idle since 09:26Z; 902 of 1282 done; week 12% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2027-01-02T09:29:49Z by runner 8e1e552bd5f1 (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 09:26Z (no task in progress)
 - **Week:** 12% used, 172.0M tokens left; resets Thu 2027-01-07 17:00Z (10:00 am Phoenix)
-- **Last run:** 09:29Z, 0 min before this update
+- **Last run:** 09:30Z, 89 min before this update
 - **Keeper:** last ran 09:29Z, next wake 09:49Z
 
 ## Needs attention
@@ -31,7 +31,6 @@ Updated 2027-01-02T09:29:49Z by runner 8e1e552bd5f1 (actions).
 | T1090 | Safety texts: one that may not have gone is sent once more,  | BLOCKED | 3 | 49 min | 15:03Z |  |
 | T1090 | Safety texts: one that may not have gone is sent once more,  | QUEUED | 2 | 45 min | 13:41Z |  |
 | T1090 | Safety texts: one that may not have gone is sent once more,  | QUEUED | 1 | 71 min | 12:44Z |  |
-| T1092 | The 911 line for everyday Spanish, and the tree-on-power-lin | BLOCKED | 1 | 2 min | 10:59Z |  |
 
 ### Plan and harness merges on main
 - none
@@ -39,7 +38,7 @@ Updated 2027-01-02T09:29:49Z by runner 8e1e552bd5f1 (actions).
 ## Progress (requirements verified)
 
 **Requirements verified:** 199 of 770 (25.8%) · partial 533 · unstarted 38
-**Tasks merged (throughput only):** 902 of 1282
+**Tasks merged (throughput only):** 902 of 1283
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
