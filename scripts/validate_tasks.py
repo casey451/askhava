@@ -58,7 +58,7 @@ BEFORE_ACCOUNTS = frozenset(
     {"T236", "T299", "T394", "T498", "T499", "T508", "T511", "T513", "T537", "T551"}
     | {"T552", "T628", "T632", "T685", "T975", "T976", "T977", "T978", "T980", "T985"}
     | {"T1000", "T1006"}
-    | {f"T{n}" for n in range(1090, 1157)} | {"T1165", "T1183", "T1191", "T1192", "T1193", "T1194"} | {f"T{n}" for n in (*range(1197, 1219), *range(1220, 1276), *range(1284, 1286), 1293, *range(1287, 1293), *range(1295, 1308), 1309, 1310, *range(1311, 1317))}  # the war-games fixes, their retest, the check on the fix packs and the rebuilt Dec 27 packs (D-7730, D-7731, D-7732, D-7748, D-7749, D-7752, D-7755)
+    | {f"T{n}" for n in range(1090, 1157)} | {"T1165", "T1183", "T1191", "T1192", "T1193", "T1194"} | {f"T{n}" for n in (*range(1197, 1219), *range(1220, 1276), *range(1284, 1286), 1293, *range(1287, 1293), *range(1295, 1308), 1309, 1310, *range(1311, 1320))}  # the war-games fixes, their retest, the check on the fix packs and the rebuilt Dec 27 packs (D-7730, D-7731, D-7732, D-7748, D-7749, D-7752, D-7755) and three runner tasks (D-7756)
 )
 # The one-merge old-name sweep (D-7316): skips check_size's file, line, owned-path and context limits and
 # check_ownership; check_rename_sweep keeps it a harness task, Opus-reviewed, before the account checkpoint

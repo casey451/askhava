@@ -4400,3 +4400,7 @@ One try of the safety-texts fix (T1090) was lost because, it seems, its reviewer
 ## A pick is not stuck when card payments go down (D-7755, January 2, 2027)
 
 Checking the next fixes before they are built found that five could not be finished as planned. The one that mattered: if Stripe went down while a business was accepting a pick, the plan could have left that pick held for good, or ended it within minutes of Stripe coming back. That fix is now two tasks (T1109, then T1316). Laftly keeps trying to open the payment by itself, and the business gets its time back; only a press ever charges.
+
+## Small fixes to the build's own speed (D-7756, January 2, 2027)
+
+About an hour of testing runs before most tasks start. Most of that is the tests themselves, so there is no quick way to halve it. Three small jobs are planned: reuse more of the last build, make sure no task runs into GitHub's six-hour limit, and catch a bad plan change before it reaches the main copy. Two bigger ideas were looked at and dropped because they would cost more than they save.

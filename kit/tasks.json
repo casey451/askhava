@@ -37768,7 +37768,8 @@
     "T914",
     "T627",
     "T628",
-    "T629"
+    "T629",
+    "T1319"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -44042,7 +44043,10 @@
     "T1086",
     "T1087",
     "T1088",
-    "T1089"
+    "T1089",
+    "T1317",
+    "T1318",
+    "T1319"
    ],
    "model": null,
    "effort": null,
@@ -76825,6 +76829,165 @@
    "branch": "claude/task/T1316-wg-stripe-back-up-retries",
    "prompt": "kit/prompts/T1316.md",
    "acceptance": "The five tests in `stripe_back_up_retries.rs` pass; every existing charge, timer, hold and lapse test passes unchanged; `app/payments/` keeps its 95% branch floor and `handlers.rs` stays under 800 lines."
+  },
+  {
+   "id": "T1317",
+   "slug": "smoke-cache-new-layout",
+   "title": "runner (harness): the saved smoke build works with the new Cargo folders and leaves out the test programs",
+   "goal": "Plan change D-7756 (D-7736, D-3143, D-4071, D-6075, D-1890). Since Cargo 1.100 there is no `target/debug/deps` or `.fingerprint`: each unit is `build/<package>/<16-hex hash>/` with `fingerprint/`, `out/` and sometimes `run/`. Today (run 53232313768, January 2):\n- `cache.seed` and `_seed_smoke_target` look for `deps` and stop (\"the smoke build has no deps folder\"), so the worker builds every dependency again.\n- `bound` measures 33.4 GiB against `SMOKE_CAP` 24 GiB, so the smoke build is never saved. Most of it is linked test programs in member `out/` folders.\n- Run 53212294108 saved an entry holding only `smoke-mtimes.json`: `_start_after_smoke` marks `smoke-ran` before Cargo runs. The drop step deletes older entries whatever `bound` says, so once entries are saved such a run would replace a good one.\nChange:\n1. `runner/smoke_process.py`: one helper says whether a profile folder holds a build (the old layout's `deps/*`, or any `build/*/<hash>/fingerprint`). `cache.seed` and `_seed_smoke_target` use it for both sides. `seed_files` also returns, for the new layout, each whole `build/<package>` folder whose package is not a workspace package or target (`-` and `_` spellings, as now). The old layout gives exactly what it gives today. When neither layout holds a build, `cache.seed` keeps today's message. Copies stay real copies, never links.\n2. `bound` (`runner/cache.py`), before it measures again, deletes each test program's unit in `<profile>/build` and `<triple>/<profile>/build`: the whole `<hash>` folder when its `fingerprint/` has a file named `test-*` and its `out/` holds an executable regular file with no extension. Deleting the whole folder makes Cargo see a missing unit and build it again, never a fresh one with no program. Keep units with only `.rmeta` (clippy's), every `lib-*` and `bin-*` unit, build scripts and their `run/` output, and trybuild's folder. Links are never followed or deleted. A folder that cannot be deleted leaves the size check to decide. Log how many were deleted and their bytes.\n3. `bound` prints a second line, `drop=yes` or `drop=no`. It is `drop=no` with `save=no` when the tree is missing or no profile holds a build; else `drop=yes`, also over the cap, as D-4071 wants. In `backup-runner.yml` the step \"Drop the superseded smoke build entries\" gains `steps.smoke-bound.outputs.drop == 'yes'`, and the save step follows it.\n4. `file_class` counts a test or server program in a new-layout `out/` as an executable, not as `build`. Build scripts stay `build`.\nWhat must not change: `SMOKE_CAP`; the cache keys, paths and restore keys; the worker entry holds the registry alone; only `key=value` lines on standard output; nothing in `runner/cache.py` ever fails the job; what the smoke runs and its verdict. The prune runs only in `bound`, after the last smoke of the job.\nNew tests in `tests/test_runner_cache.py`, on small fake trees, failing today: `test_the_new_layout_seeds_whole_dependency_folders_and_no_member`, `test_the_smoke_target_is_seeded_from_a_new_layout_worker_build`, `test_bound_deletes_test_programs_and_keeps_clippy_units_and_the_servers`, `test_a_tree_with_no_cargo_build_is_neither_saved_nor_drops_the_good_entry`, `test_programs_in_the_new_layout_count_as_executables`. The tests there that pin the drop step's `if` and `bound`'s output change only for rule 3.\nDone also means: in the report, run `python3 -m runner.cache bound` on a copy of a real new-layout build, then `cargo test --no-run` for one test program in that copy, and say that it was built again and ran. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
+   "type": "harness",
+   "phase": 2,
+   "stage": "6",
+   "module": null,
+   "deps": [
+    "T126",
+    "T1005"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "security"
+   ],
+   "owns": [
+    "runner/cache.py",
+    "runner/smoke_process.py",
+    "runner/github_smoke.py",
+    ".github/workflows/backup-runner.yml",
+    "tests/test_runner_cache.py"
+   ],
+   "reads": [
+    "docs/code-docs.md"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-1890",
+    "D-3143",
+    "D-4071",
+    "D-6075",
+    "D-7736",
+    "D-7756"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 5,
+    "lines": 320,
+    "context_pct": 30
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1317-smoke-cache-new-layout",
+   "prompt": "kit/prompts/T1317.md",
+   "acceptance": "The five tests named in the goal pass; every other `tests/test_runner_*.py` passes unchanged, `tests/test_runner_keeper.py` (the old layout) included; `SMOKE_CAP` and every cache key are unchanged; the report shows the prune and rebuild on a real new-layout build."
+  },
+  {
+   "id": "T1318",
+   "slug": "job-time-limit",
+   "title": "runner (harness): a task hands in before GitHub's six-hour limit ends its job",
+   "goal": "Plan change D-7756 (Fable's ruling; D-7736, D-3530, D-6021). Today the `backup` job in `.github/workflows/backup-runner.yml` has no time limit of its own, so GitHub stops it at 360 minutes. The session step has no cap, and `hand_in_by` (`runner/cli_settings.py`) looks only at the lease. A job stopped there loses reviewed work. No run has hit it yet; the longest of those checked took 213 minutes.\nChange:\n1. The step \"Note when this job started\" already writes `JOB_START` (UTC, after a checkout of 6 to 8 minutes). `hand_in_by` becomes the earlier of today's value and `JOB_START` + 200 minutes. A missing or unreadable `JOB_START` means today's value. No existing test may start to depend on the live job's `JOB_START`: clear it where the new test file needs it, and say in the report how the others stay free of it.\n2. A step just before the session writes the whole minutes left until `JOB_START` + 325 (at least 1; 325 when unknown) to `$GITHUB_OUTPUT`, and the session step gets it as `timeout-minutes` as `fromJSON(steps.<id>.outputs.minutes || '325')`; the new step has `continue-on-error: true`. The `always()` steps after it run the cache saves first, then the hand-in of a session that stopped; they have about 27 minutes before GitHub's limit.\n3. Check the sum in the test: 200 + 30 (hand-in suites) + 90 (`PRE_SMOKE_TIMEOUT`, one hand-in smoke) is under 325, and 8 (checkout) + 325 is under 360 with 25 minutes to spare. If a number has changed by then, lower 200, never raise a limit.\nWhat must not change: no smoke, suite, review or gate is skipped, shortened or let through for lack of time. An attempt that no longer fits ends as an unfinished session does today, with its work kept on a `claude/wip` branch. `runner/cycle.py`, `runner/__main__.py` and `runner/github_handoff.py` stay as they are, and so do every cache step and the keeper job.\nNew tests in `tests/test_runner_job_clock.py`, failing today where they can: `test_hand_in_by_is_the_earlier_of_the_lease_and_the_job`, `test_an_unknown_job_start_changes_nothing`, `test_the_session_step_ends_before_the_jobs_limit_with_room_to_hand_in`, `test_nothing_is_let_through_for_lack_of_time` (a red or missing hand-in smoke answers as today, whatever the clock says). An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
+   "type": "harness",
+   "phase": 2,
+   "stage": "6",
+   "module": null,
+   "deps": [
+    "T126",
+    "T1005",
+    "T1317"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "security"
+   ],
+   "owns": [
+    ".github/workflows/backup-runner.yml",
+    "runner/cli_settings.py",
+    "tests/test_runner_job_clock.py"
+   ],
+   "reads": [
+    "docs/code-docs.md"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-3530",
+    "D-6021",
+    "D-7736",
+    "D-7756"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 100,
+    "context_pct": 19
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1318-job-time-limit",
+   "prompt": "kit/prompts/T1318.md",
+   "acceptance": "The four tests named in the goal pass; every other `tests/test_runner_*.py` passes unchanged. No smoke, suite, review or gate is skipped or let through for lack of time: an attempt that no longer fits ends as an unfinished one does today."
+  },
+  {
+   "id": "T1319",
+   "slug": "ci-plan-tests",
+   "title": "Ci (harness): a plan change runs the two Rust tests that read the plan",
+   "goal": "Plan change D-7756 (D-5682, D-489, D-5554). `route_wiring` (`app/server/tests/route_wiring.rs`) and `architecture_migrations` (`tests/integration/tests/architecture_migrations.rs`) read `kit/tasks.json` at run time, but the Rust rule in `.github/workflows/ci.yml` does not name that file. A plan change that breaks one is green in `Ci` and turns `main` red in the next smoke. Adding the file to the Rust rule would start the full Rust jobs (45 to 70 minutes) on every plan change, so it is not added.\nChange, in the `checks` job only:\n1. The `changes` step sets a third output, `plan`. After the two path rules and before the proven-parent pass: `plan=true` when `rust` is false and the captured diff has the exact line `kit/tasks.json`; else `plan=false`. Use `grep -qx` on the captured file, not `grep -Eq`: `tests/test_prehandin.py` compares every `grep -Eq` rule of this step with the pre-hand-in gate's. A failed merge-base or diff already sets `rust=true`, which runs both tests. The proven-parent pass never changes `plan`. The early exit for a scheduled run, a dispatched run or `main` stays as it is, since it runs everything.\n2. The steps \"Rust toolchain\" and \"Rust build cache\" also run when `plan` is true. The cache is still saved on `main` only.\n3. One new step, only when `plan` is true: `cargo test --workspace --locked --test route_wiring --test architecture_migrations`, the command of `plan_tests` in `scripts/smoke.sh` word for word. Every other Rust step stays on `rust`.\nWhat must not change: the three Rust path rules, the npm rule and the pre-hand-in gate; the `lint`, `coverage` and `e2e` jobs; the job names and what `Ci` needs; `scripts/ci_proven.py` and its tests; `scripts/smoke.sh`. A change to docs or prompts alone still compiles nothing.\nNew tests in `tests/test_ci_workflow.py`, run through the real step script as its neighbours are, failing today: `test_a_plan_only_change_sets_plan_and_not_rust`, `test_a_rust_change_with_the_plan_sets_only_rust`, `test_a_docs_or_prompt_change_sets_neither`, `test_the_plan_step_runs_smokes_own_command_and_only_when_plan_is_set` (reads `plan_tests` from `scripts/smoke.sh`). Existing tests there that count this step's flags or its `cargo test` steps change only for the new output and step. An existing test that turns red and is not owned is a PLAN GAP naming it. Fake data only.",
+   "type": "harness",
+   "phase": 2,
+   "stage": "6",
+   "module": null,
+   "deps": [
+    "T126",
+    "T499",
+    "T954"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "medium",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "harness",
+    "security"
+   ],
+   "owns": [
+    ".github/workflows/ci.yml",
+    "tests/test_ci_workflow.py"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "scripts/smoke.sh"
+   ],
+   "requirements": [],
+   "tests": [],
+   "decisions": [
+    "D-489",
+    "D-5554",
+    "D-5682",
+    "D-7756"
+   ],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 120,
+    "context_pct": 20
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1319-ci-plan-tests",
+   "prompt": "kit/prompts/T1319.md",
+   "acceptance": "The four tests named in the goal pass; `tests/test_prehandin.py` and `tests/test_ci_proven.py` pass unchanged; the three Rust path rules are byte for byte as on `main`."
   },
   {
    "id": "T1110",
