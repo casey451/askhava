@@ -1,14 +1,14 @@
 # Laftly build status
 
-Updated 2027-01-02T11:11:08Z by runner ad27870bbee6 (actions).
+Updated 2027-01-02T11:12:31Z by runner ad27870bbee6 (actions).
 
-**Idle since 10:46Z; 903 of 1282 done; week 12% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
+**Building: T1315 in progress since 11:11Z; 903 of 1282 done; week 12% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 903 of 1282 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 10:46Z (no task in progress)
-- **Week:** 12% used, 172.0M tokens left; resets Thu 2027-01-07 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:00Z, 10 min before this update
+- **Lane:** lane 1: T1315 claimed 11:11Z, lease until 14:11Z
+- **Week:** 12% used, 170.0M tokens left; resets Thu 2027-01-07 17:00Z (10:00 am Phoenix)
+- **Last run:** 11:00Z, 12 min before this update
 - **Keeper:** last ran 09:29Z, next wake 09:49Z
 
 ## Needs attention
@@ -16,8 +16,7 @@ Updated 2027-01-02T11:11:08Z by runner ad27870bbee6 (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T1023 (since 2027-01-01T01:00:59Z, no attempt used; a plan change fixes it): T1023: not in kit/tasks.json
-- PLAN GAP T1311 (since 2027-01-02T07:41:17Z, no attempt used; a plan change fixes it): T1311: dependency T1092 is DONE but its owned file app/intake/src/emergency/word_lists.rs is not on main; T1311: dependency T1092 is DONE but its owned file app/intake/src/danger_line.rs is not on main; T1311: dependency T1092 is DONE but its owned file tests/integration/tests/emergency_words_wider.rs is not on main
-- PLAN GAP T1315 (since 2027-01-02T07:41:17Z, no attempt used; a plan change fixes it): T1315: dependency T1092 is DONE but its owned file app/intake/src/emergency/word_lists.rs is not on main; T1315: dependency T1092 is DONE but its owned file app/intake/src/danger_line.rs is not on main; T1315: dependency T1092 is DONE but its owned file tests/integration/tests/emergency_words_wider.rs is not on main
+- PLAN GAP T1106 (since 2027-01-02T11:11:03Z, no attempt used; a plan change fixes it): T1106: dependency T1090 is DONE but its owned file tests/integration/tests/safety_text_resend.rs is not on main
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -66,7 +65,7 @@ Updated 2027-01-02T11:11:08Z by runner ad27870bbee6 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2027-01-02T07:09:51Z (week)): week: 22.0M used, 172.0M left, resets 2027-01-07T17:00:00Z; projected finish 2027-02-23T12:24:18Z.
+- Pacing (session_reading 2027-01-02T09:28:36Z (week)): week: 24.0M used, 170.0M left, resets 2027-01-07T17:00:00Z; projected finish 2027-02-23T17:06:54Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -81,7 +80,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T1315 (lease until 2027-01-02T14:11:03Z)
 
 ## Last usage reading
 - {"task": "T1090", "at": "2027-01-02T09:26:20Z", "cache_creation_input_tokens": 169632, "output_tokens": 45536, "cache_read_input_tokens": 6786534, "input_tokens": 177}

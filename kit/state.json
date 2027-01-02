@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "phase": "kit",
- "current": "T1090",
+ "current": "T1315",
  "backup_runner": "on",
  "ruleset_verified": true,
  "lease": null,
@@ -174332,7 +174332,13 @@
    "attempts": 0,
    "slug": "wg-email-queue-drains",
    "type": "harness",
-   "stage": "6"
+   "stage": "6",
+   "plan_gap": {
+    "at": "2027-01-02T11:11:03Z",
+    "problems": [
+     "T1106: dependency T1090 is DONE but its owned file tests/integration/tests/safety_text_resend.rs is not on main"
+    ]
+   }
   },
   {
    "id": "T1107",
@@ -177655,15 +177661,7 @@
    "attempts": 0,
    "slug": "wg-tree-line-homeowner",
    "type": "harness",
-   "stage": "6",
-   "plan_gap": {
-    "at": "2027-01-02T07:41:17Z",
-    "problems": [
-     "T1311: dependency T1092 is DONE but its owned file app/intake/src/emergency/word_lists.rs is not on main",
-     "T1311: dependency T1092 is DONE but its owned file app/intake/src/danger_line.rs is not on main",
-     "T1311: dependency T1092 is DONE but its owned file tests/integration/tests/emergency_words_wider.rs is not on main"
-    ]
-   }
+   "stage": "6"
   },
   {
    "id": "T1312",
@@ -177712,19 +177710,19 @@
     "T126",
     "T1092"
    ],
-   "status": "QUEUED",
+   "status": "IN_PROGRESS",
    "attempts": 0,
    "slug": "wg-danger-questions",
    "type": "harness",
    "stage": "6",
-   "plan_gap": {
-    "at": "2027-01-02T07:41:17Z",
-    "problems": [
-     "T1315: dependency T1092 is DONE but its owned file app/intake/src/emergency/word_lists.rs is not on main",
-     "T1315: dependency T1092 is DONE but its owned file app/intake/src/danger_line.rs is not on main",
-     "T1315: dependency T1092 is DONE but its owned file tests/integration/tests/emergency_words_wider.rs is not on main"
-    ]
-   }
+   "attempt_started_at": "2027-01-02T11:11:03Z",
+   "decision_ids": [
+    7757,
+    7758,
+    7759,
+    7760,
+    7761
+   ]
   }
  ],
  "owner_waits": [],
@@ -178797,7 +178795,7 @@
    "cache_read_input_tokens": 6786534,
    "input_tokens": 177
   },
-  "source": "session_reading 2027-01-02T07:09:51Z (week)",
+  "source": "session_reading 2027-01-02T09:28:36Z (week)",
   "by_task": {
    "FIX-MAIN": {
     "estimated_bytes": 3756447,
@@ -190152,6 +190150,10 @@
     "reviewer_tokens": 6835837,
     "reviewer_turns": 129,
     "last_model": "claude-opus-5-5"
+   },
+   "T1315": {
+    "estimated_bytes": 330269,
+    "estimated_tokens": 964202
    }
   },
   "windows": {
@@ -190172,7 +190174,7 @@
    }
   }
  },
- "updated_at": "2027-01-02T11:11:08Z",
+ "updated_at": "2027-01-02T11:12:31Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
@@ -190273,21 +190275,6 @@
  "runner_sha": "ad27870bbee69ab15f5c7567a4536aa732058ee5",
  "starter": "actions",
  "smoke_runs": [
-  {
-   "sha": "d0265e3b6dde3a65de23bc01e14d6c33b377017e",
-   "ok": true,
-   "at": "2026-12-20T11:09:28Z",
-   "why": "start routine (pre-session, ancestor of ea9c6fc45a5d)",
-   "seconds": 2270
-  },
-  {
-   "sha": "ea9c6fc45a5d39260678102b5e280183082092ec",
-   "ok": true,
-   "at": "2026-12-20T11:10:01Z",
-   "why": "start routine (ancestry reuse of d0265e3b6dde, 2026-12-20T11:09:28Z)",
-   "reused": "2026-12-20T11:09:28Z",
-   "base": "d0265e3b6dde3a65de23bc01e14d6c33b377017e"
-  },
   {
    "sha": "ea9c6fc45a5d39260678102b5e280183082092ec",
    "ok": true,
@@ -190424,24 +190411,39 @@
    "why": "start routine (ancestry reuse of 8e1e552bd5f1, 2027-01-02T03:05:50Z)",
    "reused": "2027-01-02T03:05:50Z",
    "base": "8e1e552bd5f1bdb3ed22bc380f8dd062713636ac"
+  },
+  {
+   "sha": "ad27870bbee69ab15f5c7567a4536aa732058ee5",
+   "ok": true,
+   "at": "2027-01-02T11:10:43Z",
+   "why": "start routine (pre-session, ancestor of f745a4dab432)",
+   "seconds": 4276
+  },
+  {
+   "sha": "f745a4dab43268a2cd228128c5c4ec9979957652",
+   "ok": true,
+   "at": "2027-01-02T11:11:03Z",
+   "why": "start routine (ancestry reuse of ad27870bbee6, 2027-01-02T11:10:43Z)",
+   "reused": "2027-01-02T11:10:43Z",
+   "base": "ad27870bbee69ab15f5c7567a4536aa732058ee5"
   }
  ],
  "main_red": null,
  "pacing": {
-  "last": "T1090 estimated 811k tokens (calibrated); week has 172.0M left (no five-hour budget, D-3056) (session_reading 2027-01-02T07:09:51Z (week)); claimed",
-  "at": "2027-01-02T07:41:17Z",
+  "last": "T1315 estimated 964k tokens (calibrated); week has 170.0M left (no five-hour budget, D-3056) (session_reading 2027-01-02T09:28:36Z (week)); claimed",
+  "at": "2027-01-02T11:11:03Z",
   "decision": "claim",
   "waiting_until": null,
   "standing": {
    "week": {
-    "used": 22000000,
+    "used": 24000000,
     "budget": 194000000,
-    "left": 172000000,
+    "left": 170000000,
     "resets_at": "2027-01-07T17:00:00Z"
    }
   },
-  "remaining_estimate": 1446589823,
-  "projected_finish": "2027-02-23T12:24:18Z"
+  "remaining_estimate": 1447991455,
+  "projected_finish": "2027-02-23T17:06:54Z"
  },
  "main_red_history": [
   {
@@ -190559,7 +190561,7 @@
    "why": "smoke red while Ci, Twin and Ally were green on the head"
   }
  ],
- "next_decision": 7757,
+ "next_decision": 7762,
  "stage_proofs": {
   "1": {
    "evidence": "Recorded by the runner (D-551): nightly-main green (Ci, Twin, Ally) on main 5d45d8ef0bee8d8e290462e58aa81c580bf57c1e, which contains every stage-1 merge (T002 739f29a31cec, T003 7161be09784c, T004 36b13e66ddf4, T172 189cfe54c716, T005 f55fa02095c0, T006 1e9c2dbb261b, T007 d57693ea8e79, T008 d57693ea8e79, T170 1cdbd960f712, T154 b4f7265f01d2, T167 5d45d8ef0bee); the exit row's tests ran in it (tests/twin/test_gate.py, tests/test_check_catalog.py, tests/test_matching_examples.py, tests/contract/test_stand_in_server.py); every requirement owned only by tasks of stage 1 or earlier is verified (OPS-053).",
