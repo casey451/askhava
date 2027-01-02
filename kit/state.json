@@ -173770,7 +173770,7 @@
    "deps": [
     "T126"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 3,
    "slug": "wg-911-line-wider",
    "type": "harness",
@@ -173783,8 +173783,8 @@
     7740,
     7741
    ],
-   "reason": "over budget: Reviewer findings at head dc6b47d36860f57d172f69dd222cc8519ac11bb5: app/intake/src/danger_line.rs:46 LINE_WORDS has \"power line\" but not \"powerline\"/\"powerlines\", so \"the palm is touching the powerline\" gets no tree line. Fix: add both spellings to LINE_WORDS and a test case in app/intake/src/tests/emergency.rs:1089 (a_tree_on_a_power_line_is_the_tree_line_only_when_the_list_is_clear). Minor, not findings: a retried business text in quiet hours returns before business_danger; \"cocino con lumbre de le\u00f1a\" matches fire. Otherwise work complete, tests/clippy/fmt green. Worker hit budget: stop.; split the task or fix the plan, then run `python3 -m runner --requeue T1092 --plan-fix D-### --reason \"...\"` (D-6028)",
-   "last_failure": "Reviewer findings at head dc6b47d36860f57d172f69dd222cc8519ac11bb5: app/intake/src/danger_line.rs:46 LINE_WORDS has \"power line\" but not \"powerline\"/\"powerlines\", so \"the palm is touching the powerline\" gets no tree line. Fix: add both spellings to LINE_WORDS and a test case in app/intake/src/tests/emergency.rs:1089 (a_tree_on_a_power_line_is_the_tree_line_only_when_the_list_is_clear). Minor, not findings: a retried business text in quiet hours returns before business_danger; \"cocino con lumbre de le\u00f1a\" matches fire. Otherwise work complete, tests/clippy/fmt green. Worker hit budget: stop.",
+   "reason": null,
+   "last_failure": "Reviewer findings at head dc6b47d36860f57d172f69dd222cc8519ac11bb5: app/intake/src/danger_line.rs:46 LINE_WORDS has \"power line\" but not \"powerline\"/\"powerlines\", so \"the palm is touching the powerline\" gets no tree line. Fix: add both spellings to LINE_WORDS and a test case in app/intake/src/tests/emergency.rs:1089 (a_tree_on_a_power_line_is_the_tree_line_only_when_the_list_is_clear). Minor, not findings: a retried business text in quiet hours returns before business_danger; \"cocino con lumbre de le\u00f1a\" matches fire. Otherwise work complete, tests/clippy/fmt green. Worker hit budget: stop.\nre-queued after plan fix D-7752: D-7752 (#2568): split; rules 4 and 5 moved to T1315, the review's findings are in the goal",
    "history": [
     {
      "attempt": 1,
@@ -173884,6 +173884,19 @@
      "plan_head": "9075e9ec7f62d9fba795f83cd1b28091573ea1ce",
      "plan_then": "c238af97a021fbfc563d2855fd315b5cb38455b9eb888fd26debbd9657362787",
      "plan_now": "3db86804afbba67a9d15019aa3c2c1ebb69a7d70746ecb2abbdde6520881972f"
+    },
+    {
+     "at": "2027-01-02T01:53:15Z",
+     "reason": "D-7752 (#2568): split; rules 4 and 5 moved to T1315, the review's findings are in the goal",
+     "by": "manual-045d1cfd829b",
+     "was": "over budget: Reviewer findings at head dc6b47d36860f57d172f69dd222cc8519ac11bb5: app/intake/src/danger_line.rs:46 LINE_WORDS has \"power line\" but not \"powerline\"/\"powerlines\", so \"the palm is touching the powerline\" gets no tree line. Fix: add both spellings to LINE_WORDS and a test case in app/intake/src/tests/emergency.rs:1089 (a_tree_on_a_power_line_is_the_tree_line_only_when_the_list_is_clear). Minor, not findings: a retried business text in quiet hours returns before business_danger; \"cocino con lumbre de le\u00f1a\" matches fire. Otherwise work complete, tests/clippy/fmt green. Worker hit budget: stop.; split the task or fix the plan, then run `python3 -m runner --requeue T1092 --plan-fix D-### --reason \"...\"` (D-6028)",
+     "attempts": 3,
+     "plan_fix": "D-7752",
+     "plan_since": "2027-01-01T21:39:33Z",
+     "plan_base": "9075e9ec7f62d9fba795f83cd1b28091573ea1ce",
+     "plan_head": "8e1e552bd5f1bdb3ed22bc380f8dd062713636ac",
+     "plan_then": "3db86804afbba67a9d15019aa3c2c1ebb69a7d70746ecb2abbdde6520881972f",
+     "plan_now": "775075121b6dcc5d9a954d3b9c28f8805d42888c179b35e737af101d27284f58"
     }
    ],
    "progress": [
@@ -189902,7 +189915,7 @@
    }
   }
  },
- "updated_at": "2027-01-02T01:52:15Z",
+ "updated_at": "2027-01-02T01:53:15Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",

@@ -1,6 +1,6 @@
 # Laftly build status
 
-Updated 2027-01-02T01:52:15Z by runner 8e1e552bd5f1 (manual).
+Updated 2027-01-02T01:53:15Z by runner 8e1e552bd5f1 (manual).
 
 **Idle since 00:31Z; 901 of 1282 done; week 11% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
 
@@ -8,12 +8,11 @@ Updated 2027-01-02T01:52:15Z by runner 8e1e552bd5f1 (manual).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 00:31Z (no task in progress)
 - **Week:** 11% used, 172.0M tokens left; resets Thu 2027-01-07 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:45Z, 66 min before this update
+- **Last run:** 01:53Z, 0 min before this update
 - **Keeper:** last ran 00:33Z, next wake 00:53Z
 
 ## Needs attention
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
-- BLOCKED T1092: over budget: Reviewer findings at head dc6b47d36860f57d172f69dd222cc8519ac11bb5: app/intake/src/danger_line.rs:46 LINE_WORDS has "power line" but not "powerline"/"powerlines", so "the palm is touching the powerline" gets no tree line. Fix: add both spellings to LINE_WORDS and a test case in app/intake/src/tests/emergency.rs:1089 (a_tree_on_a_power_line_is_the_tree_line_only_when_the_list_is_clear). Minor, not findings: a retried business text in quiet hours returns before business_danger; "cocino con lumbre de leña" matches fire. Otherwise work complete, tests/clippy/fmt green. Worker hit budget: stop.; split the task or fix the plan, then run `python3 -m runner --requeue T1092 --plan-fix D-### --reason "..."` (D-6028)
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T1023 (since 2027-01-01T01:00:59Z, no attempt used; a plan change fixes it): T1023: not in kit/tasks.json
