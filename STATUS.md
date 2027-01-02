@@ -1,14 +1,14 @@
 # Laftly build status
 
-Updated 2027-01-02T07:38:31Z by runner 8e1e552bd5f1 (actions).
+Updated 2027-01-02T07:41:31Z by runner 8e1e552bd5f1 (actions).
 
-**Idle since 07:34Z; 902 of 1282 done; week 11% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
+**Building: T1090 in progress since 07:41Z; 902 of 1282 done; week 11% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 902 of 1282 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** idle since 07:34Z (no task in progress)
+- **Lane:** lane 1: T1090 claimed 07:41Z, lease until 10:41Z
 - **Week:** 11% used, 172.0M tokens left; resets Thu 2027-01-07 17:00Z (10:00 am Phoenix)
-- **Last run:** 07:12Z, 26 min before this update
+- **Last run:** 07:39Z, 2 min before this update
 - **Keeper:** last ran 07:11Z, next wake 07:31Z
 
 ## Needs attention
@@ -16,6 +16,8 @@ Updated 2027-01-02T07:38:31Z by runner 8e1e552bd5f1 (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T1023 (since 2027-01-01T01:00:59Z, no attempt used; a plan change fixes it): T1023: not in kit/tasks.json
+- PLAN GAP T1311 (since 2027-01-02T07:41:17Z, no attempt used; a plan change fixes it): T1311: dependency T1092 is DONE but its owned file app/intake/src/emergency/word_lists.rs is not on main; T1311: dependency T1092 is DONE but its owned file app/intake/src/danger_line.rs is not on main; T1311: dependency T1092 is DONE but its owned file tests/integration/tests/emergency_words_wider.rs is not on main
+- PLAN GAP T1315 (since 2027-01-02T07:41:17Z, no attempt used; a plan change fixes it): T1315: dependency T1092 is DONE but its owned file app/intake/src/emergency/word_lists.rs is not on main; T1315: dependency T1092 is DONE but its owned file app/intake/src/danger_line.rs is not on main; T1315: dependency T1092 is DONE but its owned file tests/integration/tests/emergency_words_wider.rs is not on main
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -64,7 +66,7 @@ Updated 2027-01-02T07:38:31Z by runner 8e1e552bd5f1 (actions).
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
 ## Pacing
-- Pacing (session_reading 2027-01-02T00:32:23Z (week)): week: 22.0M used, 172.0M left, resets 2027-01-07T17:00:00Z; projected finish 2027-02-23T07:07:42Z.
+- Pacing (session_reading 2027-01-02T07:09:51Z (week)): week: 22.0M used, 172.0M left, resets 2027-01-07T17:00:00Z; projected finish 2027-02-23T12:24:18Z.
 
 ## Tasks done (throughput)
 - stage 0.5: 0 of 1 done
@@ -79,7 +81,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- nothing
+- T1090 (lease until 2027-01-02T10:41:17Z)
 
 ## Last usage reading
 - {"task": "T1092", "at": "2027-01-02T05:21:29Z", "output_tokens": 60180, "cache_creation_input_tokens": 234788, "cache_read_input_tokens": 6614835, "input_tokens": 240}
