@@ -31,6 +31,7 @@ from typing import Any
 from runner import cycle, verify, wip
 
 REVIEW_MISSING = "review_missing"
+REVIEWER_MADE = "a --reviewer-agent transcript made it"  # the reason of a refused reviewer's commit (D-7754)
 VERDICT = re.compile(r"^REVIEW-VERDICT: (?:APPROVED ([0-9a-f]{40})|FINDINGS)[ \t]*$", re.M)
 SUBAGENT_FILE = re.compile(r"agent-[0-9a-z]+\.jsonl")
 RULE_LINE = re.compile(r"^\((a|b)\) ", re.M)
@@ -93,7 +94,7 @@ def check(task: dict[str, Any], branch: str, head: str, main: str, proof: Proof,
         reviewer_paths = {Path(p).resolve() for p in proof.reviewers}
         quiet_workers = [t for t in workers if Path(t.path).resolve() not in reviewer_paths]
         problems += authorship_problems(branch, head, [main, proof.branch_start], workers, git,
-                                        set(fixes.values()), quiet_workers)
+                                        set(fixes.values()), quiet_workers, reviewers)
     else:
         line = "review proof (b) skipped: the hand-off has no branch_start (prepare_branch returned {}: a dry run or a git failure)"
         print(f"runner: {line}")
@@ -335,13 +336,17 @@ def _commit_at(transcript: Transcript, branch: str) -> int | None:
 
 def authorship_problems(branch: str, head: str, excluded: list[str], workers: list[Transcript],
                         git: Git, doc_fixed: set[str] | None = None,
-                        quiet_workers: list[Transcript] | None = None) -> list[tuple[str, str, str]]:
+                        quiet_workers: list[Transcript] | None = None,
+                        reviewers: list[Transcript] | None = None) -> list[tuple[str, str, str]]:
     """Rule (b): one problem per commit since the branch start and main that no worker transcript shows
-    being made; a clean merge of main passes without one, and so does a `doc_fixes` commit in `doc_fixed`."""
+    being made; a clean merge of main passes without one, and so does a `doc_fixes` commit in `doc_fixed`.
+    The problem of a commit a `reviewers` transcript shows opens with REVIEWER_MADE (D-7754): only the words
+    differ, it is refused all the same."""
     listed = git("rev-list", "--parents", head, *[f"^{sha}" for sha in excluded if sha])
     if listed is None:
         return [(head, "b", "git could not list the commits since the branch start")]
     abbrevs = [a for t in workers for a in commit_abbrevs(branch, t)]
+    by_reviewer = [a for t in reviewers or [] for a in commit_abbrevs(branch, t)]
     quiet = _quiet_proven(head, excluded[-1], workers if quiet_workers is None else quiet_workers, git)
     problems: list[tuple[str, str, str]] = []
     for row in listed.splitlines():
@@ -350,8 +355,12 @@ def authorship_problems(branch: str, head: str, excluded: list[str], workers: li
             continue
         if len(parents) < 2 and sha in quiet:
             continue
-        if not any(sha.startswith(a) and unique(a, git) for a in abbrevs):
-            problems.append((sha, "b", f"no --worker-agent transcript holds Git's `[{branch} <abbrev>]` line for it"))
+        if any(sha.startswith(a) and unique(a, git) for a in abbrevs):
+            continue
+        made = any(sha.startswith(a) and unique(a, git) for a in by_reviewer)
+        why = (f"{REVIEWER_MADE}, and it does not count as a tagged doc-only fix" if made
+               else f"no --worker-agent transcript holds Git's `[{branch} <abbrev>]` line for it")
+        problems.append((sha, "b", why))
     return problems
 
 

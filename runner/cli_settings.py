@@ -333,6 +333,39 @@ def buried_commits(log: str) -> list[str]:
     return [sha for sha in named if sha != first.group(1)]
 
 
+def reviewer_commits(log: str) -> list[str]:
+    """The 12-hex commits a `review_missing` log says a reviewer made (D-7754). A row's reason follows the
+    commit's subject, so only the row's end is read and a subject that quotes the reason names nothing."""
+    if not log.startswith(review_proof.REVIEW_MISSING):
+        return []
+    reason = re.escape(f": {review_proof.REVIEWER_MADE}, ") + r"[^:\n]*$"
+    return re.findall(rf"^\(b\) ([0-9a-f]{{12}})\b.*{reason}", log, re.M)
+
+
+def review_advice(log: str, rules: set[str]) -> list[str]:
+    """What the session does in its one hold, in order: for a reviewer's commit below the head only the line that
+    ends the attempt; else each commit's own line, then the general one, which asks for a single re-run (D-7754)."""
+    by_reviewer, below = reviewer_commits(log), buried_commits(log)
+    swapped = "first check that no worker's id was passed as --reviewer-agent: if one was, re-run --after with the ids right"
+    lost = [sha for sha in by_reviewer if sha in below]
+    if lost:
+        return [f"a reviewer made commit(s) {', '.join(lost)} below the branch head (rule (b)); {swapped}; if none was, they "
+                "cannot be fixed in this session: start no worker or reviewer, run --after with --outcome tests_failed and this "
+                "line as --log, and a NEW worker redoes the work on a fresh attempt (D-7754)"]
+    lines = [f"a reviewer made commit {sha} at the branch head (rule (b)); {swapped}; if none was, before any re-run give a NEW "
+             "worker on the hand-off's model that commit's diff; it checks the change, then replaces the commit with "
+             "`git commit --amend -m <message>` in its own Bash call, output shown (never a reset, a rebase or a force push) "
+             "(D-7754)" for sha in by_reviewer]
+    if below:
+        lines.append(f"commit(s) {', '.join(below)} below the branch head lack Git's commit line "
+                     "(rule (b)); re-run --after naming every --worker-agent id (an omitted or mistyped id leaves its "
+                     "commits unproven, D-1328); if they were all named, history cannot be rewritten, so a NEW worker must "
+                     "redo that work on a fresh attempt (D-3728, D-4908)")
+    return [*lines, f"hand-in held once for rule(s) {', '.join(sorted(rules))}; run a NEW reviewer subagent on "
+            "the reviewer model over the head (or, for (b), have a NEW worker amend the head commit, then a NEW reviewer "
+            "approve the new head), then run --after again, once, naming every worker and reviewer agent id (D-3728):"]
+
+
 def branch_note(prep: dict[str, Any]) -> str:
     """What the session must do with the branch prepare_branch made (D-583), '' when it made none."""
     if not prep.get("branch_ready"):
