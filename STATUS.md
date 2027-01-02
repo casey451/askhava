@@ -1,14 +1,14 @@
 # Laftly build status
 
-Updated 2027-01-02T00:33:42Z by runner 9b005967ef6c (actions).
+Updated 2027-01-02T00:45:00Z by runner 4c60e0632f2d (manual).
 
-**Idle since 00:31Z; 901 of 1281 done; week 11% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
+**Idle since 00:31Z; 901 of 1282 done; week 11% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 901 of 1281 build tasks (owner gates not counted)
+- **Tasks done:** 901 of 1282 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 00:31Z (no task in progress)
 - **Week:** 11% used, 172.0M tokens left; resets Thu 2027-01-07 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:33Z, 0 min before this update
+- **Last run:** 00:34Z, 10 min before this update
 - **Keeper:** last ran 00:33Z, next wake 00:53Z
 
 ## Needs attention
@@ -39,44 +39,44 @@ FAILED tests/test_runner_update_merge.py::test_a_refused_hand_in_merge_leaves_th
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
 |---|---|---|---|---|---|---|
 | T1090 | Safety texts: one that may not have gone is sent once more,  | BLOCKED | 5 | 56 min | 00:31Z | MAIN RED / environment: runner smoke on 52d85e684a39 red with 65 failures, all in untouched runner tests (tests/test_run |
-| T1092 | The 911 line for everyday Spanish, tree-on-power-line words, | BLOCKED | 3 | 99 min | 23:19Z | Reviewer findings at head dc6b47d36860f57d172f69dd222cc8519ac11bb5: app/intake/src/danger_line.rs:46 LINE_WORDS has "pow |
+| T1092 | The 911 line for everyday Spanish, and the tree-on-power-lin | BLOCKED | 3 | 99 min | 23:19Z | Reviewer findings at head dc6b47d36860f57d172f69dd222cc8519ac11bb5: app/intake/src/danger_line.rs:46 LINE_WORDS has "pow |
 | T1090 | Safety texts: one that may not have gone is sent once more,  | BLOCKED | 4 | 48 min | 21:23Z |  |
-| T1092 | The 911 line for everyday Spanish, tree-on-power-line words, | BLOCKED | 2 | 24 min | 20:21Z |  |
+| T1092 | The 911 line for everyday Spanish, and the tree-on-power-lin | BLOCKED | 2 | 24 min | 20:21Z |  |
 | T1090 | Safety texts: one that may not have gone is sent once more,  | BLOCKED | 3 | 49 min | 15:03Z |  |
 | T1090 | Safety texts: one that may not have gone is sent once more,  | QUEUED | 2 | 45 min | 13:41Z |  |
 | T1090 | Safety texts: one that may not have gone is sent once more,  | QUEUED | 1 | 71 min | 12:44Z |  |
-| T1092 | The 911 line for everyday Spanish, tree-on-power-line words, | BLOCKED | 1 | 2 min | 10:59Z |  |
+| T1092 | The 911 line for everyday Spanish, and the tree-on-power-lin | BLOCKED | 1 | 2 min | 10:59Z |  |
 
 ### Plan and harness merges on main
 - none
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 199 of 770 (25.8%) · partial 533 · unstarted 38
-**Tasks merged (throughput only):** 901 of 1281
+**Requirements verified:** 0 of 770 (0.0%) · partial 732 · unstarted 38
+**Tasks merged (throughput only):** 901 of 1282
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 22 | 13 | 1 | 36 |
-| ai | 10 | 18 | 1 | 29 |
-| businesses | 14 | 43 | 4 | 61 |
-| calls | 17 | 8 | 1 | 26 |
-| consent | 8 | 27 | 1 | 36 |
-| fees | 2 | 50 | 3 | 55 |
-| intake | 8 | 36 | 1 | 45 |
-| job-cards | 7 | 17 | 0 | 24 |
-| licensing | 10 | 38 | 0 | 48 |
-| lifecycle | 7 | 21 | 0 | 28 |
-| messaging | 19 | 26 | 3 | 48 |
-| ops-recovery | 9 | 44 | 2 | 55 |
-| privacy | 5 | 27 | 6 | 38 |
-| quiet-hours | 4 | 5 | 0 | 9 |
-| quotes-pick | 5 | 51 | 2 | 58 |
-| recurring | 2 | 9 | 0 | 11 |
-| security | 11 | 42 | 10 | 63 |
-| terms | 19 | 16 | 0 | 35 |
-| website | 9 | 21 | 2 | 32 |
-| wording | 11 | 21 | 1 | 33 |
+| accessibility | 0 | 35 | 1 | 36 |
+| ai | 0 | 28 | 1 | 29 |
+| businesses | 0 | 57 | 4 | 61 |
+| calls | 0 | 25 | 1 | 26 |
+| consent | 0 | 35 | 1 | 36 |
+| fees | 0 | 52 | 3 | 55 |
+| intake | 0 | 44 | 1 | 45 |
+| job-cards | 0 | 24 | 0 | 24 |
+| licensing | 0 | 48 | 0 | 48 |
+| lifecycle | 0 | 28 | 0 | 28 |
+| messaging | 0 | 45 | 3 | 48 |
+| ops-recovery | 0 | 53 | 2 | 55 |
+| privacy | 0 | 32 | 6 | 38 |
+| quiet-hours | 0 | 9 | 0 | 9 |
+| quotes-pick | 0 | 56 | 2 | 58 |
+| recurring | 0 | 11 | 0 | 11 |
+| security | 0 | 53 | 10 | 63 |
+| terms | 0 | 35 | 0 | 35 |
+| website | 0 | 30 | 2 | 32 |
+| wording | 0 | 32 | 1 | 33 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
