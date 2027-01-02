@@ -1,14 +1,14 @@
 # Laftly build status
 
-Updated 2027-01-02T11:18:15Z by runner f745a4dab432 (actions).
+Updated 2027-01-02T11:26:45Z by runner f745a4dab432 (actions).
 
 **Building: T1315 in progress since 11:11Z; 903 of 1282 done; week 12% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 903 of 1282 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T1315 claimed 11:11Z, lease until 14:18Z
+- **Lane:** lane 1: T1315 claimed 11:11Z, lease until 14:26Z
 - **Week:** 12% used, 170.0M tokens left; resets Thu 2027-01-07 17:00Z (10:00 am Phoenix)
-- **Last run:** 11:13Z, 4 min before this update
+- **Last run:** 11:19Z, 7 min before this update
 - **Keeper:** last ran 09:29Z, next wake 09:49Z
 
 ## Needs attention
@@ -17,7 +17,7 @@ Updated 2027-01-02T11:18:15Z by runner f745a4dab432 (actions).
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T1023 (since 2027-01-01T01:00:59Z, no attempt used; a plan change fixes it): T1023: not in kit/tasks.json
 - PLAN GAP T1106 (since 2027-01-02T11:11:03Z, no attempt used; a plan change fixes it): T1106: dependency T1090 is DONE but its owned file tests/integration/tests/safety_text_resend.rs is not on main
-- Strict plan check red: 2 problem(s) on tasks still to run (+1 on DONE tasks); first: T1311: stored context_pct 12% but it measures 16%; regenerate
+- Strict plan check red: 2 problem(s) on tasks still to run (+2 on DONE tasks); first: T1311: stored context_pct 12% but it measures 16%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -81,7 +81,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T1315 (lease until 2027-01-02T14:18:15Z)
+- T1315 (lease until 2027-01-02T14:26:44Z)
 
 ## Last usage reading
 - {"task": "T1090", "at": "2027-01-02T09:26:20Z", "cache_creation_input_tokens": 169632, "output_tokens": 45536, "cache_read_input_tokens": 6786534, "input_tokens": 177}
