@@ -25,6 +25,7 @@ mod consent_guard;
 mod consent_purge;
 mod contact_records;
 mod conversation;
+mod danger_line;
 mod design;
 mod emergency;
 mod emergency_count;

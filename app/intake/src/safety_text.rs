@@ -21,7 +21,7 @@ const SAFETY_LANGUAGE: &str = "safety_language";
 /// Spanish 911-list stems (INT-002), folded: a word that starts with one.
 const HAZARD_ES_STEMS: &[&str] = &[
     "huel", "olor", "fuga", "silb", "sise", "chifl", "incendi", "chisp", "atrapad", "lastim",
-    "desmay", "aplast",
+    "desmay", "aplast", "guel", "uel",
 ];
 /// Spanish 911-list words, folded and whole. `escape`, `sale`, `gas`, `detector` and `pita` are left
 /// out: they are English words too ([`HAZARD_ES_PHRASES`] reads the first two beside gas).
@@ -47,6 +47,16 @@ const HAZARD_ES: &[&str] = &[
     "atorado",
     "atorada",
     "respira",
+    "respirar",
+    "toque",
+    "gaz",
+    "lumbre",
+    "prendio",
+    "tira",
+    "tirando",
+    "botando",
+    "echando",
+    "saliendo",
     "ambulancia",
     "ahogando",
     "electrocuto",
