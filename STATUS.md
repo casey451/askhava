@@ -1,14 +1,14 @@
 # Laftly build status
 
-Updated 2027-01-02T07:59:28Z by runner 23efbc92dee4 (actions).
+Updated 2027-01-02T08:10:56Z by runner 84554cd456c5 (actions).
 
 **Building: T1090 in progress since 07:41Z; 902 of 1282 done; week 11% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 902 of 1282 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T1090 claimed 07:41Z, lease until 10:59Z
+- **Lane:** lane 1: T1090 claimed 07:41Z, lease until 11:10Z
 - **Week:** 11% used, 172.0M tokens left; resets Thu 2027-01-07 17:00Z (10:00 am Phoenix)
-- **Last run:** 07:52Z, 7 min before this update
+- **Last run:** 08:00Z, 10 min before this update
 - **Keeper:** last ran 07:11Z, next wake 07:31Z
 
 ## Needs attention
@@ -81,7 +81,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T1090 (lease until 2027-01-02T10:59:28Z)
+- T1090 (lease until 2027-01-02T11:10:56Z)
 
 ## Last usage reading
 - {"task": "T1092", "at": "2027-01-02T05:21:29Z", "output_tokens": 60180, "cache_creation_input_tokens": 234788, "cache_read_input_tokens": 6614835, "input_tokens": 240}
