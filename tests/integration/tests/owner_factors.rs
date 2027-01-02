@@ -10,6 +10,8 @@ use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 
+#[path = "../../../app/server/tests/support/clear_hour.rs"]
+mod clear_hour;
 #[path = r"../../../app/server/src/lib.rs"]
 #[allow(
     dead_code,
@@ -21,6 +23,7 @@ use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, HeaderValue, Request, header};
+use clear_hour::clear_of_the_hour;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::{SignedDuration, Timestamp};
 use laftly_integration::set_app_role;
@@ -549,6 +552,7 @@ async fn second_codes_cannot_be_guessed(pool: PgPool) {
     let (w, _) = two_methods(&pool).await;
     let jar = by_paper(&w, 0).await;
     let fields = "&challenge=x&code=123456&recovery_code=fake";
+    clear_of_the_hour().await;
     for _ in 0..5 {
         assert_eq!(post(&w, CONFIRM, &jar, fields).await.0, 400);
     }
@@ -647,6 +651,7 @@ async fn a_refused_password_change_changes_nothing(pool: PgPool) {
         }
     }
     assert_eq!(number(&w, FAILED).await, 0);
+    clear_of_the_hour().await;
     let same = post(
         &w,
         CHANGE,

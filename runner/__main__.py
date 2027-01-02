@@ -158,7 +158,7 @@ from runner.cli_settings import (
     STARTERS, TASK_EFFORTS, CLI_EFFORTS, parse_args, starter_name, RunnerConfig, hermes_switch, KIT_KEYS,
     main_kit, plan_health_checker, lane_hint, locked_path, owner_review, lanes, claim_first,
     claim_order_setting, prefer_disjoint_crates, exclusive_crates, crate_cap, crate_doc_full, crate_doc_text,
-    smoke_ancestry, delta_review, effort_tasks, handoff_effort, effort_applied, owner_paths, buried_commits,
+    smoke_ancestry, delta_review, effort_tasks, handoff_effort, effort_applied, owner_paths, buried_commits, reviewer_commits, review_advice,
     branch_note, HAND_IN_MARGIN, hand_in_by, handoff_smoke, DELTA_REVIEW_AREAS, delta_review_allowed,
 )
 from runner.cli_operations import (
@@ -494,22 +494,17 @@ def hold_review(res: cycle.WorkerResult) -> str:
     `tests_failed` with the refusal log naming each commit and rule (D-3728). Without a hand-off file
     nothing is held. A held run writes no kit/state.json, as for a red gate. A rule (b) commit below the head
     (`buried_commits`) holds once too, with a line naming it: an omitted or mistyped `--worker-agent` id
-    (D-1328) leaves a properly made commit unproven, so a re-run naming every id may pass (D-4908)."""
+    (D-1328) leaves a properly made commit unproven, so a re-run naming every id may pass (D-4908). A commit a
+    reviewer made gets its own line (`review_advice`, D-7754)."""
     found = read_handoff()
     rules = review_proof.rules_in(res.log)
     if not found or not rules or any(int(found.get(f"review_holds_{r}", 0)) >= 1 for r in rules):
         return ""
     found.update({f"review_holds_{r}": 1 for r in rules})
     (ROOT / HANDOFF).write_text(json.dumps(found), encoding="utf-8")
-    buried = buried_commits(res.log)
-    if buried:
-        print(f"runner: {REVIEW_HELD}: commit(s) {', '.join(buried)} below the branch head lack Git's commit line "
-              "(rule (b)); re-run --after naming every --worker-agent id (an omitted or mistyped id leaves its "
-              "commits unproven, D-1328); if they were all named, history cannot be rewritten, so a NEW worker must "
-              "redo that work on a fresh attempt (D-3728, D-4908)")
-    print(f"runner: {REVIEW_HELD}: hand-in held once for rule(s) {', '.join(sorted(rules))}; run a NEW reviewer subagent on "
-          "the reviewer model over the head (or, for (b), have a NEW worker redo the commit, then a NEW reviewer approve "
-          "the new head), then run --after again naming every worker and reviewer agent id (D-3728):\n" + res.log)
+    for line in review_advice(res.log, rules):
+        print(f"runner: {REVIEW_HELD}: {line}")
+    print(res.log)
     return REVIEW_HELD
 
 

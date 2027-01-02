@@ -4392,3 +4392,7 @@ It was too much for one go and ran out of room with one small fix left. The new 
 ## Why nothing could finish on January 1 (D-7753)
 
 The tool that runs each build session was upgraded on December 25, during the pause. The new version changes some git settings, which broke 65 of the build's own checks at the end of every task and stopped unfinished work from being saved. We are back on the version the build used from November 12 to December 20, and the checks no longer depend on those settings.
+
+## Reviewers are told not to change the work (D-7754, January 2, 2027)
+
+One try of the safety-texts fix (T1090) was lost because, it seems, its reviewer made a small correction itself, which the build's safety check refuses. Every reviewer is now told to write such things down instead, and if it still happens, the build can usually say what went wrong and how to fix it. A test that failed when it ran across the top of the hour, and held up T1092 by about an hour and a half, is fixed too.
