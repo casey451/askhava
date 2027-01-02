@@ -1,6 +1,6 @@
 # Laftly build status
 
-Updated 2027-01-02T00:32:24Z by runner 7c2f96c7ba5e (actions).
+Updated 2027-01-02T00:33:42Z by runner 9b005967ef6c (actions).
 
 **Idle since 00:31Z; 901 of 1281 done; week 11% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
 
@@ -8,8 +8,8 @@ Updated 2027-01-02T00:32:24Z by runner 7c2f96c7ba5e (actions).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 00:31Z (no task in progress)
 - **Week:** 11% used, 172.0M tokens left; resets Thu 2027-01-07 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:32Z, 0 min before this update
-- **Keeper:** last ran 23:23Z, next wake 23:43Z
+- **Last run:** 00:33Z, 0 min before this update
+- **Keeper:** last ran 00:33Z, next wake 00:53Z
 
 ## Needs attention
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
