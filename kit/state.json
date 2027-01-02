@@ -173770,7 +173770,7 @@
    "deps": [
     "T126"
    ],
-   "status": "IN_PROGRESS",
+   "status": "MERGE_PENDING",
    "attempts": 3,
    "slug": "wg-911-line-wider",
    "type": "harness",
@@ -173856,6 +173856,29 @@
      },
      "over_budget": true,
      "wip_skipped": "the clone's git config sets 'core.fsmonitor', which a WIP scan does not allow"
+    },
+    {
+     "attempt": 4,
+     "model": "claude-opus-5-5",
+     "model_evidence_count": 149,
+     "head_sha": "93f46bbf8d7eef2ef7a5f8ebfdc71da0d42844fb",
+     "pr": null,
+     "checks": null,
+     "reviewer_model": "claude-opus-5-5",
+     "path_check_ok": true,
+     "started_at": "2027-01-02T03:05:50Z",
+     "ended_at": "2027-01-02T05:21:29Z",
+     "result": "MERGE_PENDING",
+     "usage": {
+      "worker": {
+       "tokens": 5756416,
+       "turns": 90
+      },
+      "reviewer": {
+       "tokens": 1153627,
+       "turns": 32
+      }
+     }
     }
    ],
    "requeues": [
@@ -173931,10 +173954,6 @@
      "note": "T1092 review: probes done, running emergency tests"
     }
    ],
-   "wip_claim": {
-    "attempt": 4,
-    "remote_sha": ""
-   },
    "reviewed_sha": "93f46bbf8d7eef2ef7a5f8ebfdc71da0d42844fb",
    "review_lease": {
     "task": "T1092",
@@ -173942,7 +173961,11 @@
     "expires": "2027-01-02T07:18:01Z"
    },
    "branch": "claude/task/T1092-wg-911-line-wider",
-   "head_check_since": null
+   "auto_merge": {
+    "enabled": true,
+    "why": "auto-merge on #2570 (gh pr merge)",
+    "head": "93f46bbf8d7eef2ef7a5f8ebfdc71da0d42844fb"
+   }
   },
   {
    "id": "T1093",
@@ -178560,12 +178583,12 @@
  ],
  "usage": {
   "last_reading": {
-   "task": "T1090",
-   "at": "2027-01-02T00:31:04Z",
-   "cache_read_input_tokens": 6106657,
-   "cache_creation_input_tokens": 174540,
-   "input_tokens": 170,
-   "output_tokens": 46494
+   "task": "T1092",
+   "at": "2027-01-02T05:21:29Z",
+   "output_tokens": 60180,
+   "cache_creation_input_tokens": 234788,
+   "cache_read_input_tokens": 6614835,
+   "input_tokens": 240
   },
   "source": "session_reading 2027-01-02T00:32:23Z (week)",
   "by_task": {
@@ -189899,14 +189922,14 @@
     "estimated_bytes": 270792,
     "estimated_tokens": 788697,
     "usage_counting": "message_id",
-    "cache_creation_input_tokens": 519205,
-    "cache_read_input_tokens": 21450864,
-    "input_tokens": 452,
-    "output_tokens": 134985,
-    "worker_tokens": 19704730,
-    "worker_turns": 173,
-    "reviewer_tokens": 2400776,
-    "reviewer_turns": 45,
+    "cache_creation_input_tokens": 753993,
+    "cache_read_input_tokens": 28065699,
+    "input_tokens": 692,
+    "output_tokens": 195165,
+    "worker_tokens": 25461146,
+    "worker_turns": 263,
+    "reviewer_tokens": 3554403,
+    "reviewer_turns": 77,
     "last_model": "claude-opus-5-5"
    },
    "T1090": {
@@ -189926,12 +189949,12 @@
   },
   "windows": {
    "five_hour": {
-    "start": "2027-01-01T20:21:32Z",
-    "tokens": 4326171
+    "start": "2027-01-02T05:21:29Z",
+    "tokens": 956691
    },
    "week": {
     "start": "2027-01-01T10:59:04Z",
-    "tokens": 7227784
+    "tokens": 8184475
    }
   },
   "session_reading": {
@@ -189942,7 +189965,7 @@
    }
   }
  },
- "updated_at": "2027-01-02T05:21:30Z",
+ "updated_at": "2027-01-02T05:22:38Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
