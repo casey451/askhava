@@ -1,6 +1,6 @@
 # Laftly build status
 
-Updated 2027-01-02T00:45:00Z by runner 4c60e0632f2d (manual).
+Updated 2027-01-02T01:52:15Z by runner 8e1e552bd5f1 (manual).
 
 **Idle since 00:31Z; 901 of 1282 done; week 11% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
 
@@ -8,28 +8,11 @@ Updated 2027-01-02T00:45:00Z by runner 4c60e0632f2d (manual).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 00:31Z (no task in progress)
 - **Week:** 11% used, 172.0M tokens left; resets Thu 2027-01-07 17:00Z (10:00 am Phoenix)
-- **Last run:** 00:34Z, 10 min before this update
+- **Last run:** 00:45Z, 66 min before this update
 - **Keeper:** last ran 00:33Z, next wake 00:53Z
 
 ## Needs attention
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
-- BLOCKED T1090: MAIN RED / environment again: runner smoke on 7c2f96c7ba5e red with 65 failures, all in untouched runner tests (tests/test_runner_update_merge.py etc.): git rev-parse claude/kit-state and claude/task/K10-practice fail because the clone has only origin/claude/kit-state, no local branch. Same 65 failures as the two earlier attempts; D-7747 did not fix it. Not fixable inside T1090's ownership. T1090 itself: 7/7 new tests pass, reviewer APPROVED 7c2f96c7ba5e. Suites e2e/ally unavailable on this runner.; the last pre-hand-in gate before it: runner smoke red on 7c2f96c7ba5e (bash scripts/smoke.sh, D-3530):
-en_fails[b] - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/kit-state']' returned non-ze
-FAILED tests/test_runner_update_merge.py::test_update_branch_merges_main_into_the_reviewed_head_and_pushes_a_fast_forward - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/task/K1
-FAILED tests/test_runner_update_merge.py::test_a_reused_decision_number_or_a_real_conflict_is_reported_and_nothing_is_pushed - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/task
-FAILED tests/test_runner_update_merge.py::test_a_stale_lock_on_either_side_is_never_papered_over - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/task/K10-practice']' returned no
-FAILED tests/test_runner_update_merge.py::test_a_changed_lock_tool_on_either_side_makes_a_rewritten_lock_a_real_conflict - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/task/K10
-FAILED tests/test_runner_update_merge.py::test_a_doubled_cargo_key_or_an_edited_line_stays_a_real_conflict - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/task/K10-practice']' r
-FAILED tests/test_runner_update_merge.py::test_an_architecture_insertion_into_a_locked_section_stays_a_real_conflict - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/task/K10-pra
-FAILED tests/test_runner_update_merge.py::test_insertions_into_one_architecture_part_merge_mains_first_and_an_edit_stays_a_conflict - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'clau
-FAILED tests/test_runner_update_merge.py::test_dotted_keys_from_both_sides_stay_a_real_conflict - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/task/K10-practice']' returned non
-FAILED tests/test_runner_update_merge.py::test_a_setext_heading_inside_an_insertion_stays_a_real_conflict_end_to_end - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/task/K10-pra
-FAILED tests/test_runner_update_merge.py::test_a_hand_in_behind_main_pushes_the_reviewed_head_and_stage_cs_own_merge_in_one_push - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/
-FAILED tests/test_runner_update_merge.py::test_a_hand_in_that_conflicts_with_main_pushes_the_reviewed_head_unmerged_as_before - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'claude/tas
-FAILED tests/test_runner_update_merge.py::test_a_hand_in_not_behind_main_is_pushed_as_before - subprocess.CalledProcessError: Command '['git', 'show', 'claude/kit-state:kit/state.json']' returned non-
-FAILED tests/test_runner_update_merge.py::test_the_hand_in_merge_passes_the_same_reviewed_plus_main_checks_and_a_tampered_one_does_not - subprocess.CalledProcessError: Command '['git', 'rev-parse', 'c
-FAILED tests/test_runner_update_merge.py::test_a_refused_hand_in_merge_leaves_the_push_to_the_reviewed_head - subprocess.CalledProcessError: Command '['git', 'show', 'claude/kit-state:kit/state.json']
-65 failed, 7458 passed, 21 skipped, 5 subtests passed in 349.11s (0:05:49)
 - BLOCKED T1092: over budget: Reviewer findings at head dc6b47d36860f57d172f69dd222cc8519ac11bb5: app/intake/src/danger_line.rs:46 LINE_WORDS has "power line" but not "powerline"/"powerlines", so "the palm is touching the powerline" gets no tree line. Fix: add both spellings to LINE_WORDS and a test case in app/intake/src/tests/emergency.rs:1089 (a_tree_on_a_power_line_is_the_tree_line_only_when_the_list_is_clear). Minor, not findings: a retried business text in quiet hours returns before business_danger; "cocino con lumbre de leña" matches fire. Otherwise work complete, tests/clippy/fmt green. Worker hit budget: stop.; split the task or fix the plan, then run `python3 -m runner --requeue T1092 --plan-fix D-### --reason "..."` (D-6028)
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
